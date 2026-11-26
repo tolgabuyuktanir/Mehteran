@@ -368,7 +368,8 @@ class GraphCanvas {
 }
 
 // The automatic layered layout: a column per step of the longest path from a start node; inside a column the
-// boxes follow the average height of the boxes they come from (fewer crossings).
+// boxes follow the average height of the boxes they come from (fewer crossings). keep: the places of boxes that stay
+// where they are; a new box goes below the ones that are in its way.
 function autoLayout(nodes, edges, keep) {
   const ids = nodes.map((n) => n.id);
   const ups = Object.fromEntries(ids.map((id) => [id, new Set()]));
@@ -396,6 +397,14 @@ function autoLayout(nodes, edges, keep) {
     let y = (tallest - heights[c]) / 2;
     for (const n of col) {
       pos[n.id] = keep && keep[n.id] ? keep[n.id] : {x: c * (NODE_W + 96), y: Math.round(y)};
+      if (keep && !keep[n.id]) {
+        const at = pos[n.id], placed = nodes.filter((m) => m !== n && (keep[m.id] || pos[m.id]));
+        const inTheWay = (m) => {
+          const b = keep[m.id] || pos[m.id];
+          return Math.abs(b.x - at.x) < NODE_W + 24 && at.y < b.y + nodeHeight(m.ports) + 36 && b.y < at.y + nodeHeight(n.ports) + 36;
+        };
+        for (let m; (m = placed.find(inTheWay));) at.y = (keep[m.id] || pos[m.id]).y + nodeHeight(m.ports) + 36;
+      }
       y += nodeHeight(n.ports) + 36;
     }
   });

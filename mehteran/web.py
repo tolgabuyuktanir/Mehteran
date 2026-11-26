@@ -593,12 +593,12 @@ class App:
     def editor_draft(self, m, body) -> dict:
         """A model writes a first draft of a workflow for {"description", "provider"}: starts the job. One model call
         (two when the first answer does not pass the check). Nothing is saved and nothing runs. With "previous" (the
-        YAML of a workflow), the description is a change of that workflow."""
+        YAML of a workflow), the description is a change of that workflow; with "model", of the workflow in the editor."""
         from . import drafting
         taken = {item["id"] for item in templates.listing(self.home)}
         return self._editor_job(lambda: {"id": drafting.start_draft(
             self.editor_jobs, self.engine, str(body.get("description", "")), str(body.get("provider", "")), taken,
-            str(body.get("previous") or ""))})
+            str(body.get("previous") or ""), current=_model(body) if "model" in body else None)})
 
     def editor_try_source(self, m, body) -> dict:
         from . import drafting
