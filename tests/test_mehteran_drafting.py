@@ -168,6 +168,22 @@ layout:
         self.assertTrue(drafting.extract_yaml(GOOD).startswith("schema_version: 1\nid: weekly-report"))
         self.assertEqual(drafting.extract_yaml("Sure.\nschema_version: 1\nid: x\n"), "schema_version: 1\nid: x\n")
 
+    def test_editor_revision_keeps_identity_layout_and_privacy_and_models(self):
+        current = yamlio.load(drafting.EXAMPLE_TEXT)
+        current.update(based_on="builtin:polite-reply", privacy="local",
+                       layout={"reply": {"x": 17, "y": 30}, "tone": {"x": 100, "y": 80}})
+        answer = yamlio.load(drafting.EXAMPLE_TEXT)
+        answer.update(id="different-id", author="Somebody else")
+        answer["nodes"][0]["config"]["provider"] = "claude/opus"
+        answer["layout"] = {"reply": {"x": 999, "y": 999}}
+        found = drafting.read_answer(schema.dump(answer), {current["id"]}, "fake/small", current, drafting.EDITOR_KEEPS)
+        self.assertTrue(found["valid"], found["problems"])
+        revised = found["model"]
+        for key in ("id", "based_on", "privacy", "layout", "inputs"):
+            self.assertEqual(revised[key], current[key])
+        self.assertNotIn("author", revised)
+        self.assertEqual(revised["nodes"][0]["config"]["provider"], "claude/opus")
+
     def test_the_style_is_forced(self):
         found = drafting.read_answer(GOOD, {"weekly-report"}, "fake/small")
         self.assertTrue(found["valid"], found["problems"])
@@ -275,6 +291,47 @@ class DraftTests(JobCase):
         self.assertTrue(second.startswith(first))
         self.assertIn('<data source="previous_answer">', second)
         self.assertIn("nodes.a.type: unknown node type 'ai.magic'", second)  # the problem list, in English
+
+    def test_editor_revision_uses_the_current_model_and_keeps_the_result_unsaved(self):
+        current = yamlio.load(drafting.EXAMPLE_TEXT)
+        current["name"] = "Edited name in the editor"
+        updated = yamlio.load(drafting.EXAMPLE_TEXT)
+        updated["nodes"][0]["config"]["prompt"] = "Write a shorter reply."
+        self.answers(schema.dump(updated))
+        status, body = self.post("/api/editor/draft", {
+            "model": current, "description": "Shorten the reply", "provider": "drafter",
+        })
+        self.assertEqual(status, 200, body)
+        result = self.finish(body["id"])["result"]
+        self.assertTrue(result["valid"], result["problems"])
+        self.assertEqual(result["model"]["nodes"][0]["config"]["prompt"], "Write a shorter reply.")
+        self.assertFalse(result["same"])
+        self.assertIn("Edited name in the editor", self.sent()[0])
+        self.assertEqual(list((self.home / "templates").glob("*.yaml")), [])
+        self.assertEqual(self.app.engine.list(), [])
+
+    def test_editor_revision_without_a_change_says_so(self):
+        current = yamlio.load(drafting.EXAMPLE_TEXT)
+        current["layout"] = {current["nodes"][0]["id"]: {"x": 5, "y": 6}}
+        self.answers(drafting.EXAMPLE_TEXT)
+        _, body = self.post("/api/editor/draft", {"model": current, "description": "Nothing", "provider": "drafter"})
+        self.assertTrue(self.finish(body["id"])["result"]["same"])
+
+    def test_editor_revision_of_a_local_workflow_asks_only_for_a_local_model(self):
+        current = {**yamlio.load(drafting.EXAMPLE_TEXT), "privacy": "local"}
+        asked = []
+        with mock.patch.object(drafting, "checked_provider", side_effect=lambda engine, p: asked.append(p) or "drafter"):
+            self.answers(drafting.EXAMPLE_TEXT)
+            _, body = self.post("/api/editor/draft", {"model": current, "description": "Shorter", "provider": "drafter"})
+            self.finish(body["id"])
+        self.assertEqual(asked, ["auto:local"])
+
+    def test_editor_revision_of_a_too_large_workflow_is_refused(self):
+        current = yamlio.load(drafting.EXAMPLE_TEXT)
+        current["nodes"][0]["config"]["prompt"] = "x" * drafting.PREVIOUS_LIMIT
+        status, body = self.post("/api/editor/draft", {"model": current, "description": "Shorter", "provider": "drafter"})
+        self.assertEqual((status, body["error"]), (400, "This workflow is too large for a change by a model."))
+        self.assertEqual(self.sent(), [])
 
     def test_two_invalid_answers_give_the_text_and_its_problems(self):
         self.answers(BAD, BAD)

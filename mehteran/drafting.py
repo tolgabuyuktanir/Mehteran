@@ -294,6 +294,7 @@ Rules of a change (they come first; where the rules above say otherwise, follow 
 """
 
 PREVIOUS_LIMIT = 60_000  # characters of the current workflow file sent with a change
+EDITOR_KEEPS = ("id", "based_on", "author", "privacy")  # a change in the editor: these stay as the editor has them
 
 
 def change_prompt(change: str, previous: str, lang: str) -> str:
@@ -432,9 +433,10 @@ def _problems(error: schema.WorkflowError, lang: str) -> list[str]:
         i18n.set_request(before)
 
 
-def read_answer(answer: str, taken: set[str], provider: str, previous: dict | None = None) -> dict:
+def read_answer(answer: str, taken: set[str], provider: str, previous: dict | None = None,
+                keep: tuple[str, ...] = ()) -> dict:
     """An answer -> {"valid", "model", "yaml", "problems" (in the request's language), "english" (for the repair)}.
-    previous: the parsed workflow that the answer changes (normalize)."""
+    previous: the parsed workflow that the answer changes (normalize). keep: its fields that no answer may change."""
     text = extract_yaml(answer)
     try:
         if len(text) > 1_000_000:
@@ -449,6 +451,10 @@ def read_answer(answer: str, taken: set[str], provider: str, previous: dict | No
         return {"valid": False, "model": None, "yaml": text, "problems": _problems(e, i18n.current()),
                 "english": _problems(e, "en")}
     data = normalize(data, taken, provider, previous)
+    for key in keep:
+        data.pop(key, None)
+        if key in previous:
+            data[key] = previous[key]
     try:
         text = schema.dump(data)
     except Exception:  # noqa: BLE001 - a form the writer does not know: the answer's own text is shown
@@ -461,10 +467,12 @@ def read_answer(answer: str, taken: set[str], provider: str, previous: dict | No
     return {"valid": True, "model": data, "yaml": text, "problems": [], "english": []}
 
 
-def draft(description: str, provider: str, taken: set[str], ask_model, lang: str | None = None, previous: str = "") -> dict:
+def draft(description: str, provider: str, taken: set[str], ask_model, lang: str | None = None, previous: str = "",
+          *, current: dict | None = None) -> dict:
     """The draft of a workflow for a description. ask_model(prompt, stem) -> the model's answer (one call each time).
     At most two calls: the draft, and one repair when the draft does not pass the check. previous: the YAML of a
-    workflow to change; the description is then the change asked for."""
+    workflow to change; the description is then the change asked for. current: the same workflow as the editor has it
+    (with its layout); it stays that workflow, so the answer cannot change whose it is or where its data may go."""
     description = str(description or "").strip()
     if not description:
         raise DraftError(t("draft_needs_description"))
@@ -473,21 +481,37 @@ def draft(description: str, provider: str, taken: set[str], ask_model, lang: str
     lang = lang or i18n.current()
     previous = str(previous or "").strip()
     prompt = change_prompt(description, previous, lang) if previous else draft_prompt(description, lang)
-    try:
-        changed = yamlio.load(previous) if previous else None
-    except yamlio.YAMLError:
-        changed = None
-    changed = changed if isinstance(changed, dict) else ({} if previous else None)
+    if current is not None:
+        changed, keep = current, EDITOR_KEEPS
+    else:
+        try:
+            changed = yamlio.load(previous) if previous else None
+        except yamlio.YAMLError:
+            changed = None
+        changed, keep = changed if isinstance(changed, dict) else ({} if previous else None), ()
     answer = ask_model(prompt, "draft-1")
-    found, calls = read_answer(answer, taken, provider, changed), 1
+    found, calls = read_answer(answer, taken, provider, changed, keep), 1
     if not found["valid"]:
         answer = ask_model(repair_prompt(prompt, answer, found["english"]), "draft-2")
-        found, calls = read_answer(answer, taken, provider, changed), 2
+        found, calls = read_answer(answer, taken, provider, changed, keep), 2
     found.pop("english")
+    if current is not None and found["valid"]:
+        found["same"] = _without_layout(found["model"]).strip() == previous
     return {**found, "calls": calls, "provider": provider}
 
 
-def start_draft(jobs: Jobs, engine, description: str, provider: str, taken: set[str], previous: str = "") -> str:
+def _without_layout(model: dict) -> str:
+    return schema.dump({key: value for key, value in model.items() if key != "layout"})
+
+
+def start_draft(jobs: Jobs, engine, description: str, provider: str, taken: set[str], previous: str = "",
+                *, current: dict | None = None) -> str:
+    if current is not None:
+        previous = _without_layout(current)
+        if len(previous) > PREVIOUS_LIMIT:
+            raise DraftError(t("workflow_revision_too_large"))
+        if current.get("privacy") == "local":
+            provider = "auto:local"
     provider = checked_provider(engine, provider)
     description = str(description or "").strip()
     if not description:
@@ -496,7 +520,7 @@ def start_draft(jobs: Jobs, engine, description: str, provider: str, taken: set[
         raise DraftError(t("draft_too_long", limit=DESCRIPTION_LIMIT))
     return jobs.start("draft", lambda job: draft(description, provider, taken,
                                                   lambda prompt, stem: ask(engine, job, provider, prompt, stem),
-                                                  previous=previous))
+                                                  previous=previous, current=current))
 
 
 # --- "Test this step" ---------------------------------------------------------------------------------------
