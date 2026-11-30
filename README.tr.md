@@ -102,6 +102,7 @@ flowchart LR
 - 📄 **Gerçek belgeler girer, çıkar.** Sonuçlar biçimli açılır; tablolarla ve Mehteran'ın kendi çizdiği grafiklerle. Bir sonucu düzenleyin, iki çalıştırmayı karşılaştırın ve ihtiyacınız olan biçimde indirin.
 - ⏳ **Kullanım sınırları çalıştırmayı bozmaz.** Adım sınırın sıfırlanmasını bekler ya da model sıranızdaki bir sonraki modelle devam eder.
 - 🔎 **Sizin için sitelerde arar.** Ev ya da araba ilanı, tarihlerinize uygun otel; bağlantılarıyla tek bir tabloda karşılaştırılır. Bunu yalnızca okuyan bir tarayıcı yapar; rezervasyon yapmaz, kimseyle iletişime geçmez.
+- 💬 **Modellerinizin hepsiyle sohbet.** Sohbet sekmesi sohbetlerinizi bu bilgisayarda saklar. Modeli her mesajda değiştirin: yeni model önceki mesajları da alır. Ortak bellek, orada tuttuğunuz sizinle ilgili bilgileri her modele verir; bir mesaj zamanlanarak da gönderilebilir.
 - 🗂️ **Her çalıştırma saklanır.** Canlı izleyin, durdurup devam ettirin, aynı değerlerle yeniden çalıştırın.
 - 🌍 **Sizin diliniz.** Arayüz 18 dilde; yapay zekâ seçtiğiniz dilde cevap verir.
 
@@ -327,6 +328,7 @@ Kitap çevirisi uygulaması artık Mehteran'ın bir parçası değildir. Onu kul
 
 ## Yenilikler
 
+- **30 Kasım 2026:** Sohbet sekmesi: modellerinizin her birinin sürdürebildiği sohbetler, ortak bellek ve zamanlanarak gönderilen mesajlar.
 - **26 Kasım 2026:** her iş akışında değişikliği anlatın, kaydetmeden önce yeni adımları görün; şablon kartından görsel düzenleyiciye tek tık.
 - **25 Kasım 2026:** sonuçlarda Mehteran'ın çizdiği grafikler ve şekiller; grafikli, zor sınav alıştırma setleri; arayüz dilinde metin varsayılanları ([@Daytonrad](https://github.com/Daytonrad)'a teşekkürler, [#12](https://github.com/tolgabuyuktanir/Mehteran/pull/12)).
 - **24 Kasım 2026:** 0.2.0 sürümü: tek soru ve tek oturum düğmesiyle kurulum, Çini renkleri, 18 arayüz dilinin tamamı, `mehter doctor` ve `mehter eval`.
@@ -335,6 +337,7 @@ Kitap çevirisi uygulaması artık Mehteran'ın bir parçası değildir. Onu kul
 <details>
 <summary>Her güncellemenin tamamı ve öncekiler</summary>
 
+- **30 Kasım 2026: Sohbet sekmesi.** Dördüncü bir sekmede modellerle yaptığınız sohbetler durur. Her sohbeti Mehteran kendisi saklar; bu yüzden modeli her mesajda değiştirebilirsiniz ve yeni model önceki mesajları da alır. **Bellek**, sohbet ettiğiniz her modele gönderilen, sizinle ilgili bilgileri tutar; bilgi ekleyebilir, düzenleyebilir, kapatabilir ve silebilirsiniz, izin verirseniz bir model de bilgi kaydedebilir. Mesaj kutusundaki saat, bir mesajı sohbete zamanlayarak gönderir: belirli günlerde bir saatte, birkaç saatte bir ya da bir kez. Zamanlanmış mesaj, zamanlanmış çalıştırmayla aynı kurala uyar: aboneliği yalnızca Kurulum sekmesinde izin verdiyseniz kullanır. Claude Code ve Antigravity CLI ile bir sohbet, seçtiğiniz tek bir klasörü okuyabilir ya da düzenleyebilir; Codex CLI, Gemini CLI ve yerel modeller bir klasöre erişmeden sohbet eder. Silinen sohbet hemen kaldırılır: Çöp kutusu, **Eski çalıştırmaları sil…** ve depolama sınırı sohbetleri kapsamaz. [Sohbet, bellek ve zamanlanmış mesajlar](docs/mehteran.tr.md#sohbet-bellek-ve-zamanlanmış-mesajlar)
 - **26 Kasım 2026: değişikliği anlatın.** Bir iş akışının **Talimatlar** sekmesinde neyin değişmesi gerektiğini bir cümleyle yazın. Bir model, iş akışını dosyasından ve cümlenizden yeniden yazar. Önce yeni adımlar görünür: "Yeni" ve "Değişti" olarak işaretlenir, kaldırılan adımların adı yazılır. **Değişikliği kaydet** (kendi iş akışınız) ya da **Kopyam olarak kaydet** (hiç değişmeyen hazır bir şablon) seçilene kadar hiçbir şey kaydedilmez. Bir değişiklik, istemediğiniz şeyleri korur: her adım kendi modelini, talimatlar dillerini, tuval de düzenini tutar. Şablon kartlarında bir **Görsel düzenleyici** düğmesi var. Kullanım sınırını bekleyen bir adım artık nedeni önce log'una yazar.
 - **25 Kasım 2026: sonuçlarda şekiller.** Bir model bir grafiği ya da geometrik şekli veri olarak tarif edebilir; Mehteran onu sayfada ve HTML çıktısında çizer, model çizim kodu yazmaz. Sınav alıştırma seti grafikli, zor sorular yazar; her soruyu cevap anahtarına bakmadan çözer ve ikisinin uyuşmadığı soruları düzeltir. Metin girdilerinin her dil için bir varsayılanı olabilir. [@Daytonrad](https://github.com/Daytonrad)'a teşekkürler.
 - **24 Kasım 2026: 0.2.0 sürümü.** Kurulum sekmesi tek bir soruyla başlar: **Hangi yapay zekâ hesabınız var?** Ardından tek bir oturum düğmesi gelir. İznik çinilerinden esinlenen yeni renkler. 18 arayüz dilinin hepsi tamam (16'sı yapay zekâ araçlarıyla çevrildi; [kendi dilinizi gözden geçirin](ROADMAP.md)). `mehter doctor` kurulu yapay zekâ araçlarını model çağrısı yapmadan denetler; `mehter eval` bir değerlendirme setini çalıştırır. Testler Windows'ta da çalışır.
