@@ -131,6 +131,14 @@ The three papers are read at the same time. Claude writes the synthesis with sou
 <td align="center"><sub>Every step shows live, and you approve before anything is saved…</sub></td>
 <td align="center"><sub>…and the result opens formatted, ready as Word, HTML or Markdown.</sub></td>
 </tr>
+<tr>
+<td width="50%"><img src="docs/assets/readme/en-chat.jpg" alt="The Chat tab: Claude Code answers with a table of risks and suggests a fact for the memory; Codex CLI gives a second opinion in the same conversation"></td>
+<td width="50%"><img src="docs/assets/readme/en-memory.jpg" alt="The Memory drawer: five saved facts and one fact that a model suggested, waiting for Save"></td>
+</tr>
+<tr>
+<td align="center"><sub>Chat with Claude Code, then ask Codex for a second opinion in the same conversation…</sub></td>
+<td align="center"><sub>…and keep the facts about you in one memory that every model gets.</sub></td>
+</tr>
 </table>
 
 ## Quick start

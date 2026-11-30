@@ -131,6 +131,14 @@ flowchart LR
 <td align="center"><sub>Her adım canlı görünür; bir şey kaydedilmeden önce siz onaylarsınız…</sub></td>
 <td align="center"><sub>…ve sonuç biçimli açılır; Word, HTML ya da Markdown olarak hazırdır.</sub></td>
 </tr>
+<tr>
+<td width="50%"><img src="docs/assets/readme/tr-chat.jpg" alt="Sohbet sekmesi: Claude Code risk tablosuyla yanıtlar ve belleğe bir bilgi önerir; Codex CLI aynı sohbette ikinci görüşü verir"></td>
+<td width="50%"><img src="docs/assets/readme/tr-memory.jpg" alt="Bellek paneli: kaydedilmiş beş bilgi ve bir modelin önerdiği, Kaydet'i bekleyen bir bilgi"></td>
+</tr>
+<tr>
+<td align="center"><sub>Claude Code ile sohbet edin, sonra aynı sohbette Codex'ten ikinci görüş alın…</sub></td>
+<td align="center"><sub>…sizinle ilgili bilgiler, her modelin aldığı tek bir bellekte durur.</sub></td>
+</tr>
 </table>
 
 ## Hızlı başlangıç
