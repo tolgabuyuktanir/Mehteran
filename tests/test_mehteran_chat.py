@@ -806,3 +806,14 @@ class RouteTests(HomeCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShortTitleTests(unittest.TestCase):
+    def test_a_long_first_message_is_cut_at_a_word_with_an_ellipsis(self):
+        text = "Plan the move of our billing database to PostgreSQL 16 without downtime this weekend"
+        title = chat.short_title(text)
+        self.assertLessEqual(len(title), 60)
+        self.assertTrue(title.endswith("…"), title)
+        self.assertTrue(text.startswith(title[:-1]), "cut at a word, not inside one")
+        self.assertEqual(chat.short_title("  Short\n question  "), "Short question")
+        self.assertEqual(len(chat.short_title("x" * 200)), 60, "one long word is cut where it must")

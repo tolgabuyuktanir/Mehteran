@@ -1018,7 +1018,6 @@
   "chat_empty_text": "اسأل عن أي شيء. يمكنك تغيير النموذج لأي رسالة: النموذج الجديد يرى الرسائل السابقة أيضًا.",
   "chat_you": "رسالتك",
   "chat_from_schedule": "أرسلها جدول",
-  "chat_model_default": "النموذج الافتراضي",
   "chat_model_unknown": "النموذج",
   "chat_writing": "{model} يكتب…",
   "chat_reply_ready": "الرد جاهز.",

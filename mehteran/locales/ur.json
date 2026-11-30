@@ -1018,7 +1018,6 @@
   "chat_empty_text": "کچھ بھی پوچھیں۔ آپ کسی بھی پیغام کے لیے ماڈل بدل سکتے ہیں: نیا ماڈل پچھلے پیغامات بھی دیکھتا ہے۔",
   "chat_you": "آپ کا پیغام",
   "chat_from_schedule": "شیڈول نے بھیجا",
-  "chat_model_default": "ڈیفالٹ ماڈل",
   "chat_model_unknown": "ماڈل",
   "chat_writing": "{model} لکھ رہا ہے…",
   "chat_reply_ready": "جواب تیار ہے۔",

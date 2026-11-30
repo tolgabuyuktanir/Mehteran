@@ -79,6 +79,16 @@ class Busy(RunError):
 
 # --- the prompt (pure functions) ------------------------------------------------------------------------------
 
+def short_title(text: str, limit: int = 60) -> str:
+    """A conversation's title from its first message: one line; a longer text is cut at a word and ends with "…"."""
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    space = cut.rfind(" ")
+    return (cut[:space] if space > limit // 2 else cut).rstrip(" ,;:.-") + "…"
+
+
 def split_memory(answer: str) -> tuple[str, list[str]]:
     """(the reply without the MEMORY: lines at its end, their facts in order). Only whole lines at the very end
     count, at most MEMORY_LINES; a reply without them comes back as it is."""
@@ -502,7 +512,7 @@ class Chats:
             message["id"] = self._next_id(folder, conv)
             message["files"] = self._attach(folder, message["id"], uploads)
             if not conv["title"]:
-                conv["title"] = re.sub(r"\s+", " ", text).strip()[:60] or message["files"][0]["name"][:60]
+                conv["title"] = short_title(text) or short_title(message["files"][0]["name"])
             if source != "schedule" and isinstance(model, str) and nodes.PROVIDER_RE.match(model.strip()):
                 conv["model"] = model.strip()  # what the user chose (also `auto`): the picker shows it next time
             self._append(folder, conv, message)

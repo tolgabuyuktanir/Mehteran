@@ -1018,7 +1018,6 @@
   "chat_empty_text": "何でも聞いてください。メッセージごとにモデルを変更できます。新しいモデルにも、それまでのメッセージが見えます。",
   "chat_you": "あなたのメッセージ",
   "chat_from_schedule": "スケジュールにより送信",
-  "chat_model_default": "既定のモデル",
   "chat_model_unknown": "モデル",
   "chat_writing": "{model} が返信を書いています…",
   "chat_reply_ready": "返信の準備ができました。",

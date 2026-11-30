@@ -1018,7 +1018,6 @@
   "chat_empty_text": "İstediğinizi sorun. Modeli her mesajda değiştirebilirsiniz: yeni model önceki mesajları da görür.",
   "chat_you": "Mesajınız",
   "chat_from_schedule": "zamanlamayla gönderildi",
-  "chat_model_default": "varsayılan model",
   "chat_model_unknown": "Model",
   "chat_writing": "{model} yazıyor…",
   "chat_reply_ready": "Yanıt hazır.",

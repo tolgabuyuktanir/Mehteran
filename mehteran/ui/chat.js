@@ -78,7 +78,8 @@ function chatModelPicker(value, onChange) {
     marked = marks();
     fill(model, h("optgroup", {label: S("auto_group")}, autos.map((k) => h("option", {value: k}, S("auto_kind_" + k.replace(":", "_"))))),
       tools.map((p) => h("optgroup", {label: [p.label || p.name, problem(p)].filter(Boolean).join(" · ")},
-        h("option", {value: p.name}, [p.label || p.name, problem(p) || S("chat_model_default")].join(" · ")),
+        // the tool's own default model: its name alone, so it fits the closed menu in every language
+        h("option", {value: p.name}, [p.label || p.name, problem(p)].filter(Boolean).join(" · ")),
         (p.models || []).map((m) => h("option", {value: `${p.name}/${m}`}, m)))));
     // a model the conversation used that the tool does not list (any more): kept as one more row
     const has = (name) => [...model.options].some((o) => o.value === name);

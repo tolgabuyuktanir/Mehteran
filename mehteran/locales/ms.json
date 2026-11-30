@@ -1018,7 +1018,6 @@
   "chat_empty_text": "Tanya apa sahaja. Anda boleh menukar model untuk mana-mana mesej: model baharu turut melihat mesej-mesej sebelumnya.",
   "chat_you": "Mesej anda",
   "chat_from_schedule": "dihantar oleh jadual",
-  "chat_model_default": "model lalai",
   "chat_model_unknown": "Model",
   "chat_writing": "{model} sedang menulis…",
   "chat_reply_ready": "Balasan sudah sedia.",

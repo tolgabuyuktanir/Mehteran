@@ -1018,7 +1018,6 @@
   "chat_empty_text": "İstədiyinizi soruşun. İstənilən mesaj üçün modeli dəyişə bilərsiniz: yeni model əvvəlki mesajları da görür.",
   "chat_you": "Sizin mesajınız",
   "chat_from_schedule": "cədvəl tərəfindən göndərilib",
-  "chat_model_default": "standart model",
   "chat_model_unknown": "Model",
   "chat_writing": "{model} yazır…",
   "chat_reply_ready": "Cavab hazırdır.",

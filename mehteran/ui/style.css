@@ -1291,7 +1291,7 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .rec-table .nowrap { white-space: nowrap; }
 .rec-more { margin-top: 6px; }
 .rec-more summary { cursor: pointer; color: var(--muted); }
-.providers-block { margin-top: 20px; display: grid; gap: 8px; }
+.providers-block { margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .providers-block h3 { margin: 0; }
 .providers-lead { margin: 0; }
 .providers-more summary { cursor: pointer; font: 600 18px var(--serif); }
@@ -1459,7 +1459,7 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 @media (min-width: 561px) {
   .chat-bar, .chat-bar .chat-pick { flex-wrap: nowrap; }
   .chat-bar .chat-pick { flex: 0 1 auto; }
-  .chat-bar .chat-pick-model { flex: 0 4 220px; width: auto; min-width: 120px; }  /* the long list gives way first */
+  .chat-bar .chat-pick-model { flex: 0 4 260px; width: auto; min-width: 120px; }  /* the long list gives way first */
   .chat-bar .chat-pick-effort { flex: 0 1 auto; min-width: 90px; }
   .chat-bar .chat-access { flex: 0 1 auto; min-width: 100px; }
 }

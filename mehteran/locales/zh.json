@@ -1018,7 +1018,6 @@
   "chat_empty_text": "想问什么都可以。你可以为任意一条消息更换模型：新模型也能看到之前的消息。",
   "chat_you": "你的消息",
   "chat_from_schedule": "由计划发送",
-  "chat_model_default": "默认模型",
   "chat_model_unknown": "模型",
   "chat_writing": "{model} 正在撰写…",
   "chat_reply_ready": "回复已准备好。",

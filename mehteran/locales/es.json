@@ -1018,7 +1018,6 @@
   "chat_empty_text": "Pregunte lo que quiera. Puede cambiar el modelo en cualquier mensaje: el nuevo modelo también ve los mensajes anteriores.",
   "chat_you": "Su mensaje",
   "chat_from_schedule": "enviado por una programación",
-  "chat_model_default": "modelo predeterminado",
   "chat_model_unknown": "Modelo",
   "chat_writing": "{model} está escribiendo…",
   "chat_reply_ready": "La respuesta está lista.",

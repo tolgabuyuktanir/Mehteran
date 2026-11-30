@@ -1018,7 +1018,6 @@
   "chat_empty_text": "هر چه می‌خواهید بپرسید. می‌توانید برای هر پیام مدل را عوض کنید: مدل تازه پیام‌های قبلی را هم می‌بیند.",
   "chat_you": "پیام شما",
   "chat_from_schedule": "فرستاده‌شده با زمان‌بندی",
-  "chat_model_default": "مدل پیش‌فرض",
   "chat_model_unknown": "مدل",
   "chat_writing": "{model} در حال نوشتن است…",
   "chat_reply_ready": "پاسخ آماده است.",

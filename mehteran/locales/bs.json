@@ -1018,7 +1018,6 @@
   "chat_empty_text": "Pitajte bilo šta. Model možete promijeniti za svaku poruku: novi model vidi i ranije poruke.",
   "chat_you": "Vaša poruka",
   "chat_from_schedule": "poslano po rasporedu",
-  "chat_model_default": "zadani model",
   "chat_model_unknown": "Model",
   "chat_writing": "{model} piše…",
   "chat_reply_ready": "Odgovor je spreman.",

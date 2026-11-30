@@ -1018,7 +1018,6 @@
   "chat_empty_text": "Pyesni çfarëdo. Mund ta ndryshoni modelin për çdo mesazh: modeli i ri i sheh edhe mesazhet e mëparshme.",
   "chat_you": "Mesazhi juaj",
   "chat_from_schedule": "dërguar nga një orar",
-  "chat_model_default": "modeli i parazgjedhur",
   "chat_model_unknown": "Modeli",
   "chat_writing": "{model} po shkruan…",
   "chat_reply_ready": "Përgjigjja është gati.",

@@ -1018,7 +1018,6 @@
   "chat_empty_text": "Tanyakan apa saja. Anda dapat mengganti model untuk pesan mana pun: model yang baru juga melihat pesan-pesan sebelumnya.",
   "chat_you": "Pesan Anda",
   "chat_from_schedule": "dikirim oleh jadwal",
-  "chat_model_default": "model bawaan",
   "chat_model_unknown": "Model",
   "chat_writing": "{model} sedang menulis…",
   "chat_reply_ready": "Balasan sudah siap.",

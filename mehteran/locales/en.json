@@ -1018,7 +1018,6 @@
   "chat_empty_text": "Ask anything. You can change the model for any message: the new model sees the earlier messages too.",
   "chat_you": "Your message",
   "chat_from_schedule": "sent by a schedule",
-  "chat_model_default": "default model",
   "chat_model_unknown": "Model",
   "chat_writing": "{model} is writing…",
   "chat_reply_ready": "The reply is ready.",
