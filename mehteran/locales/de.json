@@ -1059,7 +1059,7 @@
   "memory_title": "Gedächtnis",
   "memory_about": "Fakten über Sie und Ihre Vorlieben. Sie werden an jedes Modell gesendet, mit dem Sie chatten, damit Sie sie nicht wiederholen müssen.",
   "memory_auto": "Modelle dürfen Fakten speichern",
-  "memory_auto_note": "Ein Fakt, den ein Modell speichert, wird unter seiner Antwort angezeigt; dort können Sie ihn entfernen. Nach einem Durchgang, der eine Datei oder einen Ordner gelesen hat, wartet der Fakt dort, bis Sie ihn speichern.",
+  "memory_auto_note": "Ein Fakt, den ein Modell vorschlägt, wird unter seiner Antwort angezeigt. Kein Modell erhält ihn, bis Sie ihn dort speichern.",
   "memory_add": "Hinzufügen",
   "memory_add_placeholder": "zum Beispiel: Ich schreibe meine Berichte auf Deutsch",
   "memory_fact": "Fakt",

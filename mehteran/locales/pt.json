@@ -1059,7 +1059,7 @@
   "memory_title": "Memória",
   "memory_about": "Factos sobre si e as suas preferências. São enviados a todos os modelos com que conversa, para não ter de os repetir.",
   "memory_auto": "Deixar os modelos guardar factos",
-  "memory_auto_note": "Um facto guardado por um modelo é mostrado por baixo da resposta dele; pode removê-lo aí. Depois de um turno que leu um ficheiro ou uma pasta, o facto fica aí à espera até o guardar.",
+  "memory_auto_note": "Um facto sugerido por um modelo é mostrado por baixo da resposta dele. Nenhum modelo o recebe até o guardar aí.",
   "memory_add": "Adicionar",
   "memory_add_placeholder": "por exemplo: escrevo os meus relatórios em turco",
   "memory_fact": "Facto",

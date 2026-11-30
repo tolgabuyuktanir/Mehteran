@@ -1059,7 +1059,7 @@
   "memory_title": "Kujtesa",
   "memory_about": "Fakte për ju dhe për parapëlqimet tuaja. U dërgohen të gjitha modeleve me të cilat bisedoni, që të mos keni nevojë t'i përsëritni.",
   "memory_auto": "Lejo modelet të ruajnë fakte",
-  "memory_auto_note": "Një fakt që e ruan një model shfaqet poshtë përgjigjes së tij; mund ta hiqni aty. Pas një radhe që lexoi një skedar ose një dosje, fakti pret aty derisa ta ruani.",
+  "memory_auto_note": "Një fakt që e sugjeron një model shfaqet poshtë përgjigjes së tij. Asnjë model nuk e merr derisa ta ruani aty.",
   "memory_add": "Shto",
   "memory_add_placeholder": "për shembull: raportet i shkruaj në turqisht",
   "memory_fact": "Fakt",

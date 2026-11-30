@@ -1059,7 +1059,7 @@
   "memory_title": "Memoria",
   "memory_about": "Datos sobre usted y sus preferencias. Se envían a cada modelo con el que chatea, para que no tenga que repetirlos.",
   "memory_auto": "Dejar que los modelos guarden datos",
-  "memory_auto_note": "Un dato que guarda un modelo se muestra debajo de su respuesta; puede quitarlo allí. Tras un turno que leyó un archivo o una carpeta, el dato espera allí hasta que lo guarde.",
+  "memory_auto_note": "Un dato que sugiere un modelo se muestra debajo de su respuesta. Ningún modelo lo recibe hasta que lo guarde allí.",
   "memory_add": "Añadir",
   "memory_add_placeholder": "por ejemplo: escribo mis informes en español",
   "memory_fact": "Dato",

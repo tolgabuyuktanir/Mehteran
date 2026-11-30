@@ -1059,7 +1059,7 @@
   "memory_title": "Memoria",
   "memory_about": "Informazioni su di te e sulle tue preferenze. Vengono inviate a ogni modello con cui chatti, così non devi ripeterle.",
   "memory_auto": "Consenti ai modelli di salvare informazioni",
-  "memory_auto_note": "Un’informazione salvata da un modello viene mostrata sotto la sua risposta; puoi rimuoverla lì. Dopo un turno che ha letto un file o una cartella, l’informazione resta lì in attesa finché non la salvi.",
+  "memory_auto_note": "Un’informazione suggerita da un modello viene mostrata sotto la sua risposta. Nessun modello la riceve finché non la salvi lì.",
   "memory_add": "Aggiungi",
   "memory_add_placeholder": "per esempio: scrivo i miei report in italiano",
   "memory_fact": "Informazione",

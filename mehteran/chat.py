@@ -191,7 +191,6 @@ class Turn:
         self.started = time.time()
         self.lang = i18n.current()
         self.local_only = False
-        self.outside = False         # the turn read a folder or an attached file: its facts wait for the user
         self.tools: list[str] = []   # the tool names the worker has reported so far (result.json)
 
 
@@ -680,7 +679,6 @@ class Chats:
         local_model = self.engine.is_local(turn.model)
         access = conv["access"]
         where = conv["folder"] if access != "chat" else ""
-        turn.outside = access != "chat" or any(m.get("files") for m in messages)
         known = conv["sessions"].get(provider) or {}
         # The tool's own session continues only with the same access and folder: it was started with those rights.
         resume = style == "text" and bool(known.get("id")) and known.get("access") == access and known.get("folder") == where
@@ -788,28 +786,26 @@ class Chats:
         return "\n\n".join(parts)
 
     def _remember(self, turn: Turn, facts: list[str], session: dict) -> list[dict]:
-        """Saves the facts a reply proposed: [{id, text}]. Not for an unattended turn (nobody reads along), and not
-        when the user turned proposals off. A fact from a local-only conversation is kept as local. After a turn that
-        read a folder or a file the fact is saved switched off, {suggested: True}: the text that was read may have
-        asked for it (memory poisoning), so the user decides. The same for a model on this computer: the small ones
-        were measured to propose a line after most replies, also from text pasted into a message. A fact that was
-        in the memory before is not named again under the reply."""
+        """Keeps the facts a reply proposed: [{id, text, suggested: True}]. Not for an unattended turn (nobody reads
+        along), and not when the user turned proposals off. A fact from a local-only conversation is kept as local.
+        A proposed fact is saved switched off and waits for the user ("Save" under the reply): a file, a page or
+        text pasted into a message can ask a model to remember something (memory poisoning), and small models were
+        measured to propose a line after most replies. A fact that was in the memory before is not named again."""
         if not facts or turn.unattended:
             return []
         before = memory.load(self.home)
         if not before["auto"]:
             return []
         saved, known = [], {f["id"] for f in before["facts"]}
-        trusted = not turn.outside and not self.engine.is_local(turn.model)
         for text in facts:
             try:
                 fact = memory.add(self.home, text, source="chat", conversation=turn.conv_id, local=turn.local_only,
-                                  enabled=trusted)
+                                  enabled=False)
             except RunError:
                 continue  # the memory is full
             if fact["id"] in known:
                 continue
-            saved.append({"id": fact["id"], "text": fact["text"], **({} if fact.get("enabled", True) else {"suggested": True})})
+            saved.append({"id": fact["id"], "text": fact["text"], "suggested": True})
         if session["memory_rev"] == before["rev"]:  # the session wrote these facts itself: it knows them
             session["memory_rev"] = memory.load(self.home)["rev"]
         return saved

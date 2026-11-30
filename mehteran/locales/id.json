@@ -1059,7 +1059,7 @@
   "memory_title": "Memori",
   "memory_about": "Fakta tentang Anda dan preferensi Anda. Fakta ini dikirim ke setiap model yang Anda ajak mengobrol, sehingga Anda tidak perlu mengulanginya.",
   "memory_auto": "Izinkan model menyimpan fakta",
-  "memory_auto_note": "Fakta yang disimpan model ditampilkan di bawah balasannya; Anda dapat menyingkirkannya di sana. Setelah giliran yang membaca berkas atau folder, fakta menunggu di sana sampai Anda menyimpannya.",
+  "memory_auto_note": "Fakta yang disarankan model ditampilkan di bawah balasannya. Tidak ada model yang menerimanya sampai Anda menyimpannya di sana.",
   "memory_add": "Tambah",
   "memory_add_placeholder": "misalnya: Saya menulis laporan dalam bahasa Indonesia",
   "memory_fact": "Fakta",

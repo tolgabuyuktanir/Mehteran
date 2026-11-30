@@ -1059,7 +1059,7 @@
   "memory_title": "Yaddaş",
   "memory_about": "Sizin və seçimləriniz haqqında məlumatlar. Onlar söhbət etdiyiniz hər modelə göndərilir ki, təkrar etməli olmayasınız.",
   "memory_auto": "Modellər məlumat yadda saxlaya bilsin",
-  "memory_auto_note": "Modelin yadda saxladığı məlumat onun cavabının altında göstərilir; onu oradan çıxara bilərsiniz. Fayl və ya qovluq oxuyan növbədən sonra məlumat siz yadda saxlayana qədər orada gözləyir.",
+  "memory_auto_note": "Modelin təklif etdiyi məlumat onun cavabının altında göstərilir. Siz onu orada yadda saxlayana qədər heç bir modelə göndərilmir.",
   "memory_add": "Əlavə et",
   "memory_add_placeholder": "məsələn: hesabatlarımı Azərbaycan dilində yazıram",
   "memory_fact": "Məlumat",

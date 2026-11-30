@@ -1059,7 +1059,7 @@
   "memory_title": "Mémoire",
   "memory_about": "Des informations sur vous et vos préférences. Elles sont envoyées à chaque modèle avec lequel vous discutez, pour que vous n’ayez pas à les répéter.",
   "memory_auto": "Laisser les modèles enregistrer des informations",
-  "memory_auto_note": "Une information qu’un modèle enregistre est affichée sous sa réponse ; vous pouvez la retirer à cet endroit. Après un tour qui a lu un fichier ou un dossier, l’information y attend que vous l’enregistriez.",
+  "memory_auto_note": "Une information qu’un modèle suggère est affichée sous sa réponse. Aucun modèle ne la reçoit tant que vous ne l’y avez pas enregistrée.",
   "memory_add": "Ajouter",
   "memory_add_placeholder": "par exemple : j’écris mes rapports en français",
   "memory_fact": "Information",

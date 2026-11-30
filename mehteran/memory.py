@@ -5,8 +5,8 @@
 - `rev` grows on every change. A tool's own session remembers the rev it has seen (chat.py), so the facts are sent
   again only after they changed.
 - `auto`: models may propose a fact with a "MEMORY:" line at the end of a reply (chat.py saves it). On by default.
-- A fact that a reply proposes after its turn read a file or a folder is saved switched off (`enabled` false) and
-  `suggested` (true): what was read may have asked for it. It waits for the user (chat.py, "Suggested for memory");
+- A fact that a reply proposes is saved switched off (`enabled` false) and `suggested` (true): a file, a page or
+  pasted text may have asked for it. It waits for the user (chat.py, "Suggested for memory");
   switching it on saves it and ends `suggested`. A fact the user switches off later is not suggested.
 - `local`: the fact was learned in a conversation that accepts only models on this computer. Such a fact goes only
   to local models (block()).
