@@ -20,6 +20,8 @@ class FakeOllama:
         self.pull_delay = 0.02
         self.context_length = 32768  # the model maximum that /api/show reports (None: not reported)
         self.chars_per_token = 4
+        # The pieces of the answer of /api/chat; a test may set them (a chat turn: self.requests has the messages).
+        self.answer = ["<think>hidden</think>Hello ", "from the local model."]
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -67,8 +69,7 @@ class FakeOllama:
                     # Like Ollama: a prompt longer than num_ctx is cut to it, and prompt_eval_count says how much was read.
                     text = "".join(m["content"] for m in data.get("messages", []))
                     read = min(len(text) // owner.chars_per_token + 1, (data.get("options") or {}).get("num_ctx", 4096))
-                    return self.stream([{"message": {"content": "<think>hidden</think>Hello "}, "done": False},
-                                        {"message": {"content": "from the local model."}, "done": False},
+                    return self.stream([*({"message": {"content": piece}, "done": False} for piece in owner.answer),
                                         {"message": {"content": ""}, "done": True, "prompt_eval_count": read}])
                 if self.path == "/api/show":
                     if data.get("model") not in owner.models:

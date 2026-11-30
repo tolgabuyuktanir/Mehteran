@@ -357,6 +357,7 @@ class FakeLocalServer:
         import threading
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         self.requests = []
+        self.pieces = ("Hello ", "from the ", "local server.")  # the reply as it streams; a test may set it
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -382,7 +383,7 @@ class FakeLocalServer:
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.end_headers()
-                for piece in ("Hello ", "from the ", "local server."):
+                for piece in outer.pieces:
                     self.wfile.write(f"data: {json.dumps({'choices': [{'delta': {'content': piece}}]})}\n\n".encode())
                     self.wfile.flush()
                 self.wfile.write(b"data: [DONE]\n\n")

@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import __version__, history_routes, i18n, languages, paths, schema, settings, templates, yamlio
+from . import __version__, chat_routes, history_routes, i18n, languages, paths, schema, settings, templates, yamlio
 from . import providers as adapters
 from .engine import FILES_SIZE_LIMIT, Engine, RunError, engine_options, resume_on_start, safe_filename
 from .http_errors import HTTPError
@@ -60,6 +60,7 @@ STATIC_TYPES = {"index.html": "text/html", "app.js": "text/javascript", "style.c
                 "canvas.js": "text/javascript", "editor.js": "text/javascript", "live.js": "text/javascript",
                 "icon.svg": "image/svg+xml", "langpicker.js": "text/javascript", "markdown.js": "text/javascript",
                 "history.js": "text/javascript", "runs.js": "text/javascript", "setup.js": "text/javascript",
+                "chat.js": "text/javascript",
                 # the sample document of "Try with a sample document" (the library's first panel)
                 "sample-tr.md": "text/markdown; charset=utf-8", "sample-en.md": "text/markdown; charset=utf-8"}
 FLAG_RE = re.compile(r"/flags/([a-z]{2}(?:-[a-z]{2})?)\.svg\Z")  # the flags of the language picker (ui/flags)
@@ -556,13 +557,26 @@ class App:
             self.__dict__["_editor_jobs"] = Jobs(self.home)
         return self.__dict__["_editor_jobs"]
 
+    # --- the Chat tab (mehteran/chat.py): the conversations and the turns of this server ---
+    @property
+    def chats(self):
+        if "_chats" not in self.__dict__:
+            from .chat import Chats
+            with self.conf_lock:  # two first requests at once must share one instance (it owns the running turns)
+                if "_chats" not in self.__dict__:
+                    self.__dict__["_chats"] = Chats(self.engine)
+        return self.__dict__["_chats"]
+
     # --- "Restart" on the banner "the server runs the old code" ---
     def restart(self, m, body) -> dict:
         """Starts this server again with the code on disk (serve() does it once the server stopped). Refused while a
-        run or an editor job of this server goes on: it would end with the process."""
+        run, an editor job or a chat turn of this server goes on: it would end with the process."""
         jobs = self.__dict__.get("_editor_jobs")
+        chats = self.__dict__.get("_chats")
         if self.engine.busy() or (jobs and any(job.status == "running" for job in list(jobs.items.values()))):
             raise HTTPError(409, t("restart_busy"))
+        if chats and chats.busy():
+            raise HTTPError(409, t("chat_restart_busy"))
         if self.server is None:
             raise HTTPError(409, t("restart_unavailable"))
         self.restart_wanted = True
@@ -797,7 +811,7 @@ class App:
 
     def activity(self, m, body) -> dict:
         from . import usage
-        return {"runs": self.engine.activity(), "time": time.time()}
+        return {"runs": self.engine.activity(), "chats": self.chats.activity(), "time": time.time()}
 
     def docs(self, m, body) -> dict:
         """The user guide (docs/mehteran.md; its Turkish copy for Turkish), shown by the footer's "Guide" link."""
@@ -1052,10 +1066,20 @@ class App:
 
     def schedule_list(self, m, body) -> list:
         from . import schedules
-        return schedules.listing(self.engine)
+        return schedules.listing(self.engine, self.chats)
 
     def schedule_create(self, m, body) -> dict:
         from . import schedules
+        if body.get("kind") == "prompt":  # a message sent to a conversation of the Chat tab (no files)
+            conversation = body.get("conversation") or ""
+            if body.get("files") or not isinstance(conversation, str):
+                raise HTTPError(400, t("bad_request"))
+            rights = chat_routes._fields(body, ("access", "folder", "privacy"))  # of a new conversation
+            item = chat_routes._checked(lambda: schedules.create_prompt(
+                self.chats, body.get("prompt"), body.get("model"), body.get("rule"), body.get("name") or "", conversation,
+                **rights))
+            self._wake_scheduler()
+            return item
         source, template_id = templates.resolve(str(body.get("template", "")), self.home)
         values = body.get("values") or {}
         if not isinstance(values, dict) or body.get("files"):
@@ -1068,19 +1092,20 @@ class App:
 
     def schedule_update(self, m, body) -> dict:
         from . import schedules
-        changes = {k: body[k] for k in ("enabled", "rule", "name") if k in body}
-        item = schedules.update(self.home, m[1], changes)
+        changes = {k: body[k] for k in ("enabled", "rule", "name", "prompt", "model") if k in body}
+        item = chat_routes._checked(lambda: schedules.update(self.engine, m[1], changes, self.chats))
         self._wake_scheduler()
         return item
 
     def schedule_delete(self, m, body) -> dict:
         from . import schedules
-        schedules.delete(self.home, m[1])
+        schedules.delete(self.home, m[1], self.chats)
         return {"deleted": True}
 
     def schedule_run(self, m, body) -> dict:
         from . import schedules
-        return {"id": schedules.run_now(self.engine, m[1], self.automation.kick)}
+        # a scheduled message: the id of the message it sent; 409 while its conversation has a running turn
+        return {"id": chat_routes._checked(lambda: schedules.run_now(self.engine, m[1], self.automation.kick, self.chats))}
 
     def background_get(self, m, body) -> dict:
         from . import background
@@ -1350,6 +1375,7 @@ ROUTES = [
     ("PUT", r"/api/background", App.background_set),
     ("POST", r"/api/runs", App.run_start),
     *history_routes.routes(RUN),
+    *chat_routes.routes(RUN),  # the Chat tab and the memory (chat_routes.py); a conversation id has the run id form
     ("GET", rf"/api/runs/{RUN}", App.run_get),
     ("POST", rf"/api/runs/{RUN}/estimate", App.run_estimate),
     ("GET", rf"/api/output-folders/(builtin|user)/{ID}", App.output_folder_get),
@@ -1597,7 +1623,7 @@ def serve(port: int = 8766, open_browser: bool = True, engine: Engine | None = N
     app.server = server
     from .history import maintain_storage
     app.scheduler = schedules.Scheduler(app.engine, app.automation.kick,
-                                        maintenance=lambda: maintain_storage(app.engine))
+                                        maintenance=lambda: maintain_storage(app.engine), chats=app.chats)
     app.scheduler.begin()
     if background.is_background():
         background.mark_running(app.home)

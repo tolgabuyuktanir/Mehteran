@@ -4,11 +4,23 @@ It runs the fake AI tool (mehteran_fake_llm.py, the same prompt markers) and pri
 stream-json events, line by line as they come: an "assistant" event per line, a "rate_limit_event", then the
 "result". A usage limit of the fake tool (QUOTA=) becomes a rejected rate_limit_event and a failed result.
 Environment: MEHTERAN_FAKE_ARGV, a file: the arguments of each call, one JSON list per line.
+             MEHTERAN_FAKE_CWD, a file: the working folder of each call, one per line.
+             MEHTERAN_FAKE_SESSIONS, a folder: the sessions that exist (one empty file per id).
 Prompt marker ENVCHECK: the answer names the API key variables that the call's environment has.
+
+For chat turns (shapes as Claude Code 2.1.316 prints them):
+  --session-id <id>             starts that session; every event carries "session_id"
+  --resume <id>                 continues it; an id that MEHTERAN_FAKE_SESSIONS does not have fails as the real tool
+                                does: exit code 1, no "init" event, a "result" with "errors"
+  --include-partial-messages    each line of the answer comes as two "stream_event" text deltas before its
+                                "assistant" event
+  prompt marker TOOL=<name>     a tool use of that name comes before the answer
+  prompt marker DENY=<name>     the same, and the result says in "permission_denials" that it was refused
 """
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -21,18 +33,60 @@ if os.environ.get("MEHTERAN_FAKE_ARGV"):
         f.write(json.dumps(args) + "\n")
 
 
+if os.environ.get("MEHTERAN_FAKE_CWD"):
+    with open(os.environ["MEHTERAN_FAKE_CWD"], "a", encoding="utf-8") as f:
+        f.write(os.getcwd() + "\n")
+resume = args[args.index("--resume") + 1] if "--resume" in args else ""
+session = resume or (args[args.index("--session-id") + 1] if "--session-id" in args else "")
+partial = "--include-partial-messages" in args
+sessions = os.environ.get("MEHTERAN_FAKE_SESSIONS")
+
+
 def emit(event: dict) -> None:
-    print(json.dumps(event, ensure_ascii=False), flush=True)
+    print(json.dumps({**event, "session_id": session} if session else event, ensure_ascii=False), flush=True)
 
 
+def stream(event: dict) -> None:
+    emit({"type": "stream_event", "event": event, "parent_tool_use_id": None})
+
+
+def say(text: str) -> None:
+    """One assistant message with this text; with --include-partial-messages its deltas come first."""
+    if partial:
+        stream({"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}})
+        for piece in (text[:len(text) // 2], text[len(text) // 2:]):
+            stream({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": piece}})
+    emit({"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}, "parent_tool_use_id": None})
+
+
+def use(name: str) -> None:
+    block = {"type": "tool_use", "id": "toolu_fake", "name": name, "input": {}}
+    if partial:
+        stream({"type": "content_block_start", "index": 0, "content_block": block})
+    emit({"type": "assistant", "message": {"content": [block]}, "parent_tool_use_id": None})
+
+
+if sessions and resume and not os.path.exists(os.path.join(sessions, resume)):
+    message = f"No conversation found with session ID: {resume}"
+    emit({"type": "result", "subtype": "error_during_execution", "is_error": True, "num_turns": 0, "errors": [message]})
+    print(message, file=sys.stderr)
+    sys.exit(1)
+if sessions and session:
+    os.makedirs(sessions, exist_ok=True)
+    open(os.path.join(sessions, session), "a").close()
 emit({"type": "system", "subtype": "init", "tools": [], "model": "fake"})
 if "ENVCHECK" in prompt:
     keys = [k for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CODEX_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY",
                         "GOOGLE_API_KEY") if k in os.environ]
     answer = "keys: " + (",".join(keys) or "none")
-    emit({"type": "assistant", "message": {"content": [{"type": "text", "text": answer}]}})
+    say(answer)
     emit({"type": "result", "subtype": "success", "is_error": False, "result": answer})
     sys.exit(0)
+denials = []
+for kind, name in re.findall(r"\b(TOOL|DENY)=(\w+)", prompt):
+    use(name)
+    if kind == "DENY":
+        denials.append({"tool_name": name, "tool_use_id": "toolu_fake", "tool_input": {}})
 model = args[args.index("--model") + 1] if "--model" in args else None
 fake = [sys.executable, str(Path(__file__).with_name("mehteran_fake_llm.py"))] + (["--model", model] if model else [])
 proc = subprocess.Popen(fake, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -42,13 +96,14 @@ proc.stdin.close()
 lines = []
 for line in proc.stdout:
     lines.append(line)
-    emit({"type": "assistant", "message": {"content": [{"type": "text", "text": line}]}})
+    say(line)
 error = proc.stderr.read()
 code = proc.wait()
 if code == 0:
     emit({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "resetsAt": int(time.time()) + 3600,
                                                           "rateLimitType": "five_hour"}})
-    emit({"type": "result", "subtype": "success", "is_error": False, "result": "".join(lines)})
+    emit({"type": "result", "subtype": "success", "is_error": False, "result": "".join(lines),
+          "permission_denials": denials})
     sys.exit(0)
 if "usage limit" in error:
     emit({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": int(time.time()) + 90,

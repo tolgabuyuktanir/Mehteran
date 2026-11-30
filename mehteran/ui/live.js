@@ -4,26 +4,54 @@
 //     Setup cards and the tool table, hints next to model pickers
 //   - switching the model of a step (POST /api/runs/<run>/nodes/<node>/switch)
 //   - a step's live log (GET /api/runs/<run>/log?node=&offset=), elapsed timers
-//   - the header's activity indicator (GET /api/activity)
+//   - the header's activity indicator (GET /api/activity): workflow runs and chat replies
 //   - favorites and the run form's last values
 //   - stopping a workflow run, and the cards' icons
 "use strict";
 
-// --- icons: one line drawing (24x24, stroked) per category ---------------------------------------------------
+// --- icons: one line drawing (24x24, stroked) per name, in the hand of the mark (icon.svg): the mehter band's world
+// where its picture still says what the thing is (a scroll, a reed pen, a sword with scales, an hourglass, an
+// arrow, a seal), the plain picture where a themed one would be a riddle (chart, code, globe, magnifier, clip).
 const ICONS = {
   business: ["M4 8h16v11H4Z", "M9 8V5.5h6V8", "M4 13h16"],
   data: ["M4 20h16", "M6.5 20v-7", "M11 20V6", "M15.5 20v-10", "M20 20V9"],
-  documents: ["M6 3h8l4 4v14H6Z", "M14 3v4h4", "M9 12h6", "M9 16h6"],
-  education: ["M2.5 9 12 4.5 21.5 9 12 13.5Z", "M6.5 11v5c3 2.6 8 2.6 11 0v-5", "M21.5 9v5"],
+  documents: ["M5 3.5h14a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2Z", "M5 18.5h14a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2Z", "M6.5 5.5v13", "M17.5 5.5v13",
+    "M9.5 9h5", "M9.5 12h5", "M9.5 15h3"],  // a ferman: a scroll on two rods
+  education: ["M3.5 5.5c3-1 5.8-.6 8.5 1.2 2.7-1.8 5.5-2.2 8.5-1.2v7c-3-1-5.8-.6-8.5 1.2-2.7-1.8-5.5-2.2-8.5-1.2Z", "M12 6.7v7.5",
+    "M9 16.5l6 4", "M15 16.5l-6 4"],  // an open book on a rahle, the folding reading stand
   developers: ["M8.5 8 4 12l4.5 4", "M15.5 8 20 12l-4.5 4", "M13.5 5.5l-3 13"],
   exams: ["M6 3.5h12v17H6Z", "M9 8.5l1.5 1.5L13.5 7", "M9 14.5l1.5 1.5 3-3", "M15 9h1.5", "M15 15h1.5"],
-  everyday: ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M12 2.5v2", "M12 19.5v2", "M2.5 12h2", "M19.5 12h2", "M5.3 5.3l1.4 1.4", "M17.3 17.3l1.4 1.4", "M5.3 18.7l1.4-1.4", "M17.3 6.7l1.4-1.4"],
-  legal: ["M12 4v16", "M8 20h8", "M5 7h14", "M5 7 2.5 13c1.5 1.4 3.5 1.4 5 0Z", "M19 7l-2.5 6c1.5 1.4 3.5 1.4 5 0Z"],
+  everyday: ["M5 10h11v2.5a5.5 5.5 0 0 1-11 0Z", "M16 11.2h1.3a2.1 2.1 0 0 1 0 4.2h-2", "M3.5 20.5h14", "M8.5 3.5c-.9 1.1.9 1.9 0 3.2",
+    "M12.5 3.5c-.9 1.1.9 1.9 0 3.2"],  // a cup of coffee
+  legal: ["M12 2.8v2.7", "M10.4 5.5h3.2", "M4 8.2c2.5-.9 5.2-1.4 8-1.4s5.5.5 8 1.4", "M10.8 8.2v8.8L12 21l1.2-4V8.2",
+    "M4.5 8.6 2.5 14c1.4 1.3 3.3 1.3 4.7 0Z", "M19.5 8.6 17 14c1.4 1.3 3.3 1.3 4.7 0Z"],  // the scales hang from a sword's guard
   research: ["M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z", "M20 20l-4.7-4.7"],
-  writing: ["M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19Z", "M13.5 7l3.5 3.5"],
+  writing: ["M19.5 3.5 7.6 15.4", "M20.5 6 9.1 17.4", "M19.5 3.5l1 2.5", "M7.6 15.4 5.5 19.5l3.6-2.1", "M6.5 17.6l.9.9",
+    "M3.5 21c2.4-.4 4.8-.2 7 .5s4.8.8 7 .2"],  // a reed pen and a stroke of ink
   web: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M3 12h18", "M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9", "M12 3c-2.5 2.6-3.7 5.6-3.7 9s1.2 6.4 3.7 9"],
-  mine: ["M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M4.5 20.5c1-3.8 4-5.5 7.5-5.5s6.5 1.7 7.5 5.5"],
+  mine: ["M9.4 7.9c.1-3 1.2-5 2.6-5s2.5 2 2.6 5", "M9 8.1c2 .5 4 .5 6 0", "M12 9.6a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8Z",
+    "M4.8 21c.9-2.6 3.8-4.2 7.2-4.2s6.3 1.6 7.2 4.2"],  // a person in the band's tall cap
   other: ["M4 4h7v7H4Z", "M13 4h7v7h-7Z", "M4 13h7v7H4Z", "M13 13h7v7h-7Z"],
+  // the Chat tab (chat.js): the list of conversations, the memory (a seal), a schedule (an hourglass), a file, send (an
+  // arrow), "only models on this computer" (a shield)
+  sidebar: ["M4 5h16v14H4Z", "M9.5 5v14"],
+  memory: ["M12 3a2.3 2.3 0 1 0 0 4.6A2.3 2.3 0 0 0 12 3Z", "M10.6 7.2 9.8 12h4.4l-.8-4.8", "M5.5 12h13v4.2h-13Z", "M7.5 20.5h9"],
+  clock: ["M6 3.5h12", "M6 20.5h12", "M8 3.5v2.3c0 2.4 4 3.8 4 6.2s-4 3.8-4 6.2v2.3", "M16 3.5v2.3c0 2.4-4 3.8-4 6.2s4 3.8 4 6.2v2.3", "M10.2 18.6h3.6"],
+  clip: ["M19 11.5l-6.8 6.8a4 4 0 0 1-5.7-5.7l7.1-7.1a2.7 2.7 0 0 1 3.8 3.8l-7 7a1.3 1.3 0 0 1-1.9-1.9l6.4-6.4"],
+  send: ["M12 20.5V4", "M7.5 8.5 12 4l4.5 4.5", "M9.5 21 12 18.5l2.5 2.5", "M9.5 17.5 12 15l2.5 2.5"],
+  kalkan: ["M12 3 19 5.8v5.4c0 4.6-3 8-7 9.8-4-1.8-7-5.2-7-9.8V5.8Z", "M12 9.8a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z"],
+  // the small buttons of a row: rename or edit (a pencil), delete (a bin), close or take out of a list (a cross)
+  edit: ["M15.8 4.2a2 2 0 0 1 2.9 0l1.1 1.1a2 2 0 0 1 0 2.9L8.5 19.5 3.8 20.2l.7-4.7Z", "M14 6l4 4"],
+  trash: ["M4.5 6.5h15", "M9.5 6.5V4h5v2.5", "M6.5 6.5l.9 13.5h9.2l.9-13.5", "M10.2 10.5v6", "M13.8 10.5v6"],
+  close: ["M6.5 6.5l11 11", "M17.5 6.5l-11 11"],
+  // the band's instruments: the marker of a reply, one per tool family (chat.js chatWho)
+  davul: ["M4 9c0-1.6 3.6-2.8 8-2.8s8 1.2 8 2.8-3.6 2.8-8 2.8S4 10.6 4 9Z", "M4 9v7.5c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8V9",
+    "M6 11.3l2.4 7.2 2.4-6.9 2.4 6.9 2.4-6.9 2.4 6.1", "M14.5 7.5 20 2.5"],
+  zurna: ["M5.5 5.5l1.6 1.6", "M6.5 7.7l5.4 6.3", "M7.7 6.5l6.3 5.4", "M11.9 14c1.7 2.3 2.3 4.6 2 6.9", "M14 11.9c2.3 1.7 4.6 2.3 6.9 2",
+    "M13.9 20.9c.6.7 2.7-.4 4.6-2.4 2-1.9 3.1-4 2.4-4.6-.6-.7-2.6.4-4.6 2.4s-3.1 4-2.4 4.6Z", "M9.8 9.8h.01"],
+  boru: ["M3 10.5h1.5", "M4.5 9v3", "M4.5 10.5h9.5", "M14 10.5l6.5-4.2v10.4l-6.5-4.2", "M7 10.5v4c0 1.1.9 2 2 2h4.5"],
+  kos: ["M3.5 12c0-1.4 3.8-2.5 8.5-2.5s8.5 1.1 8.5 2.5-3.8 2.5-8.5 2.5S3.5 13.4 3.5 12Z", "M3.5 12c.4 4.8 4 8.5 8.5 8.5s8.1-3.7 8.5-8.5",
+    "M8.2 14.3l1.3 5.6", "M15.8 14.3l-1.3 5.6", "M6.5 3.5l3.8 6", "M17.5 3.5l-3.8 6"],
 };
 
 function icon(name) {
@@ -365,7 +393,8 @@ async function pollActivity() {
   activity.at = Date.now();
   try { activity.data = await api("GET", "/api/activity"); } catch { /* keeps the last answer */ }
   drawActivity();
-  const busy = activity.data && activity.data.runs.length;
+  const busy = activity.data && activity.data.runs.length + (activity.data.chats || []).length;
+  if (activity.data) chatActivity(activity.data.chats || [], !busy);  // chat.js: the "writing…" marks of its list
   // Often while something works; rarely when nothing does; slower again while the window is hidden.
   activity.timer = setTimeout(pollActivity, (busy ? 4000 : 20000) * (document.hidden ? 4 : 1));
 }
@@ -380,7 +409,8 @@ function drawActivity() {
   const pop = document.getElementById("activity-pop");
   if (!button || !activity.data) return;
   const {runs} = activity.data;
-  const count = runs.length;
+  const chats = activity.data.chats || [];  // the chat replies being written (mehteran/chat.py)
+  const count = runs.length + chats.length;
   const waiting = runs.some((r) => r.waiting_quota);
   button.hidden = !count;
   button.className = "activity-btn" + (waiting ? " warn" : "");
@@ -388,13 +418,22 @@ function drawActivity() {
   button.setAttribute("aria-label", S("activity_label", {count}));
   if (!count) pop.hidden = true;
   const now = Date.now() / 1000;
+  const chatRow = (c) => {
+    const name = c.title || S("chat_untitled");
+    return h("li", {}, h("div", {class: "activity-head"},
+      h("button", {type: "button", class: "linkish", onclick: () => { pop.hidden = true; go("chat/" + c.id); }}, h("b", {dir: "auto"}, name)),
+      stopButton(S("stop_named", {name}), async (b) => { if (await act(b, () => api("POST", `/api/chat/${c.id}/cancel`, {}))) pollActivity(); })),
+      h("div", {class: "small muted"}, S("chat_activity", {model: c.model || S("chat_model_unknown")}),
+        typeof c.started === "number" ? [" · ", h("span", {"data-since": c.started}, duration(c.started, now))] : ""));
+  };
   fill(pop, h("h3", {}, S("activity_title")),
-    runs.length ? h("ul", {class: "plain activity-list"},
+    count ? h("ul", {class: "plain activity-list"},
       runs.map((r) => h("li", {}, h("div", {class: "activity-head"}, h("button", {type: "button", class: "linkish", onclick: () => { pop.hidden = true; go("runs/" + r.id); }},
         h("b", {}, r.workflow_name)), stopButton(S("stop_named", {name: r.workflow_name}), (b) => stopRun(b, r.id))),
         h("div", {class: "small muted"}, S(r.waiting_quota ? "status_waiting_quota" : "status_" + r.status), " · ",
           S("nodes_done", {done: r.done, total: r.total}), " · ", r.started ? h("span", {"data-since": r.started}, duration(r.started, now)) : ""),
-        r.nodes.map((n) => h("div", {class: "small"}, "· ", n.id, n.progress ? ` (${n.progress})` : "", n.waiting_reason ? h("span", {class: "warn-text"}, " — " + n.waiting_reason) : "")))))
+        r.nodes.map((n) => h("div", {class: "small"}, "· ", n.id, n.progress ? ` (${n.progress})` : "", n.waiting_reason ? h("span", {class: "warn-text"}, " — " + n.waiting_reason) : "")))),
+      chats.map(chatRow))
       : h("p", {class: "small muted"}, S("activity_none")));
 }
 

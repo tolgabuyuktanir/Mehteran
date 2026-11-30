@@ -14,7 +14,7 @@ from pathlib import Path
 CODE = Path(__file__).resolve().parent          # the mehteran package
 REPO = CODE.parent                              # the code folder (README, launchers, .runtime)
 BUILTIN_TEMPLATES = CODE / "templates"
-SUBFOLDERS = ("templates", "workflows", "executions", "databases")
+SUBFOLDERS = ("templates", "workflows", "executions", "databases", "conversations")
 
 
 def default_home() -> Path:

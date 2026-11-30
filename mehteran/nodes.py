@@ -588,17 +588,19 @@ def _json_answer(ctx: Ctx, prompt: str, answer: str, stem: str) -> str:
 
 
 def ask_model(ctx: Ctx, prompt: Path, stem: str, label: str = "", stop: threading.Event | None = None,
-              agent: dict | None = None) -> str:
+              agent: dict | None = None, chat: dict | None = None) -> str:
     """One model call with the prompt in the file prompt; its job, answer and error files are <stem>.* next to it.
     The call is counted for the usage page and written to the node's live log (label: e.g. "part 3"). stop: a loop's
-    signal that no further part may start; a part still waiting for a free slot then ends as Aborted."""
+    signal that no further part may start; a part still waiting for a free slot then ends as Aborted. chat: a chat
+    turn (mehteran/chat.py): the worker then uses the tool's chat command and writes the reply as it arrives to
+    chat["stream"] and what it learned to chat["result"] (mehteran/worker.py)."""
     from . import livelog
     started = time.time()
     if ctx.log:
         livelog.append(ctx.log, f"{label + ': ' if label else ''}{t('log_call', name=ctx.provider, chars=prompt.stat().st_size)}",
                        stamp=True)
     try:
-        answer = _ask_model(ctx, prompt, stem, label, stop, agent)
+        answer = _ask_model(ctx, prompt, stem, label, stop, agent, chat)
     except KnownLimit as e:  # no call was made: only the log says it
         if ctx.log:
             livelog.append(ctx.log, f"{label + ': ' if label else ''}quota: {message_of(e)}", stamp=True)
@@ -625,7 +627,7 @@ def _note(ctx: Ctx, started: float, outcome: str, label: str, message, until: fl
 
 
 def _ask_model(ctx: Ctx, prompt: Path, stem: str, label: str, stop: threading.Event | None = None,
-               agent: dict | None = None) -> str:
+               agent: dict | None = None, chat: dict | None = None) -> str:
     folder = prompt.parent
     job, answer, error = folder / f"{stem}.job.json", folder / f"{stem}.answer.txt", folder / f"{stem}.error.txt"
     quota = folder / f"{stem}.quota.json"
@@ -635,7 +637,7 @@ def _ask_model(ctx: Ctx, prompt: Path, stem: str, label: str, stop: threading.Ev
         "root": str(paths.REPO), "cfg": ctx.provider_cfg, "name": ctx.provider, "prompt": str(prompt),
         "answer": str(answer), "error": str(error), "quota": str(quota), "timeout": int(ctx.timeout), "lang": ctx.lang,
         "log": str(ctx.log) if ctx.log else "", "label": label, "home": str(ctx.run_dir.parent.parent),
-        **({"agent": agent} if agent else {}),
+        **({"agent": agent} if agent else {}), **({"chat": chat} if chat else {}),
     }), encoding="utf-8")
     if (ctx.provider_cfg["providers"].get(ctx.provider.partition("@")[0].partition("/")[0]) or {}).get("api") == "ollama":
         from . import ollama

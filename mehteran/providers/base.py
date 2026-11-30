@@ -4,6 +4,12 @@ An adapter (one module per tool in this package) says how Mehteran calls the too
 safe flags, how the prompt goes in, how the answer and a usage limit come out, which environment variables would
 bill an API account, where the text goes (vendor), the billing kind, the context size and the default number of
 calls at once.
+
+A chat turn (mehteran/chat.py) is the same call with other flags: chat_argv, chat_stdin and chat_parse next to argv,
+stdin and parse. `chat` is the job's chat object: "access" ("chat": no tools, as a workflow call; "read" and "edit":
+the tool works in the user's folder with the user's own configuration), "folder", "cwd", "system" (the persona),
+"session" ({"id", "resume"}: the tool's own stored conversation) and "unattended" (a scheduled turn: nobody reads
+along, so a tool leaves out what could send folder content away). chat_access names the levels a tool can do.
 """
 
 from __future__ import annotations
@@ -23,6 +29,8 @@ BILLED_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CODEX_API_KEY", "OP
                "GOOGLE_API_KEY")
 
 BILLING_KINDS = ("subscription", "free", "local", "api_key")
+
+CUT_PROMPT_FROM = 40  # a chat prompt shorter than this ("ok") is not cut out of an error text: it would damage it
 
 
 class CallError(Exception):
@@ -54,6 +62,7 @@ class Adapter:
     local = False             # the text stays on this computer
     stream_json = False       # stdout is JSON events (mehteran/toolstream.py shows their text)
     cli = True                # False: Mehteran calls an HTTP API itself (Ollama)
+    chat_access: tuple = ("chat",)  # the access levels of a chat turn that this tool can do ("chat", "read", "edit")
 
     # --- the call ---
     def argv(self, model: str, effort: str, out_file: Path) -> list[str]:
@@ -71,6 +80,22 @@ class Adapter:
         """(answer, error text) of one call."""
         text = out_file.read_text(encoding="utf-8") if out_file.exists() else stdout
         return (text.strip() if code == 0 else ""), stderr
+
+    # --- a chat turn ---
+    def chat_argv(self, model: str, effort: str, out_file: Path, chat: dict) -> list[str] | None:
+        """The command of a chat turn. This default is the workflow command: no tools, no session of the tool's own
+        (the earlier turns come in the prompt). None: this tool cannot do chat["access"]."""
+        return self.argv(model, effort, out_file) if chat.get("access", "chat") == "chat" else None
+
+    def chat_stdin(self, prompt: str, chat: dict) -> str:
+        return self.stdin(prompt)
+
+    def chat_parse(self, code: int, stdout: str, stderr: str, out_file: Path, chat: dict) -> tuple[str, str, dict]:
+        """(answer, error text, info) of a chat turn. info: "session" (the id of the tool's stored conversation, "" when
+        it keeps none), "resume_failed" (the tool does not know the session it was asked to continue), and
+        optionally "denied" (names of tools that were refused)."""
+        answer, error = self.parse(code, stdout, stderr, out_file)
+        return answer, error, {"session": "", "resume_failed": False}
 
     def limit_until(self, stdout: str) -> float | None:
         """When the tool's own output says that a usage limit was hit: until when. None otherwise."""
@@ -176,14 +201,35 @@ def _stream(argv: list, stdin: str, timeout: float, cwd: Path, env: dict, on_out
     return proc.returncode, "".join(out), "".join(err)
 
 
+def chat_folder(chat: dict) -> Path:
+    """Where the tool of a chat turn works: the user's folder for "read" and "edit" (it must exist), else the
+    conversation's own empty folder, which stays so that the tool finds its session again."""
+    from ..i18n import t
+    if chat.get("access", "chat") != "chat":
+        folder = Path(str(chat.get("folder") or ""))
+        if not folder.is_absolute() or not folder.is_dir():
+            raise CallError(t("chat_folder_missing", folder=str(folder)))
+        return folder
+    cwd = Path(str(chat.get("cwd") or ""))
+    if not cwd.is_absolute():
+        raise CallError(t("chat_folder_missing", folder=str(cwd)))
+    cwd.mkdir(parents=True, exist_ok=True)
+    return cwd
+
+
 def run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, timeout: float, on_output=None,
-        default_wait: float = 1800, agent: dict | None = None) -> tuple[str, str]:
+        default_wait: float = 1800, agent: dict | None = None, chat: dict | None = None,
+        info: dict | None = None) -> tuple[str, str]:
     """One call of a command-line tool, in an empty temporary folder (it sees no project or instruction files) and
     with the guarded environment. Returns (answer, stdout). Raises UsageLimit or CallError.
 
     spec: the provider's settings frozen with the run: "program" (a list that replaces the program, for the tests),
     "api_key" (the user allowed "API key (billed)"). agent: {"mcp_file", "tools", "guard"} for an agent step: the
-    tool gets that MCP server and those tools only, and guard(line) may stop it (Stopped)."""
+    tool gets that MCP server and those tools only, and guard(line) may stop it (Stopped).
+
+    chat: a chat turn (see the module text): the adapter's chat command, in chat_folder(chat). info is filled with
+    what chat_parse found (also when the call fails). A reply is never taken for a usage limit by its words, and a
+    short prompt is not cut out of an error text: both rules are for long workflow prompts."""
     from ..common.calls import ACCOUNT_REFUSED, is_quota_message, quota_wait_seconds
     from ..i18n import t
     from ..common.system import resolve
@@ -192,7 +238,13 @@ def run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, time
         out_file = Path(tmp) / "output.txt"
         cwd = Path(tmp) / "empty"
         cwd.mkdir()
-        if agent:
+        if chat is not None:
+            argv = adapter.chat_argv(model or spec.get("model") or "", effort, out_file, chat) \
+                if chat.get("access", "chat") in adapter.chat_access else None
+            if argv is None:
+                raise CallError(t("chat_access_unsupported", name=adapter.name))
+            cwd = chat_folder(chat)
+        elif agent:
             argv = adapter.agent_argv(model or spec.get("model") or "", effort, out_file, Path(agent["mcp_file"]),
                                       agent["tools"])
             if argv is None:
@@ -205,20 +257,29 @@ def run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, time
         argv = resolve(argv)
         env = guarded_env(adapter.keys, spec.get("api_key") is True)
         try:
-            code, stdout, stderr = _stream(argv, adapter.stdin(prompt), timeout, cwd, env, on_output,
+            stdin = adapter.stdin(prompt) if chat is None else adapter.chat_stdin(prompt, chat)
+            code, stdout, stderr = _stream(argv, stdin, timeout, cwd, env, on_output,
                                            agent.get("guard") if agent else None)
         except subprocess.TimeoutExpired:
             raise CallError(t("no_answer_in_time", seconds=int(timeout))) from None
         except FileNotFoundError:
             raise CallError(t("command_not_found", command=argv[0])) from None
-        answer, error = adapter.parse(code, stdout, stderr, out_file)
+        if chat is None:
+            answer, error = adapter.parse(code, stdout, stderr, out_file)
+        else:
+            answer, error, found = adapter.chat_parse(code, stdout, stderr, out_file, chat)
+            if info is not None:
+                info.update(found)
     answer = (answer or "").strip()
     until = adapter.limit_until(stdout)
     failed = code != 0 or not answer
     # The prompt may be echoed in the error output; its text must not count as a limit message.
-    message = (error + "\n" + (stdout if failed and not adapter.stream_json else "")).replace(prompt, "").strip()
-    message = "\n".join(message.splitlines()[-20:])
-    if until is None and (failed or len(answer) < 300) and is_quota_message(message if failed else answer, failed):
+    message = error + "\n" + (stdout if failed and not adapter.stream_json else "")
+    if chat is None or len(prompt) >= CUT_PROMPT_FROM:
+        message = message.replace(prompt, "")
+    message = "\n".join(message.strip().splitlines()[-20:])
+    by_words = failed or (chat is None and len(answer) < 300)  # a short chat reply may be about "rate limits"
+    if until is None and by_words and is_quota_message(message if failed else answer, failed):
         until = time.time() + quota_wait_seconds(message if failed else answer, default_wait)
     if until is not None and (failed or len(answer) < 300):
         raise UsageLimit(message or "usage limit", until)

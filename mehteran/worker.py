@@ -5,19 +5,26 @@ the command-line tool it started. An adapter's tool (mehteran/providers/) gets t
 temporary folder, and its stdout goes to the node's live log as it arrives (mehteran/toolstream.py). A provider that
 is given by its command (MEHTERAN_CONFIG, config.toml) runs through mehteran.common.calls.call_command. The
 environment has no API key that would bill an account, unless the user allowed it (nodes.call_worker).
+
+A chat turn (job["chat"], mehteran/chat.py) is the same call with the tool's chat command (its own session, and for
+the access levels "read" and "edit" the user's folder and configuration; mehteran/providers/base.py). The reply is
+appended to chat["stream"] as it arrives, clean, and chat["result"] gets {"session", "tools", "resume_failed"}: when
+a new tool name is seen and when the call ends, also when it fails. A local model gets chat["messages"], the whole
+conversation. Everything else is as in a workflow call: the guard, the timeout, the files of the answer and error.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import sys
 import threading
 import time
 from pathlib import Path
 
-from mehteran import livelog, toolstream
+from mehteran import livelog, paths, toolstream
 from mehteran import providers as adapters
 from mehteran.providers import base
 
@@ -25,7 +32,7 @@ from mehteran.providers import base
 def _write(path: Path, text: str) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text, encoding="utf-8", newline="\n")
-    os.replace(tmp, path)
+    paths.replace(tmp, path)  # the server may be reading the file (a chat turn's result.json)
 
 
 def _end_with_parent() -> None:
@@ -57,6 +64,8 @@ def main(job_file: str) -> int:
     prefix = f"{job['label']}: " if job.get("label") else ""
     provider, _, model = job["name"].partition("@")[0].partition("/")
     spec = job["cfg"]["providers"].get(provider) or {}
+    if job.get("chat"):
+        return _chat_call(job, spec, prompt, log, provider, model)
     if spec.get("api") == "ollama":  # a local model: Ollama's HTTP API on 127.0.0.1, no command-line tool
         from mehteran import i18n as messages
         from mehteran import ollama
@@ -124,6 +133,92 @@ def _local_server_call(job: dict, spec: dict, prompt: str, log: Path | None, pre
         return 1
     if log:
         livelog.append(log, "\n")
+    _write(Path(job["answer"]), answer)
+    return 0
+
+
+def _chat_call(job: dict, spec: dict, prompt: str, log: Path | None, provider: str, model: str) -> int:
+    """One chat turn: the reply goes to chat["stream"] as it arrives, and chat["result"] says which session of the
+    tool holds the conversation now, which tools were used, and whether the session asked for was lost."""
+    from mehteran import i18n, ollama, usage
+    from mehteran.common import calls
+    chat = job["chat"]
+    adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+    is_ollama, is_server = spec.get("api") == "ollama", spec.get("adapter") == "openai-local"
+    cli = adapter is not None and not is_ollama and not is_server
+    info = {"session": "", "resume_failed": False}
+
+    def result() -> None:
+        if not chat.get("result"):
+            return
+        uses = dict(out.uses)
+        for name in info.get("denied") or []:  # a use that the tool refused was not a use
+            uses[name] = uses.get(name, 0) - 1
+        try:
+            _write(Path(chat["result"]), json.dumps({"session": info["session"], "resume_failed": bool(info["resume_failed"]),
+                                                    "tools": [name for name, n in uses.items() if n > 0]}))
+        except OSError:
+            pass  # the answer or the error is still written; the next turn then sends the whole context
+
+    out = toolstream.ChatOutput(Path(chat["stream"]), stream_json=cli and adapter.stream_json, on_tool=result)
+    live = toolstream.LiveOutput(log, [], stream_json=adapter.stream_json) if log and cli else None
+    if log:
+        livelog.append(log, f"--- {job['name']} ---\n")
+    wait = job["cfg"]["general"].get("quota_wait_minutes", 30) * 60
+    answer, stdout, until, error = "", "", None, None
+    try:
+        if is_ollama:
+            if not (model or spec.get("model")):
+                raise ollama.OllamaError(i18n.t("ollama_choose_model"))
+            answer = ollama.chat(model or spec["model"], prompt, str(chat.get("system") or ""), job["timeout"],
+                                 spec.get("options"), on_text=out.text, messages=chat.get("messages"))
+        elif is_server:
+            answer = adapter.chat(spec.get("url", ""), model or spec.get("model", ""), prompt,
+                                  str(chat.get("system") or ""), job["timeout"], on_text=out.text,
+                                  messages=chat.get("messages"))
+            # a reasoning model's notes: the stream leaves them out (toolstream.Thoughts), the answer must too
+            answer = re.sub(r"<think>.*?</think>", "", answer, flags=re.S).strip()
+            if not answer:
+                raise base.CallError("the local server gave an empty answer")
+        elif cli:
+            def feed(line: str) -> None:
+                out.feed(line)
+                if live:
+                    live.feed(line)
+            _, model, effort = adapters.split(job["name"])
+            answer, stdout = base.run(adapter, spec, model, effort, prompt, job["timeout"], feed, default_wait=wait,
+                                      chat=chat, info=info)
+        else:  # a provider given by its command: the prompt as it is, no session, no tools
+            if not spec.get("command"):
+                raise calls.CommandError(i18n.t("provider_not_configured", name=provider))
+            answer = calls.call_command(provider, spec, model, job["name"].partition("@")[2], prompt, job["timeout"],
+                                        wait, chat=True)
+    except base.UsageLimit as e:  # a limit is not a lost session: the same call would meet it again
+        info["resume_failed"] = False
+        until = e.until
+        error = str(e) if is_server else i18n.t("quota_hit", name=provider, time=time.strftime("%H:%M", time.localtime(until)))
+    except calls.QuotaError as e:
+        until, error = e.until, str(e)
+    except (base.CallError, calls.CommandError, ollama.OllamaError) as e:
+        error = str(e)
+    except Exception as e:  # noqa: BLE001 - reported as the turn's error
+        error = f"{type(e).__name__}: {e}"
+    finally:
+        if live:
+            live.close()
+    if error is not None:
+        result()
+        _write(Path(job["error"]), error)
+        if until is not None and job.get("quota"):
+            _write(Path(job["quota"]), json.dumps({"until": until}))
+        return 1
+    out.finish(answer)
+    result()
+    seen = adapter.usage_seen(stdout) if cli else None
+    if seen and job.get("home"):
+        usage.remember(Path(job["home"]), adapter.id, seen)
+    if log and not cli:
+        livelog.append(log, answer.rstrip() + "\n")
     _write(Path(job["answer"]), answer)
     return 0
 

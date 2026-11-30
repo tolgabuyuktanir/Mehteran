@@ -1,5 +1,8 @@
 """Ollama: models on this computer, through Ollama's HTTP API on 127.0.0.1 (mehteran/ollama.py). A model whose name
-ends with ":cloud" runs on Ollama's servers: it is not local."""
+ends with ":cloud" runs on Ollama's servers: it is not local.
+
+A chat turn sends the whole conversation as the messages list of /api/chat (mehteran.ollama.chat, messages=): the
+server keeps no session. No tools and no folder access: chat_access is ("chat",)."""
 
 from __future__ import annotations
 

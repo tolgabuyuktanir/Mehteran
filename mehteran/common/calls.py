@@ -1,7 +1,8 @@
 """What the command-line tools say, and one call of a provider that is given by its command.
 
 - Usage limits: the messages that the tools print when a usage or rate limit is reached, and the reset time in them.
-- parse_json: the JSON object of an answer; stream_json_answer: the answer of Antigravity CLI's stream-json output.
+- parse_json: the JSON object of an answer; stream_json_answer: the answer of Antigravity CLI's stream-json output
+  (stream_json_result for a chat turn, which keeps the stored conversation).
 - call_command: one call of a provider of MEHTERAN_CONFIG or config.toml ([providers.<name>] command = [...]): the
   prompt on stdin, in an empty folder. The engine counts the attempts and waits for a usage limit itself.
 """
@@ -84,9 +85,9 @@ def parse_json(text: str) -> dict:
     return data
 
 
-def stream_json_answer(stdout: str) -> tuple[str, str]:
-    """(answer, error) of a stream-json run (Antigravity CLI): the "result" event carries both. The conversation that
-    the run stored is deleted: each takes about 0.5 MB, and a workflow makes many calls."""
+def stream_json_result(stdout: str) -> tuple[str, str, str]:
+    """(answer, error, conversation id) of a stream-json run (Antigravity CLI): the "result" event carries them. The
+    id is "" when the run names none in the form of an id."""
     result = None
     for line in stdout.splitlines():
         try:
@@ -96,23 +97,36 @@ def stream_json_answer(stdout: str) -> tuple[str, str]:
         if isinstance(event, dict) and event.get("event") == "result" and isinstance(event.get("result"), dict):
             result = event["result"]
     if result is None:
-        return "", ""
+        return "", "", ""
     conversation = str(result.get("conversation_id", ""))
-    if _CONVERSATION_ID.match(conversation):
-        for path in AGY_DIR.joinpath("conversations").glob(f"{conversation}.db*"):
-            path.unlink(missing_ok=True)
-        shutil.rmtree(AGY_DIR / "brain" / conversation, ignore_errors=True)
     answer = result.get("response") if result.get("status") == "SUCCESS" else ""
     error = str(result.get("error") or "")
     if result.get("denied_actions") and not answer:
         error = (error + " " + t("tool_use_denied")).strip()
-    return (answer if isinstance(answer, str) else ""), error
+    return (answer if isinstance(answer, str) else ""), error, (conversation if _CONVERSATION_ID.match(conversation) else "")
+
+
+def delete_conversation(conversation: str) -> None:
+    """Removes a conversation that Antigravity CLI stored (about 0.5 MB each). Only a name in the form of its ids."""
+    if _CONVERSATION_ID.match(conversation or ""):
+        for path in AGY_DIR.joinpath("conversations").glob(f"{conversation}.db*"):
+            path.unlink(missing_ok=True)
+        shutil.rmtree(AGY_DIR / "brain" / conversation, ignore_errors=True)
+
+
+def stream_json_answer(stdout: str) -> tuple[str, str]:
+    """(answer, error) of a stream-json run of a workflow call. The conversation that the run stored is deleted: a
+    workflow makes many calls. (A chat turn keeps it, to continue it: Antigravity.chat_parse.)"""
+    answer, error, conversation = stream_json_result(stdout)
+    delete_conversation(conversation)
+    return answer, error
 
 
 def call_command(name: str, spec: dict, model: str, effort: str, prompt: str, timeout: int,
-                 default_wait: float = 1800) -> str:
+                 default_wait: float = 1800, chat: bool = False) -> str:
     """One call of a provider given by its command; returns the answer. Raises QuotaError for a usage limit (with
-    the time it resets), CommandError for any other failure."""
+    the time it resets), CommandError for any other failure. chat: a chat turn: a short reply is never taken for a
+    limit message by its words, and a prompt of a few words is not cut out of an error text."""
     with tempfile.TemporaryDirectory(prefix="mehteran-cmd-") as tmp:
         out_file = Path(tmp) / "output.txt"
         cwd = Path(tmp) / "empty"
@@ -150,11 +164,16 @@ def call_command(name: str, spec: dict, model: str, effort: str, prompt: str, ti
     # A failed call, or a short answer that is only a limit message (some tools exit with 0 then).
     failed = code != 0 or not answer
     # Some tools echo the prompt in their error output: the document text must not count as a limit message.
-    message = (stderr + "\n" + text).replace(prompt, "").strip() if failed else answer
+    if not failed:
+        message = answer
+    elif chat and len(prompt) < 40:
+        message = (stderr + "\n" + text).strip()
+    else:
+        message = (stderr + "\n" + text).replace(prompt, "").strip()
     message = "\n".join(message.splitlines()[-20:])
     if failed and ACCOUNT_REFUSED.search(message):  # retrying cannot help: the account must change
         raise CommandError(t("account_refused", name=name, reason=ACCOUNT_REFUSED.search(message).group(0)))
-    if (failed or len(answer) < 300) and is_quota_message(message, failed):
+    if (failed or (not chat and len(answer) < 300)) and is_quota_message(message, failed):
         until = time.time() + quota_wait_seconds(message, default_wait)
         raise QuotaError(t("quota_hit", name=name, time=time.strftime("%H:%M", time.localtime(until))), until)
     if failed:

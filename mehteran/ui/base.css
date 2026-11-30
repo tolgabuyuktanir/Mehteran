@@ -514,10 +514,14 @@ fieldset.plain legend { padding: 0; font-size: 13px; font-weight: 600; color: va
   .rail-step .fill { transition: none; }
 }
 @media (max-width: 860px) {
+  /* a narrow window: the brand and the language on the first line, then what runs and the usage, then the tabs */
   .top { padding: 12px 16px; }
-  .top { position: static; }
-  .top-right { width: 100%; gap: 8px; }
-  .tabs { flex: 1 1 100%; min-width: 0; overflow-x: auto; }
+  .top { position: static; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+  .top-right { display: contents; }
+  .top-right > * { grid-column: 1 / -1; justify-self: start; }
+  .top-right > .lang-switch { grid-column: 2; grid-row: 1; justify-self: end; max-width: 100%; }
+  .top-right > .activity:not(:has(> .activity-btn:not([hidden]))) { display: none; }  /* nothing runs: no empty line */
+  .tabs { justify-self: stretch; min-width: 0; overflow-x: auto; }
   .tab, .tab.quiet { padding: 7px 8px; font-size: 13px; white-space: nowrap; flex: 1; }
   .tab-sep { margin: 6px 0; }
   .jstep:not(.locked):not(.open) .jhead::after { display: none; }
@@ -526,6 +530,13 @@ fieldset.plain legend { padding: 0; font-size: 13px; font-weight: 600; color: va
   .jhead { flex-direction: column; gap: 2px; }
   .jsummary { white-space: normal; }
   .rail-head { flex-wrap: wrap; }
+}
+@media (max-width: 480px) {
+  .brand p { display: none; }  /* the language stays beside the name */
+  .tabs { gap: 2px; padding: 3px; }
+  .tab, .tab.quiet { flex: 1 1 auto; padding: 6px 4px; white-space: normal; line-height: 1.2; text-align: center; hyphens: auto; }  /* a long name takes two lines */
+  .dialog-foot { flex-wrap: nowrap; }  /* a dialog's buttons stay on one line: a long label takes two */
+  .dialog-foot .btn { white-space: normal; text-align: center; }
 }
 
 /* workflow: each assigned model is a drop-down */

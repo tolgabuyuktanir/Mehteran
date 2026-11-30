@@ -267,8 +267,10 @@ def cmd_schedules(args, home: Path) -> int:
     if not items:
         _print(t("cli_no_schedules"))
     for item in items:
-        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(item["next_at"])) if item.get("enabled") else t("schedule_paused")
-        _print(f"{item['id']}  {when:16}  {item['template']:40} {item['name']}")
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(item.get("next_at") or 0)) if item.get("enabled") \
+            else t("schedule_paused")
+        what = item.get("model") if item.get("kind") == "prompt" else item.get("template")  # a scheduled message: its model
+        _print(f"{item['id']}  {when:16}  {what or '':40} {item.get('name') or ''}")
     return 0
 
 

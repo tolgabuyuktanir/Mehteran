@@ -265,14 +265,18 @@ def context_size(prompt: str, system_prompt: str, model: str) -> int:
 
 
 def chat(model: str, prompt: str, system_prompt: str, timeout: float, options: dict | None = None,
-         on_text=None) -> str:
+         on_text=None, messages: list | None = None) -> str:
     """One answer of model to prompt (streamed, so that a long answer does not hit a read timeout). on_text gets each
-    piece of the answer as it arrives (the live log)."""
+    piece of the answer as it arrives (the live log). messages: a chat turn's whole conversation ([{role, content}],
+    the system message first); it is sent instead of prompt and system_prompt, and num_ctx counts all of it."""
     if not MODEL_RE.match(model or ""):
         raise OllamaError(t("ollama_bad_model", name=model))
+    if messages:
+        prompt, system_prompt = "".join(str(m.get("content") or "") for m in messages), ""
+    else:
+        messages = [{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}]
     options = {"num_ctx": context_size(prompt, system_prompt, model), **(options or {})}  # a set num_ctx wins
-    body = {"model": model, "stream": True, "options": options,
-            "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}]}
+    body = {"model": model, "stream": True, "options": options, "messages": messages}
     end = time.time() + timeout
     parts: list[str] = []
     try:

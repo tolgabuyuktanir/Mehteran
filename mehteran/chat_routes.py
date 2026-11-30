@@ -1,0 +1,144 @@
+"""HTTP endpoints of the Chat tab: the conversations and their turns (chat.py) and the memory (memory.py).
+
+Every route goes through the route table of web.py, so the Host and token checks and the JSON limit apply. Replies
+stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the next piece of the reply.
+"""
+
+from . import chat, memory
+from .http_errors import HTTPError
+from .i18n import t
+
+FACT = r"([0-9a-f]{12})"
+
+
+def _checked(work):
+    """work() with a missing conversation or fact as 404 and a running turn as 409 (any other RunError: 400)."""
+    try:
+        return work()
+    except (chat.NotFound, memory.Missing) as e:
+        raise HTTPError(404, e.messages[0]) from None
+    except chat.Busy as e:
+        raise HTTPError(409, e.messages[0]) from None
+
+
+def _fields(body: dict, names: tuple) -> dict:
+    """The named text fields that the request has."""
+    found = {name: body[name] for name in names if name in body}
+    if not all(isinstance(value, str) for value in found.values()):
+        raise HTTPError(400, t("bad_request"))
+    return found
+
+
+def _count(body: dict, name: str) -> int:
+    value = body.get(name, 0)
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise HTTPError(400, t("bad_request"))
+    return value
+
+
+def _conversation(conv: dict) -> dict:
+    return {key: value for key, value in conv.items() if key != "sessions"}  # the tools' session ids stay here
+
+
+def chat_list(app, m, body) -> dict:
+    """The conversations, newest first, and the access levels each provider's tool offers in a chat."""
+    return {"conversations": app.chats.listing(),
+            "access": {name: list(app.chats.access_of(name)) for name in app.engine.provider_cfg["providers"]}}
+
+
+def chat_create(app, m, body) -> dict:
+    return _conversation(app.chats.create(**_fields(body, ("title", "model", "access", "folder", "privacy"))))
+
+
+def chat_get(app, m, body) -> dict:
+    def work():
+        # "running" is read first: a turn that ends now has its reply in the messages read after it
+        running = app.chats.busy(m[1])
+        return {"conversation": _conversation(app.chats.get(m[1])), "messages": app.chats.messages(m[1]), "running": running}
+    return _checked(work)
+
+
+def chat_update(app, m, body) -> dict:
+    changes = _fields(body, ("title", "access", "folder", "privacy"))
+    return _checked(lambda: _conversation(app.chats.update(m[1], changes)))
+
+
+def chat_delete(app, m, body) -> dict:
+    """Deletes the conversation, and the scheduled messages that were sent to it: they have nowhere to go."""
+    from . import schedules
+    _checked(lambda: app.chats.delete(m[1]))
+    for item in schedules.load(app.home):
+        if item.get("kind") == "prompt" and item.get("conversation") == m[1]:
+            try:
+                schedules.delete(app.home, item["id"])
+            except chat.RunError:
+                pass  # deleted meanwhile
+    return {"ok": True}
+
+
+def chat_send(app, m, body) -> dict:
+    files = body.get("files", [])
+    if not isinstance(body.get("text", ""), str) or not isinstance(body.get("model", ""), str) or not isinstance(files, list):
+        raise HTTPError(400, t("bad_request"))
+    return _checked(lambda: {"id": app.chats.send(m[1], body.get("text", ""), body.get("model", ""), files)})
+
+
+def chat_state(app, m, body) -> dict:
+    offset, after = _count(body, "offset"), _count(body, "after")
+    return _checked(lambda: app.chats.state(m[1], offset, after))
+
+
+def chat_cancel(app, m, body) -> dict:
+    _checked(lambda: app.chats.cancel(m[1]))
+    return {"ok": True}
+
+
+def chat_retry(app, m, body) -> dict:
+    if not isinstance(body.get("model", ""), str):
+        raise HTTPError(400, t("bad_request"))
+    return _checked(lambda: {"id": app.chats.retry(m[1], body.get("model", ""))})
+
+
+def memory_get(app, m, body) -> dict:
+    return memory.listing(app.home)
+
+
+def memory_add(app, m, body) -> dict:
+    return memory.add(app.home, body.get("text"))
+
+
+def memory_set(app, m, body) -> dict:
+    return memory.set_auto(app.home, body.get("auto"))
+
+
+def memory_update(app, m, body) -> dict:
+    if "text" not in body and "enabled" not in body:
+        raise HTTPError(400, t("bad_request"))
+    text = body.get("text")
+    if text is not None and not isinstance(text, str):
+        raise HTTPError(400, t("bad_request"))
+    return _checked(lambda: memory.update(app.home, m[1], text, body.get("enabled")))
+
+
+def memory_delete(app, m, body) -> dict:
+    _checked(lambda: memory.delete(app.home, m[1]))
+    return {"ok": True}
+
+
+def routes(conv: str) -> list:
+    return [
+        ("GET", r"/api/chat", chat_list),
+        ("POST", r"/api/chat", chat_create),
+        ("GET", rf"/api/chat/{conv}", chat_get),
+        ("PUT", rf"/api/chat/{conv}", chat_update),
+        ("DELETE", rf"/api/chat/{conv}", chat_delete),
+        ("POST", rf"/api/chat/{conv}/messages", chat_send),
+        ("POST", rf"/api/chat/{conv}/state", chat_state),
+        ("POST", rf"/api/chat/{conv}/cancel", chat_cancel),
+        ("POST", rf"/api/chat/{conv}/retry", chat_retry),
+        ("GET", r"/api/memory", memory_get),
+        ("POST", r"/api/memory", memory_add),
+        ("PUT", r"/api/memory", memory_set),
+        ("PUT", rf"/api/memory/{FACT}", memory_update),
+        ("DELETE", rf"/api/memory/{FACT}", memory_delete),
+    ]

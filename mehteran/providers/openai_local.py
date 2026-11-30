@@ -3,7 +3,9 @@
 The address is the user's setting ([providers.openai-local] url = "http://127.0.0.1:1234/v1"); only a loopback host
 is accepted (127.0.0.1, localhost, ::1), no proxy is used and no redirect is followed, so the text cannot leave the
 computer through this adapter. The call is POST <url>/chat/completions with "stream": true (server-sent events), and
-the text goes to the live log as it arrives. stdlib urllib only."""
+the text goes to the live log as it arrives. stdlib urllib only.
+
+A chat turn sends the whole conversation as the messages list (chat, messages=): the server keeps no session."""
 
 from __future__ import annotations
 
@@ -72,14 +74,17 @@ class OpenAILocal(Adapter):
             return []
         return [str(m["id"]) for m in data.get("data") or [] if isinstance(m, dict) and isinstance(m.get("id"), str)][:200]
 
-    def chat(self, url: str, model: str, prompt: str, system_prompt: str, timeout: float, on_text=None) -> str:
-        """The answer of one call; on_text(piece) gets the text as it streams. Raises CallError or UsageLimit."""
+    def chat(self, url: str, model: str, prompt: str, system_prompt: str, timeout: float, on_text=None,
+             messages: list | None = None) -> str:
+        """The answer of one call; on_text(piece) gets the text as it streams. Raises CallError or UsageLimit.
+        messages: a chat turn's whole conversation ([{role, content}], the system message first); it is sent instead
+        of prompt and system_prompt."""
         import time
         base = loopback_url(url)
         if not base:
             raise CallError("the local server's address must be http://127.0.0.1:<port>/... (Setup tab)")
         body = {"model": model or "default", "stream": True,
-                "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}]}
+                "messages": messages or [{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}]}
         pieces: list[str] = []
         try:
             with _open(base + "/chat/completions", body, timeout) as res:

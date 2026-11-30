@@ -6,6 +6,7 @@
 //   #workflows/import                       import a YAML file          #workflows/new             a new workflow
 //   #workflows/edit/<source>/<id>           the visual editor (a built-in opens as your own unsaved copy)
 //   #runs  #runs/<run>                      the run history and one run (live)
+//   #chat  #chat/<conversation>             a new conversation, one conversation (chat.js)
 //   #setup                                  tools, installs and sign-ins
 // The addresses of earlier versions still work: #templates[/...], #workflow/..., #runs/new/<source>/<id>.
 // A run starts from the Run section of the workflow's page (openRun goes there): from a library card, the editor,
@@ -16,7 +17,7 @@ const TOKEN_META = document.querySelector('meta[name="token"]');
 let TOKEN = TOKEN_META.content;
 const FINAL = new Set(["succeeded", "failed", "cancelled", "interrupted"]);
 const RETRYABLE = new Set(["failed", "rejected", "skipped", "cancelled", "interrupted"]);
-const TABS = ["workflows", "runs", "setup"];
+const TABS = ["workflows", "runs", "chat", "setup"];
 // LANG: the interface language; LANGUAGES: the language registry (GET /api/languages: code, native, english, flag,
 // dir); UI_LANGS: the codes the interface can be shown in. A text that LANG has no translation for is shown in English.
 let LANG = "tr", LANGUAGES = [], UI_LANGS = ["tr", "en"];
@@ -262,8 +263,10 @@ async function route() {
   state.tab = tab;
   remember("mehteran.tab", tab);
   const editing = isEditorHash(hash);
-  document.body.classList.toggle("fill", editing);
+  document.body.classList.toggle("fill", editing || tab === "chat");  // the screens that fill the window
   document.body.classList.toggle("editing", editing);
+  document.body.classList.toggle("chatting", tab === "chat");
+  chatLeave();  // chat.js: its timers stop, a late answer is dropped
   clearTimeout(state.toolPoll);
   clearTimeout(state.runPoll);
   clearTimeout(state.localPoll);
@@ -275,11 +278,12 @@ async function route() {
   document.querySelectorAll("main > .panel").forEach((p) => (p.hidden = p.id !== tab));
   // null: not known yet in this browser (the first check of the tools answers in a few seconds): no banner until then
   $("#setup-banner").hidden = state.ready !== false || !(tab === "runs" || (tab === "workflows" && !editing));
-  if (!(tab === "workflows" && parts[1] === "import")) closeDrawer();  // the drawer holds only the import now
+  if (!(tab === "workflows" && parts[1] === "import")) closeDrawer();  // the drawer: the import, the Chat tab's memory
   if (hash !== "workflows/new" && $("#new-dialog").open) $("#new-dialog").close();  // its name is asked only there
   try {
     if (tab === "setup") { loadLocal(); loadProviders(); loadBackground(); await loadTools(); }
     else if (tab === "runs") await showRuns(parts.slice(1));
+    else if (tab === "chat") await showChat(parts.slice(1));
     else await showWorkflows(parts.slice(1));
   } catch (err) {
     toast(err.message, true);
@@ -890,7 +894,7 @@ function importView(text) {
     setTimeout(() => showImportPreview(dropped));
   }
   return [h("div", {class: "drawer-head"}, h("h2", {id: "drawer-title"}, S("import_title")),
-    h("button", {type: "button", class: "icon-btn drawer-x", "aria-label": S("close"), title: S("close"), onclick: () => go("workflows")}, "✕")),
+    h("button", {type: "button", class: "icon-btn line-icon drawer-x", "aria-label": S("close"), title: S("close"), onclick: () => go("workflows")}, icon("close"))),
   h("p", {class: "muted small"}, S("import_lede")),
   h("div", {class: "uploader"}, filePicker(picker, false)), area,
   h("div", {class: "row"},
@@ -1393,7 +1397,7 @@ function runForm(tpl, source, id, priorRun) {
       : [S("estimate_calls", {calls: est.calls}), tools.join(", "), missing ? S("estimate_not_configured") : ""].filter(Boolean).join(" · ");
   };
   // history.js: run on a schedule instead of now (no file inputs: a schedule keeps only text values)
-  const schedule = priorRun ? null : scheduleField(tpl, (on) => { submit.textContent = on ? "⏲ " + S("schedule_save") : "▶ " + S("start_run"); });
+  const schedule = priorRun ? null : scheduleField(tpl, (on) => { fill(submit, on ? [icon("clock"), h("span", {}, S("schedule_save"))] : "▶ " + S("start_run")); });
   const form = h("form", {class: "run-form run-page", "aria-label": S("new_run_title", {name: L(tpl.name) || id}), onsubmit: async (e) => {
     e.preventDefault();
     submit.disabled = true;
@@ -1874,7 +1878,10 @@ async function boot() {
   $("#template-import").addEventListener("click", () => go("workflows/import"));
   // The drawer closed by Esc: back to the library address.
   $("#drawer").addEventListener("close", () => { if (/^workflows\/(builtin|user|import)/.test(state.hash)) go("workflows"); });
-  $("#drawer").addEventListener("click", (e) => { if (e.target === e.currentTarget) go("workflows"); });  // the backdrop
+  $("#drawer").addEventListener("click", (e) => {  // the backdrop
+    if (e.target !== e.currentTarget) return;
+    if (state.tab === "workflows") go("workflows"); else closeDrawer();
+  });
   setUpActivity();  // live.js: the header's indicator of what runs now
   setUpUsageChip();  // live.js: the header's remaining usage of each AI tool
   document.querySelectorAll("[data-icon]").forEach((el) => el.replaceWith(iconTile(el.dataset.icon)));  // live.js

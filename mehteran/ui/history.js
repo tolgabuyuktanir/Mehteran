@@ -3,6 +3,8 @@
 //   deleting a run, "delete runs older than".
 // - The run page: a finished run's diagram and progress fold into one line.
 // - The run window: "once per file" (a batch) and "also save the results to a folder".
+// - Schedules (mehteran/schedules.py): the rows of the Runs tab's list, the rule picker, the edit dialog. A schedule
+//   starts a workflow, or (kind "prompt") sends a message to a conversation of the Chat tab.
 // - The workflow drawer's "Share", and the preview before an import (also by dropping a file on the library).
 // Loaded before app.js; it uses app.js's helpers (h, S, api, ...) only when called.
 
@@ -171,6 +173,7 @@ function historyList(runs, selected) {
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];  // 0 is Monday
 
 function ruleText(rule) {
+  if (rule.at) return S("schedule_once_at", {when: fmtTime(Date.parse(rule.at) / 1000)});
   if (rule.every_hours) return S("schedule_every_hours", {hours: rule.every_hours});
   const days = rule.days.length === 7 ? S("schedule_every_day")
     : rule.days.length === 5 && rule.days.every((d) => d < 5) ? S("schedule_weekdays")
@@ -178,58 +181,132 @@ function ruleText(rule) {
   return `${days} · ${rule.time}`;
 }
 
-// One schedule in the Runs tab's list: its rule and next time; pause or resume, run now, delete.
+// The state of a schedule's last start: a run's status, or (a prompt schedule) the status of its last message.
+const MESSAGE_STATUS = {ok: "succeeded", stopped: "cancelled"};
+
+// One schedule in the Runs tab's list: its rule and next time; pause or resume, run now, edit, delete. A workflow
+// schedule opens its last run; a prompt schedule (a message sent to a conversation of the Chat tab) its conversation.
 function scheduleRow(p, refresh) {
-  const sub = [ruleText(p.rule), p.enabled ? S("schedule_next", {when: fmtTime(p.next_at)}) : S("schedule_paused")].join(" · ");
+  const prompt = p.kind === "prompt";
+  const sub = [ruleText(p.rule), p.enabled ? S("schedule_next", {when: fmtTime(p.next_at)}) : S("schedule_paused"),
+    prompt ? chatModelName(p.model) : null].filter(Boolean).join(" · ");  // chat.js
+  const status = MESSAGE_STATUS[p.last_status] || p.last_status;
+  const open = () => { if (prompt) go("chat/" + p.conversation); else if (p.last_run) go("runs/" + p.last_run); };
   const toggle = async (b) => {
     if (await act(b, () => api("PUT", `/api/schedules/${p.id}`, {enabled: !p.enabled}))) refresh(true);
   };
   const runNow = async (b) => {
     const res = await act(b, () => api("POST", `/api/schedules/${p.id}/run`, {}));
-    if (res) { toast(S("run_started_toast")); go("runs/" + res.id); }
+    if (!res) return;
+    toast(S(prompt ? "schedule_sent_toast" : "run_started_toast"));
+    go(prompt ? "chat/" + p.conversation : "runs/" + res.id);
   };
   const remove = async (b) => {
-    if (!(await askConfirm(S("schedule_delete_title", {name: p.name}), [S("schedule_delete_text")], S("delete"), true))) return;
+    if (!(await askConfirm(S("schedule_delete_title", {name: p.name}), [S(prompt ? "schedule_delete_prompt_text" : "schedule_delete_text")], S("delete"), true))) return;
     if (await act(b, () => api("DELETE", `/api/schedules/${p.id}`, {}))) { toast(S("schedule_deleted")); refresh(true); }
   };
   return h("li", {class: "rl-item rl-schedule"},
-    h("button", {type: "button", title: p.last_error || null, onclick: () => (p.last_run ? go("runs/" + p.last_run) : null)},
-      h("span", {class: "rl-main"}, h("span", {class: "rl-name"}, "⏲ " + p.name),
+    h("button", {type: "button", title: p.last_error || null, onclick: open},
+      h("span", {class: "rl-main"}, h("span", {class: "rl-name"}, icon("clock"), p.name),
         h("span", {class: "small muted rl-sub"}, sub),
+        prompt ? h("span", {class: "small muted rl-sub", dir: "auto"}, p.prompt) : null,
         p.last_error ? h("span", {class: "small warn-text"}, p.last_error) : null),
-      p.last_status ? badge(p.last_status) : null),
+      status ? badge(status) : null),
     h("div", {class: "row rl-schedule-actions"},
       h("button", {type: "button", class: "btn small", onclick: (e) => toggle(e.currentTarget)}, S(p.enabled ? "schedule_pause" : "schedule_resume")),
       h("button", {type: "button", class: "btn small", onclick: (e) => runNow(e.currentTarget)}, "▶ " + S("schedule_run_now")),
+      h("button", {type: "button", class: "btn small", onclick: () => editSchedule(p, refresh)}, "✎ " + S("edit")),
       h("button", {type: "button", class: "btn small danger", onclick: (e) => remove(e.currentTarget)}, S("delete"))));
 }
 
-// The run window's "Run on a schedule": the days and the time, or every N hours. read(): the rule, or null.
+// A schedule's name and rule; for a prompt schedule also its message and its model (PUT /api/schedules/<id>).
+function editSchedule(p, refresh) {
+  const dialog = $("#confirm-dialog");
+  const prompt = p.kind === "prompt";
+  const name = h("input", {type: "text", id: "sched-edit-name", maxlength: 120, value: p.name || "", required: true});
+  const rule = scheduleRule(p.rule);
+  const text = h("textarea", {id: "sched-edit-prompt", rows: 5, maxlength: 20000, dir: "auto"});
+  text.value = p.prompt || "";
+  const model = prompt ? chatModelPicker(p.model) : null;  // chat.js
+  const status = h("p", {class: "small warn-text", role: "alert"});
+  fill(dialog, h("form", {onsubmit: async (e) => {
+    e.preventDefault();
+    const button = $("button[type=submit]", e.currentTarget);
+    status.textContent = "";
+    button.disabled = true;
+    try {
+      const body = {name: name.value.trim(), rule: rule.read()};
+      // a one-off that has started is off: a new time for it, or a repeating rule, is a new start
+      if (p.rule.at && !p.enabled && p.next_at * 1000 <= Date.now() && body.rule.at !== p.rule.at) body.enabled = true;
+      if (prompt) Object.assign(body, {prompt: text.value.trim(), model: model.read()});
+      await api("PUT", `/api/schedules/${p.id}`, body);
+    } catch (err) { status.textContent = err.message; return; }
+    finally { button.disabled = false; }
+    dialog.close();
+    toast(S("saved"));
+    refresh(true);
+  }},
+  h("div", {class: "dialog-head"}, h("h3", {id: "confirm-title"}, S("schedule_edit_title"))),
+  h("div", {class: "layout-body stack"},
+    h("label", {class: "fld-label", for: "sched-edit-name"}, S("schedule_edit_name")), name,
+    h("span", {class: "fld-label"}, S("schedule_kind")), h("div", {class: "stack sched-box"}, rule),
+    prompt ? [h("label", {class: "fld-label", for: "sched-edit-prompt"}, S("schedule_edit_prompt")), text,
+      h("span", {class: "fld-label"}, S("model")), model] : null,
+    status),
+  h("div", {class: "dialog-foot row"}, h("button", {type: "button", class: "btn", onclick: () => dialog.close()}, S("cancel_action")),
+    h("button", {type: "submit", class: "btn primary"}, S("save")))));
+  dialog.showModal();
+  name.focus();
+}
+
+// When a schedule starts: on days at a time, every N hours, or once at a date and time. rule: the rule shown at
+// first (editing). read(): the rule; it throws what is missing.
+function scheduleRule(rule) {
+  const start = rule || {};
+  const kind = h("select", {"aria-label": S("schedule_kind"), onchange: () => draw()},
+    h("option", {value: "days"}, S("schedule_kind_days")), h("option", {value: "hours"}, S("schedule_kind_hours")),
+    h("option", {value: "once"}, S("schedule_kind_once")));
+  kind.value = start.at ? "once" : start.every_hours ? "hours" : "days";
+  const days = WEEKDAYS.map((d) => h("input", {type: "checkbox", value: d, checked: !start.days || start.days.includes(d), "aria-label": S("weekday_" + d)}));
+  const at = h("input", {type: "time", value: start.time || "08:00", "aria-label": S("schedule_time"), required: true});
+  const hours = h("input", {type: "number", min: 1, max: 168, value: start.every_hours || 6, "aria-label": S("schedule_hours")});
+  // a date and time on this computer's clock, as the server reads it: "YYYY-MM-DDTHH:MM"; first the next full hour
+  const local = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const next = new Date(Date.now() + 3600000);
+  next.setMinutes(0, 0, 0);
+  const once = h("input", {type: "datetime-local", value: start.at || local(next), "aria-label": S("schedule_once_when")});
+  const dayRow = h("div", {class: "row sched-days"}, days.map((box, i) => h("label", {class: "check small"}, box, S("weekday_" + i))), at);
+  const hourRow = h("div", {class: "row"}, h("span", {class: "small"}, S("schedule_every")), hours, h("span", {class: "small"}, S("schedule_hours")));
+  const onceRow = h("div", {class: "row"}, once);
+  const draw = () => { dayRow.hidden = kind.value !== "days"; hourRow.hidden = kind.value !== "hours"; onceRow.hidden = kind.value !== "once"; };
+  draw();
+  const el = h("div", {class: "stack sched-rule"}, kind, dayRow, hourRow, onceRow);
+  el.read = () => {
+    if (kind.value === "hours") return {every_hours: Number(hours.value)};
+    if (kind.value === "once") {
+      if (!once.value) throw new Error(S("schedule_no_time"));
+      return {at: once.value.slice(0, 16)};
+    }
+    const chosen = days.filter((d) => d.checked).map((d) => Number(d.value));
+    if (!chosen.length) throw new Error(S("schedule_no_days"));
+    return {days: chosen, time: at.value};
+  };
+  return el;
+}
+
+// The run window's "Run on a schedule": the rule (scheduleRule) and a name. read(): the rule, or null.
 function scheduleField(tpl, onChange) {
   const files = (tpl.input_specs || []).some((s) => s.type === "file" && s.required !== false);
   const on = h("input", {type: "checkbox", id: "sched-on", disabled: files, onchange: () => { box.hidden = !on.checked; onChange(on.checked); }});
-  const kind = h("select", {id: "sched-kind", "aria-label": S("schedule_kind"), onchange: () => draw()},
-    h("option", {value: "days"}, S("schedule_kind_days")), h("option", {value: "hours"}, S("schedule_kind_hours")));
-  const days = WEEKDAYS.map((d) => h("input", {type: "checkbox", value: d, checked: true, "aria-label": S("weekday_" + d)}));
-  const at = h("input", {type: "time", value: "08:00", "aria-label": S("schedule_time"), required: true});
-  const hours = h("input", {type: "number", min: 1, max: 168, value: 6, "aria-label": S("schedule_hours")});
+  const rule = scheduleRule();
   const name = h("input", {type: "text", id: "sched-name", maxlength: 120, placeholder: L(tpl.name) || ""});
-  const dayRow = h("div", {class: "row sched-days"}, days.map((box, i) => h("label", {class: "check small"}, box, S("weekday_" + i))), at);
-  const hourRow = h("div", {class: "row", hidden: true}, h("span", {class: "small"}, S("schedule_every")), hours, h("span", {class: "small"}, S("schedule_hours")));
-  const draw = () => { dayRow.hidden = kind.value !== "days"; hourRow.hidden = kind.value !== "hours"; };
-  const box = h("div", {class: "stack sched-box", hidden: true}, kind, dayRow, hourRow,
+  const box = h("div", {class: "stack sched-box", hidden: true}, rule,
     h("label", {class: "fld-label", for: "sched-name"}, S("schedule_name")), name,
     h("p", {class: "small muted"}, S("schedule_hint")));
   // A workflow that needs a file cannot be scheduled (a schedule keeps only text values): no choice is shown.
   const el = h("section", {class: "run-extras stack", hidden: files},
     h("label", {class: "check", for: "sched-on"}, on, S("schedule_on")), box);
-  el.read = () => {
-    if (!on.checked) return null;
-    if (kind.value === "hours") return {every_hours: Number(hours.value)};
-    const chosen = days.filter((d) => d.checked).map((d) => Number(d.value));
-    if (!chosen.length) throw new Error(S("schedule_no_days"));
-    return {days: chosen, time: at.value};
-  };
+  el.read = () => (on.checked ? rule.read() : null);
   el.name = () => name.value.trim();
   return el;
 }
@@ -469,7 +546,7 @@ async function showImportPreview(text) {
         p.author ? h("span", {class: "muted"}, S("preview_author", {name: String(p.author)})) : null,
         p.based_on ? h("span", {class: "muted"}, S("based_on") + " " + p.based_on) : null),
       h("h2", {id: "drawer-title"}, L(p.name) || p.id || S("import_title"))),
-      h("button", {type: "button", class: "icon-btn drawer-x", "aria-label": S("close"), title: S("close"), onclick: () => go("workflows")}, "✕")),
+      h("button", {type: "button", class: "icon-btn line-icon drawer-x", "aria-label": S("close"), title: S("close"), onclick: () => go("workflows")}, icon("close"))),
     p.description ? h("p", {class: "drawer-desc"}, L(p.description)) : null,
     h("p", {class: "small muted"}, S("preview_lede")),
     p.valid ? null : problemsBox({message: S("problems_found", {count: p.problems.length}), problems: p.problems}),
