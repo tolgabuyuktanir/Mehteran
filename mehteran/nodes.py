@@ -95,6 +95,7 @@ class Ctx:
     record: Callable[..., None] | None = None  # record(name, started, outcome, until=None, message="") for usage
     log: Path | None = None                     # the node's live log (livelog.py)
     blocked: Callable[[str], float] | None = None  # provider -> until when a known usage limit blocks it (0: free)
+    memory: str = ""                            # the user's saved facts as a prompt part (engine.memory_text)
 
 
 @dataclass
@@ -387,10 +388,16 @@ def has_empty_input(ctx: Ctx, template: str) -> bool:
     return bool(refs) and not any(ctx.value(ref).strip() for ref in typed)
 
 
+def memory_part(ctx: Ctx) -> str:
+    """The user's memory before the instruction of an AI or map step. Not in an agent step (it could type the facts
+    into a site) or a condition (a yes or no about the data)."""
+    return ctx.memory + "\n\n" if ctx.memory else ""
+
+
 def _ai(ctx: Ctx) -> dict:
     if has_empty_input(ctx, str(ctx.config.get("prompt") or "")):
         raise NodeError(t("ai_input_empty"))
-    prompt = DATA_PREAMBLE + instruction(ctx)
+    prompt = DATA_PREAMBLE + memory_part(ctx) + instruction(ctx)
     json_mode = ctx.config.get("output") == "json"
     if json_mode:
         prompt += json_request(str(ctx.config.get("json_schema") or ""))
@@ -1026,12 +1033,15 @@ def _map(ctx: Ctx) -> dict:
         title, text = parts[n - 1]
         items = {"item.text": wrap_data("item.text", text), "item.title": wrap_data("item.title", title) if title else "",
                  "item.index": str(n), "item.count": str(count)}
-        prompt = DATA_PREAMBLE + render_template(template, lambda ref: items[ref] if ref in items else ctx.wrapped(ref)) + extra
+        body = render_template(template, lambda ref: items[ref] if ref in items else ctx.wrapped(ref)) + extra
+        prompt = DATA_PREAMBLE + memory_part(ctx) + body
         # Keyed by the prompt only, so a part answered by another model (a switch) is kept; older runs keyed it with
-        # the model too, and such a file is still used.
-        key = hashlib.sha256(prompt.encode()).hexdigest()[:16]
+        # the model too, and such a file is still used. The key leaves the memory out: a fact changed during the run
+        # does not make a retry ask the parts that are done again.
+        keyed = DATA_PREAMBLE + body
+        key = hashlib.sha256(keyed.encode()).hexdigest()[:16]
         done = folder / f"{n:04d}-{key}.md"
-        older = folder / f"{n:04d}-{hashlib.sha256(f'{ctx.provider}{chr(10)}{prompt}'.encode()).hexdigest()[:16]}.md"
+        older = folder / f"{n:04d}-{hashlib.sha256(f'{ctx.provider}{chr(10)}{keyed}'.encode()).hexdigest()[:16]}.md"
         done = older if older.exists() and not done.exists() else done
         if done.exists():
             with lock:

@@ -8,7 +8,10 @@ checked without a call.
 
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 import uuid
@@ -164,6 +167,19 @@ class ClaudeTurnTests(TurnCase):
         self.assertTrue(argv[start + 2].startswith("--"))
         self.assertNotIn("bypassPermissions", argv)
         self.assertNotIn("--dangerously-skip-permissions", argv)
+        # an allow rule "Write" of the user's settings would allow every path: a hook refuses the paths outside
+        settings = json.loads(argv[argv.index("--settings") + 1])
+        self.assertIs(settings["disableAllHooks"], False)
+        [hook] = settings["hooks"]["PreToolUse"]
+        self.assertEqual(hook["matcher"], "Write|Edit|MultiEdit|NotebookEdit")
+        command = hook["hooks"][0]["command"]
+        self.assertIn("folder_guard.py", command)
+        self.assertTrue(command.endswith(str(self.folder)))
+
+    def test_only_edit_has_the_folder_guard(self):
+        for access in ("chat", "read"):
+            argv = providers.ADAPTERS["claude"].chat_argv("", "", Path("out"), self.chat(access))
+            self.assertNotIn("--settings", argv)
 
     def test_an_unattended_read_turn_cannot_fetch_a_web_page(self):
         # nobody reads along: a file of the folder could make the model send folder content to an address
@@ -480,3 +496,45 @@ class LocalModelTests(TurnCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FolderGuard(unittest.TestCase):
+    """folder_guard.py as Claude Code runs it: the tool call on stdin, exit code 2 refuses it."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.folder, self.outside = self.tmp / "folder", self.tmp / "outside"
+        self.folder.mkdir()
+        self.outside.mkdir()
+        self.guard = Path(providers.__file__).with_name("folder_guard.py")
+
+    def code(self, call, folder=None) -> int:
+        given = call if isinstance(call, str) else json.dumps(call)
+        done = subprocess.run([sys.executable, "-I", str(self.guard), str(folder or self.folder)], input=given,
+                            capture_output=True, text=True, timeout=30)
+        return done.returncode
+
+    def write(self, path, tool="Write", key="file_path") -> int:
+        return self.code({"tool_name": tool, "tool_input": {key: str(path)}, "cwd": str(self.folder)})
+
+    def test_a_file_inside_the_folder_passes(self):
+        self.assertEqual(self.write(self.folder / "a.txt"), 0)
+        self.assertEqual(self.write(self.folder / "sub" / "new" / "b.txt", "Edit"), 0)
+        self.assertEqual(self.write("rel.txt"), 0, "a relative path is read from the folder")
+
+    def test_a_file_outside_the_folder_is_refused(self):
+        for tool, key in (("Write", "file_path"), ("Edit", "file_path"), ("MultiEdit", "file_path"),
+                          ("NotebookEdit", "notebook_path")):
+            self.assertEqual(self.write(self.outside / "x.ipynb", tool, key), 2, tool)
+        self.assertEqual(self.write("../outside/x.txt"), 2)
+        self.assertEqual(self.write(self.tmp / "folder-other" / "x.txt"), 2, "a name that starts the same is not inside")
+
+    def test_a_link_inside_the_folder_that_points_outside_is_refused(self):
+        (self.folder / "link").symlink_to(self.outside)
+        self.assertEqual(self.write(self.folder / "link" / "x.txt"), 2)
+
+    def test_other_tools_pass_and_an_unreadable_call_is_refused(self):
+        self.assertEqual(self.code({"tool_name": "Read", "tool_input": {"file_path": "/etc/hosts"}}), 0)
+        self.assertEqual(self.code("not json"), 2)
+        self.assertEqual(self.code({"tool_name": "Write", "tool_input": {}}), 2)

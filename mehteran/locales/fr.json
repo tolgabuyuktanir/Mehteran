@@ -1057,7 +1057,7 @@
   "chat_schedule_no_files": "Un message planifié ne peut pas contenir de fichiers. Retirez d’abord les fichiers.",
   "chat_activity": "Réponse en cours d’écriture · {model}",
   "memory_title": "Mémoire",
-  "memory_about": "Des informations sur vous et vos préférences. Elles sont envoyées à chaque modèle avec lequel vous discutez, pour que vous n’ayez pas à les répéter.",
+  "memory_about": "Des informations sur vous et vos préférences. Elles sont envoyées à chaque modèle avec lequel vous discutez et aux modèles de vos flux de travail, pour que vous n’ayez pas à les répéter.",
   "memory_auto": "Laisser les modèles enregistrer des informations",
   "memory_auto_note": "Une information qu’un modèle suggère est affichée sous sa réponse. Aucun modèle ne la reçoit tant que vous ne l’y avez pas enregistrée.",
   "memory_add": "Ajouter",

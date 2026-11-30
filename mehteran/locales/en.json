@@ -1057,7 +1057,7 @@
   "chat_schedule_no_files": "A scheduled message cannot have files. Remove the files first.",
   "chat_activity": "Reply being written · {model}",
   "memory_title": "Memory",
-  "memory_about": "Facts about you and your preferences. They are sent to every model you chat with, so you do not have to repeat them.",
+  "memory_about": "Facts about you and your preferences. They are sent to every model you chat with and to the models of your workflows, so you do not have to repeat them.",
   "memory_auto": "Let models suggest facts",
   "memory_auto_note": "A fact that a model suggests is shown under its reply. No model receives it until you save it there.",
   "memory_add": "Add",

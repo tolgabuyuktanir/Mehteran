@@ -1,4 +1,5 @@
-"""Memory: durable facts about the user, shared by every model of the Chat tab.
+"""Memory: durable facts about the user, shared by every model of the Chat tab and the AI and map steps of a
+workflow (engine.memory_text, nodes.memory_part).
 
 - The file: <data>/configurations/memory.json = {"rev": int, "auto": bool, "facts": [fact]}.
   A fact: {id (12 hex), text (one line), created, source ("user" | "chat"), conversation, enabled, suggested, local}.

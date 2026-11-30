@@ -1057,7 +1057,7 @@
   "chat_schedule_no_files": "Pesan terjadwal tidak dapat memuat berkas. Singkirkan berkasnya dulu.",
   "chat_activity": "Balasan sedang ditulis · {model}",
   "memory_title": "Memori",
-  "memory_about": "Fakta tentang Anda dan preferensi Anda. Fakta ini dikirim ke setiap model yang Anda ajak mengobrol, sehingga Anda tidak perlu mengulanginya.",
+  "memory_about": "Fakta tentang Anda dan preferensi Anda. Fakta ini dikirim ke setiap model yang Anda ajak mengobrol dan ke model dalam alur kerja Anda, sehingga Anda tidak perlu mengulanginya.",
   "memory_auto": "Izinkan model menyimpan fakta",
   "memory_auto_note": "Fakta yang disarankan model ditampilkan di bawah balasannya. Tidak ada model yang menerimanya sampai Anda menyimpannya di sana.",
   "memory_add": "Tambah",

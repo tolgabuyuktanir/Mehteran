@@ -1057,7 +1057,7 @@
   "chat_schedule_no_files": "Uma mensagem agendada não pode ter ficheiros. Remova primeiro os ficheiros.",
   "chat_activity": "Resposta a ser escrita · {model}",
   "memory_title": "Memória",
-  "memory_about": "Factos sobre si e as suas preferências. São enviados a todos os modelos com que conversa, para não ter de os repetir.",
+  "memory_about": "Factos sobre si e as suas preferências. São enviados a todos os modelos com que conversa e aos modelos dos seus fluxos de trabalho, para não ter de os repetir.",
   "memory_auto": "Deixar os modelos guardar factos",
   "memory_auto_note": "Um facto sugerido por um modelo é mostrado por baixo da resposta dele. Nenhum modelo o recebe até o guardar aí.",
   "memory_add": "Adicionar",

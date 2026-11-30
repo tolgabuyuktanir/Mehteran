@@ -1057,7 +1057,7 @@
   "chat_schedule_no_files": "Zamanlanmış mesaja dosya eklenemez. Önce dosyaları kaldırın.",
   "chat_activity": "Yanıt yazılıyor · {model}",
   "memory_title": "Bellek",
-  "memory_about": "Sizinle ve tercihlerinizle ilgili bilgiler. Sohbet ettiğiniz her modele gönderilir; böylece her seferinde yeniden anlatmanız gerekmez.",
+  "memory_about": "Sizinle ve tercihlerinizle ilgili bilgiler. Sohbet ettiğiniz her modele ve iş akışlarınızdaki modellere gönderilir; böylece her seferinde yeniden anlatmanız gerekmez.",
   "memory_auto": "Modeller bilgi önerebilsin",
   "memory_auto_note": "Bir modelin önerdiği bilgi yanıtının altında görünür. Siz orada kaydedene kadar hiçbir modele gönderilmez.",
   "memory_add": "Ekle",

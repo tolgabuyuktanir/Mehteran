@@ -1057,7 +1057,7 @@
   "chat_schedule_no_files": "Eine geplante Nachricht kann keine Dateien enthalten. Entfernen Sie zuerst die Dateien.",
   "chat_activity": "Antwort wird geschrieben · {model}",
   "memory_title": "Gedächtnis",
-  "memory_about": "Fakten über Sie und Ihre Vorlieben. Sie werden an jedes Modell gesendet, mit dem Sie chatten, damit Sie sie nicht wiederholen müssen.",
+  "memory_about": "Fakten über Sie und Ihre Vorlieben. Sie werden an jedes Modell gesendet, mit dem Sie chatten, und an die Modelle Ihrer Workflows, damit Sie sie nicht wiederholen müssen.",
   "memory_auto": "Modelle dürfen Fakten speichern",
   "memory_auto_note": "Ein Fakt, den ein Modell vorschlägt, wird unter seiner Antwort angezeigt. Kein Modell erhält ihn, bis Sie ihn dort speichern.",
   "memory_add": "Hinzufügen",

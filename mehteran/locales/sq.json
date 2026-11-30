@@ -1057,7 +1057,7 @@
   "chat_schedule_no_files": "Një mesazh i planifikuar nuk mund të ketë skedarë. Hiqni së pari skedarët.",
   "chat_activity": "Përgjigjja po shkruhet · {model}",
   "memory_title": "Kujtesa",
-  "memory_about": "Fakte për ju dhe për parapëlqimet tuaja. U dërgohen të gjitha modeleve me të cilat bisedoni, që të mos keni nevojë t'i përsëritni.",
+  "memory_about": "Fakte për ju dhe për parapëlqimet tuaja. U dërgohen të gjitha modeleve me të cilat bisedoni dhe modeleve të rrjedhave tuaja të punës, që të mos keni nevojë t'i përsëritni.",
   "memory_auto": "Lejo modelet të ruajnë fakte",
   "memory_auto_note": "Një fakt që e sugjeron një model shfaqet poshtë përgjigjes së tij. Asnjë model nuk e merr derisa ta ruani aty.",
   "memory_add": "Shto",

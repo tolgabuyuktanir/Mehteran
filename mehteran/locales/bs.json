@@ -1057,7 +1057,7 @@
   "chat_schedule_no_files": "Zakazana poruka ne može imati datoteke. Prvo uklonite datoteke.",
   "chat_activity": "Odgovor se piše · {model}",
   "memory_title": "Memorija",
-  "memory_about": "Činjenice o vama i vašim željama. Šalju se svakom modelu s kojim razgovarate, pa ih ne morate ponavljati.",
+  "memory_about": "Činjenice o vama i vašim željama. Šalju se svakom modelu s kojim razgovarate i modelima u vašim radnim tokovima, pa ih ne morate ponavljati.",
   "memory_auto": "Dozvoli modelima da spremaju činjenice",
   "memory_auto_note": "Činjenica koju model predloži prikazuje se ispod njegovog odgovora. Nijedan model je ne dobija dok je tamo ne spremite.",
   "memory_add": "Dodaj",

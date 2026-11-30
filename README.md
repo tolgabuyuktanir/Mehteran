@@ -336,6 +336,7 @@ The book translation app is no longer part of Mehteran. A computer that used it 
 
 ## What's new
 
+- **December 1, 2026:** the memory also reaches the AI steps of your workflows; with "Edit a folder", Claude Code changes files only inside that folder.
 - **November 30, 2026:** the Chat tab: conversations that any of your models can continue, a shared memory, and messages sent on a schedule.
 - **November 26, 2026:** describe a change to any workflow, and see the new steps before you save; one click from a template card to the visual editor.
 - **November 25, 2026:** graphs and figures in results, drawn by Mehteran; hard exam practice sets with graphs; text defaults in the language of the interface (thanks to [@Daytonrad](https://github.com/Daytonrad), [#12](https://github.com/tolgabuyuktanir/Mehteran/pull/12)).

@@ -336,6 +336,7 @@ Kitap çevirisi uygulaması artık Mehteran'ın bir parçası değildir. Onu kul
 
 ## Yenilikler
 
+- **1 Aralık 2026:** bellek artık iş akışlarınızın yapay zekâ adımlarına da gider; "Bir klasörü düzenlesin" düzeyinde Claude Code yalnızca o klasördeki dosyaları değiştirir.
 - **30 Kasım 2026:** Sohbet sekmesi: modellerinizin her birinin sürdürebildiği sohbetler, ortak bellek ve zamanlanarak gönderilen mesajlar.
 - **26 Kasım 2026:** her iş akışında değişikliği anlatın, kaydetmeden önce yeni adımları görün; şablon kartından görsel düzenleyiciye tek tık.
 - **25 Kasım 2026:** sonuçlarda Mehteran'ın çizdiği grafikler ve şekiller; grafikli, zor sınav alıştırma setleri; arayüz dilinde metin varsayılanları ([@Daytonrad](https://github.com/Daytonrad)'a teşekkürler, [#12](https://github.com/tolgabuyuktanir/Mehteran/pull/12)).

@@ -1057,7 +1057,7 @@
   "chat_schedule_no_files": "Mesej berjadual tidak boleh mempunyai fail. Buang fail itu dahulu.",
   "chat_activity": "Balasan sedang ditulis · {model}",
   "memory_title": "Memori",
-  "memory_about": "Fakta tentang anda dan pilihan anda. Fakta ini dihantar kepada setiap model yang anda bersembang dengannya, jadi anda tidak perlu mengulanginya.",
+  "memory_about": "Fakta tentang anda dan pilihan anda. Fakta ini dihantar kepada setiap model yang anda bersembang dengannya dan kepada model dalam aliran kerja anda, jadi anda tidak perlu mengulanginya.",
   "memory_auto": "Benarkan model menyimpan fakta",
   "memory_auto_note": "Fakta yang dicadangkan oleh model ditunjukkan di bawah balasannya. Tiada model menerimanya sehingga anda menyimpannya di situ.",
   "memory_add": "Tambah",

@@ -1057,7 +1057,7 @@
   "chat_schedule_no_files": "Un messaggio pianificato non può avere file. Rimuovi prima i file.",
   "chat_activity": "Risposta in scrittura · {model}",
   "memory_title": "Memoria",
-  "memory_about": "Informazioni su di te e sulle tue preferenze. Vengono inviate a ogni modello con cui chatti, così non devi ripeterle.",
+  "memory_about": "Informazioni su di te e sulle tue preferenze. Vengono inviate a ogni modello con cui chatti e ai modelli dei tuoi flussi di lavoro, così non devi ripeterle.",
   "memory_auto": "Consenti ai modelli di salvare informazioni",
   "memory_auto_note": "Un’informazione suggerita da un modello viene mostrata sotto la sua risposta. Nessun modello la riceve finché non la salvi lì.",
   "memory_add": "Aggiungi",

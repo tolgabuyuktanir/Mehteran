@@ -1057,7 +1057,7 @@
   "chat_schedule_no_files": "Un mensaje programado no puede llevar archivos. Quite primero los archivos.",
   "chat_activity": "Escribiendo la respuesta · {model}",
   "memory_title": "Memoria",
-  "memory_about": "Datos sobre usted y sus preferencias. Se envían a cada modelo con el que chatea, para que no tenga que repetirlos.",
+  "memory_about": "Datos sobre usted y sus preferencias. Se envían a cada modelo con el que chatea y a los modelos de sus flujos de trabajo, para que no tenga que repetirlos.",
   "memory_auto": "Dejar que los modelos guarden datos",
   "memory_auto_note": "Un dato que sugiere un modelo se muestra debajo de su respuesta. Ningún modelo lo recibe hasta que lo guarde allí.",
   "memory_add": "Añadir",

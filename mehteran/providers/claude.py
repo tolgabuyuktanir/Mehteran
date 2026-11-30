@@ -27,7 +27,10 @@ A chat turn (chat_argv; flags from `claude --help`, and each line below seen in 
     settings allow stay usable.
   - "edit": --disallowedTools EDIT_DENIED, the shell. Without it an allow rule "Bash" of the user's settings ran a
     command; with it the Bash call was refused ("disabled for this session"). An allow rule "Write" of the user's
-    settings still lets a Write outside the folder run: a deny rule cannot keep the folder and refuse the rest.
+    settings let a Write outside the folder run: a deny rule cannot keep the folder and refuse the rest. So "edit"
+    adds --settings with a PreToolUse hook (guard_settings, folder_guard.py) that refuses a file tool outside the
+    folder; with it that Write was refused and a Write inside still ran. The same --settings sets disableAllHooks
+    false: the flag's settings come before the user's, so a user's "disableAllHooks": true cannot switch it off.
   - An unattended turn (chat["unattended"], a schedule): WebFetch leaves the allow rules and is denied: it is not in
     the session (ToolSearch did not find it, a call was refused). Nobody reads along: a file of the folder could
     make the model send folder content to an address. WebSearch stays.
@@ -40,6 +43,8 @@ A chat turn (chat_argv; flags from `claude --help`, and each line below seen in 
 from __future__ import annotations
 
 import json
+import shlex
+import sys
 from pathlib import Path
 
 from .base import SYSTEM_PROMPT, Adapter
@@ -66,6 +71,15 @@ def folder_rules(folder: str) -> list[str]:
         path = "/" + path[0].lower() + path[2:]
     inside = f"/{path.rstrip('/')}/**"
     return [f"{tool}({inside})" if tool in ("Read", "Glob", "Grep") else tool for tool in READ_TOOLS]
+
+
+def guard_settings(folder: str) -> str:
+    """The --settings of an "edit" turn: folder_guard.py as a PreToolUse hook of the file tools. The command is
+    quoted for a POSIX shell (on Windows the hook command was not tried)."""
+    guard = Path(__file__).with_name("folder_guard.py")
+    command = " ".join(shlex.quote(part) for part in (sys.executable, "-I", str(guard), folder))
+    hook = {"matcher": "Write|Edit|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": command}]}
+    return json.dumps({"disableAllHooks": False, "hooks": {"PreToolUse": [hook]}})
 
 
 def events(stdout: str):
@@ -124,6 +138,7 @@ class Claude(Adapter):
                     "--allowedTools", *allowed, "--permission-prompts", "none", "--add-dir", folder,
                     "--disallowedTools", *(READ_DENIED if access == "read" else EDIT_DENIED),
                     *(["WebFetch"] if unattended else [])]
+            argv += ["--settings", guard_settings(folder)] if access == "edit" else []
             argv += ["--append-system-prompt", system] if system else []
         else:
             return None

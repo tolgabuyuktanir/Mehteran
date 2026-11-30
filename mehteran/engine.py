@@ -357,6 +357,16 @@ class Engine:
         spec = self.provider_cfg["providers"].get(provider) or {}
         return adapters.destination(provider, model or spec.get("model") or "", spec)["local"]
 
+    def memory_text(self, name: str, provider_cfg: dict) -> str:
+        """The user's memory for a workflow step's prompt (memory.block): the facts the user saved, a `local` fact only
+        for a model on this computer; no request to propose a fact (nobody answers it in a run). Read at each
+        attempt: a fact changed during a run counts from the next call."""
+        from . import memory  # memory.py imports this module
+        provider, model, _ = adapters.split(name)
+        spec = provider_cfg["providers"].get(provider) or {}
+        local = adapters.destination(provider, model or spec.get("model") or "", spec)["local"]
+        return memory.block(memory.load(self.home), local, propose=False)
+
     def known_limits(self, exclude: tuple[str, str] | None = None) -> dict[str, float]:
         """{provider: until} of the usage limits that have not reset (all runs). exclude: (run id, node id) whose
         own limits do not count (the step waits for them itself; a resume tries again)."""
@@ -868,7 +878,7 @@ class Engine:
                                              if spec["type"] == "url" and spec.get("multiple")),
                       record=lambda name, started, outcome, until=None, message="": self.store.record_call(
                           run_id, node_id, name, started, outcome, until, message),
-                      log=log,
+                      log=log, memory=self.memory_text(provider, fresh["provider_cfg"]) if provider else "",
                       # a usage limit known from another call blocks the provider without a call; not right after
                       # this step waited for it (the wait was for that limit)
                       blocked=None if waited == provider else
