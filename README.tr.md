@@ -102,7 +102,7 @@ flowchart LR
 - 📄 **Gerçek belgeler girer, çıkar.** Sonuçlar biçimli açılır; tablolarla ve Mehteran'ın kendi çizdiği grafiklerle. Bir sonucu düzenleyin, iki çalıştırmayı karşılaştırın ve ihtiyacınız olan biçimde indirin.
 - ⏳ **Kullanım sınırları çalıştırmayı bozmaz.** Adım sınırın sıfırlanmasını bekler ya da model sıranızdaki bir sonraki modelle devam eder.
 - 🔎 **Sizin için sitelerde arar.** Ev ya da araba ilanı, tarihlerinize uygun otel; bağlantılarıyla tek bir tabloda karşılaştırılır. Bunu yalnızca okuyan bir tarayıcı yapar; rezervasyon yapmaz, kimseyle iletişime geçmez.
-- 💬 **Modellerinizin hepsiyle sohbet.** Sohbet sekmesi sohbetlerinizi bu bilgisayarda saklar. Modeli her mesajda değiştirin: yeni model önceki mesajları da alır. Ortak bellek, orada tuttuğunuz sizinle ilgili bilgileri her modele verir; bir mesaj zamanlanarak da gönderilebilir.
+- 💬 **Modellerinizin hepsiyle sohbet.** Sohbet sekmesi sohbetlerinizi bu bilgisayarda saklar. Modeli her mesajda değiştirin: yeni model önceki mesajları da alır. Ortak bellek, orada tuttuğunuz sizinle ilgili bilgileri her modele verir; bir mesaj zamanlanarak da gönderilebilir. "Takım" açıkken seçtiğiniz model Mehterbaşı olur: diğer modelleriniz için görevler planlar ve siz planı başlatmadan hiçbir şey çalışmaz.
 - 🗂️ **Her çalıştırma saklanır.** Canlı izleyin, durdurup devam ettirin, aynı değerlerle yeniden çalıştırın.
 - 🌍 **Sizin diliniz.** Arayüz 18 dilde; yapay zekâ seçtiğiniz dilde cevap verir.
 
@@ -336,6 +336,7 @@ Kitap çevirisi uygulaması artık Mehteran'ın bir parçası değildir. Onu kul
 
 ## Yenilikler
 
+- **1 Aralık 2026:** Sohbet sekmesinde takım kipi: bir lider model diğer modelleriniz için görevler planlar ve siz planı başlatmadan hiçbir şey çalışmaz.
 - **1 Aralık 2026:** bellek artık iş akışlarınızın yapay zekâ adımlarına da gider; "Bir klasörü düzenlesin" düzeyinde Claude Code yalnızca o klasördeki dosyaları değiştirir.
 - **30 Kasım 2026:** Sohbet sekmesi: modellerinizin her birinin sürdürebildiği sohbetler, ortak bellek ve zamanlanarak gönderilen mesajlar.
 - **26 Kasım 2026:** her iş akışında değişikliği anlatın, kaydetmeden önce yeni adımları görün; şablon kartından görsel düzenleyiciye tek tık.

@@ -102,7 +102,7 @@ The three papers are read at the same time. Claude writes the synthesis with sou
 - 📄 **Real documents in and out.** Results open formatted, with tables and with graphs that Mehteran draws itself. Edit a result, compare two runs, and download it in the format that you need.
 - ⏳ **Usage limits do not break a run.** A step waits for the limit to reset, or continues with the next model of your order.
 - 🔎 **Searches sites for you.** Find home or car listings, or a hotel for your dates, compared in one table with links. A read-only browser does it; it never books or contacts anyone.
-- 💬 **Chat with any of your models.** The Chat tab keeps your conversations on this computer. Change the model on any message: the new model gets the earlier messages too. A shared memory gives every model the facts about you that you keep there, and a message can be sent on a schedule.
+- 💬 **Chat with any of your models.** The Chat tab keeps your conversations on this computer. Change the model on any message: the new model gets the earlier messages too. A shared memory gives every model the facts about you that you keep there, and a message can be sent on a schedule. With "Team" on, the model you chose becomes the Mehterbaşı: it plans tasks for your other models, and nothing runs until you start the plan.
 - 🗂️ **Every run is kept.** Watch it live, stop and resume it, run it again with the same values.
 - 🌍 **Your language.** The interface has 18 languages, and the AI answers in the language that you choose.
 
@@ -336,6 +336,7 @@ The book translation app is no longer part of Mehteran. A computer that used it 
 
 ## What's new
 
+- **December 1, 2026:** team mode in the Chat tab: a lead model plans tasks for your other models, and nothing runs until you start the plan.
 - **December 1, 2026:** the memory also reaches the AI steps of your workflows; with "Edit a folder", Claude Code changes files only inside that folder.
 - **November 30, 2026:** the Chat tab: conversations that any of your models can continue, a shared memory, and messages sent on a schedule.
 - **November 26, 2026:** describe a change to any workflow, and see the new steps before you save; one click from a template card to the visual editor.

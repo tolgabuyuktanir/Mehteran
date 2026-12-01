@@ -80,7 +80,22 @@ def chat_send(app, m, body) -> dict:
     files = body.get("files", [])
     if not isinstance(body.get("text", ""), str) or not isinstance(body.get("model", ""), str) or not isinstance(files, list):
         raise HTTPError(400, t("bad_request"))
-    return _checked(lambda: {"id": app.chats.send(m[1], body.get("text", ""), body.get("model", ""), files)})
+    team = body.get("team", False)
+    if not isinstance(team, bool):
+        raise HTTPError(400, t("bad_request"))
+    return _checked(lambda: {"id": app.chats.send(m[1], body.get("text", ""), body.get("model", ""), files, team_mode=team)})
+
+
+def chat_team(app, m, body) -> dict:
+    """The plan that waits at the end of the conversation: {"action": "start"} runs it, {"action": "dismiss"}
+    leaves it."""
+    action = body.get("action")
+    if action == "start":
+        return _checked(lambda: {"id": app.chats.team_start(m[1])})
+    if action == "dismiss":
+        _checked(lambda: app.chats.team_dismiss(m[1]))
+        return {"ok": True}
+    raise HTTPError(400, t("bad_request"))
 
 
 def chat_state(app, m, body) -> dict:
@@ -136,6 +151,7 @@ def routes(conv: str) -> list:
         ("POST", rf"/api/chat/{conv}/state", chat_state),
         ("POST", rf"/api/chat/{conv}/cancel", chat_cancel),
         ("POST", rf"/api/chat/{conv}/retry", chat_retry),
+        ("POST", rf"/api/chat/{conv}/team", chat_team),
         ("GET", r"/api/memory", memory_get),
         ("POST", r"/api/memory", memory_add),
         ("PUT", r"/api/memory", memory_set),

@@ -25,6 +25,13 @@ Rules that a turn checks before it starts: a conversation with privacy "local" t
 an unattended turn (a schedule) passes Engine.unattended_problem and never gets the access level "edit"; the access
 levels "read" and "edit" need a folder and a tool that offers them (its adapter's chat_access). The access level,
 the folder and the privacy of a conversation (RIGHTS) do not change while its turn runs.
+
+Team mode (team.py): a message sent with team=True is answered in two turns. The first asks the lead model for a
+plan; its reply carries `team` = {status: "proposed", lead, tasks} and waits. team_start() then drops that reply and
+runs the second turn: the tasks (each one call with no tools, in parallel where they do not need each other), then
+the lead's answer from their results. That reply carries `team` with status "done" (or "failed", "stopped") and
+each task's result. A lead that answers without a team gives a reply with `team` status "alone" and no tasks. Team
+calls use no session of a tool and only the access level "chat"; a local-only conversation takes only local models.
 """
 
 from __future__ import annotations
@@ -36,9 +43,10 @@ import shutil
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import i18n, livelog, memory, nodes, paths, schema
+from . import i18n, livelog, memory, nodes, paths, schema, team
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, new_run_id, safe_filename
 from .i18n import t
@@ -171,7 +179,7 @@ def build_prompt(messages: list[dict], new: dict, *, style: str, memory_text: st
 def _message(role: str, **fields) -> dict:
     return {"id": 0, "role": role, "text": "", "model": "", "created": time.time(), "status": "ok", "error": "",
             "error_key": None, "error_params": None, "until": None, "files": [], "source": "", "seconds": None,
-            "tools": [], "memory": [], **fields}
+            "tools": [], "memory": [], "team": None, **fields}
 
 
 def _error(error) -> dict:
@@ -202,6 +210,9 @@ class Turn:
         self.lang = i18n.current()
         self.local_only = False
         self.tools: list[str] = []   # the tool names the worker has reported so far (result.json)
+        self.kind = "reply"          # "reply" | "plan" (the lead plans) | "team" (the tasks, then the lead's answer)
+        self.phase = ""              # of a team turn: "plan" | "tasks" | "answer"
+        self.team: dict | None = None  # a "team" turn: {lead, note, tasks}; the tasks change under Chats.lock
 
 
 # --- the conversations ------------------------------------------------------------------------------------------
@@ -489,9 +500,11 @@ class Chats:
             raise Busy([t("chat_too_many_running", limit=MAX_RUNNING)])
 
     # --- turns ---
-    def send(self, conv_id: str, text: str, model: str, files=(), source: str = "", unattended: bool = False) -> int:
+    def send(self, conv_id: str, text: str, model: str, files=(), source: str = "", unattended: bool = False,
+             team_mode: bool = False) -> int:
         """Adds the user's message and starts the reply in a thread. Returns the id of the user message.
-        files: upload ids. Raises RunError when the turn is refused (Busy while a turn runs)."""
+        files: upload ids. team_mode: `model` is the lead of a team and its first turn is a plan (team.py).
+        Raises RunError when the turn is refused (Busy while a turn runs)."""
         folder = self._dir(conv_id)
         self._reserve(conv_id)
         if not isinstance(text, str) or len(text) > TEXT_LIMIT:
@@ -501,14 +514,19 @@ class Chats:
         if not text.strip() and not files:
             raise RunError([t("chat_empty")])
         checked = self._load(folder)
+        if team_mode:  # first: its reason says more than "this tool has no folder access"
+            self._team_check(checked, unattended)
         resolved = self.check(checked, model, unattended)
         uploads = [self._upload(upload_id) for upload_id in files]  # all found before anything changes
         with self.lock:
             self._reserve(conv_id)
             conv = self._load(folder)
             if any(conv[key] != checked[key] for key in RIGHTS):  # changed meanwhile: the turn starts with these
+                if team_mode:
+                    self._team_check(conv, unattended)
                 resolved = self.check(conv, model, unattended)
-            message = _message("user", text=text, model=resolved, source="schedule" if source == "schedule" else "")
+            message = _message("user", text=text, model=resolved, source="schedule" if source == "schedule" else "",
+                               team=True if team_mode else None)
             message["id"] = self._next_id(folder, conv)
             message["files"] = self._attach(folder, message["id"], uploads)
             if not conv["title"]:
@@ -517,8 +535,72 @@ class Chats:
                 conv["model"] = model.strip()  # what the user chose (also `auto`): the picker shows it next time
             self._append(folder, conv, message)
             turn = self._begin(folder, message["id"], resolved, unattended)
+            if team_mode:
+                turn.kind, turn.phase = "plan", "plan"
         self._start(turn)
         return message["id"]
+
+    # --- team mode: the checks, start and dismiss of a plan ---
+    def _team_check(self, conv: dict, unattended: bool) -> list[dict]:
+        """What refuses a team turn: a schedule, folder access, or fewer than two models to choose from. Returns
+        the roster."""
+        if unattended:
+            raise RunError([t("chat_team_unattended")])
+        if conv["access"] != "chat":
+            raise RunError([t("chat_team_access")])
+        models = team.roster(self.engine, conv["privacy"] == "local")
+        if len(models) < 2:
+            raise RunError([t("chat_team_few_models")])
+        return models
+
+    def _proposed(self, folder: Path) -> tuple[list[dict], dict]:
+        """(the messages, the last one) when the conversation ends with a plan that waits. Under the lock."""
+        messages = list(self._read(folder))
+        last = messages[-1] if messages else None
+        plan = last.get("team") if last and last["role"] == "assistant" else None
+        if not isinstance(plan, dict) or plan.get("status") != "proposed" or len(messages) < 2 or messages[-2]["role"] != "user":
+            raise RunError([t("chat_team_no_plan")])
+        return messages, last
+
+    def team_start(self, conv_id: str) -> int:
+        """Runs the plan that waits at the end of the conversation: its reply is dropped and the team's answer
+        takes its place. Every model is checked again now (a tool may have been signed out, a conversation made
+        local). Returns the id of the user message."""
+        folder = self._dir(conv_id)
+        self._reserve(conv_id)
+        with self.lock:
+            self._reserve(conv_id)
+            conv = self._load(folder)
+            messages, last = self._proposed(folder)
+            plan = last["team"]
+            self._team_check(conv, False)
+            local_only = conv["privacy"] == "local"
+            lead = self._model(str(plan.get("lead") or ""), local_only, False)
+            tasks = [{**task, "model": self._model(task["model"], local_only, False), "status": "waiting", "text": "",
+                      "error": "", "started": None, "seconds": None} for task in plan.get("tasks") or []][:team.MAX_TASKS]
+            if not tasks:
+                raise RunError([t("chat_team_no_plan")])
+            messages.pop()
+            self._rewrite(folder, messages)
+            conv["sessions"] = {k: v for k, v in conv["sessions"].items() if int(v.get("upto") or 0) < last["id"]}
+            conv["last_id"] = max(conv["last_id"], last["id"])  # its id is not used again
+            conv["updated"] = time.time()
+            self._store(folder, conv)
+            turn = self._begin(folder, messages[-1]["id"], lead, False)
+            turn.kind, turn.phase = "team", "tasks"
+            turn.team = {"lead": lead, "note": str(plan.get("note") or ""), "tasks": tasks}
+        self._start(turn)
+        return messages[-1]["id"]
+
+    def team_dismiss(self, conv_id: str) -> None:
+        """The user does not want the plan that waits: it stays in the conversation, marked as dismissed."""
+        folder = self._dir(conv_id)
+        with self.lock:
+            if conv_id in self.turns:
+                raise Busy([t("chat_busy")])
+            messages, last = self._proposed(folder)
+            messages[-1] = {**last, "team": {**last["team"], "status": "dismissed"}}
+            self._rewrite(folder, messages)
 
     def retry(self, conv_id: str, model: str) -> int:
         """Answers the last user message again with `model`: the reply after it (whatever its status) is dropped.
@@ -610,14 +692,20 @@ class Chats:
             turn = self.turns.get(conv_id)
             messages = [shown(m) for m in self._read(folder) if m["id"] > after]
         out = {"running": turn is not None, "text": "", "offset": max(0, offset), "activity": [], "model": "",
-               "started": None, "messages": messages}
+               "started": None, "messages": messages, "phase": "", "team": None}
         if turn is not None:
             try:  # the turn started again (a session that could not be resumed): its text from the start
                 offset = offset if offset <= turn.stream.stat().st_size else 0
             except OSError:
                 offset = 0
             text, next_offset = livelog.read(turn.stream, offset)
-            out.update(text=text, offset=next_offset, activity=self._tools(turn), model=turn.model, started=turn.started)
+            out.update(text=text, offset=next_offset, activity=self._tools(turn), model=turn.model, started=turn.started,
+                       phase=turn.phase)
+            if turn.team:  # the tasks as they stand: their results come with the reply
+                with self.lock:
+                    out["team"] = {"lead": turn.team["lead"], "note": turn.team["note"],
+                                   "tasks": [{key: task[key] for key in ("id", "title", "model", "needs", "status", "started", "seconds")}
+                                             for task in turn.team["tasks"]]}
         return out
 
     def _tools(self, turn: Turn) -> list[str]:
@@ -634,10 +722,15 @@ class Chats:
         reply = _message("assistant", model=turn.model)
         session = None
         try:
-            answer, result, session = self._answer(folder, turn)
-            reply["text"], facts = split_memory(answer)
-            reply["tools"] = self._tools(turn)
-            reply["memory"] = self._remember(turn, facts, session)
+            if turn.kind == "plan":
+                reply["text"], reply["team"] = self._plan(folder, turn)
+            elif turn.kind == "team":
+                reply["text"] = self._team(folder, turn)
+            else:
+                answer, result, session = self._answer(folder, turn)
+                reply["text"], facts = split_memory(answer)
+                reply["tools"] = self._tools(turn)
+                reply["memory"] = self._remember(turn, facts, session)
         except nodes.Aborted:
             reply.update(status="stopped", text=self._streamed(turn))
         except nodes.QuotaWait as e:
@@ -648,6 +741,14 @@ class Chats:
             print(f"[mehteran chat] {type(e).__name__}: {e}", flush=True)
             reply.update(status="failed", error=f"{type(e).__name__}: {e}"[:2000])
         reply["seconds"] = round(time.time() - turn.started, 1)
+        if turn.team:  # what the team did, also when the turn failed or was stopped
+            with self.lock:
+                state = "done" if reply["status"] == "ok" else reply["status"]
+                reply["team"] = {"status": state, "lead": turn.team["lead"], "note": turn.team["note"],
+                                 "tasks": [{key: value for key, value in task.items() if key != "started"}
+                                           for task in turn.team["tasks"]]}
+        elif turn.kind == "plan" and reply["status"] != "ok":  # the lead's plan failed or was stopped
+            reply["team"] = {"status": reply["status"], "lead": turn.model, "note": "", "tasks": []}
         conv = None
         try:
             with self.lock:
@@ -727,21 +828,136 @@ class Chats:
         return answer, result, {"id": str(result.get("session") or ""), "access": access, "folder": where,
                                 "memory_rev": -1 if turn.unattended else facts["rev"]}
 
-    def _call(self, folder: Path, turn: Turn, prompt: str, chat: dict, stem: str) -> str:
+    def _call(self, folder: Path, turn: Turn, prompt: str, chat: dict, stem: str, model: str = "",
+              where: Path | None = None) -> str:
         """One model call, the way a run's step makes it (drafting.ask). run_dir is the conversation folder, so that
-        the worker finds the data folder two levels above it."""
+        the worker finds the data folder two levels above it. model, where: a team task's model and its own folder
+        (else the turn's)."""
         cfg = self.engine.provider_cfg
-        provider = adapters.split(turn.model)[0]
-        ctx = nodes.Ctx(run_dir=folder, node_dir=turn.folder, node_id="chat", config={}, value=lambda ref: "",
-                        wrapped=lambda ref: "", provider=turn.model,
+        model, where = model or turn.model, where or turn.folder
+        provider = adapters.split(model)[0]
+        ctx = nodes.Ctx(run_dir=folder, node_dir=where, node_id="chat", config={}, value=lambda ref: "",
+                        wrapped=lambda ref: "", provider=model,
                         provider_cfg={"providers": {provider: cfg["providers"][provider]}, "general": cfg["general"]},
                         abort=turn.abort, timeout=cfg["general"].get("timeout", 1200), attempt=1, lang=turn.lang,
                         record=lambda name, started, outcome, until=None, message="": self.engine.store.record_call(
                             "chat", turn.conv_id, name, started, outcome, until, message),
                         log=turn.log, blocked=lambda name: self.engine.known_limits().get(name, 0))
-        path = turn.folder / "prompt.txt"
+        path = where / "prompt.txt"
         path.write_text(prompt, encoding="utf-8")
         return nodes.ask_model(ctx, path, stem, chat=chat)
+
+    # --- team mode: the lead's two calls and the tasks ---
+    def _lead(self, folder: Path, turn: Turn, request: str, stem: str, stream: Path, result: Path) -> str:
+        """One call of the lead: the conversation and the memory as any turn sends them (no session of the tool: the
+        whole context each time), then `request` after the user's message. No fact is proposed."""
+        conv = self._load(folder)
+        provider, model, _ = adapters.split(turn.model)
+        spec = self.engine.provider_cfg["providers"][provider]
+        turn.local_only = conv["privacy"] == "local"
+        messages = [m for m in self._read(folder) if m["id"] <= turn.message_id]
+        self._extract(folder, messages[-1], turn)
+        messages = [{**m, "content": self._text(folder, m)} for m in messages]
+        style = "messages" if spec.get("api") == "ollama" or spec.get("adapter") == "openai-local" else "text"
+        if spec.get("api") == "ollama":
+            from . import ollama
+            try:
+                ollama.ensure_running()
+            except ollama.OllamaError as e:
+                raise nodes.NodeError(i18n.message_of(e)) from None
+        block = memory.block(memory.load(self.home), self.engine.is_local(turn.model), propose=False)
+        built = build_prompt(messages, messages[-1], style=style, memory_text=block, context=self._context(spec, model))
+        work = folder / "work" / provider
+        work.mkdir(parents=True, exist_ok=True)
+        chat = {"system": CHAT_SYSTEM, "access": "chat", "folder": "", "cwd": str(work), "session": {"id": "", "resume": False},
+                "stream": str(stream), "result": str(result), "unattended": False}
+        if built["messages"] is not None:
+            built["messages"][-1]["content"] += "\n\n" + request
+            chat["messages"] = built["messages"]
+        return self._call(folder, turn, built["prompt"] + "\n\n" + request, chat, stem)
+
+    def _plan(self, folder: Path, turn: Turn) -> tuple[str, dict | None]:
+        """(the reply's text, its `team`): the lead's own answer (status "alone"), or the note of a plan that waits.
+        A plan that cannot be used is given back to the lead once, with what is wrong."""
+        conv = self._load(folder)
+        models = self._team_check(conv, turn.unattended)
+        names = [m["name"] for m in models]
+        request = team.plan_request(models)
+        quiet = (turn.folder / "plan-stream.txt", turn.folder / "plan-result.json")  # JSON is not shown as a reply
+        answer = self._lead(folder, turn, request, "plan-1", *quiet)
+        try:
+            plan = team.read_plan(answer, names)
+        except team.PlanError as e:
+            again = f"{request}\n\nYour previous answer was rejected: {e}\nAnswer again with the corrected JSON only."
+            try:
+                plan = team.read_plan(self._lead(folder, turn, again, "plan-2", *quiet), names)
+            except team.PlanError as e2:
+                raise nodes.NodeError(t("chat_team_plan_failed", error=str(e2)[:500])) from None
+        if "answer" in plan:  # the lead needed no team: the reply says so
+            return plan["answer"], {"status": "alone", "lead": turn.model, "note": "", "tasks": []}
+        tasks = [{**task, "status": "waiting", "text": "", "error": "", "seconds": None} for task in plan["tasks"]]
+        return plan["note"], {"status": "proposed", "lead": turn.model, "note": plan["note"], "tasks": tasks}
+
+    def _team(self, folder: Path, turn: Turn) -> str:
+        """Runs the tasks of turn.team, then the lead's answer from their results (it streams as the reply). A task
+        that fails does not stop the others; a task that needs it is skipped. No result at all fails the turn."""
+        tasks = turn.team["tasks"]
+        request = self._text(folder, next(m for m in self._read(folder) if m["id"] == turn.message_id))
+        done = {task["id"]: threading.Event() for task in tasks}
+        by_id = {task["id"]: task for task in tasks}
+
+        def set_task(task: dict, **changes) -> None:
+            with self.lock:
+                task.update(changes)
+
+        def one(task: dict) -> None:
+            i18n.set_request(turn.lang)
+            try:
+                for need in task["needs"]:
+                    while not done[need].wait(0.2) and not turn.abort.is_set():
+                        pass
+                if turn.abort.is_set():  # stopped before it began
+                    set_task(task, status="stopped")
+                    return
+                if any(by_id[need]["status"] != "ok" for need in task["needs"]):
+                    set_task(task, status="skipped")
+                    return
+                started = time.time()
+                set_task(task, status="running", started=started)
+                where = turn.folder / "tasks" / task["id"]
+                where.mkdir(parents=True, exist_ok=True)
+                provider = adapters.split(task["model"])[0]
+                spec = self.engine.provider_cfg["providers"][provider]
+                work = folder / "work" / provider
+                work.mkdir(parents=True, exist_ok=True)
+                prompt = team.task_prompt(request, task, by_id)
+                chat = {"system": team.TASK_SYSTEM, "access": "chat", "folder": "", "cwd": str(work),
+                        "session": {"id": "", "resume": False}, "stream": str(where / "stream.txt"),
+                        "result": str(where / "result.json"), "unattended": False}
+                if spec.get("api") == "ollama" or spec.get("adapter") == "openai-local":
+                    chat["messages"] = [{"role": "system", "content": team.TASK_SYSTEM}, {"role": "user", "content": prompt}]
+                try:
+                    if spec.get("api") == "ollama":
+                        from . import ollama
+                        ollama.ensure_running()
+                    text = self._call(folder, turn, prompt, chat, "call", model=task["model"], where=where)
+                    set_task(task, status="ok", text=text[:TEXT_LIMIT], seconds=round(time.time() - started, 1))
+                except nodes.Aborted:
+                    set_task(task, status="stopped", seconds=round(time.time() - started, 1))
+                except Exception as e:  # noqa: BLE001 - one task's failure is shown on that task
+                    set_task(task, status="failed", error=_error(e)["error"], seconds=round(time.time() - started, 1))
+            finally:
+                done[task["id"]].set()
+
+        with ThreadPoolExecutor(len(tasks), thread_name_prefix=f"team-{turn.conv_id}") as pool:
+            list(pool.map(one, tasks))
+        if turn.abort.is_set():
+            raise nodes.Aborted()
+        if not any(task["status"] == "ok" for task in tasks):
+            raise nodes.NodeError(t("chat_team_all_failed"))
+        with self.lock:
+            turn.phase = "answer"
+        return self._lead(folder, turn, team.answer_request(tasks), "answer", turn.stream, turn.result)
 
     @staticmethod
     def _context(spec: dict, model: str) -> int:

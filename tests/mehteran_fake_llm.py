@@ -12,6 +12,8 @@ Prompt markers:
   QUOTA=<n>:<file>       the first n calls report a usage limit (a counter in <file>)
   ANSWER=<word>          answer exactly this word (an underscore is a space)
   ONRETRY=<word>         answer this word instead when the prompt says the previous answer was rejected
+  PLAN=<file>            a team's lead that is asked for its plan (mehteran/team.py) answers with the content of
+                         <file>; asked again after a rejected plan, with <file>.retry when that exists
 """
 
 import os
@@ -73,6 +75,12 @@ if "Encode the approved script as JSON" in prompt:
     import json
     scene = {"narration": "A tree grows.", "visual": "A young tree in the morning sun"}
     print(json.dumps([[scene, scene], [scene]]))
+    sys.exit(0)
+plan = re.search(r"PLAN=(\S+)", prompt)
+if plan and "Reply with your plan as JSON only" in prompt:
+    again = plan.group(1) + ".retry"
+    path = again if "previous answer was rejected" in prompt and os.path.exists(again) else plan.group(1)
+    print(open(path, encoding="utf-8").read())
     sys.exit(0)
 answer = re.search(r"ANSWER=(\S+)", prompt)
 retry = re.search(r"ONRETRY=(\S+)", prompt)  # the answer to a JSON step's second question (nodes._json_answer)
