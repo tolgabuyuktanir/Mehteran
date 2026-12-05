@@ -95,6 +95,19 @@ def new_run_id() -> str:
 
 
 
+def model_context(spec: dict, model: str) -> int:
+    """The tokens a model takes in. Ollama: the user's num_ctx, else what the model and the memory allow."""
+    if spec.get("api") == "ollama":
+        from . import ollama
+        fixed = (spec.get("options") or {}).get("num_ctx")
+        if isinstance(fixed, int) and fixed > 0:
+            return fixed
+        name = model or spec.get("model") or ""
+        return min(ollama.model_context(name) or ollama.MIN_CTX, ollama.memory_context())
+    context = spec.get("context")
+    return context if isinstance(context, int) and context > 0 else 200_000
+
+
 def step_timeout(node: dict, node_type, general: dict) -> int:
     """Seconds a step may take: its own "timeout", else for a step that calls a model the configured timeout of a
     call (general.timeout, 1200 s), else its type's default. A type that needs longer than one call (a browser agent:
@@ -359,13 +372,14 @@ class Engine:
 
     def memory_text(self, name: str, provider_cfg: dict) -> str:
         """The user's memory for a workflow step's prompt (memory.block): the facts the user saved, a `local` fact only
-        for a model on this computer; no request to propose a fact (nobody answers it in a run). Read at each
-        attempt: a fact changed during a run counts from the next call."""
+        for a model on this computer, at most a quarter of its context; no request to propose a fact (nobody answers
+        it in a run). Read at each attempt: a fact changed during a run counts from the next call."""
         from . import memory  # memory.py imports this module
         provider, model, _ = adapters.split(name)
         spec = provider_cfg["providers"].get(provider) or {}
         local = adapters.destination(provider, model or spec.get("model") or "", spec)["local"]
-        return memory.block(memory.load(self.home), local, propose=False)
+        return memory.block(memory.load(self.home), local, propose=False,
+                            chars=memory.limit(model_context(spec, model or spec.get("model") or "")))
 
     def known_limits(self, exclude: tuple[str, str] | None = None) -> dict[str, float]:
         """{provider: until} of the usage limits that have not reset (all runs). exclude: (run id, node id) whose

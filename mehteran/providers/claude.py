@@ -34,6 +34,11 @@ A chat turn (chat_argv; flags from `claude --help`, and each line below seen in 
   - An unattended turn (chat["unattended"], a schedule): WebFetch leaves the allow rules and is denied: it is not in
     the session (ToolSearch did not find it, a call was refused). Nobody reads along: a file of the folder could
     make the model send folder content to an address. WebSearch stays.
+- A turn that may ask other models (chat["ask"] = the MCP file of asks.py; access "chat" only): --restricted instead
+  of --safe-mode, which would drop the MCP server, and dontAsk with that one tool allowed. Seen with Claude Code
+  2.1.316 against a stand-in for the API: the tool was called and its result came back, no other tool was in the
+  session, a CLAUDE.md of the user and of the working folder and a SessionStart hook of the user were not loaded,
+  and --resume continued the session.
 - --include-partial-messages: "stream_event" events carry the text ("content_block_delta" with a "text_delta") and
   the start of a tool use ("content_block_start" with a "tool_use" block); the whole "assistant" events repeat them.
 - Every event has "session_id". A session that Claude Code does not know (--resume) ends with exit code 1, no "init"
@@ -100,6 +105,7 @@ class Claude(Adapter):
     fast_model, strong_model = "haiku", "opus"
     stream_json = True
     chat_access = ("chat", "read", "edit")
+    chat_ask = True
 
     def argv(self, model: str, effort: str, out_file: Path) -> list[str]:
         argv = [self.program, "-p", "--safe-mode", "--tools", "", "--no-session-persistence", "--strict-mcp-config",
@@ -126,7 +132,12 @@ class Claude(Adapter):
 
     def chat_argv(self, model: str, effort: str, out_file: Path, chat: dict) -> list[str] | None:
         access, system = chat.get("access", "chat"), str(chat.get("system") or "")
-        if access == "chat":  # as a workflow call: no tools, nothing of the user's configuration
+        if access == "chat" and chat.get("ask"):
+            from ..asks import TOOL
+            argv = [self.program, "-p", "--restricted", "--strict-mcp-config", "--mcp-config", str(chat["ask"]), "--tools", "",
+                    "--allowedTools", TOOL, "--permission-mode", "dontAsk", "--permission-prompts", "none"]
+            argv += ["--system-prompt", system] if system else []
+        elif access == "chat":  # as a workflow call: no tools, nothing of the user's configuration
             argv = [self.program, "-p", "--safe-mode", "--tools", "", "--strict-mcp-config"]
             argv += ["--system-prompt", system] if system else []
         elif access in ("read", "edit"):

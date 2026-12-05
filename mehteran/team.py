@@ -179,7 +179,7 @@ def read_plan(answer: str, names: list[str]) -> dict:
 
 def task_prompt(request: str, task: dict, done: dict[str, dict]) -> str:
     """What one task's model gets: the user's request and the results it needs as data, then its instruction."""
-    blocks = "\n".join(nodes.wrap_data(f"result of the task \"{done[need]['title']}\"", done[need]["text"][:RESULT_LIMIT])
+    blocks = "\n".join(nodes.wrap_data(f"result of the task '{done[need]['title']}'", done[need]["text"][:RESULT_LIMIT])
                        for need in task["needs"])
     return TASK_PROMPT.format(note=nodes.DATA_PREAMBLE.strip(), request=nodes.wrap_data("the user's request", request),
                               results=TASK_RESULTS.format(blocks=blocks) if blocks else "",
@@ -188,7 +188,7 @@ def task_prompt(request: str, task: dict, done: dict[str, dict]) -> str:
 
 def answer_request(tasks: list[dict]) -> str:
     """The end of the lead's last prompt: every result as data, and the tasks that gave none."""
-    blocks = "\n".join(nodes.wrap_data(f"result of the task \"{task['title']}\" ({task['model']})", task["text"][:RESULT_LIMIT])
+    blocks = "\n".join(nodes.wrap_data(f"result of the task '{task['title']}' ({task['model']})", task["text"][:RESULT_LIMIT])
                        for task in tasks if task["status"] == "ok")
     missing = [task["title"] for task in tasks if task["status"] != "ok"]
     return ANSWER_REQUEST.format(blocks=blocks, missing=ANSWER_MISSING.format(titles="; ".join(missing)) if missing else "")

@@ -138,13 +138,13 @@ class TeamTests(TeamCase):
         # the third task got both results as data, after the request and before its own instruction
         third = (self.turn() / "tasks" / "t3" / "prompt.txt").read_text(encoding="utf-8")
         self.assertIn("Compare the two versions.", third)
-        self.assertIn('result of the task "Changes"', third)
-        self.assertIn('result of the task "Risks"', third)
+        self.assertIn("result of the task 'Changes'", third)
+        self.assertIn("result of the task 'Risks'", third)
         self.assertNotIn("List the changes.", third, "another task's instruction is not part of a task")
         self.assertTrue(third.rstrip().endswith("Check both."))
         # the lead's last call: the conversation, then every result as data
         last = (self.turn() / "prompt.txt").read_text(encoding="utf-8")
-        for part in ("Compare the two versions.", 'result of the task "Check" (fake)', "the team has finished"):
+        for part in ("Compare the two versions.", "result of the task 'Check' (fake)", "the team has finished"):
             self.assertIn(part, last)
         self.assertNotIn("MEMORY:", last, "a team turn proposes no fact")
 

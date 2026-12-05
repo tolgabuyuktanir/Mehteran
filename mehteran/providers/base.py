@@ -62,6 +62,7 @@ class Adapter:
     local = False             # the text stays on this computer
     stream_json = False       # stdout is JSON events (mehteran/toolstream.py shows their text)
     cli = True                # False: Mehteran calls an HTTP API itself (Ollama)
+    chat_ask = False          # a chat turn of this tool may ask other models (mehteran/asks.py)
     chat_access: tuple = ("chat",)  # the access levels of a chat turn that this tool can do ("chat", "read", "edit")
 
     # --- the call ---

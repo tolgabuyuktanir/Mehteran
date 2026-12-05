@@ -362,7 +362,9 @@ DATA_PREAMBLE = (
 
 
 def wrap_data(ref: str, text: str) -> str:
-    """Puts a node output between data tags. A closing tag inside the text is broken up, so it cannot end the block."""
+    """Puts a node output between data tags. A closing tag inside the text is broken up, so it cannot end the block,
+    and the source has no quote, angle bracket or line break that could end the tag (a file name, a task title)."""
+    ref = re.sub(r"[\x00-\x1f<>]+", " ", ref).replace('"', "'")
     text = re.sub(r"<(/?)data", r"<\1 data", text, flags=re.I)
     return f'<data source="{ref}">\n{text}\n</data>'
 
