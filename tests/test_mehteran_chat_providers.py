@@ -8,6 +8,7 @@ checked without a call.
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -181,7 +182,7 @@ class ClaudeTurnTests(TurnCase):
         self.assertEqual(hook["matcher"], "Write|Edit|MultiEdit|NotebookEdit")
         command = hook["hooks"][0]["command"]
         self.assertIn("folder_guard.py", command)
-        self.assertTrue(command.endswith(str(self.folder)))
+        self.assertEqual(shlex.split(command)[-1], str(self.folder))  # quoted for a POSIX shell (Windows: "C:\\...")
 
     def test_only_edit_has_the_folder_guard(self):
         for access in ("chat", "read"):
