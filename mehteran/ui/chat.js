@@ -1165,7 +1165,7 @@ function chatScheduleForm() {
     h("blockquote", {class: "chat-quote", dir: "auto"}, prompt),
     h("div", {class: "stack sched-box"}, rule),
     h("label", {class: "fld-label", for: "chat-sched-name"}, S("schedule_name")), name,
-    h("p", {class: "small muted"}, S("chat_schedule_hint")), status),
+    h("p", {class: "small muted"}, S("chat_schedule_hint")), backgroundNote(), status),  // history.js
   h("div", {class: "dialog-foot row"}, h("button", {type: "button", class: "btn", onclick: () => dialog.close()}, S("cancel_action")),
     h("button", {type: "submit", class: "btn primary"}, icon("clock"), h("span", {}, S("schedule_save"))))));
   dialog.showModal();
@@ -1179,12 +1179,19 @@ async function openMemory() {
   const status = h("p", {class: "small warn-text", role: "alert"});
   const auto = h("input", {type: "checkbox", onchange: async () => {
     if (!(await act(auto, () => api("PUT", "/api/memory", {auto: auto.checked})))) auto.checked = !auto.checked;
+    local.disabled = !auto.checked;
+  }});
+  // models on this computer: a second choice, off at first (a small model suggests after many replies)
+  const local = h("input", {type: "checkbox", onchange: async () => {
+    if (!(await act(local, () => api("PUT", "/api/memory", {auto_local: local.checked})))) local.checked = !local.checked;
   }});
   const text = h("input", {type: "text", id: "memory-new", maxlength: 500, dir: "auto", autocomplete: "off", placeholder: S("memory_add_placeholder")});
   const load = async () => {
     let data;
     try { data = await api("GET", "/api/memory"); } catch (err) { status.textContent = err.message; return; }
     auto.checked = Boolean(data.auto);
+    local.checked = Boolean(data.auto_local);
+    local.disabled = !auto.checked;
     const facts = data.facts || [];
     fill(list, facts.length ? [...facts.filter((f) => f.suggested === true), ...facts.filter((f) => f.suggested !== true)].map(row)
       : h("li", {class: "small muted"}, S("memory_none")));
@@ -1217,8 +1224,8 @@ async function openMemory() {
       h("div", {class: "memory-main"}, line,
         h("span", {class: "small muted memory-sub"},
           suggested ? h("span", {class: "memory-tag"}, S("chat_memory_suggested")) : null,
-          fact.source === "chat" ? (fact.conversation ? h("button", {type: "button", class: "linkish small", onclick: () => go("chat/" + fact.conversation)}, S("memory_from_chat"))
-            : S("memory_from_chat")) : S("memory_from_you"),
+          fact.source === "chat" ? (fact.conversation ? h("button", {type: "button", class: "linkish small", onclick: () => go("chat/" + fact.conversation)}, S(suggested ? "memory_suggested_in_chat" : "memory_from_chat"))
+            : S(suggested ? "memory_suggested_in_chat" : "memory_from_chat")) : S("memory_from_you"),
           fact.local ? h("span", {class: "local-tag", title: S("memory_local_hint")}, S("memory_local")) : null),
         suggested ? h("div", {}, h("button", {type: "button", class: "btn small primary memory-save", "aria-label": `${S("save")}: ${fact.text}`,
           onclick: () => change(() => api("PUT", `/api/memory/${fact.id}`, {enabled: true}), control(fact, "memory-on"))}, S("save"))) : null),
@@ -1234,6 +1241,8 @@ async function openMemory() {
     h("p", {class: "drawer-desc"}, S("memory_about")),
     h("label", {class: "check"}, auto, h("span", {}, S("memory_auto"))),
     h("p", {class: "small muted memory-auto-note"}, S("memory_auto_note")),
+    h("label", {class: "check memory-auto-local"}, local, h("span", {}, S("memory_auto_local"))),
+    h("p", {class: "small muted memory-auto-note"}, S("memory_auto_local_note")),
     h("form", {class: "row memory-add", onsubmit: async (e) => {
       e.preventDefault();
       if (!text.value.trim()) return text.focus();

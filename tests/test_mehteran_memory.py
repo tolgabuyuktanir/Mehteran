@@ -25,12 +25,12 @@ class MemoryTests(HomeCase):
         self.home.mkdir(parents=True, exist_ok=True)
 
     def test_an_empty_or_broken_file_is_an_empty_memory(self):
-        self.assertEqual(memory.load(self.home), {"rev": 0, "auto": True, "facts": []})
+        self.assertEqual(memory.load(self.home), {"rev": 0, "auto": True, "auto_local": False, "facts": []})
         file = self.home / "configurations" / "memory.json"
         file.parent.mkdir(parents=True)
         for text in ("{not json", "[1, 2]", '{"rev": "x", "facts": {"a": 1}}', '{"facts": [5, {"id": 1}, {"text": "no id"}]}'):
             file.write_text(text, encoding="utf-8")
-            self.assertEqual(memory.load(self.home), {"rev": 0, "auto": True, "facts": []})
+            self.assertEqual(memory.load(self.home), {"rev": 0, "auto": True, "auto_local": False, "facts": []})
 
     def test_facts_are_added_changed_and_deleted_and_the_rev_grows(self):
         fact = memory.add(self.home, "  The user\tlives in\nIzmir.  ")
@@ -48,7 +48,7 @@ class MemoryTests(HomeCase):
         stored = json.loads((self.home / "configurations" / "memory.json").read_text(encoding="utf-8"))
         self.assertEqual((stored["rev"], stored["auto"], len(stored["facts"])), (4, False, 1))
         memory.delete(self.home, fact["id"])
-        self.assertEqual(memory.listing(self.home), {"facts": [], "auto": False})
+        self.assertEqual(memory.listing(self.home), {"facts": [], "auto": False, "auto_local": False})
         self.assertEqual(memory.load(self.home)["rev"], 5)
         self.assertEqual(list((self.home / "configurations").glob("*.tmp")), [])
 
@@ -116,8 +116,10 @@ class MemoryTests(HomeCase):
         self.assertNotIn("MEMORY:", local)
         memory.set_auto(self.home, False)
         self.assertNotIn("MEMORY:", memory.block(memory.load(self.home), False, True))
-        self.assertEqual(memory.block({"rev": 0, "auto": False, "facts": []}, True, True), "")
-        self.assertEqual(memory.block({"rev": 0, "auto": True, "facts": []}, True, True), memory.PROPOSE)
+        self.assertEqual(memory.block({"rev": 0, "auto": False, "auto_local": True, "facts": []}, True, True), "")
+        self.assertEqual(memory.block({"rev": 0, "auto": True, "auto_local": True, "facts": []}, True, True), memory.PROPOSE)
+        self.assertEqual(memory.block({"rev": 0, "auto": True, "auto_local": False, "facts": []}, True, True), "")  # local: off at first
+        self.assertEqual(memory.block({"rev": 0, "auto": True, "auto_local": False, "facts": []}, False, True), memory.PROPOSE)
 
     def test_a_fact_the_user_adds_again_is_switched_on(self):
         waiting = memory.add(self.home, "The user lives in Izmir.", source="chat", conversation="c1", enabled=False)
@@ -236,18 +238,19 @@ class MemoryRouteTests(HomeCase):
                 return e.code, json.loads(e.read())
 
     def test_the_memory_routes(self):
-        self.assertEqual(self.call("GET", "/api/memory"), (200, {"facts": [], "auto": True}))
+        self.assertEqual(self.call("GET", "/api/memory"), (200, {"facts": [], "auto": True, "auto_local": False}))
         status, fact = self.call("POST", "/api/memory", {"text": "The user is a teacher"})
         self.assertEqual((status, fact["text"], fact["source"]), (200, "The user is a teacher", "user"))
         url = f"/api/memory/{fact['id']}"
         self.assertEqual(self.call("PUT", url, {"enabled": False})[1]["enabled"], False)
         self.assertEqual(self.call("PUT", url, {"text": "The user teaches physics"})[1]["text"], "The user teaches physics")
         self.assertEqual(self.call("PUT", "/api/memory", {"auto": False})[1]["auto"], False)
+        self.assertEqual(self.call("PUT", "/api/memory", {"auto_local": True})[1], {**self.call("GET", "/api/memory")[1], "auto": False, "auto_local": True})
         status, listed = self.call("GET", "/api/memory")
         self.assertEqual((listed["auto"], [(f["text"], f["enabled"]) for f in listed["facts"]]),
                          (False, [("The user teaches physics", False)]))
         for method, path, body, code in (("POST", "/api/memory", {"text": " "}, 400), ("POST", "/api/memory", {}, 400),
-                                         ("POST", "/api/memory", {"text": ["x"]}, 400), ("PUT", "/api/memory", {"auto": "no"}, 400),
+                                         ("POST", "/api/memory", {"text": ["x"]}, 400), ("PUT", "/api/memory", {"auto": "no"}, 400), ("PUT", "/api/memory", {}, 400), ("PUT", "/api/memory", {"auto_local": 1}, 400),
                                          ("PUT", url, {}, 400), ("PUT", url, {"text": 5}, 400), ("PUT", url, {"enabled": 1}, 400),
                                          ("PUT", "/api/memory/000000000000", {"text": "x"}, 404),
                                          ("DELETE", "/api/memory/000000000000", None, 404),

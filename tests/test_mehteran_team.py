@@ -10,6 +10,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mehteran_support import HomeCase  # noqa: E402
@@ -147,6 +148,25 @@ class TeamTests(TeamCase):
         for part in ("Compare the two versions.", "result of the task 'Check' (fake)", "the team has finished"):
             self.assertIn(part, last)
         self.assertNotIn("MEMORY:", last, "a team turn proposes no fact")
+
+    def test_no_call_of_a_team_leaves_a_stored_antigravity_conversation(self):
+        self.write_plan(task("a", "fake/small", title="One"), task("b", "claude", title="Two"))
+        forgotten = []
+        with mock.patch.object(Chats, "_forget", lambda chats, provider, result: forgotten.append(Path(result))):
+            self.ask()
+            self.run_plan()
+        names = sorted(str(p.resolve().relative_to(self.turn().resolve())) for p in forgotten)
+        self.assertEqual(names, sorted(["plan-result.json", "tasks/t1/result.json", "tasks/t2/result.json", "result.json"]))
+        # the helper: only Antigravity, with the session the call's result.json names
+        result = self.tmp / "result.json"
+        result.write_text(json.dumps({"session": "abc"}), encoding="utf-8")
+        with mock.patch("mehteran.common.calls.delete_conversation") as delete:
+            self.chats._forget("fake", result)
+            delete.assert_not_called()
+            with mock.patch.object(Chats, "_antigravity", lambda chats, provider: True):
+                self.chats._forget("fake", result)
+                self.chats._forget("fake", self.tmp / "missing.json")
+            delete.assert_called_once_with("abc")
 
     def test_the_lead_may_answer_alone(self):
         self.plan_file.write_text(json.dumps({"mode": "answer", "answer": "It is **42**."}), encoding="utf-8")

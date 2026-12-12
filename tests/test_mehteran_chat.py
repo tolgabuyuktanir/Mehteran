@@ -365,6 +365,11 @@ class TurnTests(ChatCase):
         memory.set_auto(self.home, True)
         private = chats.create(privacy="local")
         with mock.patch.object(engine, "is_local", return_value=True):
+            asked = reply(private)  # a model on this computer is not asked at first, and its line is not kept
+            prompt = (self.home / "conversations" / private["id"] / "turns" / str(asked["id"] - 1) / "prompt.txt").read_text(encoding="utf-8")
+            self.assertNotIn(memory.PROPOSE, prompt)
+            self.assertEqual((asked["text"], asked["memory"]), ("Noted.", []))
+            memory.set_auto(self.home, auto_local=True)  # the user lets them
             reply(private)
         self.assertEqual([f["local"] for f in memory.load(self.home)["facts"]], [True])
 

@@ -125,7 +125,7 @@ def memory_add(app, m, body) -> dict:
 
 
 def memory_set(app, m, body) -> dict:
-    return memory.set_auto(app.home, body.get("auto"))
+    return memory.set_auto(app.home, body.get("auto"), body.get("auto_local"))
 
 
 def memory_update(app, m, body) -> dict:

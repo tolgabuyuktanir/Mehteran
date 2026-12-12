@@ -452,6 +452,17 @@ class Chats:
         """Antigravity CLI keeps each conversation on the disk: Mehteran removes the ones it no longer continues."""
         return (self.engine.provider_cfg["providers"].get(provider) or {}).get("adapter") == "antigravity"
 
+    def _forget(self, provider: str, result: Path) -> None:
+        """Removes the conversation that Antigravity CLI stored for a call that nothing continues (a question, a
+        team task, a call of the lead): its session is in the call's result.json."""
+        if not self._antigravity(provider):
+            return
+        from .common.calls import delete_conversation
+        try:
+            delete_conversation(str(json.loads(result.read_text(encoding="utf-8")).get("session") or ""))
+        except (OSError, ValueError, AttributeError):
+            pass
+
     # --- the checks of a turn ---
     def access_of(self, provider: str) -> tuple:
         """The access levels a provider's tool offers in a chat (its adapter's chat_access; else only "chat")."""
@@ -922,12 +933,7 @@ class Chats:
                 return self._call(folder, turn, question, chat, "call", model=name, where=where, abort=abort,
                                   timeout=seconds, stop=stop, free=provider == adapters.split(turn.model)[0])[:TEXT_LIMIT]
             finally:
-                if self._antigravity(provider):  # nothing continues it
-                    from .common.calls import delete_conversation
-                    try:
-                        delete_conversation(str(json.loads((where / "result.json").read_text(encoding="utf-8")).get("session") or ""))
-                    except (OSError, ValueError, AttributeError):
-                        pass
+                self._forget(provider, where / "result.json")
 
         return asks.Served(base, models, timeout, turn.lang, turn.asks, self.lock, one)
 
@@ -983,7 +989,10 @@ class Chats:
         if built["messages"] is not None:
             built["messages"][-1]["content"] += "\n\n" + request
             chat["messages"] = built["messages"]
-        return self._call(folder, turn, built["prompt"] + "\n\n" + request, chat, stem)
+        try:
+            return self._call(folder, turn, built["prompt"] + "\n\n" + request, chat, stem)
+        finally:
+            self._forget(provider, result)
 
     def _plan(self, folder: Path, turn: Turn) -> tuple[str, dict | None]:
         """(the reply's text, its `team`): the lead's own answer (status "alone"), or the note of a plan that waits.
@@ -1055,6 +1064,8 @@ class Chats:
                     set_task(task, status="stopped", seconds=round(time.time() - started, 1))
                 except Exception as e:  # noqa: BLE001 - one task's failure is shown on that task
                     set_task(task, status="failed", error=_error(e)["error"], seconds=round(time.time() - started, 1))
+                finally:
+                    self._forget(provider, where / "result.json")
             finally:
                 done[task["id"]].set()
 
@@ -1109,14 +1120,14 @@ class Chats:
 
     def _remember(self, turn: Turn, facts: list[str], session: dict) -> list[dict]:
         """Keeps the facts a reply proposed: [{id, text, suggested: True}]. Not for an unattended turn (nobody reads
-        along), and not when the user turned proposals off. A fact from a local-only conversation is kept as local.
+        along), and not when the user turned proposals off (for every model, or for the models on this computer). A fact from a local-only conversation is kept as local.
         A proposed fact is saved switched off and waits for the user ("Save" under the reply): a file, a page or
         text pasted into a message can ask a model to remember something (memory poisoning), and small models were
         measured to propose a line after most replies. A fact that was in the memory before is not named again."""
         if not facts or turn.unattended:
             return []
         before = memory.load(self.home)
-        if not before["auto"]:
+        if not memory.proposes(before, self.engine.is_local(turn.model)):
             return []
         saved, known = [], {f["id"] for f in before["facts"]}
         for text in facts:

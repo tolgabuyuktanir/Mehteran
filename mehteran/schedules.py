@@ -303,7 +303,10 @@ def update(engine, schedule_id: str, changes: dict, chats=None) -> dict:
             item.update(text)
         if new_rule or (item["enabled"] and "enabled" in changes):
             item["next_at"] = _first(item["rule"], time.time())  # turned on again: from now, no missed times
-    return _change(home, schedule_id, apply)
+    out = _change(home, schedule_id, apply)
+    if out.get("kind") == "prompt":
+        _mark(home, chats, out.get("conversation") or "")
+    return out
 
 
 def delete(home: Path, schedule_id: str, chats=None) -> None:
@@ -315,13 +318,28 @@ def delete(home: Path, schedule_id: str, chats=None) -> None:
             raise RunError([t("schedule_not_found", id=schedule_id)])
         items = [s for s in items if s["id"] != schedule_id]
         _save(home, items)
-    if chats is not None and found.get("kind") == "prompt":
-        other = next((s["id"] for s in items if s.get("kind") == "prompt"
-                      and s.get("conversation") == found.get("conversation")), "")
-        try:
-            chats.update(found.get("conversation") or "", {"schedule": other})
-        except RunError:
-            pass  # the conversation was deleted
+    if found.get("kind") == "prompt":
+        _mark(home, chats, found.get("conversation") or "")
+
+
+def _mark(home: Path, chats, conversation: str) -> None:
+    """The clock mark of a conversation (its `schedule`): a scheduled message that will still be sent there, or a
+    paused repeating one (deleting the conversation deletes it too, and the mark leads to its Resume). A one-off
+    that is off (sent, refused or paused) and a deleted schedule leave no mark."""
+    if chats is None or not conversation:
+        return
+    on = next((s["id"] for s in load(home) if s.get("kind") == "prompt" and s.get("conversation") == conversation
+               and (s.get("enabled") or "at" not in s["rule"])), "")
+    try:
+        chats.update(conversation, {"schedule": on})
+    except RunError:
+        pass  # the conversation was deleted
+
+
+def refresh_marks(home: Path, chats) -> None:
+    """At the start: the marks as _mark sets them (older versions kept the mark of a one-off that was sent)."""
+    for conversation in {s.get("conversation") or "" for s in load(home) if s.get("kind") == "prompt"}:
+        _mark(home, chats, conversation)
 
 
 def listing(engine, chats=None) -> list[dict]:
@@ -491,9 +509,11 @@ class Scheduler:
                     r = {key: value for key, value in r.items() if key not in ("enabled", "next_at")}
                 s.update(r)
             try:
-                _change(self.engine.home, item["id"], apply)
+                changed = _change(self.engine.home, item["id"], apply)
             except RunError:
-                pass  # deleted meanwhile
+                continue  # deleted meanwhile
+            if prompt and not changed.get("enabled"):  # a one-off that was sent: its conversation loses the mark
+                _mark(self.engine.home, self.chats, item.get("conversation") or "")
         self._notifications()
         return started
 

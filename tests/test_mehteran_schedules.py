@@ -402,6 +402,24 @@ class PromptScheduleTests(HomeCase):
         with mock.patch("mehteran.schedules.time.time", return_value=item["next_at"] + 60):
             self.refused(lambda: schedules.update(self.eng, item["id"], {"enabled": True}, self.chats), "future")
 
+    def test_a_sent_one_off_leaves_no_clock_mark_and_a_new_time_puts_it_back(self):
+        item = self.make(rule=once())
+        conv = item["conversation"]
+        self.assertEqual(self.chats.get(conv)["schedule"], item["id"])
+        self.scheduler.tick(item["next_at"] + 1)
+        self.wait_for(lambda: self.sent)
+        self.assertEqual(self.chats.get(conv)["schedule"], "")  # nothing more will be sent there
+        schedules.update(self.eng, item["id"], {"rule": once(3 * 86400), "enabled": True}, self.chats)  # "Edit"
+        self.assertEqual(self.chats.get(conv)["schedule"], item["id"])
+        schedules.update(self.eng, item["id"], {"enabled": False}, self.chats)  # a one-off paused: nothing will be sent
+        self.assertEqual(self.chats.get(conv)["schedule"], "")
+        daily = self.make(conversation=conv)
+        schedules.update(self.eng, daily["id"], {"enabled": False}, self.chats)  # a repeating one paused keeps it
+        self.assertEqual(self.chats.get(conv)["schedule"], daily["id"])
+        self.chats.update(conv, {"schedule": item["id"]})  # a mark an older version left: set right at the start
+        schedules.refresh_marks(self.home, self.chats)
+        self.assertEqual(self.chats.get(conv)["schedule"], daily["id"])
+
     def test_an_edit_repeats_the_checks(self):
         item = self.make(name="Morning")
         update = lambda changes: schedules.update(self.eng, item["id"], changes, self.chats)  # noqa: E731

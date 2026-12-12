@@ -188,7 +188,12 @@ const MESSAGE_STATUS = {ok: "succeeded", stopped: "cancelled"};
 // schedule opens its last run; a prompt schedule (a message sent to a conversation of the Chat tab) its conversation.
 function scheduleRow(p, refresh) {
   const prompt = p.kind === "prompt";
-  const sub = [ruleText(p.rule), p.enabled ? S("schedule_next", {when: fmtTime(p.next_at)}) : S("schedule_paused"),
+  // A one-off whose time has passed cannot be resumed (the server refuses a time in the past): Edit gives it a new
+  // one. It is "done" when it started at its time (not by "Run now" earlier, not refused), else its time passed.
+  const spent = Boolean(p.rule.at) && !p.enabled && p.next_at * 1000 <= Date.now();
+  const done = spent && p.last_at >= p.next_at && !p.last_error;
+  const sub = [ruleText(p.rule), p.enabled ? S("schedule_next", {when: fmtTime(p.next_at)})
+    : S(done ? "schedule_done" : spent ? "schedule_time_passed" : "schedule_paused"),
     prompt ? chatModelName(p.model) : null].filter(Boolean).join(" · ");  // chat.js
   const status = MESSAGE_STATUS[p.last_status] || p.last_status;
   const open = () => { if (prompt) go("chat/" + p.conversation); else if (p.last_run) go("runs/" + p.last_run); };
@@ -213,7 +218,7 @@ function scheduleRow(p, refresh) {
         p.last_error ? h("span", {class: "small warn-text"}, p.last_error) : null),
       status ? badge(status) : null),
     h("div", {class: "row rl-schedule-actions"},
-      h("button", {type: "button", class: "btn small", onclick: (e) => toggle(e.currentTarget)}, S(p.enabled ? "schedule_pause" : "schedule_resume")),
+      spent ? null : h("button", {type: "button", class: "btn small", onclick: (e) => toggle(e.currentTarget)}, S(p.enabled ? "schedule_pause" : "schedule_resume")),
       h("button", {type: "button", class: "btn small", onclick: (e) => runNow(e.currentTarget)}, "▶ " + S("schedule_run_now")),
       h("button", {type: "button", class: "btn small", onclick: () => editSchedule(p, refresh)}, "✎ " + S("edit")),
       h("button", {type: "button", class: "btn small danger", onclick: (e) => remove(e.currentTarget)}, S("delete"))));
@@ -302,12 +307,37 @@ function scheduleField(tpl, onChange) {
   const name = h("input", {type: "text", id: "sched-name", maxlength: 120, placeholder: L(tpl.name) || ""});
   const box = h("div", {class: "stack sched-box", hidden: true}, rule,
     h("label", {class: "fld-label", for: "sched-name"}, S("schedule_name")), name,
-    h("p", {class: "small muted"}, S("schedule_hint")));
+    h("p", {class: "small muted"}, S("schedule_hint")), backgroundNote());
   // A workflow that needs a file cannot be scheduled (a schedule keeps only text values): no choice is shown.
   const el = h("section", {class: "run-extras stack", hidden: files},
     h("label", {class: "check", for: "sched-on"}, on, S("schedule_on")), box);
   el.read = () => (on.checked ? rule.read() : null);
   el.name = () => name.value.trim();
+  return el;
+}
+
+// Under a schedule's form: while "Run in the background" is off, a schedule starts only while Mehteran is open. The
+// note says so and turns it on in one click; it stays empty when it is on or this computer cannot run it.
+// The result is written into the note: a toast would be hidden under the dialog's backdrop.
+function backgroundNote() {
+  const el = h("div", {class: "stack sched-background", hidden: true});
+  api("GET", "/api/background").then((st) => {
+    if (st.enabled || !st.supported) return;
+    const said = h("p", {class: "small", role: "status"});
+    const on = h("button", {type: "button", class: "btn small", onclick: async () => {
+      on.disabled = true;
+      try {
+        const res = await api("PUT", "/api/background", {enabled: true});
+        fill(el, h("p", {class: "small good-text", role: "status"}, "✓ " + S(res.running ? "background_on_toast" : "background_on_later")));
+      } catch (err) {
+        said.textContent = err.message;
+        said.className = "small warn-text";
+        on.disabled = false;
+      }
+    }}, S("background_turn_on"));
+    fill(el, h("p", {class: "small warn-text"}, S("schedule_background_off")), h("div", {}, on), said);
+    el.hidden = false;
+  }).catch(() => {});  // the static hint above still says it
   return el;
 }
 
