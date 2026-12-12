@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -652,6 +653,8 @@ class StoreTests(ChatCase):
         self.assertEqual({k: first[k] for k in ("model", "access", "folder", "privacy", "sessions", "schedule")},
                          {"model": "fake/small", "access": "chat", "folder": "", "privacy": "", "sessions": {}, "schedule": ""})
         self.assertNotIn("last_id", first)
+        while time.time() <= first["updated"]:  # Windows: two calls in one tick of its clock give the same time
+            time.sleep(0.001)
         second = self.chats.create("x" * 500)
         self.assertEqual(len(second["title"]), chat.TITLE_LIMIT)
         self.chats.update(first["id"], {"title": "Renamed", "privacy": "local", "schedule": "0123456789ab"})
