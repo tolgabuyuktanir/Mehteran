@@ -123,7 +123,7 @@ class ChatCase(HomeCase):
         upload_id = os.urandom(16).hex()
         folder = self.home / "executions" / ".uploads" / upload_id
         folder.mkdir(parents=True)
-        (folder / name).write_text(text, encoding="utf-8")
+        (folder / name).write_text(text, encoding="utf-8", newline="")  # as sent: Windows adds no "\r"
         return upload_id
 
     def refused(self, call, part):

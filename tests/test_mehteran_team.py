@@ -155,7 +155,7 @@ class TeamTests(TeamCase):
         with mock.patch.object(Chats, "_forget", lambda chats, provider, result: forgotten.append(Path(result))):
             self.ask()
             self.run_plan()
-        names = sorted(str(p.resolve().relative_to(self.turn().resolve())) for p in forgotten)
+        names = sorted(p.resolve().relative_to(self.turn().resolve()).as_posix() for p in forgotten)
         self.assertEqual(names, sorted(["plan-result.json", "tasks/t1/result.json", "tasks/t2/result.json", "result.json"]))
         # the helper: only Antigravity, with the session the call's result.json names
         result = self.tmp / "result.json"
