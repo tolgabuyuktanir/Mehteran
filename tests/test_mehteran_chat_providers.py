@@ -360,6 +360,76 @@ class AntigravityTests(unittest.TestCase):
         self.assertEqual((text, events.tools), ("zeytin\n", {"read_file": 1}))
 
 
+FAKE_AGY = """import json, os, pathlib, time
+conversation, store = os.environ["FAKE_AGY_ID"], pathlib.Path(os.environ["FAKE_AGY_STORE"])
+print(json.dumps({"event": "init", "conversation_id": conversation}), flush=True)
+(store / "conversations").mkdir(parents=True, exist_ok=True)
+(store / "conversations" / (conversation + ".db")).write_text("x")
+(store / "brain" / conversation).mkdir(parents=True, exist_ok=True)
+(store / "started").write_text(conversation)
+time.sleep(60)
+"""
+
+
+class AntigravityStopTests(TurnCase):
+    """A call that is stopped or runs out of time removes the conversation that Antigravity CLI stored for it (the
+    id of its "init" event), after the tool has ended. A fake program stands for the tool: it prints "init", stores
+    the conversation's files the way the tool does and waits."""
+    ID = AntigravityTests.ID
+
+    def setUp(self):
+        super().setUp()
+        user = self.tmp / "user"
+        self.store = user / ".gemini" / "antigravity-cli"
+        # Path.home() of the worker: AGY_DIR is under it
+        env = mock.patch.dict(os.environ, {"HOME": str(user), "FAKE_AGY_ID": self.ID, "FAKE_AGY_STORE": str(self.store)})
+        env.start()
+        self.addCleanup(env.stop)
+        script = self.tmp / "fake_agy.py"
+        script.write_text(FAKE_AGY, encoding="utf-8")
+        cfg = adapter_cfg()
+        cfg["providers"]["antigravity"] = {**providers.spec("antigravity", {"order": [], "providers": {}}),
+                                           "program": [sys.executable, str(script)]}
+        self.cfg = cfg
+
+    def stored(self) -> bool:
+        return (self.store / "conversations" / f"{self.ID}.db").exists() or (self.store / "brain" / self.ID).exists()
+
+    def call(self, chat: dict, timeout: float = 60, stop: bool = False) -> None:
+        turn = Path(chat["stream"]).parent
+        abort = threading.Event()
+        ctx = nodes.Ctx(run_dir=self.conversation, node_dir=turn, node_id="chat", config={}, value=lambda ref: "",
+                        wrapped=lambda ref: "", provider="antigravity", provider_cfg=self.cfg, abort=abort,
+                        timeout=timeout, attempt=1, log=turn / "log.txt")
+        (turn / "prompt.txt").write_text("hello", encoding="utf-8")
+        if stop:
+            def stop_when_started():
+                for _ in range(300):
+                    if (self.store / "started").exists():
+                        break
+                    abort.wait(0.05)
+                abort.set()
+            threading.Thread(target=stop_when_started, daemon=True).start()
+        nodes.ask_model(ctx, turn / "prompt.txt", "turn", chat=chat)
+
+    def test_a_stopped_turn_removes_the_conversation_it_started(self):
+        with self.assertRaises(nodes.Aborted):
+            self.call(self.chat(), stop=True)
+        self.assertTrue((self.store / "started").exists(), "the fake tool ran")
+        self.assertFalse(self.stored())
+
+    def test_a_stopped_turn_keeps_the_conversation_it_was_asked_to_continue(self):
+        with self.assertRaises(nodes.Aborted):
+            self.call(self.chat(session=self.ID, resume=True), stop=True)
+        self.assertTrue(self.stored(), "an earlier turn's session: the next turn continues it")
+
+    def test_a_call_that_runs_out_of_time_removes_its_conversation(self):
+        with self.assertRaises(nodes.NodeError):
+            self.call(self.chat(), timeout=3)
+        self.assertTrue((self.store / "started").exists(), "the fake tool ran")
+        self.assertFalse(self.stored())
+
+
 class StreamTests(unittest.TestCase):
     def test_claude_events_as_the_tool_prints_them(self):
         def stream(inner, parent=None):

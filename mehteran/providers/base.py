@@ -98,6 +98,13 @@ class Adapter:
         answer, error = self.parse(code, stdout, stderr, out_file)
         return answer, error, {"session": "", "resume_failed": False}
 
+    def started(self, line: str) -> str:
+        """The id of the conversation that the tool stores for this call, when this line of stdout names it ("" else)."""
+        return ""
+
+    def forget(self, conversation: str) -> None:
+        """Removes a conversation that the tool stored (started) and that no call continues."""
+
     def limit_until(self, stdout: str) -> float | None:
         """When the tool's own output says that a usage limit was hit: until when. None otherwise."""
         return None
@@ -187,15 +194,20 @@ def _stream(argv: list, stdin: str, timeout: float, cwd: Path, env: dict, on_out
         proc.wait()
 
     deadline = time.monotonic() + timeout
-    for thread in readers:
-        thread.join(max(0.0, deadline - time.monotonic()))
-    if any(thread.is_alive() for thread in readers):
-        kill()
-        raise subprocess.TimeoutExpired(argv, timeout)
     try:
-        proc.wait(max(1.0, deadline - time.monotonic()))
-    except subprocess.TimeoutExpired:
-        kill()
+        for thread in readers:
+            thread.join(max(0.0, deadline - time.monotonic()))
+        if any(thread.is_alive() for thread in readers):
+            kill()
+            raise subprocess.TimeoutExpired(argv, timeout)
+        try:
+            proc.wait(max(1.0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            kill()
+            raise
+    except BaseException:  # also the worker's stop (SIGTERM, mehteran/worker.py): the tool has ended when it is raised
+        if proc.poll() is None:
+            kill()
         raise
     if stopped:
         raise Stopped(stopped[0])
@@ -221,6 +233,31 @@ def chat_folder(chat: dict) -> Path:
 def run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, timeout: float, on_output=None,
         default_wait: float = 1800, agent: dict | None = None, chat: dict | None = None,
         info: dict | None = None) -> tuple[str, str]:
+    """_run, and a conversation that the tool stored for the call (Adapter.started) is removed when the call fails,
+    runs out of time or is stopped: no call continues it. The one that a chat turn was asked to continue stays."""
+    started: list[str] = []
+
+    def feed(line: str) -> None:
+        if not started:
+            found = adapter.started(line)
+            if found:
+                started.append(found)
+        if on_output:
+            on_output(line)
+
+    try:
+        return _run(adapter, spec, model, effort, prompt, timeout, feed, default_wait, agent, chat, info)
+    except BaseException:
+        session = (chat or {}).get("session") or {}
+        if started and started[0] != (str(session.get("id") or "") if session.get("resume") else ""):
+            adapter.forget(started[0])
+            if info is not None and info.get("session") == started[0]:
+                info["session"] = ""
+        raise
+
+
+def _run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, timeout: float, on_output,
+         default_wait: float, agent: dict | None, chat: dict | None, info: dict | None) -> tuple[str, str]:
     """One call of a command-line tool, in an empty temporary folder (it sees no project or instruction files) and
     with the guarded environment. Returns (answer, stdout). Raises UsageLimit or CallError.
 

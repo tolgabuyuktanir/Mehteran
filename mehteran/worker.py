@@ -51,8 +51,16 @@ def _end_with_parent() -> None:
     threading.Thread(target=watch, daemon=True).start()
 
 
+def _stop(signum, frame) -> None:
+    """Stop (nodes.call_worker sends SIGTERM to the group): an exception, so that the call ends its tool and removes
+    what the tool stored for it (base.run) before this process ends."""
+    raise SystemExit(128 + signum)
+
+
 def main(job_file: str) -> int:
     _end_with_parent()
+    if os.name == "posix":
+        signal.signal(signal.SIGTERM, _stop)
     job = json.loads(Path(job_file).read_text(encoding="utf-8"))
     root = Path(job["root"])
     from mehteran import i18n

@@ -24,7 +24,8 @@ A chat turn (chat_argv; flags from `agy --help`, events seen in real calls of An
   result), or an answer under another conversation id (that answer does not know the earlier turns, so it is
   dropped). A failure of a conversation that the tool did continue (the network, the account) is a plain failure.
 - A conversation that no later turn can continue is deleted: the new one of a failed turn, and the other one that a
-  call started instead of the one asked for. chat.py deletes the one that a new session replaces.
+  call started instead of the one asked for. chat.py deletes the one that a new session replaces. A call that runs
+  out of time or is stopped deletes the one named in its "init" event, after the tool has ended (base.run).
 - There is no system prompt flag: the persona is not sent (the prompt of the turn carries the context)."""
 
 from __future__ import annotations
@@ -98,6 +99,13 @@ class Antigravity(Adapter):
             delete_conversation(conversation)
         return answer, (stderr + "\n" + error).strip(), {"session": conversation if answer else "",
                                                          "resume_failed": lost}
+
+    def started(self, line: str) -> str:
+        return _started(line)
+
+    def forget(self, conversation: str) -> None:
+        from ..common.calls import delete_conversation
+        delete_conversation(conversation)
 
     def parse(self, code: int, stdout: str, stderr: str, out_file: Path) -> tuple[str, str]:
         from ..common.calls import stream_json_answer  # also deletes the conversation the call stored
