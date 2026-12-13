@@ -1043,6 +1043,7 @@
   "chat_keys": "Enter sends · Shift+Enter starts a new line",
   "chat_send": "Send",
   "chat_stop": "Stop",
+  "chat_wait_reply": "A reply is being written. Send your message when it ends, or stop the reply first.",
   "chat_attach": "Add files",
   "chat_access": "What the tool may do",
   "chat_access_chat": "Chat only",

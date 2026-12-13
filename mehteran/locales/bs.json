@@ -1043,6 +1043,7 @@
   "chat_keys": "Enter šalje · Shift+Enter započinje novi red",
   "chat_send": "Pošalji",
   "chat_stop": "Zaustavi",
+  "chat_wait_reply": "Odgovor se piše. Pošaljite poruku kad se završi ili prvo zaustavite odgovor.",
   "chat_attach": "Dodaj datoteke",
   "chat_access": "Šta alat smije raditi",
   "chat_access_chat": "Samo razgovor",

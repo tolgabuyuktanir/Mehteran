@@ -1043,6 +1043,7 @@
   "chat_keys": "Enter で送信 · Shift+Enter で改行",
   "chat_send": "送信",
   "chat_stop": "停止",
+  "chat_wait_reply": "回答を作成中です。終わってからメッセージを送信するか、先に回答を停止してください。",
   "chat_attach": "ファイルを追加",
   "chat_access": "ツールに許可する操作",
   "chat_access_chat": "チャットのみ",

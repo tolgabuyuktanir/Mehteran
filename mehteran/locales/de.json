@@ -1043,6 +1043,7 @@
   "chat_keys": "Enter sendet · Shift+Enter beginnt eine neue Zeile",
   "chat_send": "Senden",
   "chat_stop": "Stoppen",
+  "chat_wait_reply": "Eine Antwort wird geschrieben. Senden Sie Ihre Nachricht, wenn sie fertig ist, oder stoppen Sie die Antwort zuerst.",
   "chat_attach": "Dateien hinzufügen",
   "chat_access": "Was das Werkzeug tun darf",
   "chat_access_chat": "Nur chatten",

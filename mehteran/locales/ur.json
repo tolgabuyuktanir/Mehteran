@@ -1043,6 +1043,7 @@
   "chat_keys": "Enter سے بھیجیں · Shift+Enter سے نئی سطر",
   "chat_send": "بھیجیں",
   "chat_stop": "روکیں",
+  "chat_wait_reply": "ایک جواب لکھا جا رہا ہے۔ اس کے ختم ہونے پر اپنا پیغام بھیجیں، یا پہلے جواب روک دیں۔",
   "chat_attach": "فائلیں شامل کریں",
   "chat_access": "ٹول کیا کر سکتا ہے",
   "chat_access_chat": "صرف چیٹ",

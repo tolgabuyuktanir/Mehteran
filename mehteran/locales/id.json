@@ -1043,6 +1043,7 @@
   "chat_keys": "Enter mengirim · Shift+Enter membuat baris baru",
   "chat_send": "Kirim",
   "chat_stop": "Hentikan",
+  "chat_wait_reply": "Sebuah jawaban sedang ditulis. Kirim pesan Anda setelah selesai, atau hentikan jawaban terlebih dahulu.",
   "chat_attach": "Tambah berkas",
   "chat_access": "Apa yang boleh dilakukan alat",
   "chat_access_chat": "Hanya obrolan",

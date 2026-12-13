@@ -1043,6 +1043,7 @@
   "chat_keys": "Invio invia · Maiusc+Invio va a capo",
   "chat_send": "Invia",
   "chat_stop": "Interrompi",
+  "chat_wait_reply": "Si sta scrivendo una risposta. Invia il messaggio quando è finita, oppure ferma prima la risposta.",
   "chat_attach": "Aggiungi file",
   "chat_access": "Cosa può fare lo strumento",
   "chat_access_chat": "Solo chat",

@@ -1043,6 +1043,7 @@
   "chat_keys": "Enter للإرسال · Shift+Enter لسطر جديد",
   "chat_send": "إرسال",
   "chat_stop": "إيقاف",
+  "chat_wait_reply": "يُكتب رد الآن. أرسل رسالتك عند انتهائه، أو أوقف الرد أولًا.",
   "chat_attach": "إضافة ملفات",
   "chat_access": "ما يُسمح للأداة بفعله",
   "chat_access_chat": "محادثة فقط",

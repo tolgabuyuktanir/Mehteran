@@ -1043,6 +1043,7 @@
   "chat_keys": "Enter menghantar · Shift+Enter memulakan baris baharu",
   "chat_send": "Hantar",
   "chat_stop": "Henti",
+  "chat_wait_reply": "Jawapan sedang ditulis. Hantar mesej anda apabila ia selesai, atau hentikan jawapan dahulu.",
   "chat_attach": "Tambah fail",
   "chat_access": "Apa yang boleh dilakukan oleh alat",
   "chat_access_chat": "Sembang sahaja",

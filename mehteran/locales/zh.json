@@ -1043,6 +1043,7 @@
   "chat_keys": "Enter 发送 · Shift+Enter 换行",
   "chat_send": "发送",
   "chat_stop": "停止",
+  "chat_wait_reply": "正在撰写回复。请在回复结束后发送消息，或先停止回复。",
   "chat_attach": "添加文件",
   "chat_access": "工具可以做什么",
   "chat_access_chat": "仅聊天",

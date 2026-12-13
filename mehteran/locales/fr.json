@@ -1043,6 +1043,7 @@
   "chat_keys": "Entrée envoie · Maj+Entrée commence une nouvelle ligne",
   "chat_send": "Envoyer",
   "chat_stop": "Arrêter",
+  "chat_wait_reply": "Une réponse est en cours de rédaction. Envoyez votre message quand elle est terminée, ou arrêtez d’abord la réponse.",
   "chat_attach": "Ajouter des fichiers",
   "chat_access": "Ce que l’outil peut faire",
   "chat_access_chat": "Discussion seulement",

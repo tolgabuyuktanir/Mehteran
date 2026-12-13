@@ -1043,6 +1043,7 @@
   "chat_keys": "Enter dërgon · Shift+Enter nis një rresht të ri",
   "chat_send": "Dërgo",
   "chat_stop": "Ndalo",
+  "chat_wait_reply": "Po shkruhet një përgjigje. Dërgojeni mesazhin kur të mbarojë, ose ndaleni më parë përgjigjen.",
   "chat_attach": "Shto skedarë",
   "chat_access": "Çfarë mund të bëjë mjeti",
   "chat_access_chat": "Vetëm bisedë",

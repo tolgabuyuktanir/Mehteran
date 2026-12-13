@@ -1043,6 +1043,7 @@
   "chat_keys": "Enter gönderir · Shift+Enter yeni satır açar",
   "chat_send": "Gönder",
   "chat_stop": "Durdur",
+  "chat_wait_reply": "Bir yanıt yazılıyor. Mesajınızı yanıt bitince gönderin ya da önce yanıtı durdurun.",
   "chat_attach": "Dosya ekle",
   "chat_access": "Aracın yapabilecekleri",
   "chat_access_chat": "Yalnızca sohbet",

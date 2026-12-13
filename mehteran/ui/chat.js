@@ -1015,17 +1015,20 @@ function chatDrawComposer(kept) {
   const stop = h("button", {type: "button", class: "btn danger chat-send", hidden: true, onclick: async (e) => {
     await act(e.currentTarget, () => api("POST", `/api/chat/${chat.id}/cancel`, {}));
   }}, "■ " + S("chat_stop"));
-  // Both buttons stay in the page: the one that is shown takes the focus of the one that is hidden.
+  // "Send" keeps its place while a reply is written, and "Stop" comes before it: a message sent then (a click where
+  // "Send" always is) stopped the reply when "Stop" took that place. A send while a reply runs only says to wait.
+  let waitSaid = false;
   const drawSend = () => {
-    const held = document.activeElement === send || document.activeElement === stop;
-    send.hidden = chat.running;
+    const held = document.activeElement === stop;
     stop.hidden = !chat.running;
     send.disabled = chat.sending;
-    if (held) (chat.running ? stop : send).focus();
+    if (held && !chat.running) send.focus();  // the hidden button's focus
+    if (waitSaid && !chat.running) { waitSaid = false; say(""); }
   };
+  const sayWait = () => { waitSaid = true; say(S("chat_wait_reply"), true); };
 
   const box = h("div", {class: "card chat-box"}, fileList, text,
-    h("div", {class: "chat-bar"}, attach, native, team, ask, picker, access, h("span", {class: "chat-acts"}, clock, send, stop)),
+    h("div", {class: "chat-bar"}, attach, native, team, ask, picker, access, h("span", {class: "chat-acts"}, clock, stop, send)),
     teamNote, askNote, folderRow, status);
   box.addEventListener("dragover", (e) => {
     if (![...(e.dataTransfer.items || [])].some((i) => i.kind === "file")) return;
@@ -1039,7 +1042,7 @@ function chatDrawComposer(kept) {
     e.preventDefault();
     addFiles(e.dataTransfer.files);
   });
-  chat.ui = {text, picker, sync, say, drawSend, drawFiles, grow, team: teamOn, ask: askOn,
+  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, ask: askOn,
     settings: () => ({access: access.value, folder: access.value === "chat" ? "" : folder.value.trim(), privacy: local.checked ? "local" : ""})};
   fill($("#chat-composer"), box, h("div", {class: "chat-foot"},
     h("label", {class: "check small chat-local", title: S("chat_local_hint")}, local, icon("kalkan"), h("span", {}, S("privacy_local_label"))),
@@ -1083,7 +1086,8 @@ async function chatEnsure(model, epoch) {
 
 async function chatSend() {
   const ui = chat.ui;
-  if (!ui || chat.sending || chat.running) return;
+  if (ui && chat.running) return ui.sayWait();  // the message stays in the field
+  if (!ui || chat.sending) return;
   const text = ui.text.value.trim(), model = ui.picker.read(), files = chat.files.slice(), team = ui.team(), ask = ui.ask();
   if (!text && !files.length) return;
   const problem = chatFilesProblem();
