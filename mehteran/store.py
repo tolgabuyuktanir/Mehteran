@@ -81,13 +81,23 @@ class Store:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(SCHEMA)
+            for wait in range(100):  # switching a new file to WAL does not wait for another process (busy_timeout)
+                try:
+                    db.execute("PRAGMA journal_mode=WAL")
+                    break
+                except sqlite3.OperationalError:
+                    if wait == 99:
+                        raise
+                    time.sleep(0.1)
+            # One process at a time (the server, a run on the command line, a worker): two that checked the columns
+            # together both added the missing ones, and the second failed with "duplicate column name".
+            db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
             for table, columns in ADDED.items():
                 have = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
                 for column in columns:
                     if column not in have:
                         db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+            db.execute("COMMIT")
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=30, isolation_level=None)  # autocommit; BEGIN where needed

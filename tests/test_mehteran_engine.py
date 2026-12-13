@@ -101,6 +101,29 @@ class EngineTests(HomeCase):
         self.assertEqual(engine.wait(run_id, 30), "succeeded")
         self.assertEqual(self.tags().count("a"), 1)  # the finished node was not run again
 
+    def test_processes_that_open_a_new_database_together_all_succeed(self):
+        # The test above: the test and `mehteran run` opened the new database together, and the run's process ended
+        # with "duplicate column name" or "database is locked" (seen on Windows; here in most rounds before the fix).
+        script = ("import pathlib, sys, time\n"
+                  "from mehteran.store import Store\n"
+                  "go = pathlib.Path(sys.argv[2])\n"
+                  "while not go.exists():\n"
+                  "    time.sleep(0.005)\n"
+                  "Store(pathlib.Path(sys.argv[1]))\n")
+        env = {**os.environ, "PYTHONPATH": str(ROOT)}
+        for round_ in range(4):
+            path, go = self.tmp / f"db-{round_}" / "mehteran.sqlite3", self.tmp / f"go-{round_}"
+            procs = [subprocess.Popen([sys.executable, "-c", script, str(path), str(go)], cwd=str(ROOT), env=env,
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True) for _ in range(4)]
+            for proc in procs:
+                self.addCleanup(lambda proc=proc: proc.poll() is None and proc.kill())
+            time.sleep(1.5)  # every process waits for the go file
+            go.touch()
+            for proc in procs:
+                _, error = proc.communicate(timeout=60)
+                self.assertEqual((proc.returncode, error.strip()[-300:]), (0, ""))
+            self.assertEqual(Store(path).runs(), [])
+
     def test_resume_after_a_crash_skips_finished_nodes(self):
         flag = self.tmp / "slept"
         flow = self.tmp / "flow.yaml"
