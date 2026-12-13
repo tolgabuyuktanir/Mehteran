@@ -90,10 +90,16 @@ def chat_send(app, m, body) -> dict:
 
 def chat_team(app, m, body) -> dict:
     """The plan that waits at the end of the conversation: {"action": "start"} runs it, {"action": "dismiss"}
-    leaves it."""
+    leaves it. {"action": "now"}: the team that works stops waiting for its other tasks ("Answer now").
+    {"action": "answer"}: the lead's answer again, from the results of a team reply that was stopped or failed."""
     action = body.get("action")
     if action == "start":
         return _checked(lambda: {"id": app.chats.team_start(m[1])})
+    if action == "answer":
+        return _checked(lambda: {"id": app.chats.team_answer(m[1])})
+    if action == "now":
+        _checked(lambda: app.chats.team_now(m[1]))
+        return {"ok": True}
     if action == "dismiss":
         _checked(lambda: app.chats.team_dismiss(m[1]))
         return {"ok": True}

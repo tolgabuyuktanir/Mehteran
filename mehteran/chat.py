@@ -221,6 +221,7 @@ class Turn:
         self.unattended = unattended
         self.stream, self.result, self.log = folder / "stream.txt", folder / "result.json", folder / livelog.NAME
         self.abort = threading.Event()
+        self.cut = threading.Event()  # a team's tasks that still run or wait end, and the lead answers ("Answer now")
         self.started = time.time()
         self.lang = i18n.current()
         self.local_only = False
@@ -649,6 +650,45 @@ class Chats:
         self._start(turn)
         return messages[-1]["id"]
 
+    def team_now(self, conv_id: str) -> None:
+        """"Answer now" while a team works: the tasks that still run or wait end, and the lead answers from the
+        results so far. Refused when no task has a result yet."""
+        self._dir(conv_id)
+        with self.lock:
+            turn = self.turns.get(conv_id)
+            if turn is None or turn.kind != "team" or turn.phase != "tasks" or \
+                    not any(task["status"] == "ok" for task in turn.team["tasks"]):
+                raise RunError([t("chat_team_no_result")])
+            turn.cut.set()
+
+    def team_answer(self, conv_id: str) -> int:
+        """The lead's answer again, from the results of a team reply that was stopped or failed (the last message):
+        its tasks do not run again. The reply is dropped and the answer takes its place. Returns the id of the user
+        message."""
+        folder = self._dir(conv_id)
+        self._reserve(conv_id)
+        with self.lock:
+            self._reserve(conv_id)
+            conv, messages = self._load(folder), list(self._read(folder))
+            last = messages[-1] if messages else None
+            done = last.get("team") if last and last["role"] == "assistant" else None
+            if not isinstance(done, dict) or done.get("status") not in ("stopped", "failed") or len(messages) < 2 or \
+                    messages[-2]["role"] != "user" or not any(task.get("status") == "ok" for task in done.get("tasks") or []):
+                raise RunError([t("chat_team_no_result")])
+            lead = self._model(str(done.get("lead") or ""), conv["privacy"] == "local", False)
+            tasks = [{**task, "started": None} for task in done["tasks"]]
+            messages.pop()
+            self._rewrite(folder, messages)
+            conv["sessions"] = {k: v for k, v in conv["sessions"].items() if int(v.get("upto") or 0) < last["id"]}
+            conv["last_id"] = max(conv["last_id"], last["id"])  # its id is not used again
+            conv["updated"] = time.time()
+            self._store(folder, conv)
+            turn = self._begin(folder, messages[-1]["id"], lead, False)
+            turn.kind, turn.phase = "team", "answer"
+            turn.team = {"lead": lead, "note": str(done.get("note") or ""), "tasks": tasks}
+        self._start(turn)
+        return messages[-1]["id"]
+
     def team_dismiss(self, conv_id: str) -> None:
         """The user does not want the plan that waits: it stays in the conversation, marked as dismissed."""
         folder = self._dir(conv_id)
@@ -726,6 +766,7 @@ class Chats:
         if turn is None:
             return False
         turn.abort.set()
+        turn.cut.set()
         return True
 
     def activity(self) -> list[dict]:
@@ -764,7 +805,8 @@ class Chats:
             if turn.team:  # the tasks as they stand: their results come with the reply
                 with self.lock:
                     out["team"] = {"lead": turn.team["lead"], "note": turn.team["note"],
-                                   "tasks": [{key: task[key] for key in ("id", "title", "model", "needs", "status", "started", "seconds")}
+                                   "tasks": [{key: task.get(key) for key in ("id", "title", "model", "needs", "status", "started", "seconds", "error")}
+                                             | ({"text": task["text"]} if task["status"] == "ok" else {})  # shown while the others work
                                              for task in turn.team["tasks"]]}
         return out
 
@@ -1017,8 +1059,9 @@ class Chats:
         return plan["note"], {"status": "proposed", "lead": turn.model, "note": plan["note"], "tasks": tasks}
 
     def _team(self, folder: Path, turn: Turn) -> str:
-        """Runs the tasks of turn.team, then the lead's answer from their results (it streams as the reply). A task
-        that fails does not stop the others; a task that needs it is skipped. No result at all fails the turn."""
+        """Runs the tasks of turn.team that wait, then the lead's answer from their results (it streams as the reply).
+        A task that fails does not stop the others; a task that needs it is skipped. "Answer now" (turn.cut) ends the
+        tasks that still run or wait. No result at all fails the turn. team_answer's turn has no task that waits."""
         tasks = turn.team["tasks"]
         request = self._text(folder, next(m for m in self._read(folder) if m["id"] == turn.message_id))
         done = {task["id"]: threading.Event() for task in tasks}
@@ -1032,9 +1075,9 @@ class Chats:
             i18n.set_request(turn.lang)
             try:
                 for need in task["needs"]:
-                    while not done[need].wait(0.2) and not turn.abort.is_set():
+                    while not done[need].wait(0.2) and not turn.cut.is_set():
                         pass
-                if turn.abort.is_set():  # stopped before it began
+                if turn.cut.is_set():  # stopped, or "Answer now", before it began
                     set_task(task, status="stopped")
                     return
                 if any(by_id[need]["status"] != "ok" for need in task["needs"]):
@@ -1058,7 +1101,7 @@ class Chats:
                     if spec.get("api") == "ollama":
                         from . import ollama
                         ollama.ensure_running()
-                    text = self._call(folder, turn, prompt, chat, "call", model=task["model"], where=where)
+                    text = self._call(folder, turn, prompt, chat, "call", model=task["model"], where=where, abort=turn.cut)
                     set_task(task, status="ok", text=text[:TEXT_LIMIT], seconds=round(time.time() - started, 1))
                 except nodes.Aborted:
                     set_task(task, status="stopped", seconds=round(time.time() - started, 1))
@@ -1069,8 +1112,10 @@ class Chats:
             finally:
                 done[task["id"]].set()
 
-        with ThreadPoolExecutor(len(tasks), thread_name_prefix=f"team-{turn.conv_id}") as pool:
-            list(pool.map(one, tasks))
+        waiting = [task for task in tasks if task["status"] == "waiting"]
+        if waiting:
+            with ThreadPoolExecutor(len(waiting), thread_name_prefix=f"team-{turn.conv_id}") as pool:
+                list(pool.map(one, waiting))
         if turn.abort.is_set():
             raise nodes.Aborted()
         if not any(task["status"] == "ok" for task in tasks):

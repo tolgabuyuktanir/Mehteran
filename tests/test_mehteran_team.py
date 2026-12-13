@@ -224,6 +224,63 @@ class TeamTests(TeamCase):
         self.assertEqual((reply["status"], reply["team"]["status"]), ("stopped", "stopped"))
         self.assertEqual({t["status"] for t in reply["team"]["tasks"]}, {"stopped"})
 
+    def running(self, index: int, status: str):
+        """The state of the team that works, once its task `index` has `status`."""
+        return self.wait_for(lambda: (lambda st: st if st["team"] and st["team"]["tasks"][index]["status"] == status else None)(
+            self.chats.state(self.conv)), 30)
+
+    def test_answer_now_ends_the_slow_tasks_and_the_lead_answers_from_the_results(self):
+        self.write_plan(task("a", "fake/small", "Quick. SLEEP=1", title="Quick"), task("b", "claude", "SLEEP=30", title="Slow"),
+                        task("c", "fake", needs=["b"], title="After slow"))
+        self.ask()
+        self.chats.team_start(self.conv)
+        self.refused(lambda: self.chats.team_now(self.conv), "No task has a result")  # nothing to answer from yet
+        seen = self.running(0, "ok")
+        self.assertIn("model small", seen["team"]["tasks"][0]["text"], "a result is shown while the others work")
+        self.assertNotIn("text", seen["team"]["tasks"][1])
+        started = time.time()
+        self.chats.team_now(self.conv)
+        reply = self.done()[-1]
+        self.assertLess(time.time() - started, 15, "the slow task did not run to its end")
+        self.assertEqual((reply["status"], reply["team"]["status"]), ("ok", "done"))
+        self.assertEqual([t["status"] for t in reply["team"]["tasks"]], ["ok", "stopped", "stopped"])
+        self.assertIn("Fake answer from model large", reply["text"])
+        last = (self.turn() / "prompt.txt").read_text(encoding="utf-8")
+        self.assertIn("result of the task 'Quick'", last)
+        self.assertIn("Slow; After slow", last)
+        self.refused(lambda: self.chats.team_now(self.conv), "No task has a result")  # the team is no longer working
+
+    def test_a_stopped_team_answers_from_its_results_without_running_its_tasks_again(self):
+        self.write_plan(task("a", "fake/small", title="Quick"), task("b", "claude", "SLEEP=30", title="Slow"))
+        self.ask()
+        self.chats.team_start(self.conv)
+        self.running(0, "ok")
+        self.chats.cancel(self.conv)
+        stopped = self.done()[-1]
+        self.assertEqual([t["status"] for t in stopped["team"]["tasks"]], ["ok", "stopped"])
+        calls = len(self.calls())
+        self.chats.team_answer(self.conv)
+        messages = self.done()
+        self.assertEqual([m["role"] for m in messages], ["user", "assistant"], "the stopped reply gave way to the answer")
+        reply = messages[-1]
+        self.assertGreater(reply["id"], stopped["id"])
+        self.assertEqual((reply["status"], reply["model"], reply["team"]["status"]), ("ok", "fake/large", "done"))
+        self.assertIn("Fake answer from model large", reply["text"])
+        self.assertEqual([(t["status"], t["text"]) for t in reply["team"]["tasks"]],
+                         [(t["status"], t["text"]) for t in stopped["team"]["tasks"]], "the results are kept")
+        self.assertEqual(len(self.calls()), calls + 1, "only the lead's answer was called")
+        self.assertIn("result of the task 'Quick'", (self.turn() / "prompt.txt").read_text(encoding="utf-8"))
+        self.refused(lambda: self.chats.team_answer(self.conv), "No task has a result")  # the last reply is done
+
+    def test_a_team_without_any_result_cannot_answer_from_its_results(self):
+        self.write_plan(task("a", "fake/small", "SLEEP=30"), task("b", "claude", "SLEEP=30"))
+        self.ask()
+        self.chats.team_start(self.conv)
+        self.running(0, "running")
+        self.chats.cancel(self.conv)
+        self.assertEqual(self.done()[-1]["team"]["status"], "stopped")
+        self.refused(lambda: self.chats.team_answer(self.conv), "No task has a result")
+
     def test_a_dismissed_plan_stays_and_cannot_start(self):
         self.write_plan(task("a", "claude"))
         self.ask()
@@ -314,6 +371,8 @@ class TeamRouteTests(HomeCase):
         got = self.call("GET", url)[1]["messages"]
         self.assertEqual((got[-1]["team"]["status"], got[-1]["team"]["tasks"][0]["status"]), ("done", "ok"))
         self.assertEqual(self.call("POST", url + "/team", {"action": "dismiss"})[0], 400, "nothing waits any more")
+        self.assertEqual(self.call("POST", url + "/team", {"action": "now"})[0], 400, "no team works")
+        self.assertEqual(self.call("POST", url + "/team", {"action": "answer"})[0], 400, "the team's reply is done")
 
 
 if __name__ == "__main__":

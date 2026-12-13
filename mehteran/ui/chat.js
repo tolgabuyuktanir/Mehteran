@@ -586,7 +586,8 @@ function chatPlan(m) {
 }
 
 // One task of a team: its state, its title, the model that does it (as over a reply), the tasks it waits for.
-// number: a task of a plan (its place instead of a state); results: its result or its error under it.
+// number: a task of a plan (its place instead of a state); results: the team ended. A finished task's result (or a
+// failed one's error) is under it, also while the other tasks still work.
 function chatTask(task, titles, {number, results, full} = {}) {
   const st = number ? "planned" : chatTaskState(task, results);
   const after = (task.needs || []).map((id) => titles.get(id)).filter(Boolean);
@@ -595,7 +596,7 @@ function chatTask(task, titles, {number, results, full} = {}) {
   // a running task's time goes on (live.js updates every data-since); an ended one shows how long it took
   const time = st === "running" && typeof task.started === "number" ? h("span", {"data-since": task.started}, duration(task.started, Date.now() / 1000))
     : typeof task.seconds === "number" && st !== "waiting" ? duration(1, 1 + task.seconds) : null;
-  const md = results && task.text ? Markdown.render(task.text) : null;
+  const md = (results || st === "ok") && task.text ? Markdown.render(task.text) : null;
   if (md) md.classList.add("chat-md");
   return h("li", {class: "chat-task s-" + st},
     h("span", {class: "chat-task-mark", "aria-hidden": "true"}, number ? String(number) : {ok: "✓", failed: "✕", skipped: "–", stopped: "■"}[st] || ""),
@@ -609,7 +610,7 @@ function chatTask(task, titles, {number, results, full} = {}) {
       full ? h("details", {class: "chat-task-more"}, h("summary", {}, S("chat_ask_question")),
         h("p", {class: "small chat-task-text", dir: "auto"}, full)) : null,
       md ? h("details", {class: "chat-task-more"}, h("summary", {}, S("chat_team_result")), md) : null,
-      results && task.error ? h("div", {class: "notice bad small chat-error"}, task.error) : null));
+      (results || st === "failed") && task.error ? h("div", {class: "notice bad small chat-error"}, task.error) : null));
 }
 
 // The team's work, folded over its answer: "Team: 3 tasks · 4 model calls", open to each task. answered: the
@@ -663,7 +664,12 @@ function chatMarkLast() {
   if (!want || (last.team && last.team.status === "proposed")) return;
   const node = chat.col.querySelector(`.chat-msg[data-id="${want}"]`);
   if (!node) return;
-  const open = last.role === "user" || last.status !== "ok";
+  // a team stopped or failed after some tasks ended: the Mehterbaşı can answer from their results, no task runs again
+  const team = last.team && typeof last.team === "object" ? last.team : null;
+  const answer = team && (team.status === "stopped" || team.status === "failed") && (team.tasks || []).some((t) => t.status === "ok")
+    ? h("button", {type: "button", class: "btn small primary chat-team-answer", onclick: (e) => chatTeamAct(e.currentTarget, "answer")},
+      icon("tug"), h("span", {}, S("chat_team_write_answer"))) : null;
+  const open = !answer && (last.role === "user" || last.status !== "ok");
   const pick = chatModelPicker(chat.ui ? chat.ui.picker.read() : last.model);
   // what the composer shows now, also when it is not saved yet: the retry saves it first
   pick.setLocal((chat.ui ? chat.ui.settings().privacy : chat.conv && chat.conv.privacy) === "local");
@@ -673,7 +679,7 @@ function chatMarkLast() {
     box.hidden = !box.hidden;
     toggle.setAttribute("aria-expanded", String(!box.hidden));
   }}, "↻ " + S("chat_retry"));
-  node.appendChild(h("div", {class: "chat-retry", "data-for-id": want}, toggle, box));
+  node.appendChild(h("div", {class: "chat-retry", "data-for-id": want}, answer, toggle, box));
 }
 
 async function chatRetry(button, model) {
@@ -796,8 +802,14 @@ function chatTeamUpdate(s, st) {
     : st.phase === "answer" ? S("chat_team_answering") : "";
   s.phase.hidden = !line;
   s.el.insertBefore(s.phase, st.phase === "answer" ? s.body : s.team);  // over the tasks; over the answer's text once it is written
+  // "Answer now": once a task has a result, the Mehterbaşı need not wait for the slow ones
+  const now = st.phase === "tasks" && tasks.some((t) => t.status === "ok") && done < tasks.length
+    ? h("button", {type: "button", class: "btn small chat-team-now", onclick: async (e) => {
+      const button = e.currentTarget;
+      if (await act(button, () => api("POST", `/api/chat/${chat.id}/team`, {action: "now"}))) button.disabled = true;
+    }}, S("chat_team_answer_now")) : null;
   fill(s.phase, line ? [icon("tug"), h("span", {}, line),
-    st.phase !== "answer" ? h("span", {class: "chat-dots", "aria-hidden": "true"}, h("i"), h("i"), h("i")) : null] : null);
+    st.phase !== "answer" ? h("span", {class: "chat-dots", "aria-hidden": "true"}, h("i"), h("i"), h("i")) : null, now] : null);
   s.body.hidden = st.phase === "plan" || st.phase === "tasks";  // its dots wait for the answer's text
   if (st.phase !== s.step) {
     s.step = st.phase;
