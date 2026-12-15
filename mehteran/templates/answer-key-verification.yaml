@@ -115,6 +115,7 @@ nodes:
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
+      must_match: 'Disagreements:\W*\d'
       prompt: |
         Task: Check an answer key. Compare the key with blind solutions, question by question.
 

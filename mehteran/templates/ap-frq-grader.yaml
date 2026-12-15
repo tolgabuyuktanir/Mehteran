@@ -172,6 +172,7 @@ nodes:
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
+      must_match: 'Disagreements:\W*\d'
       prompt: |
         Task: Compare two independent scorings of the same student responses. Do not re-score yet.
 

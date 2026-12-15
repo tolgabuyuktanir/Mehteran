@@ -408,8 +408,29 @@ def _ai(ctx: Ctx) -> dict:
     (ctx.node_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
     answer = ask_model(ctx, ctx.node_dir / "prompt.txt", stem)
     if not json_mode:
-        return {"text": answer}
+        return {"text": _matched_answer(ctx, prompt, answer, stem)}
     return {"text": _json_answer(ctx, prompt, answer, stem)}
+
+
+def _matched_answer(ctx: Ctx, prompt: str, answer: str, stem: str) -> str:
+    """"must_match": the answer must contain the pattern (a line that a later condition reads). It does not: the model
+    is asked once more; a second such answer fails the step, so a condition never takes a branch for a missing line."""
+    pattern = render(ctx, "must_match") if str(ctx.config.get("must_match") or "").strip() else ""
+    try:
+        if not pattern or re.search(pattern, answer, re.I):
+            return answer
+    except re.error as e:
+        raise NodeError(t("bad_regex", error=e)) from None
+    retry = ctx.node_dir / "prompt-format-retry.txt"
+    retry.write_text(f"{prompt}\n\nYour previous answer was rejected: it does not follow the required answer format "
+                     f"(nothing in it matches the regular expression {pattern}). Answer again in full and follow the "
+                     "format instructions above exactly.", encoding="utf-8")
+    if ctx.progress:
+        ctx.progress(t("format_retry", pattern=pattern))
+    answer = ask_model(ctx, retry, f"{stem}-format")
+    if not re.search(pattern, answer, re.I):
+        raise NodeError(t("format_failed", pattern=pattern))
+    return answer
 
 
 # --- ai.agent: a model that uses a browser (mehteran/browser.py) ------------------------------------------------
@@ -908,8 +929,10 @@ def condition_result(operator: str, value: str, match: str, case_sensitive: bool
     if operator == "empty":
         return not value.strip()
     if operator == "is_yes":  # the answer of an AI step asked to reply yes or no: its first word decides
-        word = re.match(r"[\W_]*([^\W_]+)", value)
-        return bool(word) and word.group(1).casefold() in YES
+        result = yes_no(value)
+        if result is None:  # not "no": an unclear answer must not choose the "false" branch
+            raise NodeError(t("condition_not_yes_no", answer=value.strip()[:200]))
+        return result
     if operator == "regex":
         try:
             return re.search(match, value, 0 if case_sensitive else re.I) is not None
@@ -1165,7 +1188,15 @@ register(NodeType("ai.cli", {"provider": Field("template", True, label=_l("Model
                                                   help=_l("İsteğe bağlı: cevabın uyması gereken JSON Schema (type, properties, "
                                                           "required, items, enum…).",
                                                           "Optional: a JSON Schema the answer must match (type, properties, "
-                                                          "required, items, enum…)."))},
+                                                          "required, items, enum…).")),
+                             "must_match": Field("template", label=_l("Cevapta olması gereken", "The answer must contain"),
+                                                 help=_l("İsteğe bağlı, metin cevabı için: bir düzenli ifade, örneğin "
+                                                         "'Uyuşmazlık: \\d+'. Cevapta yoksa model bir kez daha sorulur, sonra "
+                                                         "adım başarısız olur. Bir koşulun okuduğu satır için kullanın.",
+                                                         "Optional, for a text answer: a regular expression, for example "
+                                                         "'Disagreements: \\d+'. When the answer does not contain it, the "
+                                                         "model is asked once more, then the step fails. Use it for a line "
+                                                         "that a condition reads."))},
                   lambda c: {"text": "text"}, _ai, default_retries=2, default_timeout=1200,
                   label=_l("Yapay zekâ adımı", "AI step"),
                   description=_l("İstemi kurulu bir komut satırı aracıyla bir modele gönderir; cevabı verir.",

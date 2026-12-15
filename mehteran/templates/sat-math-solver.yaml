@@ -129,6 +129,7 @@ nodes:
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
+      must_match: 'Answers differ:\W*(yes|no)'
       prompt: |
         You compare two independent solutions of one SAT math question. Do not solve the question yourself yet.
 

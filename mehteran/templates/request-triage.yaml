@@ -46,6 +46,7 @@ nodes:
     retries: 2
     config:
       provider: "{{inputs.model}}"
+      must_match: '\A[\W_]*(yes|no)\b'
       prompt: |
         Task: Decide whether the customer message below is urgent. Urgent means at least one of: a risk to someone's
         safety or health, a legal threat or a likely legal problem, a major financial loss for the customer or the

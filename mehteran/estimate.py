@@ -3,7 +3,7 @@
 Counted from the workflow file and the chosen models only. No file is read and no model is called. The tools do not
 tell what one call costs, so nothing here is a share of a usage limit.
 
-- ai.cli: one call per attempt.
+- ai.cli: one call per attempt, and one more when the answer is not JSON (output: json) or lacks must_match.
 - condition with the operator "ai": one call per attempt, and one more when the answer is not a clear yes or no.
 - ai.map (a loop): one call per part. The number of parts depends on the text, so it is not counted: the step is
   reported as a loop with its largest number of parts (max_items).
@@ -24,8 +24,8 @@ def _calls(node: dict) -> tuple[int, int, int] | None:
     """(calls in one pass, calls per attempt at most, largest number of loop parts) of a node; None when it calls no
     model."""
     config = node.get("config") or {}
-    if node["type"] == "ai.cli":  # "output: json" asks once more when the answer is not valid JSON
-        return 1, 2 if config.get("output") == "json" else 1, 0
+    if node["type"] == "ai.cli":  # "output: json" and "must_match" ask once more for a wrong answer
+        return 1, 2 if config.get("output") == "json" or str(config.get("must_match") or "").strip() else 1, 0
     if node["type"] == "ai.agent":
         return 1, 1, 0
     if node["type"] == "condition" and (config.get("operator") or "contains") == "ai":

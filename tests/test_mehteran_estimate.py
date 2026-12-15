@@ -71,6 +71,12 @@ class EstimateTests(HomeCase):
         self.assertEqual((steps["good"]["calls"], steps["good"]["max_calls"], steps["good"]["conditional"]), (1, 2, False))
         self.assertEqual((steps["polish"]["calls"], steps["polish"]["max_calls"], steps["polish"]["conditional"]), (1, 1, True))
 
+    def test_a_step_with_must_match_may_ask_twice_per_attempt(self):
+        wf = schema.parse(WORKFLOW.replace('prompt: "Draft: {{inputs.notes}}"}',
+                                           'prompt: "Draft: {{inputs.notes}}", must_match: "Done"}'))
+        draft = next(s for s in estimate.estimate(wf, {}, fake_cfg())["steps"] if s["node"] == "draft")
+        self.assertEqual((draft["calls"], draft["max_calls"]), (1, 6))
+
     def test_totals_and_models(self):
         found = self.estimate()
         self.assertEqual((found["calls"], found["loops"], found["max_parts"], found["conditional"], found["max_calls"]),

@@ -14,6 +14,7 @@ Prompt markers:
   ONRETRY=<word>         answer this word instead when the prompt says the previous answer was rejected
   PLAN=<file>            a team's lead that is asked for its plan (mehteran/team.py) answers with the content of
                          <file>; asked again after a rejected plan, with <file>.retry when that exists
+Otherwise a fake answer; it starts with "no" or ends with the last line when the prompt asks for that format.
 """
 
 import os
@@ -95,4 +96,8 @@ if "Task: Extract the expense data from one file." in prompt:
     print("| 2026-01-01 | Fixture | Travel | USD | 10 | 2 | 12 | ? | ? |")
     sys.exit(0)
 model = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else "default"
-print(f"## Answer {tag}\n\nFake answer from model {model} for {tag}.")
+# The answer format a later condition reads (an AI step's must_match): "no" first, or the last line, with no problem.
+first = "no\n\n" if 'first word of your answer is exactly "yes" or "no"' in prompt else ""
+last = re.search(r'very last line of your answer, write exactly "([^"]+)"(?: or exactly "([^"]+)")?', prompt)
+last = "\n\n" + (last.group(2) or last.group(1)).replace(": N", ": 0") if last else ""
+print(f"{first}## Answer {tag}\n\nFake answer from model {model} for {tag}.{last}")

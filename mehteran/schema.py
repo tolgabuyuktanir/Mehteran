@@ -504,6 +504,12 @@ def _type_rules(node_id: str, kind: str, config: dict, inputs: dict, nodes: dict
                 re.compile(match)
             except re.error as e:
                 add(f"{here}.match", "bad_regex", error=e)
+    must_match = config.get("must_match") if kind == "ai.cli" else None
+    if isinstance(must_match, str) and must_match and not placeholders.references(must_match):
+        try:
+            re.compile(must_match)
+        except re.error as e:
+            add(f"{here}.must_match", "bad_regex", error=e)
     if kind == "ai.cli" and isinstance(config.get("json_schema"), str) and config["json_schema"].strip():
         import json
         try:

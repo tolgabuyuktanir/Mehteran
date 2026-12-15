@@ -586,7 +586,7 @@ Düğüm türleri:
 | Tür | Ayarlar (`config`) | Çıktılar | Varsayılan yeniden deneme / zaman aşımı |
 |---|---|---|---|
 | `document.extract` | `file` (tam olarak bir dosya yer tutucusu), `max_chars` (dosya başına), `max_age_days` (akışlar), `ocr` (`auto`, `always`, `never`), `ocr_languages`, `speech_model`, `speech_language` | `text` (isteğe bağlı bir dosya girdisi boş bırakılmışsa boş; birden çok dosyada her dosya `<document name="<dosya>" index="<n>">` ile `</document>` arasında) | 0 / 3600 sn |
-| `ai.cli` | `provider`, `prompt`, `output` (`text` ya da `json`), `json_schema` (isteğe bağlı, `json` ile) | `text` (`json` ile: cevap, düzenli girintili JSON olarak) | 2 / ayar dosyasındaki `timeout` (varsayılan 1200 sn) |
+| `ai.cli` | `provider`, `prompt`, `output` (`text` ya da `json`), `json_schema` (isteğe bağlı, `json` ile), `must_match` (isteğe bağlı, `text` ile) | `text` (`json` ile: cevap, düzenli girintili JSON olarak) | 2 / ayar dosyasındaki `timeout` (varsayılan 1200 sn) |
 | `condition` | `value` (sınanacak metin; varsayılan: bağlı metin), `operator` (`ai`, `contains`, `not_contains`, `equals`, `regex`, `is_yes`, `empty`; varsayılan `contains`), `question` ve `provider` (`ai` için), `match` (`ai`, `is_yes` ve `empty` dışında), `case_sensitive` (varsayılan false), `pass` (dalın taşıdığı metin; varsayılan: `value`) | `true` ya da `false`: yalnızca seçilen dal, `pass` ya da `value` metnini taşır | 0 / 60 sn |
 | `ai.map` | `source`, `split` (`headings`, `paragraphs`, `chunks`, `files`), `chunk_chars` (500–200000, varsayılan 12000), `max_items` (1–200, varsayılan 50), `provider`, `prompt` (`{{item.text}}`, `{{item.title}}`, `{{item.index}}`, `{{item.count}}` kullanabilir), `heading` (varsayılan true) | `text`: cevaplar sırayla, her biri `## <parça başlığı>` altında | 2 / ayar dosyasındaki `timeout` (varsayılan 1200 sn), model çağrısı başına |
 | `text.merge` | `template` | `text` | 0 / 60 sn |
@@ -596,6 +596,7 @@ Düğüm türleri:
 | `document.export` | `source`, `title`, `lang`, `formats` (`md`, `docx`, `html`, `pdf`, `epub`, `eml`, `json`, `csv`), `filename`, `converter` (`auto`, `builtin`, `pandoc`) | biçim başına bir dosya; Markdown tabloları Word, HTML ve PDF'te gerçek tablo olur; bağlantılar (`[metin](https://…)`, `<https://…>`) HTML, PDF ve e-postada bağlantı, Word'de "metin (adres)" olur | 0 / 300 sn |
 
 - `output: json` (bir yapay zekâ adımı): istem yalnızca JSON ister, `json_schema` verilmişse şemayı da ekler (bir JSON Schema nesnesi; olmayan bir metni denetim reddeder). Cevap JSON olarak okunur (```` ```json ```` bloğunun içinden de). JSON değilse ya da şemaya uymuyorsa (`type`, `enum`, `const`, `required`, `properties`, `additionalProperties: false`, `items`, `minItems`, `maxItems`, `minLength`, `maxLength`, `minimum`, `maximum`), model hatayla bir kez daha sorulur. İkinci yanlış cevap denemeyi o hatayla başarısız kılar. Çalıştırmanın okuyucusu sonucu düzenli girintili gösterir. Tahmin böyle bir adım için deneme başına 2 çağrı sayar.
+- `must_match` (metin cevaplı bir yapay zekâ adımı): cevabın içermesi gereken bir düzenli ifade (Python söz dizimi, büyük/küçük harf yok sayılır), örneğin bir koşulun okuduğu `Disagreements: N` satırı. Cevap onu içermiyorsa model bu kalıpla bir kez daha sorulur; ikinci böyle cevap denemeyi başarısız kılar. Böylece bir koşul, satır eksik ya da çevrilmiş diye hiçbir zaman bir dal seçmez. Denetim derlenemeyen bir kalıbı reddeder (yer tutucu içermiyorsa). Tahmin böyle bir adım için deneme başına 2 çağrı sayar.
 - `eml`: bir e-posta programının düzenleyip göndermek için açtığı taslak (`X-Unsent: 1`): başlık konu olur, metin düz metin ve HTML olarak; gönderen yok, alıcı yok. Mehteran hiçbir zaman e-posta göndermez.
 - `json`, `csv`: metin JSON ise (```` ```json ```` bloğunda da) ya da bir Markdown tablosu içeriyorsa. `json`: JSON'un kendisi ya da ilk tablo, nesne listesi olarak. `csv`: ilk tablo ya da nesne veya liste listesi olan JSON; Excel için BOM'lu UTF-8. `=`, `+`, `-` ya da `@` ile başlayan ve sayı olmayan bir hücrenin başına `'` konur, böylece tablo programı onu formül olarak çalıştırmaz. İkisi de yoksa adım hiçbir şey yazmadan başarısız olur. Bir sonucun düzenlenmiş sürümü de bu biçimlere aktarılabilir.
 
@@ -669,7 +670,7 @@ connections:
   - {from: reply.text, to: report}
 ```
 
-`is_yes`, metnin ilk kelimesi yes, y, true, evet, e ya da doğru ise doğrudur (büyük/küçük harf ve biçimlendirme yok sayılır). `equals` iki uçtaki boşlukları yok sayar. `regex` Python söz dizimini kullanır ve `match` yer tutucu içermiyorsa denetlenir. İşlecin adı `yes` değildir: YAML yalın `yes` kelimesini true olarak okur.
+`is_yes`, metnin ilk kelimesi yes, y, true, evet, e ya da doğru ise doğru; no, n, false, hayır, h, yanlış ya da değil ise yanlıştır (büyük/küçük harf ve biçimlendirme yok sayılır). Başka bir ilk kelime adımı başarısız kılar: belirsiz bir cevap hiçbir dalı seçmez. `equals` iki uçtaki boşlukları yok sayar. `regex` Python söz dizimini kullanır ve `match` yer tutucu içermiyorsa denetlenir. İşlecin adı `yes` değildir: YAML yalın `yes` kelimesini true olarak okur.
 
 Bir döngü:
 

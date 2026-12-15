@@ -251,6 +251,9 @@ class ConditionTests(HomeCase):
             with self.subTest(operator=operator, value=value):
                 self.assertEqual(nodes.condition_result(operator, value, match, operator == "equals" and match == "Fast"),
                                  expected)
+        for unclear in ("Maybe, it depends.", "", "**Urgent**"):  # not "no": no branch may be taken
+            with self.subTest(unclear=unclear), self.assertRaises(nodes.NodeError):
+                nodes.condition_result("is_yes", unclear, "", False)
 
     def test_a_failure_still_skips_everything_after_it_and_the_run_fails(self):
         text = triage(match="answer").replace("TASK:urgent", f"TASK:urgent FAIL=9:{(self.tmp / 'n').as_posix()}")

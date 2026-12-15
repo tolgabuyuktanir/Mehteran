@@ -455,6 +455,44 @@ class JsonOutputTests(HomeCase):
                          'The JSON does not match the schema: $: unexpected property "a"')
 
 
+
+class MustMatchTests(HomeCase):
+    """must_match: an AI step whose answer a condition reads must contain the line, or it fails (no silent branch)."""
+    def flow(self, prompt, retries=0):
+        config = {"provider": "fake", "prompt": prompt, "must_match": r"Disagreements:\W*\d"}
+        return workflow(f"  - {{id: compare, type: ai.cli, retries: {retries}, config: {json.dumps(config)}}}\n"
+                        "  - {id: gate, type: condition, config: {value: \"{{nodes.compare.text}}\", operator: regex, "
+                        "match: 'Disagreements:\\W*[1-9]'}}\n"
+                        "  - {id: adjudicate, type: ai.cli, config: {provider: fake, prompt: \"TASK:adjudicate {{nodes.gate.true}}\"}}\n",
+                        [("compare.text", "gate"), ("gate.true", "adjudicate")])
+
+    def test_an_answer_with_the_line_takes_its_branch_in_one_call(self):
+        engine = self.engine()
+        run_id = engine.start(self.flow("TASK:compare ANSWER=Disagreements:_2"))
+        self.assertEqual(engine.wait(run_id, 30), "succeeded")
+        self.assertEqual(self.tags(), ["compare", "adjudicate"])
+
+    def test_a_missing_line_is_asked_for_once_more(self):
+        engine = self.engine()
+        run_id = engine.start(self.flow("TASK:compare ANSWER=All_agree. ONRETRY=Disagreements:_3"))
+        self.assertEqual(engine.wait(run_id, 30), "succeeded")
+        self.assertEqual(self.tags(), ["compare", "compare", "adjudicate"])
+        self.assertIn("previous answer was rejected: it does not follow the required answer format", self.prompt_of("compare", 1))
+
+    def test_a_second_answer_without_the_line_fails_the_step_and_takes_no_branch(self):
+        engine = self.engine()
+        run_id = engine.start(self.flow("TASK:compare ANSWER=Uyuşmazlık:_2"))  # translated: the old regex said "false"
+        self.assertEqual(engine.wait(run_id, 30), "failed")
+        run = engine.get(run_id)
+        self.assertEqual(self.tags(), ["compare", "compare"])
+        self.assertIn("required line", run["nodes"]["compare"]["error"])
+        self.assertEqual((run["nodes"]["gate"]["status"], run["nodes"]["adjudicate"]["status"]), ("skipped", "skipped"))
+
+    def test_a_bad_pattern_is_a_workflow_problem(self):
+        with self.assertRaises(schema.WorkflowError) as e:
+            schema.parse(self.flow("x").replace(r"Disagreements:\\W*\\d", "(unclosed"))
+        self.assertTrue(any("must_match" in m and "invalid regular expression" in m for m in e.exception.messages()))
+
 class ShareTests(Server):
     def test_share_adds_based_on_and_author_and_still_imports(self):
         status, body = self.call("GET", "/api/templates/builtin/document-explainer/share?author=Ay%C5%9Fe%20Y.")

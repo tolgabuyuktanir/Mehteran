@@ -584,7 +584,7 @@ Node types:
 | Type | Settings (`config`) | Outputs | Default retries / timeout |
 |---|---|---|---|
 | `document.extract` | `file` (exactly one file placeholder), `max_chars` (per file), `max_age_days` (feeds), `ocr` (`auto`, `always`, `never`), `ocr_languages`, `speech_model`, `speech_language` | `text` (empty when an optional file input was left empty; with several files, each between `<document name="<file>" index="<n>">` and `</document>`) | 0 / 3600 s |
-| `ai.cli` | `provider`, `prompt`, `output` (`text` or `json`), `json_schema` (optional, with `json`) | `text` (with `json`: the answer as pretty-printed JSON) | 2 / the `timeout` of the settings file (default 1200 s) |
+| `ai.cli` | `provider`, `prompt`, `output` (`text` or `json`), `json_schema` (optional, with `json`), `must_match` (optional, with `text`) | `text` (with `json`: the answer as pretty-printed JSON) | 2 / the `timeout` of the settings file (default 1200 s) |
 | `condition` | `value` (the text to test; default: the connected text), `operator` (`ai`, `contains`, `not_contains`, `equals`, `regex`, `is_yes`, `empty`; default `contains`), `question` and `provider` (for `ai`), `match` (not for `ai`, `is_yes` and `empty`), `case_sensitive` (default false), `pass` (the text the branch carries; default: `value`) | `true` or `false`: only the branch taken, carrying `pass` or `value` | 0 / 60 s |
 | `ai.map` | `source`, `split` (`headings`, `paragraphs`, `chunks`, `files`), `chunk_chars` (500–200000, default 12000), `max_items` (1–200, default 50), `provider`, `prompt` (may use `{{item.text}}`, `{{item.title}}`, `{{item.index}}`, `{{item.count}}`), `heading` (default true) | `text`: the answers in order, each under `## <part title>` | 2 / the `timeout` of the settings file (default 1200 s), per model call |
 | `text.merge` | `template` | `text` | 0 / 60 s |
@@ -594,6 +594,7 @@ Node types:
 | `document.export` | `source`, `title`, `lang`, `formats` (`md`, `docx`, `html`, `pdf`, `epub`, `eml`, `json`, `csv`), `filename`, `converter` (`auto`, `builtin`, `pandoc`) | one file per format; Markdown tables become real tables in Word, HTML and PDF; links (`[text](https://…)`, `<https://…>`) are links in HTML, PDF and the e-mail, and "text (address)" in Word | 0 / 300 s |
 
 - `output: json` (an AI step): the prompt asks for JSON only, with the schema when `json_schema` is given (a JSON Schema object; the check refuses text that is not one). The answer is read as JSON (also from a ```` ```json ```` fence); when it is not JSON or does not match the schema (`type`, `enum`, `const`, `required`, `properties`, `additionalProperties: false`, `items`, `minItems`, `maxItems`, `minLength`, `maxLength`, `minimum`, `maximum`), the model is asked once more with the error. A second wrong answer fails the attempt with the error. The run's reader shows the result pretty-printed. The estimate counts 2 calls per attempt for such a step.
+- `must_match` (an AI step with a text answer): a regular expression (Python syntax, any case) that the answer must contain, for example the line `Disagreements: N` that a condition reads. When the answer does not contain it, the model is asked once more with the pattern; a second such answer fails the attempt. A condition therefore never takes a branch because the line is missing or was translated. The check refuses a pattern that does not compile (when it has no placeholder). The estimate counts 2 calls per attempt for such a step.
 - `eml`: an e-mail draft that a mail program opens to edit and send (`X-Unsent: 1`): the title as the subject, the text as plain text and as HTML, no sender, no recipient. Mehteran never sends mail.
 - `json`, `csv`: when the text is JSON (also in a ```` ```json ```` fence) or has a Markdown table. `json`: the JSON, or the first table as a list of objects. `csv`: the first table, or JSON that is a list of objects or of lists; UTF-8 with a byte order mark for Excel; a cell that starts with `=`, `+`, `-` or `@` (and is not a number) gets a `'` so that a spreadsheet does not run it as a formula. Text with neither fails the step before anything is written. The edited version of a result exports to these formats too.
 
@@ -672,7 +673,7 @@ connections:
   - {from: reply.text, to: report}
 ```
 
-`is_yes` is true when the first word of the text is yes, y, true, evet, e or doğru (any case, formatting ignored). `equals` ignores spaces at both ends. `regex` uses Python's syntax and is checked when `match` has no placeholder. The operator is not called `yes`: YAML reads a bare `yes` as true.
+`is_yes` is true when the first word of the text is yes, y, true, evet, e or doğru, and false when it is no, n, false, hayır, h, yanlış or değil (any case, formatting ignored). Any other first word fails the step: an unclear answer takes neither branch. `equals` ignores spaces at both ends. `regex` uses Python's syntax and is checked when `match` has no placeholder. The operator is not called `yes`: YAML reads a bare `yes` as true.
 
 A loop:
 
