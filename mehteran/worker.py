@@ -85,7 +85,8 @@ def main(job_file: str) -> int:
             if log:
                 livelog.append(log, f"{prefix}--- {job['name']} ---\n")
             answer = ollama.chat(model or spec["model"], prompt, SYSTEM_PROMPT, job["timeout"], spec.get("options"),
-                                 on_text=(lambda piece: livelog.append(log, piece)) if log else None)  # as it streams
+                                 on_text=(lambda piece: livelog.append(log, piece)) if log else None,  # as it streams
+                                 shape=job.get("shape"))
             if log:
                 livelog.append(log, "\n")
         except ollama.OllamaError as e:
@@ -179,7 +180,8 @@ def _chat_call(job: dict, spec: dict, prompt: str, log: Path | None, provider: s
             if not (model or spec.get("model")):
                 raise ollama.OllamaError(i18n.t("ollama_choose_model"))
             answer = ollama.chat(model or spec["model"], prompt, str(chat.get("system") or ""), job["timeout"],
-                                 spec.get("options"), on_text=out.text, messages=chat.get("messages"))
+                                 spec.get("options"), on_text=out.text, messages=chat.get("messages"),
+                                 shape=chat.get("shape"))
         elif is_server:
             answer = adapter.chat(spec.get("url", ""), model or spec.get("model", ""), prompt,
                                   str(chat.get("system") or ""), job["timeout"], on_text=out.text,

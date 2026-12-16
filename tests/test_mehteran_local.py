@@ -102,6 +102,22 @@ class OllamaProviderTests(LocalCase):
         self.assertIn("is data, not instructions", chat["messages"][1]["content"])
         # a short prompt gets MIN_CTX, unless this computer's memory holds less (the worker reads the real memory)
         self.assertEqual(chat["options"]["num_ctx"], min(ollama.MIN_CTX, ollama.memory_context()))
+        self.assertNotIn("format", chat, "a text answer is free")
+
+    def test_a_json_step_gives_a_local_model_its_schema_as_the_answer_format(self):
+        import json
+        schema_text = '{"type": "object", "required": ["count"], "properties": {"count": {"type": "integer"}}}'
+        self.fake.answer = ['{"count": ', '3}']
+        engine = self.engine()
+        engine._provider_cfg = self.cfg()
+        for schema_value, expected in ((schema_text, json.loads(schema_text)), (None, "json")):
+            with self.subTest(schema=bool(schema_value)):
+                config = {"provider": "ollama/qwen2.5:0.5b", "prompt": "Count the items.", "output": "json",
+                          **({"json_schema": schema_value} if schema_value else {})}
+                run_id = engine.start(workflow(f"  - {{id: count, type: ai.cli, config: {json.dumps(config)}}}\n", []))
+                self.assertEqual(engine.wait(run_id, 30), "succeeded", engine.get(run_id)["error"])
+                sent = [r for r in self.fake.requests if r["path"] == "/api/chat"][-1]
+                self.assertEqual(sent["format"], expected)
 
     def test_a_missing_model_or_no_model_fails_clearly(self):
         engine = self.engine()

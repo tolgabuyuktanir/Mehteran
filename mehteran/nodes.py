@@ -406,7 +406,7 @@ def _ai(ctx: Ctx) -> dict:
     ctx.node_dir.mkdir(parents=True, exist_ok=True)
     stem = f"attempt-{ctx.attempt}"
     (ctx.node_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
-    answer = ask_model(ctx, ctx.node_dir / "prompt.txt", stem)
+    answer = ask_model(ctx, ctx.node_dir / "prompt.txt", stem, shape=_shape(ctx) if json_mode else None)
     if not json_mode:
         return {"text": _matched_answer(ctx, prompt, answer, stem)}
     return {"text": _json_answer(ctx, prompt, answer, stem)}
@@ -598,6 +598,12 @@ def json_problem(answer: str, schema) -> tuple[object, str]:
     return value, ""
 
 
+def _shape(ctx: Ctx) -> dict | str:
+    """The answer format of an "output: json" step for a local model: its schema, else any JSON."""
+    schema_text = str(ctx.config.get("json_schema") or "").strip()
+    return json.loads(schema_text) if schema_text else "json"  # the workflow check makes sure it is JSON
+
+
 def _json_answer(ctx: Ctx, prompt: str, answer: str, stem: str) -> str:
     """The answer as pretty-printed JSON. Not JSON (or not matching the schema): the model is asked once more with the
     error; a second wrong answer fails the step with that error."""
@@ -610,7 +616,7 @@ def _json_answer(ctx: Ctx, prompt: str, answer: str, stem: str) -> str:
                          "only.", encoding="utf-8")
         if ctx.progress:
             ctx.progress(t("json_retry", error=problem[:300]))
-        answer = ask_model(ctx, retry, f"{stem}-json")
+        answer = ask_model(ctx, retry, f"{stem}-json", shape=_shape(ctx))
         value, problem = json_problem(answer, schema)
     if problem:
         raise NodeError(t("json_failed", error=problem[:500]))
@@ -618,19 +624,20 @@ def _json_answer(ctx: Ctx, prompt: str, answer: str, stem: str) -> str:
 
 
 def ask_model(ctx: Ctx, prompt: Path, stem: str, label: str = "", stop: threading.Event | None = None,
-              agent: dict | None = None, chat: dict | None = None) -> str:
+              agent: dict | None = None, chat: dict | None = None, shape: dict | str | None = None) -> str:
     """One model call with the prompt in the file prompt; its job, answer and error files are <stem>.* next to it.
     The call is counted for the usage page and written to the node's live log (label: e.g. "part 3"). stop: a loop's
     signal that no further part may start; a part still waiting for a free slot then ends as Aborted. chat: a chat
     turn (mehteran/chat.py): the worker then uses the tool's chat command and writes the reply as it arrives to
-    chat["stream"] and what it learned to chat["result"] (mehteran/worker.py)."""
+    chat["stream"] and what it learned to chat["result"] (mehteran/worker.py). shape: the JSON Schema (or "json") of an
+    answer that must be JSON; a local model (Ollama) gets it as its answer format, other tools only the prompt."""
     from . import livelog
     started = time.time()
     if ctx.log:
         livelog.append(ctx.log, f"{label + ': ' if label else ''}{t('log_call', name=ctx.provider, chars=prompt.stat().st_size)}",
                        stamp=True)
     try:
-        answer = _ask_model(ctx, prompt, stem, label, stop, agent, chat)
+        answer = _ask_model(ctx, prompt, stem, label, stop, agent, chat, shape)
     except KnownLimit as e:  # no call was made: only the log says it
         if ctx.log:
             livelog.append(ctx.log, f"{label + ': ' if label else ''}quota: {message_of(e)}", stamp=True)
@@ -657,7 +664,7 @@ def _note(ctx: Ctx, started: float, outcome: str, label: str, message, until: fl
 
 
 def _ask_model(ctx: Ctx, prompt: Path, stem: str, label: str, stop: threading.Event | None = None,
-               agent: dict | None = None, chat: dict | None = None) -> str:
+               agent: dict | None = None, chat: dict | None = None, shape: dict | str | None = None) -> str:
     folder = prompt.parent
     job, answer, error = folder / f"{stem}.job.json", folder / f"{stem}.answer.txt", folder / f"{stem}.error.txt"
     quota = folder / f"{stem}.quota.json"
@@ -667,7 +674,7 @@ def _ask_model(ctx: Ctx, prompt: Path, stem: str, label: str, stop: threading.Ev
         "root": str(paths.REPO), "cfg": ctx.provider_cfg, "name": ctx.provider, "prompt": str(prompt),
         "answer": str(answer), "error": str(error), "quota": str(quota), "timeout": int(ctx.timeout), "lang": ctx.lang,
         "log": str(ctx.log) if ctx.log else "", "label": label, "home": str(ctx.run_dir.parent.parent),
-        **({"agent": agent} if agent else {}), **({"chat": chat} if chat else {}),
+        **({"agent": agent} if agent else {}), **({"chat": chat} if chat else {}), **({"shape": shape} if shape else {}),
     }), encoding="utf-8")
     if (ctx.provider_cfg["providers"].get(ctx.provider.partition("@")[0].partition("/")[0]) or {}).get("api") == "ollama":
         from . import ollama

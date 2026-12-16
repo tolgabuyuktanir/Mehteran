@@ -319,6 +319,15 @@ class TeamTests(TeamCase):
         self.assertEqual(self.chats.messages(self.conv)[-1]["team"]["status"], "proposed", "the plan is still there")
         self.assertFalse((self.turn() / "tasks").exists())
 
+    def test_only_the_plan_asks_for_the_plan_schema(self):
+        self.write_plan(task("a", "claude"))
+        self.ask()
+        job = json.loads((self.turn() / "plan-1.job.json").read_text(encoding="utf-8"))
+        self.assertEqual(job["chat"]["shape"], team.PLAN_SCHEMA)  # a local lead gets it as Ollama's answer format
+        self.run_plan()
+        answer = json.loads(next((self.home / "conversations" / self.conv / "turns").glob("*/answer.job.json")).read_text(encoding="utf-8"))
+        self.assertNotIn("shape", answer["chat"])
+
     def test_the_next_turn_sees_the_teams_answer_not_its_tasks(self):
         self.write_plan(task("a", "claude", "SECRETINSTRUCTION", title="Research"))
         self.ask()

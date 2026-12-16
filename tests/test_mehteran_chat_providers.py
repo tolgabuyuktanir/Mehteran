@@ -24,7 +24,7 @@ from mehteran_fake_ollama import FakeOllama  # noqa: E402
 from mehteran_support import FAKE, HomeCase, adapter_cfg, fake_cfg  # noqa: E402
 from test_mehteran_providers import FakeLocalServer  # noqa: E402
 
-from mehteran import nodes, ollama, providers, toolstream  # noqa: E402
+from mehteran import nodes, ollama, providers, team, toolstream  # noqa: E402
 from mehteran.common import calls  # noqa: E402
 from mehteran.providers import base  # noqa: E402
 
@@ -495,6 +495,19 @@ class LocalModelTests(TurnCase):
         self.assertEqual(sent["messages"], self.MESSAGES)
         self.assertEqual(self.stream(chat), "Olives.")
         self.assertEqual(self.result(chat), {"session": "", "tools": [], "resume_failed": False})
+
+    def test_a_lead_on_ollama_gets_the_plan_schema_as_the_answer_format(self):
+        fake = FakeOllama().start()
+        self.addCleanup(fake.stop)
+        fake.answer = ['{"mode": "answer", "answer": "Yes."}']
+        cfg = adapter_cfg()
+        cfg["providers"]["ollama"] = providers.spec("ollama", {"order": [], "providers": {}})
+        with mock.patch.dict(os.environ, {"MEHTERAN_OLLAMA_URL": fake.url}):
+            self.ask("ollama/qwen2.5:0.5b", "Plan it.", {**self.chat(messages=self.MESSAGES), "shape": team.PLAN_SCHEMA}, cfg)
+            self.ask("ollama/qwen2.5:0.5b", "Hello", self.chat(messages=self.MESSAGES), cfg)
+        plan, reply = [r for r in fake.requests if r["path"] == "/api/chat"][-2:]
+        self.assertEqual(plan["format"], team.PLAN_SCHEMA)
+        self.assertNotIn("format", reply)
 
     def test_num_ctx_counts_every_message(self):
         fake = FakeOllama().start()

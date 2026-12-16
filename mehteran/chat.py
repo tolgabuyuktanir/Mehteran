@@ -1002,9 +1002,11 @@ class Chats:
         return nodes.ask_model(ctx, path, stem, stop=stop, chat=chat)
 
     # --- team mode: the lead's two calls and the tasks ---
-    def _lead(self, folder: Path, turn: Turn, request: str, stem: str, stream: Path, result: Path) -> str:
+    def _lead(self, folder: Path, turn: Turn, request: str, stem: str, stream: Path, result: Path,
+              shape: dict | None = None) -> str:
         """One call of the lead: the conversation and the memory as any turn sends them (no session of the tool: the
-        whole context each time), then `request` after the user's message. No fact is proposed."""
+        whole context each time), then `request` after the user's message. No fact is proposed. shape: the JSON Schema
+        of the answer (the plan), the answer format of a local model."""
         conv = self._load(folder)
         provider, model, _ = adapters.split(turn.model)
         spec = self.engine.provider_cfg["providers"][provider]
@@ -1027,7 +1029,7 @@ class Chats:
         work = folder / "work" / provider
         work.mkdir(parents=True, exist_ok=True)
         chat = {"system": CHAT_SYSTEM, "access": "chat", "folder": "", "cwd": str(work), "session": {"id": "", "resume": False},
-                "stream": str(stream), "result": str(result), "unattended": False}
+                "stream": str(stream), "result": str(result), "unattended": False, **({"shape": shape} if shape else {})}
         if built["messages"] is not None:
             built["messages"][-1]["content"] += "\n\n" + request
             chat["messages"] = built["messages"]
@@ -1044,13 +1046,13 @@ class Chats:
         names = [m["name"] for m in models]
         request = team.plan_request(models)
         quiet = (turn.folder / "plan-stream.txt", turn.folder / "plan-result.json")  # JSON is not shown as a reply
-        answer = self._lead(folder, turn, request, "plan-1", *quiet)
+        answer = self._lead(folder, turn, request, "plan-1", *quiet, shape=team.PLAN_SCHEMA)
         try:
             plan = team.read_plan(answer, names)
         except team.PlanError as e:
             again = f"{request}\n\nYour previous answer was rejected: {e}\nAnswer again with the corrected JSON only."
             try:
-                plan = team.read_plan(self._lead(folder, turn, again, "plan-2", *quiet), names)
+                plan = team.read_plan(self._lead(folder, turn, again, "plan-2", *quiet, shape=team.PLAN_SCHEMA), names)
             except team.PlanError as e2:
                 raise nodes.NodeError(t("chat_team_plan_failed", error=str(e2)[:500])) from None
         if "answer" in plan:  # the lead needed no team: the reply says so
