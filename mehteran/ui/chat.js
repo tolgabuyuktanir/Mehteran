@@ -635,15 +635,15 @@ function chatWho(model, extra, lead) {
 // The Mehterbaşı's mark: the tuğ and the word, in the band's brass (on the picker and over its replies).
 const chatLeadTag = () => h("span", {class: "chat-lead-tag"}, icon("tug"), h("span", {}, S("chat_team_lead")));
 
-// "copy" for a text: an icon (with the word too in a code block's bar: worded); the button shows a check, and a toast
+// "copy" for a text: an icon; the button shows a check, and a toast
 // says what was copied.
-function chatCopyButton(text, done, label, worded) {
-  return h("button", {type: "button", class: "chat-icon" + (worded ? " worded" : ""), "aria-label": label || S("copy"), title: label || S("copy"),
+function chatCopyButton(text, done, label) {
+  return h("button", {type: "button", class: "chat-icon", "aria-label": label || S("copy"), title: label || S("copy"),
     onclick: async (e) => {
       const button = e.currentTarget;
       try { await navigator.clipboard.writeText(text()); confirmPop(button); toast(S(done)); }
       catch { toast(S("chat_copy_failed"), true); }
-    }}, icon("copy"), worded ? h("span", {}, S("copy")) : null);
+    }}, icon("copy"));
 }
 
 // "Edit" is shown by chatMarkLast on the last message of the user, while nothing runs.
@@ -706,7 +706,7 @@ function chatCodeBars(page) {
     const box = h("div", {class: "chat-code"});
     pre.replaceWith(box);
     box.append(h("div", {class: "chat-code-bar", dir: "ltr"}, h("span", {class: "mono"}, lang),
-      chatCopyButton(() => pre.textContent, "chat_code_copied", S("chat_code_copy"), true)), pre);
+      chatCopyButton(() => pre.textContent, "chat_code_copied", S("chat_code_copy"))), pre);
   }
   return page;
 }
