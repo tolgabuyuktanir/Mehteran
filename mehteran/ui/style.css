@@ -1310,9 +1310,9 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
    type, the user's messages in grey bubbles, a reply as plain text over the whole column, a round composer. Its tokens
    stand over the page's inside it (also the model panel and the "+" menu, which are fixed but inside it). */
 .chat-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px minmax(0, 1fr); position: relative;
-  --surface: #fcfcfc; --surface-2: #f4f4f4; --side: #fcfcfc; --hover: rgb(0 0 0 / .05); --pressed: rgb(0 0 0 / .08);
+  --surface: #fcfcfc; --surface-2: #f4f4f4; --side: #fcfcfc; --hover: rgb(0 0 0 / .08); --pressed: rgb(0 0 0 / .1);
   --ink: #0d0d0d; --muted: #5d5d5d; --line: rgb(0 0 0 / .1); --bubble: #edf3fe; --bubble-ink: #2451da; --code: #e7e7e7;
-  --inline-code: rgb(238 238 238 / .82); --composer: #ffffff; --composer-line: rgb(0 0 0 / .1); --menu: #ffffff;
+  --inline-code: rgb(238 238 238 / .82); --composer: #ffffff; --edge: rgb(0 0 0 / .1); --menu: #ffffff;
   --send: #0d0d0d; --send-ink: #ffffff;
   --composer-shadow: 0 0 0 1px rgb(0 0 0 / .04), 0 2px 8px rgb(0 0 0 / .04), 0 4px 80px 8px rgb(0 0 0 / .024);
   font-family: ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
@@ -1320,7 +1320,7 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 @media (prefers-color-scheme: dark) {
   .chat-layout { --surface: #000000; --surface-2: #212121; --side: #000000; --hover: rgb(255 255 255 / .06); --pressed: rgb(255 255 255 / .1);
     --ink: #ececec; --muted: #b4b4b4; --line: rgb(255 255 255 / .1); --bubble: #020562; --bubble-ink: #f6f9ff; --code: #454545;
-    --inline-code: rgb(42 42 42 / .82); --composer: #212121; --composer-line: rgb(255 255 255 / .15); --menu: #2a2a2a;
+    --inline-code: rgb(42 42 42 / .82); --composer: #212121; --edge: rgb(255 255 255 / .15); --menu: #2a2a2a;
     --send: #ececec; --send-ink: #0d0d0d; --composer-shadow: none; }
 }
 .chat-layout :is(h1, h2, h3, h4) { font-family: inherit; }
@@ -1332,13 +1332,13 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .chat-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .chat-icon svg { width: 18px; height: 18px; flex: none; }
 
-.chat-side { display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 8px 6px 12px; border-inline-end: 1px solid var(--line); background: var(--side); }
-.chat-side-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; margin: 0; padding: 6px 10px; border: 0; border-radius: 10px;
+.chat-side { display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 8px 6px 12px; border-inline-end: 1px solid var(--edge); background: var(--side); }
+.chat-side-item { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; margin: 0; padding: 8px 10px; border: 0; border-radius: 10px;
   background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 400; line-height: 20px; text-align: start; cursor: pointer; }
 .chat-side-item:hover, .chat-search:focus-within { background: var(--hover); }
 .chat-side-item:focus-visible, .chat-search:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .chat-side-icon { display: inline-flex; flex: none; }
-.chat-side-icon svg { width: 18px; height: 18px; }
+.chat-side-icon svg { width: 20px; height: 20px; }
 .chat-search { cursor: text; }
 .chat-search input { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
 .chat-search input:focus { outline: none; }
@@ -1599,7 +1599,7 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .chat-composer > * { max-width: 768px; margin-inline: auto; }
 .chat-box { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; column-gap: 4px; padding: 7px 8px;
   grid-template-areas: "files files files" "lead text acts" "more more more";
-  border: 1px solid var(--composer-line); border-radius: 28px; background: var(--composer); box-shadow: var(--composer-shadow); }
+  border: 1px solid var(--edge); border-radius: 28px; background: var(--composer); box-shadow: var(--composer-shadow); }
 .chat-box.tall { grid-template-areas: "files files files" "text text text" "lead pills acts" "more more more"; row-gap: 6px; }
 .chat-box.drop-on { outline: 2px dashed var(--accent); outline-offset: 2px; background: var(--accent-soft); }
 .chat-files { grid-area: files; padding: 2px 4px 8px; }
