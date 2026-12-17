@@ -1,0 +1,221 @@
+"""Run with Playwright and local Chrome: python tests/mehteran_chat_browser.py [screenshot folder].
+
+The Chat tab as a user meets it every day: the list grouped by day, a search that finds a word in the messages, a code
+block's "copy", "Edit" on the last message (also with ↑), Esc that stops a reply, a pasted screenshot, the export,
+the model picker in the head with its "only models on this computer" switch and the line on where the text goes, the composer's "+" menu and its pills,
+a composer of one row (in the middle of a new chat on a wide screen), and the keys for a new chat and the search. With a folder, screenshots of the list and the thread are saved there.
+"""
+
+import json
+import sys
+import threading
+import time
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from mehteran.engine import Engine
+from mehteran.web import App, make_handler
+from tests.mehteran_support import fake_cfg, ready_tools
+
+SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+REPLY = """Here is a small script that counts the words of a file:
+
+```python
+import sys
+print(len(open(sys.argv[1]).read().split()))
+```
+
+Run it with `python count.py notes.txt`."""
+
+
+def seed(app, title, days_ago, messages):
+    """A conversation with these messages, last changed `days_ago` days ago."""
+    conv = app.chats.create(title=title)
+    folder = app.home / "conversations" / conv["id"]
+    when = time.time() - days_ago * 86400
+    lines = [{"id": i + 1, "role": role, "text": text, "model": "fake" if role == "assistant" else "", "status": "ok",
+              "created": when, "files": []} for i, (role, text) in enumerate(messages)]
+    (folder / "messages.jsonl").write_text("".join(json.dumps(m) + "\n" for m in lines), encoding="utf-8")
+    data = json.loads((folder / "conversation.json").read_text(encoding="utf-8"))
+    data.update(updated=when, last_id=len(lines), model="fake")
+    (folder / "conversation.json").write_text(json.dumps(data), encoding="utf-8")
+    return conv["id"]
+
+
+with TemporaryDirectory() as tmp:
+    engine = Engine(Path(tmp), fake_cfg())
+    engine.awake = False
+    engine.tool_states = ready_tools
+    app = App(engine)
+    code = seed(app, "Word counter", 0, [("user", "Write a word counter in Python"), ("assistant", REPLY)])
+    seed(app, "Trip to Galata", 1, [("user", "Where should we eat near the Galata tower?"), ("assistant", "Try the fish places in Karaköy.")])
+    seed(app, "Taxes", 3, [("user", "Şirket vergisi ne zaman ödenir?"), ("assistant", "Her ayın 26'sına kadar.")])
+    seed(app, "Old notes", 90, [("user", "Remember the blue folder"), ("assistant", "Noted.")])
+    narrow = seed(app, "A long table and code", 4, [("user", "Show both"), ("assistant", REPLY + "\n\n| a | b |\n|---|---|\n| " + "x" * 120 + " | y |")])
+    with ThreadingHTTPServer(("127.0.0.1", 0), None) as server:
+        port = server.server_address[1]
+        server.RequestHandlerClass = make_handler(app, port)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel="chrome", headless=True)
+            context = browser.new_context(locale="en-US", viewport={"width": 1280, "height": 860})
+            context.grant_permissions(["clipboard-read", "clipboard-write"])
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda err: errors.append(str(err)))
+            page.goto(f"http://127.0.0.1:{port}/#chat")
+            page.wait_for_load_state("networkidle")
+
+            # the list: grouped by day, newest first
+            groups = page.locator(".chat-group h3").all_inner_texts()
+            assert groups == ["Today", "Yesterday", "Previous 7 days", "Older"], groups
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / "chat-list.png"))
+
+            # the search: a title at once; a word that only a message has, with the text around it
+            page.keyboard.press("ControlOrMeta+k")
+            assert page.evaluate("document.activeElement.id") == "chat-filter"
+            page.keyboard.type("karakoy")
+            page.locator(".chat-row-snippet").wait_for()
+            assert page.locator(".chat-row-title").all_inner_texts() == ["Trip to Galata"]
+            assert "Karaköy" in page.locator(".chat-row-snippet").inner_text()
+            assert page.locator(".chat-group").count() == 0
+            page.locator("#chat-filter").fill("")
+
+            # a code block: its language and "copy"
+            page.locator(f'.chat-row[data-id="{code}"] .chat-row-open').click()
+            bar = page.locator(".chat-code-bar")
+            bar.wait_for()
+            assert bar.locator(".mono").inner_text() == "python"
+            assert page.evaluate("document.activeElement.id") == "chat-input"  # opened with a click: ready to type
+            bar.get_by_role("button", name="Copy the code").click()
+            assert page.evaluate("navigator.clipboard.readText()").startswith("import sys\nprint(len(")
+            page.get_by_text("The code was copied.").wait_for()
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / "chat-code.png"))
+
+            # "Edit" on the last message of the user, opened with ↑ in the empty composer
+            page.locator("#chat-input").focus()
+            page.keyboard.press("ArrowUp")
+            field = page.locator(".chat-edit-text")
+            field.wait_for()
+            assert field.input_value() == "Write a word counter in Python"
+            page.keyboard.press("Escape")  # given back as it was
+            assert page.locator(".chat-edit-text").count() == 0
+            page.locator(".chat-msg.user .chat-edit").click()
+            field.fill("TASK:edited SLEEP=30 Count the lines instead")
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / "chat-edit.png"))
+            page.keyboard.press("Enter")
+            page.locator(".chat-msg.streaming").wait_for()
+            assert "Count the lines instead" in page.locator(".chat-msg.user .chat-text").inner_text()
+            page.locator(".chat-msg.user .chat-meta").get_by_text("edited").wait_for()
+            assert page.locator(".chat-code").count() == 0  # the old reply is gone
+
+            # Esc stops the reply that is being written
+            page.locator("#chat-input").focus()
+            page.keyboard.press("Escape")
+            page.locator(".chat-stopped").wait_for(timeout=20000)
+            assert not page.locator(".chat-msg.user .chat-edit").is_hidden()
+
+            # a pasted screenshot is attached with its own name; text that is pasted stays text
+            page.locator("#chat-input").focus()
+            page.evaluate("""() => {
+              const data = new DataTransfer();
+              data.items.add(new File([new Uint8Array([137, 80, 78, 71])], "image.png", {type: "image/png"}));
+              document.querySelector("#chat-input").dispatchEvent(new ClipboardEvent("paste", {clipboardData: data, bubbles: true, cancelable: true}));
+            }""")
+            name = page.locator(".chat-files .chat-chip-name").inner_text()
+            assert name.startswith("image-") and name.endswith(".png"), name
+            page.locator(".chat-files .icon-btn").click()
+
+            # a letter typed outside a field goes to the composer
+            page.locator("#chat-thread").focus()
+            page.keyboard.type("h")
+            assert page.locator("#chat-input").input_value() == "h"
+            page.locator("#chat-input").fill("")
+
+            # the export: a Markdown file with the messages
+            with page.expect_download() as download:
+                page.get_by_role("button", name="Export as Markdown").click()
+            text = Path(download.value.path()).read_text(encoding="utf-8")
+            assert text.startswith("# Word counter\n") and "Count the lines instead" in text, text
+
+            # "only models on this computer" is a switch in the model panel; the button shows its shield
+            page.locator("#chat-head .chat-pick-btn").click()
+            switch = page.get_by_role("switch", name="Only models on this computer")
+            assert switch.get_attribute("aria-checked") == "false"
+            switch.click()
+            assert switch.get_attribute("aria-checked") == "true"
+            assert page.locator(".chat-pick-panel .chat-pick-title").all_inner_texts() == ["Automatic"]  # no cloud tool
+            page.keyboard.press("Escape")
+            assert page.locator("#chat-head .chat-pick-btn .chat-pick-shield").count() == 1
+            assert "Only models on this computer" in page.locator("#chat-head .chat-pick-btn").get_attribute("aria-label")
+            page.locator("#chat-head .chat-pick-btn").click()
+            switch.click()
+            page.keyboard.press("Escape")
+            assert page.locator("#chat-head .chat-pick-shield").count() == 0
+            # the composer is one row ("+", the field, send) and one line under it
+            assert page.locator("#chat-composer").bounding_box()["height"] <= 100
+            assert "tall" not in page.locator(".chat-box").get_attribute("class")
+
+            # "+": the team is chosen in its menu and shows as a pill, which takes it off again
+            plus = page.get_by_role("button", name="Add files and more")
+            plus.click()
+            page.get_by_role("menuitemcheckbox", name="Team").click()
+            assert page.locator(".chat-menu").is_hidden()
+            pill = page.locator(".chat-pill")
+            assert pill.inner_text() == "Team"
+            assert "tall" in page.locator(".chat-box").get_attribute("class")  # the pill's row is under the field
+            assert page.locator("#chat-head .chat-pick-btn").get_attribute("aria-label").startswith("Mehterbaşı:")  # the model leads
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / "chat-team-pill.png"))
+            pill.get_by_role("button", name="Remove: Team").click()
+            assert page.locator(".chat-pill").count() == 0
+            plus.click()
+            assert page.get_by_role("menuitemcheckbox", name="Team").get_attribute("aria-checked") == "false"
+            page.keyboard.press("Escape")  # the menu closes, the focus goes back to "+"
+            assert page.locator(".chat-menu").is_hidden()
+            assert page.evaluate("document.activeElement.getAttribute('aria-label')") == "Add files and more"
+            # a long message puts the field over the row
+            page.locator("#chat-input").fill("one\ntwo\nthree")
+            assert "tall" in page.locator(".chat-box").get_attribute("class")
+            page.locator("#chat-input").fill("")
+            page.locator("#chat-input").dispatch_event("input")
+            assert "tall" not in page.locator(".chat-box").get_attribute("class")
+
+            # the key for a new chat
+            page.keyboard.press("ControlOrMeta+Shift+O")
+            page.wait_for_function("location.hash === '#chat'")
+            page.locator(".chat-empty").wait_for()
+            # a new chat on a wide screen: the question and the composer in the middle of the window
+            box = page.locator(".chat-box").bounding_box()
+            assert 860 * 0.35 < box["y"] + box["height"] / 2 < 860 * 0.7, box
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / "chat-new.png"))
+            # "Automatic": which tool it takes and where the text goes are the panel's first line; under the composer is
+            # no line while there is no problem
+            page.locator("#chat-head .chat-pick-btn").click()
+            page.locator(".chat-pick-panel .chat-pick-opt").first.click()
+            assert not page.locator("#chat-composer .chat-foot").is_visible()
+            page.locator("#chat-head .chat-pick-btn").click()
+            note = page.locator(".chat-pick-panel .chat-pick-note").inner_text()
+            assert note == "Automatic: claude · Sent to: Anthropic", note
+            page.keyboard.press("Escape")
+
+            # a narrow screen: no row, group or bar is wider than the window
+            page.set_viewport_size({"width": 375, "height": 760})
+            page.goto(f"http://127.0.0.1:{port}/#chat/{narrow}")
+            page.locator(".chat-code-bar").wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.locator(".chat-box").bounding_box()["height"] <= 64  # one row on a phone too
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / "chat-narrow.png"))
+            assert not errors, errors
+            browser.close()
+        server.shutdown()
+print("chat browser checks passed")

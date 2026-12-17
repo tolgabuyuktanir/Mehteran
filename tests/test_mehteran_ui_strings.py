@@ -46,6 +46,7 @@ class UiStringTests(unittest.TestCase):
                                           "rejected", "skipped", "cancelled", "interrupted")]
         family += [f"input_type_{t}" for t in schema.INPUT_TYPES]
         family += [f"effort_{e}" for e in ("low", "medium", "high", "xhigh", "max")]
+        family += [f"chat_group_{g}" for g in ("today", "yesterday", "week", "month", "older")]  # chat.js chatGroup
         family += [f"port_{p}" for p in ("text", "comment", "md", "docx", "html", "pdf", "epub", "eml", "json", "csv")]  # the names of the output ports
         from mehteran import ocr
         family += [f"ocr_lang_{code}" for code in ocr.LANGUAGES]  # the Setup tab's OCR language list

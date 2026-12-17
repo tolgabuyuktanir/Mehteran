@@ -44,6 +44,16 @@ const ICONS = {
   edit: ["M15.8 4.2a2 2 0 0 1 2.9 0l1.1 1.1a2 2 0 0 1 0 2.9L8.5 19.5 3.8 20.2l.7-4.7Z", "M14 6l4 4"],
   trash: ["M4.5 6.5h15", "M9.5 6.5V4h5v2.5", "M6.5 6.5l.9 13.5h9.2l.9-13.5", "M10.2 10.5v6", "M13.8 10.5v6"],
   close: ["M6.5 6.5l11 11", "M17.5 6.5l-11 11"],
+  // a conversation saved as a file (an arrow into a tray)
+  download: ["M12 4v11", "M7.5 10.5 12 15l4.5-4.5", "M5 19.5h14"],
+  // the chat: "more" (a plus), send (an arrow up), the end of the thread (an arrow down), copy (two sheets), a new
+  // conversation (a pencil over a sheet), a search (a lens)
+  plus: ["M12 5v14", "M5 12h14"],
+  up: ["M12 19V5", "M6 11l6-6 6 6"],
+  down: ["M12 5v14", "M6 13l6 6 6-6"],
+  copy: ["M9 9h10.5v11.5H9Z", "M15 9V3.5H4.5V15H9"],
+  compose: ["M11 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V13", "M17.2 3.8a1.9 1.9 0 0 1 2.7 2.7L12 14.4l-3.6.9.9-3.6Z"],
+  search: ["M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z", "M19.5 19.5l-4.7-4.7"],
   // the band's instruments: the marker of a reply, one per tool family (chat.js chatWho)
   davul: ["M4 9c0-1.6 3.6-2.8 8-2.8s8 1.2 8 2.8-3.6 2.8-8 2.8S4 10.6 4 9Z", "M4 9v7.5c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8V9",
     "M6 11.3l2.4 7.2 2.4-6.9 2.4 6.9 2.4-6.9 2.4 6.1", "M14.5 7.5 20 2.5"],

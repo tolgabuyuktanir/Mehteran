@@ -451,6 +451,43 @@ class TurnTests(ChatCase):
         self.assertNotIn("model small", self.prompt_of("again", 1))  # the dropped reply is not context
         self.assertEqual(self.chats.get(conv["id"])["sessions"]["fake"]["upto"], 3)
 
+    def test_an_edited_last_message_is_answered_with_its_new_text_and_a_fresh_session(self):
+        conv = self.chats.create()
+        self.say(conv["id"], "TASK:first hello")
+        self.say(conv["id"], "TASK:old wrong question")
+        self.assertEqual(self.chats.get(conv["id"])["sessions"]["fake"]["upto"], 4)
+        self.refused(lambda: self.chats.retry(conv["id"], "fake", "  "), "Write a message")
+        self.assertEqual(self.chats.retry(conv["id"], "fake", "TASK:new right question"), 3)
+        done = self.done(conv["id"])
+        self.assertEqual([(m["id"], m["role"], m["text"].split()[0], m.get("edited")) for m in done],
+                         [(1, "user", "TASK:first", None), (2, "assistant", done[1]["text"].split()[0], None),
+                          (3, "user", "TASK:new", True), (5, "assistant", done[3]["text"].split()[0], None)])
+        prompt = max(self.prompts.glob("*.txt"), key=lambda p: p.stat().st_mtime_ns).read_text(encoding="utf-8")
+        self.assertTrue(prompt.endswith("TASK:new right question"))
+        self.assertNotIn("wrong question", prompt)  # the old text is not context
+        self.assertIn("TASK:first hello", prompt)   # a fresh session: the earlier turns are sent again
+        self.assertEqual(self.chats.get(conv["id"])["sessions"]["fake"]["upto"], 5)
+        # the same text again is a plain retry: the message is not marked as edited a second time
+        self.chats.retry(conv["id"], "fake", "TASK:new right question")
+        self.assertEqual([m["id"] for m in self.done(conv["id"])], [1, 2, 3, 6])
+
+    def test_search_finds_words_in_titles_and_messages_without_case_or_accents(self):
+        trip = self.chats.create(title="İstanbul trip")
+        self.say(trip["id"], "TASK:a Where should we eat near Galata?")
+        other = self.chats.create(title="Taxes")
+        self.say(other["id"], "TASK:b Şirket vergisi ne zaman ödenir?")
+        self.assertEqual([f["id"] for f in self.chats.search("istanbul")], [trip["id"]])
+        found = self.chats.search("GALATA eat")
+        self.assertEqual([f["id"] for f in found], [trip["id"]])
+        self.assertIn("near Galata", found[0]["snippet"])
+        self.assertEqual(self.chats.search("sirket vergi")[0]["snippet"], "TASK:b Şirket vergisi ne zaman ödenir?")
+        self.assertEqual(self.chats.search("istanbul")[0]["snippet"], "")  # only the title has it
+        self.assertEqual(self.chats.search("galata taxes"), [])  # every word, in one conversation
+        self.assertEqual(self.chats.search("   "), [])
+        long = "x " * 200 + "needle " + "y " * 200
+        self.assertEqual(chat._snippet(long, "needle")[0], "…")
+        self.assertTrue(chat._snippet(long, "needle").endswith("…"))
+
     def test_a_failed_turn_is_kept_with_its_error_and_can_be_retried(self):
         conv = self.chats.create()
         counter = self.tmp / "fail-count"
@@ -857,9 +894,12 @@ class RouteTests(HomeCase):
                            (url + "/messages", {"text": 5, "model": "fake"}), (url + "/messages", {"text": "x", "model": ["fake"]}),
                            (url + "/messages", {"text": "x", "model": "fake", "files": "0" * 32}),
                            (url + "/messages", {"text": "", "model": "fake"}), (url + "/retry", {"model": 5}),
-                           (url + "/retry", {"model": "fake"}), ("/api/chat", {"title": 5}), ("/api/chat", {"access": "edit"})):
+                           (url + "/retry", {"model": "fake"}), (url + "/retry", {"model": "fake", "text": 5}),
+                           ("/api/chat/search", {"q": 5}), ("/api/chat", {"title": 5}), ("/api/chat", {"access": "edit"})):
             self.assertEqual(self.call("POST", path, body)[0], 400, (path, body))
         self.assertEqual(self.call("PUT", url, {"privacy": "cloud"})[0], 400)
+        self.assertEqual(self.call("POST", "/api/chat/search", {"q": "nothing"}), (200, {"found": []}))
+        self.assertEqual(self.call("POST", "/api/chat/search", {"q": "x"}, token=False)[0], 403)
         self.assertEqual(self.call("PUT", url, {"schedule": "0123456789ab", "model": "fake"})[1]["schedule"], "")  # not the user's to set
         self.assertEqual(self.app.chats.messages(conv["id"]), [])
 

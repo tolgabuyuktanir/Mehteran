@@ -1,15 +1,24 @@
 // Mehteran: the Chat tab (mehteran/chat.py, mehteran/chat_routes.py, mehteran/memory.py).
 //   #chat           a new conversation: it is made on the server with its first message
 //   #chat/<id>      one conversation
-// - The list on the left (GET /api/chat): a title filter, a running dot, a clock mark for a scheduled one, rename, delete.
-// - The thread: the user's messages as plain text; a model's reply through Markdown.render, with the model that wrote
-//   it, its time, the tools it used, the facts it saved to the memory, "copy" and "Try again with…" on the last one.
+// - The list on the left (GET /api/chat): grouped by day (today, yesterday, the last 7 and 30 days, older); a search in
+//   the titles and, on the server, in the messages (POST /api/chat/search); a running dot, a clock mark for a
+//   scheduled one, rename, delete.
+// - The thread: the user's messages as plain text, with "copy", and "Edit" on the last one (POST .../retry with the new
+//   text); a model's reply through Markdown.render (a code block gets its language and "copy"), with the model that
+//   wrote it, its time, the tools it used, the facts it saved to the memory, "copy" and "Try again with…" on the last
+//   one. "Export" downloads the conversation as Markdown.
+// - Keys: Esc stops a reply; Ctrl/⌘+Shift+O starts a new chat; Ctrl/⌘+K searches; ↑ in an empty composer edits the
+//   last message; a letter typed outside a field goes to the composer. Files can be pasted or dropped on the chat.
 // - A reply streams by offset polling (POST /api/chat/<id>/state, every 150 ms while it is written): one element is
 //   kept for the text that arrives; it is shown a little more on each frame, with a caret at its end, so the reply is
 //   written smoothly between two answers. The thread follows the end only while the user is at the end.
-// - The composer: the model of this turn (it can change on every turn: the new model gets the earlier turns), what the
-//   tool may do (chat, read a folder, edit it), "only models on this computer", files, and a clock that sends the
-//   message on a schedule (POST /api/schedules, kind "prompt").
+// - The look is that of the chat apps people use every day (style.css): a grey side list, one column, grey bubbles for
+//   the user, a round composer, the model picker in the head.
+// - The composer: the model of this turn, in the head (it can change on every turn: the new model gets the earlier
+//   turns; "only models on this computer" is in its panel); "+" for files, the team, a question to other models, a
+//   schedule (POST /api/schedules, kind "prompt") and what the tool may do (chat, read a folder, edit it). A choice that
+//   is on shows as a pill in the composer.
 // - Team mode (chat.py, team.py): with "Team" on, the chosen model is the Mehterbaşı. Its first reply is a plan that
 //   waits under the message ("Start the plan": POST /api/chat/<id>/team, which drops it as a retry drops a reply);
 //   while the team works, the state gives the phase and each task's state; the answer carries every task's result.
@@ -25,7 +34,8 @@ const CHAT_REVEAL_FRAMES = 9;  // a piece that arrives is shown over about this 
 
 const chat = {id: null, conv: null, list: [], access: {}, listKey: null, query: "", messages: [], lastId: 0,
   running: false, sending: false, offset: 0, text: "", shown: 0, stream: null, poll: null, reveal: 0, renderedAt: 0,
-  asking: false, again: false, epoch: 0, fastUntil: 0, follow: true, top: 0, files: [], drafts: new Map(), ui: null, col: null, title: null, clock: null, ready: false};
+  asking: false, again: false, epoch: 0, fastUntil: 0, follow: true, top: 0, files: [], drafts: new Map(), ui: null, col: null, title: null, clock: null, ready: false,
+  found: null, foundFor: "", searchTimer: 0, pointerOpen: false};
 
 // A time of the server: seconds since 1970, or a date text.
 const chatTime = (value) => (typeof value === "number" ? fmtTime(value) : value ? fmtTime(Date.parse(value) / 1000) : "");
@@ -69,7 +79,10 @@ function chatTone(provider) {
 // read(): "auto…" or "<provider>[/<model>][@<effort>]". setLocal(true): only the models on this computer.
 // The two selects hold the choice; what the user sees is a button with the tool's tile, and a panel with the
 // `auto` kinds, every tool with its models, and the thinking level of the chosen tool.
-function chatModelPicker(value, onChange) {
+// onLocal (the composer's picker): the panel starts with the switch "only models on this computer", and the button
+// shows the shield while it is on; onLocal(on) is called when the user turns it. setNote(text): a line over the
+// panel's choices (the composer's: which tool "Automatic" takes now, and where the text goes).
+function chatModelPicker(value, onChange, onLocal) {
   const providers = (INFO && INFO.providers) || [];
   const [startModel, startEffort = ""] = String(value || "auto").split("@");
   const model = h("select", {class: "chat-pick-model", tabindex: "-1"});
@@ -77,6 +90,7 @@ function chatModelPicker(value, onChange) {
   let localOnly = false, marked = "", autos = AUTO_KINDS, tools = providers;
   let beforeLocal = null;  // {model, effort} that "only models on this computer" replaced: given back when it is unticked
   let lead = false;  // the composer's team is on: the choice is the Mehterbaşı, and the button says so
+  let note = "";
   // a tool that is not installed or not signed in says so, as in the run form
   const problem = (p) => { const st = providerInfo(p.name); return st && st.problem ? S(st.problem) : ""; };
   const marks = () => LANG + providers.map(problem).join("|");
@@ -95,9 +109,12 @@ function chatModelPicker(value, onChange) {
     const name = auto ? autoLabel(v) : p ? p.label || p.name : v;
     const rest = auto ? "" : v.split("/").slice(1).join("/");
     const level = !effort.hidden && effort.value ? S("effort_" + effort.value) : "";
+    const shield = onLocal && localOnly;
     fill(button, tile(p), lead ? chatLeadTag() : null, h("span", {class: "chat-pick-name"}, name), rest ? h("span", {class: "mono chat-pick-sub"}, rest) : null,
-      level ? h("span", {class: "chat-pick-sub"}, level) : null, h("span", {class: "chat-pick-caret", "aria-hidden": "true"}, "▾"));
-    button.setAttribute("aria-label", `${lead ? S("chat_team_lead") : S("model")}: ${[name, rest, level].filter(Boolean).join(", ")}`);
+      level ? h("span", {class: "chat-pick-sub"}, level) : null,
+      shield ? h("span", {class: "chat-pick-shield", title: S("privacy_local_label")}, icon("kalkan")) : null,
+      h("span", {class: "chat-pick-caret", "aria-hidden": "true"}, "▾"));
+    button.setAttribute("aria-label", `${lead ? S("chat_team_lead") : S("model")}: ${[name, rest, level, shield ? S("privacy_local_label") : ""].filter(Boolean).join(", ")}`);
     button.title = [name, rest, level].filter(Boolean).join(" · ");
   };
   const drawModels = (keep) => {
@@ -128,7 +145,17 @@ function chatModelPicker(value, onChange) {
   const drawPanel = () => {
     const extra = [...model.options].map((o) => o.value).filter((v) => v.includes("/"));
     const levels = effort.hidden ? [] : [...effort.options].map((o) => o.value);
-    fill(panel,
+    // a switch, not a checkbox: the panel's arrow keys walk its buttons
+    const local = onLocal ? h("div", {class: "chat-pick-sec chat-pick-local"},
+      h("button", {type: "button", role: "switch", class: "chat-pick-switch", "aria-checked": String(localOnly), "aria-describedby": "chat-pick-local-note",
+        onclick: () => {
+          onLocal(!localOnly);
+          drawPanel();
+          place();
+          panel.querySelector(".chat-pick-switch").focus();
+        }}, icon("kalkan"), h("span", {}, S("privacy_local_label")), h("span", {class: "chat-switch", "aria-hidden": "true"})),
+      h("p", {class: "small muted", id: "chat-pick-local-note"}, S("chat_local_hint"))) : null;
+    fill(panel, note ? h("p", {class: "small muted chat-pick-note"}, note) : null, local,
       h("div", {class: "chat-pick-sec"}, h("div", {class: "chat-pick-head"}, tile(null), h("span", {class: "chat-pick-title"}, S("auto_group"))),
         // under the heading "Automatic", "Automatic · fast" is "fast" (every language writes it so; else as it is)
         h("div", {class: "chat-pick-opts"}, autos.map((k) => {
@@ -200,6 +227,7 @@ function chatModelPicker(value, onChange) {
   panel.addEventListener("focusout", (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) close(false); });
 
   wrap.read = () => model.value + (effort.value && !effort.hidden ? "@" + effort.value : "");
+  wrap.isLocal = () => localOnly;
   wrap.setLocal = (on) => {
     if (on === localOnly) return;
     localOnly = on;
@@ -207,10 +235,12 @@ function chatModelPicker(value, onChange) {
     drawModels(back ? back.model : was.model);  // a choice that is no longer in the list falls back to the first `auto`
     drawEfforts(back && model.value === back.model ? back.effort : was.effort);
     beforeLocal = on && model.value !== was.model ? was : null;
+    drawButton();
   };
   // the tools' state came or changed: the marks again, the choice stays (not while the panel is open)
   wrap.refresh = () => { if (marks() !== marked && panel.hidden) drawModels(model.value); };
   wrap.setLead = (on) => { if (on !== lead) { lead = on; drawButton(); } };
+  wrap.setNote = (text) => { note = text; };  // shown the next time the panel is drawn
   model.addEventListener("change", () => { beforeLocal = null; drawEfforts(effort.value); if (onChange) onChange(); });
   effort.addEventListener("change", () => { beforeLocal = null; drawButton(); if (onChange) onChange(); });
   drawModels(canonicalProvider(startModel.split("/")[0]) + startModel.slice(startModel.split("/")[0].length));
@@ -224,11 +254,31 @@ function chatSetUp() {
   if (chat.ready) return;
   chat.ready = true;
   const thread = $("#chat-thread"), jump = $("#chat-jump");
+  for (const slot of document.querySelectorAll("#chat [data-chat-icon]")) slot.appendChild(icon(slot.dataset.chatIcon));
   $("#chat-new").addEventListener("click", () => go("chat"));
   $("#chat-scrim").addEventListener("click", () => chatSide(false));
-  $("#chat-filter").addEventListener("input", (e) => { chat.query = e.target.value; chatDrawList(); });
+  $("#chat-filter").addEventListener("input", (e) => { chat.query = e.target.value; chatDrawList(); chatSearchSoon(); });
+  document.addEventListener("keydown", chatKeys);
+  // files dropped anywhere on the chat go to the composer
+  const main = $(".chat-main");
+  const hasFiles = (e) => [...(e.dataTransfer.items || [])].some((i) => i.kind === "file");
+  main.addEventListener("dragover", (e) => {
+    if (!chat.ui || !hasFiles(e)) return;
+    e.preventDefault();
+    chat.ui.box.classList.add("drop-on");
+  });
+  main.addEventListener("dragleave", (e) => { if (chat.ui && !main.contains(e.relatedTarget)) chat.ui.box.classList.remove("drop-on"); });
+  main.addEventListener("drop", (e) => {
+    if (!chat.ui) return;
+    chat.ui.box.classList.remove("drop-on");
+    if (!(e.dataTransfer.files || []).length) return;
+    e.preventDefault();
+    chat.ui.addFiles(e.dataTransfer.files);
+    chat.ui.text.focus();
+  });
   $("#chat-layout").addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || !$("#chat-layout").classList.contains("side-open")) return;
+    e.preventDefault();  // the Escape closed the drawer: it does not also stop a reply (chatKeys)
     chatSide(false);
     const toggle = $(".chat-side-toggle");
     if (toggle) toggle.focus();
@@ -244,6 +294,50 @@ function chatSetUp() {
   jump.addEventListener("click", () => { chat.follow = true; jump.hidden = true; chatFollow(); });
   new ResizeObserver(chatFollow).observe(thread);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && state.tab === "chat" && chat.id) chatPollSoon(0); });
+}
+
+const CHAT_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+// A shortcut as the user's keyboard writes it: "⌘⇧O" on a Mac, "Ctrl+Shift+O" elsewhere.
+const chatKeyName = (key, shift) => (CHAT_MAC ? `⌘${shift ? "⇧" : ""}${key}` : `Ctrl+${shift ? "Shift+" : ""}${key}`);
+
+// The Chat tab's keys, while it is shown and no dialog is open. A key that a field, the model panel or the list's
+// drawer uses (Escape there) is theirs: they stop it or handle it before it gets here.
+function chatKeys(e) {
+  if (state.tab !== "chat" || !chat.ui || e.defaultPrevented || document.querySelector("dialog[open]")) return;
+  const mod = CHAT_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (mod && e.shiftKey && !e.altKey && key === "o") { e.preventDefault(); go("chat"); return; }
+  if (mod && !e.shiftKey && !e.altKey && key === "k") {
+    e.preventDefault();
+    if (matchMedia("(max-width: 860px)").matches) chatSide(true);  // the list is a drawer there
+    $("#chat-filter").focus();
+    $("#chat-filter").select();
+    return;
+  }
+  const field = e.target.closest && e.target.closest("input, textarea, select, [contenteditable], .chat-pick-panel, .chat-menu");
+  if (key === "Escape" && chat.running && !$("#chat-layout").classList.contains("side-open") && (!field || field === chat.ui.text)) {
+    e.preventDefault();
+    chat.ui.stop();
+    return;
+  }
+  // a letter typed while the page (not a field or a button's own key) has the focus: it is written in the composer
+  if (!field && !mod && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && e.key !== " "
+      && (e.target === document.body || e.target.closest("#chat-thread"))) chat.ui.text.focus();
+}
+
+// The search in the messages: asked once the user stops typing; the titles are searched at once on the page.
+function chatSearchSoon() {
+  clearTimeout(chat.searchTimer);
+  const q = chat.query.trim();
+  if (q.length < 2) { chat.found = null; chat.foundFor = ""; return; }
+  chat.searchTimer = setTimeout(async () => {
+    let data;
+    try { data = await api("POST", "/api/chat/search", {q}); } catch { return; }
+    if (chat.query.trim() !== q || state.tab !== "chat") return;  // the user typed on meanwhile
+    chat.found = new Map((data.found || []).map((f) => [f.id, f.snippet]));
+    chat.foundFor = q;
+    chatDrawList();
+  }, 250);
 }
 
 // route() calls it on every change of the address: no timer of the Chat tab goes on, and no late answer is used.
@@ -277,9 +371,10 @@ async function showChat(parts) {
   try { data = await api("GET", `/api/chat/${id}`); }
   catch (err) {
     if (epoch !== chat.epoch) return;
-    chatDrawHead();
     fill($("#chat-composer"));
     chat.ui = null;
+    chatDrawHead();
+    $(".chat-main").classList.remove("fresh");
     fill($("#chat-thread"), h("div", {class: "chat-col"}, problemsBox(err),
       h("div", {}, h("button", {type: "button", class: "btn", onclick: () => go("chat")}, S("chat_new")))));
     return;
@@ -292,6 +387,12 @@ async function showChat(parts) {
   chatDrawComposer(kept);  // first: "Try again with…" under the last reply starts from the composer's model
   chatDrawThread(data.messages || [], known);
   chatPollSoon(0);
+  // opened with a click (not with the keyboard in the list, where the user goes on): the next message can be typed
+  const at = document.activeElement;
+  if (matchMedia("(pointer: fine)").matches && (chat.pointerOpen || !at || at === document.body || !at.closest(".tabs, #chat-side"))) {
+    chat.ui.text.focus({preventScroll: true});  // not on a touch screen, where it would open the keyboard
+  }
+  chat.pointerOpen = false;
 }
 
 // After "Try again": the last reply is gone on the server, so the thread is read again.
@@ -334,30 +435,49 @@ async function chatLoadList() {
 }
 
 // Drawn again only when a row changed, so that the keyboard focus in the list stays where it is.
+// The group of a conversation in the list, by the day it last changed: today, yesterday, the last 7 or 30 days, older.
+function chatGroup(updated) {
+  const day = new Date(); day.setHours(0, 0, 0, 0);
+  const at = updated * 1000, start = day.getTime(), DAY = 86400000;
+  return at >= start ? "today" : at >= start - DAY ? "yesterday" : at >= start - 6 * DAY ? "week" : at >= start - 29 * DAY ? "month" : "older";
+}
+
 function chatDrawList() {
-  const q = fold(chat.query.trim());
-  const rows = chat.list.filter((c) => !q || fold(chatName(c)).includes(q));
-  const key = [LANG, chat.id, q, ...rows.map((c) => [c.id, c.title, c.updated, c.running ? 1 : 0, c.schedule ? 1 : 0].join(":"))].join("|");
+  const raw = chat.query.trim(), q = fold(raw);
+  // a title matches at once; a message once the server answered for this query (its words, in any order)
+  const found = q && chat.foundFor === raw ? chat.found : null;
+  const rows = chat.list.filter((c) => !q || fold(chatName(c)).includes(q) || (found && found.has(c.id)));
+  const key = [LANG, chat.id, q, found ? found.size : -1, chatGroup(Date.now() / 1000 - 1),
+    ...rows.map((c) => [c.id, c.title, c.updated, c.running ? 1 : 0, c.schedule ? 1 : 0].join(":"))].join("|");
   if (key === chat.listKey) return;
   chat.listKey = key;
   const row = (c) => {
     const active = c.id === chat.id, name = chatName(c);
+    const snippet = found && found.get(c.id);
     return h("li", {class: "chat-row" + (active ? " active" : ""), "data-id": c.id},
-      h("button", {type: "button", class: "chat-row-open", "aria-current": active ? "true" : null, onclick: () => go("chat/" + c.id)},
-        h("span", {class: "chat-row-title", dir: "auto"}, name),
-        h("span", {class: "small muted chat-row-sub"},
-          c.running ? [h("span", {class: "dot", "aria-hidden": "true"}), S("chat_row_writing")] : chatTime(c.updated),
-          c.schedule ? h("span", {class: "chat-clock", role: "img", "aria-label": S("chat_scheduled"), title: S("chat_scheduled")}, icon("clock")) : null)),
+      h("button", {type: "button", class: "chat-row-open", "aria-current": active ? "true" : null, title: chatTime(c.updated),
+        onclick: (e) => { chat.pointerOpen = e.detail > 0; go("chat/" + c.id); }},
+        h("span", {class: "chat-row-line"}, h("span", {class: "chat-row-title", dir: "auto"}, name),
+          c.running ? h("span", {class: "dot", role: "img", "aria-label": S("chat_row_writing"), title: S("chat_row_writing")}) : null,
+          c.schedule ? h("span", {class: "chat-clock", role: "img", "aria-label": S("chat_scheduled"), title: S("chat_scheduled")}, icon("clock")) : null),
+        snippet ? h("span", {class: "small chat-row-snippet", dir: "auto"}, snippet) : null),
       h("span", {class: "chat-row-acts"},
-        h("button", {type: "button", class: "icon-btn line-icon", "aria-label": S("chat_rename_named", {name}), title: S("chat_rename"),
+        h("button", {type: "button", class: "chat-icon", "aria-label": S("chat_rename_named", {name}), title: S("chat_rename"),
           onclick: () => chatRename(c)}, icon("edit")),
-        h("button", {type: "button", class: "icon-btn line-icon danger", "aria-label": S("chat_delete_named", {name}), title: S("delete"),
+        h("button", {type: "button", class: "chat-icon danger", "aria-label": S("chat_delete_named", {name}), title: S("delete"),
           onclick: (e) => chatDelete(e.currentTarget, c)}, icon("trash"))));
   };
   // the focus in a row (its title, rename or delete) is put back on the same button of the new row
   const held = document.activeElement && document.activeElement.closest("#chat-list .chat-row");
   const at = held ? [...held.querySelectorAll("button")].indexOf(document.activeElement) : -1;
-  fill($("#chat-list"), rows.length ? rows.map(row)
+  // without a search the rows are grouped under their day; a search lists what it found, newest first
+  let last = "";
+  const grouped = q ? rows.map(row) : rows.map((c) => {
+    const group = chatGroup(c.updated), head = group !== last;
+    last = group;
+    return [head ? h("li", {class: "chat-group", role: "presentation"}, h("h3", {}, S("chat_group_" + group))) : null, row(c)];
+  });
+  fill($("#chat-list"), rows.length ? grouped
     : h("li", {class: "small muted chat-list-note", role: "status"}, S(q ? "chat_no_match" : "chat_none")));
   const again = held && $(`#chat-list .chat-row[data-id="${held.dataset.id}"]`);
   if (again) again.querySelectorAll("button")[at].focus();
@@ -414,22 +534,47 @@ async function chatDelete(button, conv) {
   if (conv.id === chat.id) go("chat"); else chatLoadList();
 }
 
-// --- the head of the thread: the title, rename, delete, the memory ------------------------------------------------
+// --- the head of the thread: the composer's model picker, export, rename, delete, the memory -----------------------
 function chatDrawHead() {
   const conv = chat.conv;
-  chat.title = h("h2", {class: "chat-title", dir: "auto"}, conv ? chatName(conv) : S("chat_new_title"));
+  $("#chat-new").title = `${S("chat_new")} (${chatKeyName("O", true)})`;
+  $("#chat-filter").title = `${S("chat_filter")} (${chatKeyName("K")})`;
+  chat.title = h("h2", {class: "chat-title visually-hidden", dir: "auto"}, conv ? chatName(conv) : S("chat_new_title"));
   // a scheduled conversation: its schedules are in the Runs tab's list
   chat.clock = h("button", {type: "button", class: "linkish small chat-head-clock", hidden: !(conv && conv.schedule),
     "aria-label": S("chat_scheduled"), title: S("chat_scheduled"), onclick: () => go("runs")}, icon("clock"), h("span", {}, S("chat_scheduled")));
   fill($("#chat-head"),
-    h("button", {type: "button", class: "btn small chat-side-toggle", "aria-label": S("chat_conversations"), title: S("chat_conversations"),
+    h("button", {type: "button", class: "chat-icon chat-side-toggle", "aria-label": S("chat_conversations"), title: S("chat_conversations"),
       "aria-expanded": "false", "aria-controls": "chat-side", onclick: () => chatSide(true)}, icon("sidebar")),
-    chat.title, chat.clock, h("span", {class: "grow"}),
-    conv ? h("button", {type: "button", class: "icon-btn line-icon chat-head-btn", "aria-label": S("chat_rename"), title: S("chat_rename"),
+    chat.title, h("span", {class: "chat-head-pick", id: "chat-head-pick"}, chat.ui ? chat.ui.picker : null), chat.clock, h("span", {class: "grow"}),
+    conv ? h("button", {type: "button", class: "chat-icon", "aria-label": S("chat_export"), title: S("chat_export"),
+      onclick: chatExport}, icon("download")) : null,
+    conv ? h("button", {type: "button", class: "chat-icon", "aria-label": S("chat_rename"), title: S("chat_rename"),
       onclick: () => chatRename(conv)}, icon("edit")) : null,
-    conv ? h("button", {type: "button", class: "icon-btn line-icon danger chat-head-btn", "aria-label": S("chat_delete_named", {name: chatName(conv)}),
+    conv ? h("button", {type: "button", class: "chat-icon danger", "aria-label": S("chat_delete_named", {name: chatName(conv)}),
       title: S("delete"), onclick: (e) => chatDelete(e.currentTarget, conv)}, icon("trash")) : null,
-    h("button", {type: "button", class: "btn small chat-memory-open", "aria-label": S("memory_title"), onclick: openMemory}, icon("memory"), h("span", {}, S("memory_title"))));
+    h("button", {type: "button", class: "chat-icon chat-memory-open", "aria-label": S("memory_title"), title: S("memory_title"), onclick: openMemory},
+      icon("memory"), h("span", {}, S("memory_title"))));
+}
+
+// "Export": the conversation as a Markdown file, as it is shown (a reply that is being written is not in it yet).
+function chatExport() {
+  const conv = chat.conv;
+  if (!conv) return;
+  const parts = [`# ${chatName(conv)}`];
+  for (const m of chat.messages) {
+    const files = (m.files || []).map((f) => `- ${f.name}`).join("\n");
+    if (m.role === "user") parts.push(`## ${S("chat_you")} · ${chatTime(m.created)}`, m.text, files);
+    else if (m.team && (m.team.status === "proposed" || m.team.status === "dismissed")) continue;
+    else parts.push(`## ${chatModelName(String(m.model || "").split("@")[0]) || S("chat_model_unknown")} · ${chatTime(m.created)}`,
+      m.status === "failed" ? `> ${m.error || S("chat_failed")}` : m.text);
+  }
+  const blob = new Blob([parts.filter(Boolean).join("\n\n") + "\n"], {type: "text/markdown;charset=utf-8"});
+  const link = h("a", {href: URL.createObjectURL(blob), download: `${(conv.title || "chat").replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim().slice(0, 80) || "chat"}.md`});
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
 // --- the thread ---------------------------------------------------------------------------------------------------
@@ -444,16 +589,17 @@ function chatDrawThread(messages, facts) {
   chat.col = h("div", {class: "chat-col"});
   fill($("#chat-thread"), chat.col);
   $("#chat-jump").hidden = true;
+  $(".chat-main").classList.toggle("fresh", !messages.length);
   if (messages.length) chatAppend(messages, facts);
-  else chat.col.appendChild(h("div", {class: "chat-empty"}, h("img", {class: "chat-empty-mark", src: "/icon.svg", alt: "", width: 72, height: 72}),
-    h("h2", {}, S("chat_empty_title")), h("p", {class: "muted"}, S("chat_empty_text"))));
+  else chat.col.appendChild(h("div", {class: "chat-empty"}, h("h2", {}, S("chat_empty_title")),
+    h("p", {class: "visually-hidden"}, S("chat_empty_text"), " ", S("chat_keys"))));
   if (messages.length) chatFollow(); else $("#chat-thread").scrollTop = 0;  // an empty thread shows its start
 }
 
 // facts: the memory now (chatFacts), when the messages are drawn again; a reply that just came shows its own.
 function chatAppend(messages, facts) {
   const empty = $(".chat-empty", chat.col);
-  if (empty) empty.remove();
+  if (empty) { empty.remove(); $(".chat-main").classList.remove("fresh"); }
   for (const m of messages) {
     if (m.id <= chat.lastId) continue;
     chat.messages.push(m);
@@ -489,7 +635,21 @@ function chatWho(model, extra, lead) {
 // The Mehterbaşı's mark: the tuğ and the word, in the band's brass (on the picker and over its replies).
 const chatLeadTag = () => h("span", {class: "chat-lead-tag"}, icon("tug"), h("span", {}, S("chat_team_lead")));
 
+// "copy" for a text: an icon (with the word too in a code block's bar: worded); the button shows a check, and a toast
+// says what was copied.
+function chatCopyButton(text, done, label, worded) {
+  return h("button", {type: "button", class: "chat-icon" + (worded ? " worded" : ""), "aria-label": label || S("copy"), title: label || S("copy"),
+    onclick: async (e) => {
+      const button = e.currentTarget;
+      try { await navigator.clipboard.writeText(text()); confirmPop(button); toast(S(done)); }
+      catch { toast(S("chat_copy_failed"), true); }
+    }}, icon("copy"), worded ? h("span", {}, S("copy")) : null);
+}
+
+// "Edit" is shown by chatMarkLast on the last message of the user, while nothing runs.
 function chatUserMessage(m) {
+  const edit = h("button", {type: "button", class: "chat-icon chat-edit", hidden: true, "aria-label": S("chat_edit"), title: S("chat_edit"),
+    onclick: () => chatEdit(m)}, icon("edit"));
   return h("article", {class: "chat-msg user", "data-id": m.id, "aria-label": S("chat_you")},
     h("div", {class: "chat-bubble"},
       m.text ? h("div", {class: "chat-text", dir: "auto"}, m.text) : null,
@@ -498,7 +658,57 @@ function chatUserMessage(m) {
     h("div", {class: "small muted chat-meta"},
       m.ask === true ? h("span", {class: "chat-team-mark"}, icon("ask"), S("chat_ask")) : null,
       m.team === true ? h("span", {class: "chat-team-mark"}, icon("tug"), S("chat_team")) : null,
-      m.source === "schedule" ? h("span", {class: "chat-from-schedule"}, icon("clock"), S("chat_from_schedule")) : null, chatTime(m.created)));
+      m.source === "schedule" ? h("span", {class: "chat-from-schedule"}, icon("clock"), S("chat_from_schedule")) : null,
+      m.edited ? h("span", {}, S("chat_edited")) : null, chatTime(m.created),
+      m.text ? chatCopyButton(() => m.text, "chat_message_copied") : null, edit));
+}
+
+// The last message of the user, written again: answered with the new text by the model of the composer (as "Try
+// again"); the reply after it is replaced. Enter sends, Escape gives the message back as it was.
+function chatEdit(m) {
+  const node = chat.col && chat.col.querySelector(`.chat-msg.user[data-id="${m.id}"]`);
+  if (!node || node.querySelector(".chat-edit-box") || chat.running || chat.sending) return;
+  const bubble = node.querySelector(".chat-bubble"), meta = node.querySelector(".chat-meta");
+  const field = h("textarea", {class: "chat-input chat-edit-text", rows: 1, dir: "auto", maxlength: 200000, "aria-label": S("chat_edit_label")});
+  field.value = m.text || "";
+  const grow = () => { field.style.height = "auto"; field.style.height = field.scrollHeight + "px"; };
+  const back = () => {
+    box.remove();
+    bubble.hidden = meta.hidden = false;
+    const again = node.querySelector(".chat-edit");
+    if (again && !again.hidden) again.focus(); else if (chat.ui) chat.ui.text.focus();
+  };
+  const send = h("button", {type: "button", class: "btn small primary", onclick: () => {
+    if (!field.value.trim() && !(m.files || []).length) return field.focus();
+    chatRetry(send, chat.ui ? chat.ui.picker.read() : m.model, field.value);
+  }}, S("chat_send"));
+  field.addEventListener("input", grow);
+  field.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); back(); return; }
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    send.click();
+  });
+  const box = h("div", {class: "card chat-edit-box"}, field,
+    h("div", {class: "row chat-edit-bar"}, h("span", {class: "small muted"}, S("chat_edit_note")), h("span", {class: "grow"}),
+      h("button", {type: "button", class: "btn small", onclick: back}, S("cancel_action")), send));
+  bubble.hidden = meta.hidden = true;
+  node.appendChild(box);
+  grow();
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+}
+
+// A code block of a reply: a bar over it with its language and "copy".
+function chatCodeBars(page) {
+  for (const pre of page.querySelectorAll("pre.md-code")) {
+    const code = pre.querySelector("code"), lang = (code && code.dataset.lang) || "";
+    const box = h("div", {class: "chat-code"});
+    pre.replaceWith(box);
+    box.append(h("div", {class: "chat-code-bar", dir: "ltr"}, h("span", {class: "mono"}, lang),
+      chatCopyButton(() => pre.textContent, "chat_code_copied", S("chat_code_copy"), true)), pre);
+  }
+  return page;
 }
 
 function chatReply(m, facts) {
@@ -510,12 +720,8 @@ function chatReply(m, facts) {
   // a fact removed since is not shown; one the user saved since is no longer suggested
   const memo = (m.memory || []).filter((f) => !facts || facts.has(f.id))
     .map((f) => (facts ? {...f, suggested: facts.get(f.id).suggested === true} : f));
-  const copy = m.text ? h("button", {type: "button", class: "linkish small", onclick: async (e) => {
-    const button = e.currentTarget;
-    try { await navigator.clipboard.writeText(m.text); confirmPop(button); toast(S("chat_copied")); }
-    catch { toast(S("chat_copy_failed"), true); }
-  }}, S("copy")) : null;
-  const body = m.text ? Markdown.render(m.text) : null;
+  const copy = m.text ? chatCopyButton(() => m.text, "chat_copied") : null;
+  const body = m.text ? chatCodeBars(Markdown.render(m.text)) : null;
   if (body) body.classList.add("chat-md");
   return h("article", {class: "chat-msg assistant" + (failed ? " failed" : ""), "data-id": m.id},
     chatWho(m.model, chatTime(m.created), Boolean(team)),
@@ -528,10 +734,9 @@ function chatReply(m, facts) {
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
     m.memory_left > 0 ? h("p", {class: "small muted chat-memory-left"}, S("chat_memory_left", {count: m.memory_left})) : null,
-    h("div", {class: "small muted chat-meta"},
+    h("div", {class: "small muted chat-meta"}, copy,
       m.seconds ? h("span", {}, duration(1, 1 + m.seconds)) : null,
-      (m.tools || []).length ? h("span", {class: "chat-used"}, S("chat_tools_used"), " ", m.tools.map((name) => h("span", {class: "chip"}, name))) : null,
-      copy));
+      (m.tools || []).length ? h("span", {class: "chat-used"}, S("chat_tools_used"), " ", m.tools.map((name) => h("span", {class: "chip"}, name))) : null));
 }
 
 // A fact a reply saved to the memory: shown under the reply, with "remove". A suggested one (the turn read a file or
@@ -596,7 +801,7 @@ function chatTask(task, titles, {number, results, full} = {}) {
   // a running task's time goes on (live.js updates every data-since); an ended one shows how long it took
   const time = st === "running" && typeof task.started === "number" ? h("span", {"data-since": task.started}, duration(task.started, Date.now() / 1000))
     : typeof task.seconds === "number" && st !== "waiting" ? duration(1, 1 + task.seconds) : null;
-  const md = (results || st === "ok") && task.text ? Markdown.render(task.text) : null;
+  const md = (results || st === "ok") && task.text ? chatCodeBars(Markdown.render(task.text)) : null;
   if (md) md.classList.add("chat-md");
   return h("li", {class: "chat-task s-" + st},
     h("span", {class: "chat-task-mark", "aria-hidden": "true"}, number ? String(number) : {ok: "✓", failed: "✕", skipped: "–", stopped: "■"}[st] || ""),
@@ -658,6 +863,11 @@ function chatMarkLast() {
     card.querySelector(".chat-plan-acts").hidden = !(isLast && want);
     card.querySelector(".chat-plan-unused").hidden = isLast;
   }
+  // "Edit" on the last message of the user (the server answers it again with the new text), while nothing runs
+  const n = chat.messages.length, mine = last && (last.role === "user" ? last : n > 1 && chat.messages[n - 2].role === "user" ? chat.messages[n - 2] : null);
+  for (const button of chat.col ? chat.col.querySelectorAll(".chat-edit") : []) {
+    button.hidden = !(want && mine && button.closest(".chat-msg").dataset.id === String(mine.id));
+  }
   const old = $(".chat-retry", chat.col);
   if (old && old.dataset.forId === want) return;  // nothing changed: the focus in it stays
   if (old) old.remove();
@@ -682,11 +892,13 @@ function chatMarkLast() {
   node.appendChild(h("div", {class: "chat-retry", "data-for-id": want}, answer, toggle, box));
 }
 
-async function chatRetry(button, model) {
+// text: the last message of the user, edited (chatEdit).
+async function chatRetry(button, model, text) {
   const epoch = chat.epoch;
   if (!(await chatCloudOk(model)) || epoch !== chat.epoch) return;
   // the composer's access, folder and privacy are saved first: the new reply is made with what the user sees
-  const sent = await act(button, async () => api("POST", `/api/chat/${await chatEnsure(model, epoch)}/retry`, {model}));
+  const body = typeof text === "string" ? {model, text} : {model};
+  const sent = await act(button, async () => api("POST", `/api/chat/${await chatEnsure(model, epoch)}/retry`, body));
   if (!sent || epoch !== chat.epoch) return;
   if (chat.ui) chat.ui.text.focus();  // the button goes with the old thread
   chatReload();
@@ -852,7 +1064,7 @@ function chatWithoutMemory(text) {
 function chatRender(now) {
   chat.renderedAt = now;
   if (!chat.stream || !chat.shown) return;
-  const page = Markdown.render(chatWithoutMemory(chat.text.slice(0, chat.shown)));
+  const page = chatCodeBars(Markdown.render(chatWithoutMemory(chat.text.slice(0, chat.shown))));
   page.classList.add("chat-md");
   // the caret after the last text: in the last paragraph, item, heading, cell or code block
   const spots = page.querySelectorAll("p, li, h1, h2, h3, h4, h5, h6, th, td, pre code");
@@ -877,176 +1089,264 @@ function chatDrawComposer(kept) {
   const text = h("textarea", {id: "chat-input", class: "chat-input", rows: 1, dir: "auto", maxlength: 200000,
     placeholder: S("chat_placeholder"), "aria-label": S("chat_message")});
   text.value = chat.drafts.get(key) || "";
-  const grow = () => { text.style.height = "auto"; text.style.height = text.scrollHeight + "px"; };
   text.addEventListener("input", () => { chat.drafts.set(chat.id || "", text.value); grow(); });
   text.addEventListener("keydown", (e) => {
+    // ↑ in an empty field: the last message of the user is edited (where "Edit" is shown)
+    if (e.key === "ArrowUp" && !text.value && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const edit = [...chat.col.querySelectorAll(".chat-edit")].find((b) => !b.hidden);
+      if (edit) { e.preventDefault(); edit.click(); }
+      return;
+    }
     // Enter sends; Shift+Enter is a new line; an Enter that ends an IME composition is not a send
     if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
     e.preventDefault();
     chatSend();
   });
+  // pasted files (a screenshot, files copied in the file manager) are attached; a paste that has text stays text
+  text.addEventListener("paste", (e) => {
+    const data = e.clipboardData;
+    if (!data || !data.files.length || data.getData("text/plain")) return;
+    e.preventDefault();
+    const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, "");
+    // a screenshot is called "image.png" every time: it gets the time, so a second one is not taken for the first
+    addFiles([...data.files].map((f, i) => (/^image\.\w+$/.test(f.name)
+      ? new File([f], `${S("chat_pasted_image")}-${stamp}${i ? "-" + (i + 1) : ""}.${f.name.split(".").pop()}`, {type: f.type}) : f)));
+  });
 
-  const picker = chatModelPicker(from.model || recall("mehteran.chatModel") || "auto", () => sync());
-  let wanted = CHAT_ACCESS.includes(from.access) ? from.access : "chat";
-  const access = h("select", {class: "chat-access", "aria-label": S("chat_access"), onchange: () => { wanted = access.value; sync(); if (wanted !== "chat") folder.focus(); }});
+  // The model of the next message: its picker stands in the head of the thread (chatDrawHead puts it there again).
+  // "only models on this computer" is the first row of its panel; the button shows its shield.
+  const picker = chatModelPicker(from.model || recall("mehteran.chatModel") || "auto", () => sync(), (on) => {
+    picker.setLocal(on);
+    sync();
+    const retry = $(".chat-retry", chat.col);  // "Try again with…" offers the same models as the composer
+    if (retry) { retry.remove(); chatMarkLast(); }
+  });
+  fill($("#chat-head-pick"), picker);
+  // What the tool may do: the user's wish, and what the chosen tool allows (chat.access).
+  let wanted = CHAT_ACCESS.includes(from.access) ? from.access : "chat", allowed = ["chat"], level = "chat";
   const folder = h("input", {type: "text", id: "chat-folder", class: "mono", spellcheck: "false", autocomplete: "off", value: from.folder || "",
     placeholder: S("output_placeholder"), "aria-describedby": "chat-folder-note"});
   const folderNote = h("p", {class: "small muted", id: "chat-folder-note"});
   const folderRow = h("div", {class: "stack chat-folder", hidden: true}, h("label", {class: "fld-label", for: "chat-folder"}, S("chat_folder")), folder, folderNote);
-  const local = h("input", {type: "checkbox", checked: from.privacy === "local", onchange: () => {
-    picker.setLocal(local.checked);
-    sync();
-    const retry = $(".chat-retry", chat.col);  // "Try again with…" offers the same models as the composer
-    if (retry) { retry.remove(); chatMarkLast(); }
-  }});
-  picker.setLocal(local.checked);
-  const where = h("span", {class: "small muted"});
+  const setLevel = (a) => { wanted = a; sync(); if (level !== "chat") folder.focus(); else text.focus(); };
+  picker.setLocal(from.privacy === "local");
+  const where = h("span", {class: "small warn-text"});
   const setup = h("button", {type: "button", class: "linkish small", hidden: true, onclick: () => go("setup")}, S("go_setup"));
   const hint = usageHint();  // live.js: what is left of the tool's usage limit
 
   // Team: the chosen model is the Mehterbaşı, and its plan waits for the user (team.py). Kept in this browser. A team
-  // works only with "Chat only": with another access level the button stays, says why, and the message goes alone.
-  let teamWanted = recall("mehteran.chatTeam") === "1", teamWhy = false;  // why: pressed while it is off
+  // works only with "Chat only": with another access level it stays chosen, says why, and the message goes alone.
+  let teamWanted = recall("mehteran.chatTeam") === "1", teamWhy = false;  // why: chosen while it is off
   const teamNote = h("p", {class: "small chat-team-note", id: "chat-team-note", hidden: true});
-  const team = h("button", {type: "button", class: "btn chat-tool chat-team", "aria-label": S("chat_team"), "aria-pressed": "false", "aria-describedby": "chat-team-note",
-    onclick: () => {
-      if (team.getAttribute("aria-disabled") === "true") {
-        teamWhy = true;
-        sync();
-        $("#chat-live").textContent = S("chat_team_needs_chat");
-        return;
-      }
-      teamWanted = !teamWanted;
-      if (teamWanted) { askWanted = false; remember("mehteran.chatAsk", ""); }
-      remember("mehteran.chatTeam", teamWanted ? "1" : "");
+  const teamOn = () => teamWanted && level === "chat";
+  const setTeam = (on) => {
+    teamWanted = on;
+    remember("mehteran.chatTeam", on ? "1" : "");
+    if (on) { askWanted = false; remember("mehteran.chatAsk", ""); }
+    sync();
+  };
+  const toggleTeam = () => {
+    if (level !== "chat") {
+      teamWhy = true;
       sync();
-    }}, icon("tug"), h("span", {}, S("chat_team")));
-  const teamOn = () => teamWanted && access.value === "chat";
+      $("#chat-live").textContent = S("chat_team_needs_chat");
+      return;
+    }
+    setTeam(!teamWanted);
+  };
 
   // Ask: the tool that answers may ask other models (asks.py). Kept in this browser; not together with a team. Where it
-  // cannot work (another access level, another tool) the button stays, says why, and the message goes without it.
+  // cannot work (another access level, another tool) it stays chosen, says why, and the message goes without it.
   let askWanted = recall("mehteran.chatAsk") === "1" && !teamWanted, askWhy = false;
   const askNote = h("p", {class: "small chat-team-note", id: "chat-ask-note", hidden: true});
   const askBlocked = () => {
     const target = chatTarget(picker.read()).provider;
-    return access.value !== "chat" ? S("chat_ask_needs_chat") : !target || !(chat.askers || []).includes(target.name) ? S("chat_ask_needs_tool") : "";
+    return level !== "chat" ? S("chat_ask_needs_chat") : !target || !(chat.askers || []).includes(target.name) ? S("chat_ask_needs_tool") : "";
   };
-  const ask = h("button", {type: "button", class: "btn chat-tool chat-team", "aria-label": S("chat_ask"), "aria-pressed": "false", "aria-describedby": "chat-ask-note",
-    onclick: () => {
-      if (askBlocked()) {
-        askWhy = true;
-        sync();
-        $("#chat-live").textContent = askBlocked();
-        return;
-      }
-      askWanted = !askWanted;
-      remember("mehteran.chatAsk", askWanted ? "1" : "");
-      if (askWanted) { teamWanted = false; remember("mehteran.chatTeam", ""); }
-      sync();
-    }}, icon("ask"), h("span", {}, S("chat_ask")));
   const askOn = () => askWanted && !teamOn() && !askBlocked();
+  const setAsk = (on) => {
+    askWanted = on;
+    remember("mehteran.chatAsk", on ? "1" : "");
+    if (on) { teamWanted = false; remember("mehteran.chatTeam", ""); }
+    sync();
+  };
+  const toggleAsk = () => {
+    if (askBlocked()) {
+      askWhy = true;
+      sync();
+      $("#chat-live").textContent = askBlocked();
+      return;
+    }
+    setAsk(!askWanted);
+  };
+
+  // "+": files, the team, ask, a schedule, and what the tool may do (when it may do more than chat). A choice that is
+  // on shows as a pill in the composer, with its "×". The menu is fixed over the button: the composer may scroll.
+  const native = h("input", {type: "file", multiple: true, class: "file-native", tabindex: "-1", "aria-hidden": "true",
+    accept: ((INFO && INFO.file_formats) || []).map((f) => "." + f).join(","), onchange: () => { addFiles(native.files); native.value = ""; }});
+  const plus = h("button", {type: "button", class: "chat-icon chat-plus", "aria-label": S("chat_more"), title: S("chat_more"),
+    "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": "chat-menu"}, icon("plus"));
+  const menu = h("div", {class: "chat-menu", id: "chat-menu", role: "menu", "aria-label": S("chat_more"), hidden: true});
+  // checked: a choice that is on (a check after it); why: it cannot be on now (it says why when chosen)
+  const item = (name, label, run, {role = "menuitem", checked, why} = {}) => h("button", {type: "button", class: "chat-menu-item", role, tabindex: "-1",
+    "aria-checked": role === "menuitem" ? null : String(Boolean(checked)), "aria-disabled": why ? "true" : null, title: why || null,
+    onclick: () => { closeMenu(true); run(); }},
+  name ? icon(name) : h("span", {class: "chat-menu-space"}), h("span", {}, label), h("span", {class: "chat-menu-check", "aria-hidden": "true"}, "✓"));
+  const drawMenu = () => fill(menu,
+    item("clip", S("chat_attach"), () => native.click()),
+    item("tug", S("chat_team"), toggleTeam, {role: "menuitemcheckbox", checked: teamOn(), why: level !== "chat" ? S("chat_team_needs_chat") : ""}),
+    item("ask", S("chat_ask"), toggleAsk, {role: "menuitemcheckbox", checked: askOn(), why: askBlocked()}),
+    item("clock", S("chat_schedule"), chatScheduleForm),
+    allowed.length > 1 ? h("div", {class: "chat-menu-group", role: "group", "aria-label": S("chat_access")},
+      h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("chat_access")),
+      allowed.map((a) => item(null, chatAccessLabel(a), () => setLevel(a), {role: "menuitemradio", checked: level === a}))) : null);
+  const items = () => [...menu.querySelectorAll(".chat-menu-item")];
+  const outside = (e) => { if (!menu.contains(e.target) && !plus.contains(e.target)) closeMenu(false); };
+  const onResize = () => closeMenu(false);
+  function closeMenu(focus) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    plus.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", outside, true);
+    removeEventListener("resize", onResize);
+    if (focus) plus.focus();
+  }
+  const openMenu = () => {
+    drawMenu();
+    menu.hidden = false;
+    plus.setAttribute("aria-expanded", "true");
+    const r = plus.getBoundingClientRect(), rtl = getComputedStyle(plus).direction === "rtl";
+    const width = Math.min(menu.offsetWidth, innerWidth - 16);
+    Object.assign(menu.style, {left: `${Math.max(8, Math.min(rtl ? r.right - width : r.left, innerWidth - width - 8))}px`,
+      bottom: `${innerHeight - r.top + 8}px`, maxHeight: `${Math.max(160, r.top - 16)}px`});
+    document.addEventListener("pointerdown", outside, true);
+    addEventListener("resize", onResize);
+    items()[0].focus();
+  };
+  plus.addEventListener("click", () => (menu.hidden ? openMenu() : closeMenu(true)));
+  menu.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(true); return; }
+    if (e.key === "Tab") { closeMenu(false); return; }
+    const all = items(), at = all.indexOf(document.activeElement);
+    const next = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1}[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    all[(next + all.length) % all.length].focus();
+  });
+  menu.addEventListener("focusout", (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget) && e.relatedTarget !== plus) closeMenu(false); });
+
+  const pills = h("div", {class: "chat-pills"});
+  const pill = (name, label, off, why) => h("span", {class: "chat-pill" + (why ? " off" : ""), title: why || null},
+    name ? icon(name) : null, h("span", {}, label),
+    h("button", {type: "button", class: "chat-pill-x", "aria-label": `${S("remove")}: ${label}`, title: S("remove"),
+      onclick: () => { off(); text.focus(); }}, icon("close")));
 
   // What the chosen tool may do, and where the text goes: drawn again when the model changes or the tools' state comes.
   const sync = () => {
     picker.refresh();
     const model = picker.read(), target = chatTarget(model);
     const p = target.provider;
-    const allowed = (p && chat.access[p.name]) || ["chat"];
-    if (document.activeElement !== access) fill(access, CHAT_ACCESS.filter((a) => allowed.includes(a)).map((a) => h("option", {value: a}, chatAccessLabel(a))));
-    access.value = allowed.includes(wanted) ? wanted : "chat";
-    access.hidden = allowed.length < 2;
-    const blocked = access.value !== "chat";
-    team.setAttribute("aria-pressed", String(teamOn()));
-    team.setAttribute("aria-disabled", String(blocked));
-    team.title = blocked ? S("chat_team_needs_chat") : S("chat_team_hint");
+    allowed = CHAT_ACCESS.filter((a) => ((p && chat.access[p.name]) || ["chat"]).includes(a));
+    level = allowed.includes(wanted) ? wanted : "chat";
+    const blocked = level !== "chat";
     picker.setLead(teamOn());
     teamWhy = teamWhy && blocked;
-    teamNote.hidden = !teamWanted && !teamWhy;  // on: what happens; wanted or pressed with another access level: why it is off
+    teamNote.hidden = !((teamWanted && blocked) || teamWhy);  // why it is off; when on, its pill says it
     teamNote.classList.toggle("warn-text", blocked);
     fill(teamNote, icon("tug"), h("span", {}, blocked ? S("chat_team_needs_chat") : S("chat_team_hint")));
     const no = askBlocked();
-    ask.setAttribute("aria-pressed", String(askOn()));
-    ask.setAttribute("aria-disabled", String(Boolean(no)));
-    ask.title = no || S("chat_ask_hint");
     askWhy = askWhy && Boolean(no);
-    askNote.hidden = !askWanted && !askWhy;
+    askNote.hidden = !((askWanted && no) || askWhy);
     askNote.classList.toggle("warn-text", Boolean(no));
     fill(askNote, icon("ask"), h("span", {}, no || S("chat_ask_hint")));
-    folderRow.hidden = access.value === "chat";
-    folderNote.textContent = access.value === "edit" ? S("chat_access_edit_note") : S("chat_access_read_note");
+    fill(pills, teamWanted ? pill("tug", S("chat_team"), () => { teamWhy = false; setTeam(false); }, blocked ? S("chat_team_needs_chat") : "") : null,
+      askWanted && !teamOn() ? pill("ask", S("chat_ask"), () => { askWhy = false; setAsk(false); }, no) : null,
+      blocked ? pill(null, chatAccessLabel(level), () => setLevel("chat")) : null);
+    folderRow.hidden = level === "chat";
+    folderNote.textContent = level === "edit" ? S("chat_access_edit_note") : S("chat_access_read_note");
     const st = p ? providerInfo(p.name) : null;
     const auto = AUTO_KINDS.includes(model);
     const none = auto && providerStates.data && !autoChoice(model);
-    where.textContent = [auto && autoChoice(model) ? S("auto_now", {name: autoChoice(model).name}) : "",
-      none ? S(model === "auto:local" ? "auto_none_local_ui" : "auto_none_ui") : "",
-      st && st.problem ? S(st.problem) : st ? S(st.local ? "sent_to_local" : "sent_to", {vendor: st.vendor}) : ""].filter(Boolean).join(" · ");
-    where.className = "small " + (none || (st && st.problem) ? "warn-text" : "muted");
+    // which tool "Automatic" takes and where the text goes: in the picker's panel; a problem: under the box
+    picker.setNote([auto && autoChoice(model) ? S("auto_now", {name: autoChoice(model).name}) : "",
+      st && !st.problem ? S(st.local ? "sent_to_local" : "sent_to", {vendor: st.vendor}) : ""].filter(Boolean).join(" · "));
+    where.textContent = [none ? S(model === "auto:local" ? "auto_none_local_ui" : "auto_none_ui") : "",
+      st && st.problem ? S(st.problem) : ""].filter(Boolean).join(" · ");
+    where.hidden = !where.textContent;
     setup.hidden = !(st && st.problem);  // the tool is not installed or not signed in: that is done on the Setup tab
     hint.show(p ? p.name : "");
     hint.hidden = hint.hidden || !usageLevel(usageOf(p ? p.name : ""));  // the header shows the usage; here only near a limit
+    grow();
   };
 
-  // files: added several at a time or dropped on the composer, removed one by one
+  // files: added several at a time, pasted or dropped on the chat, removed one by one
   const fileList = h("ul", {class: "chat-chips chat-files"});
-  const drawFiles = () => fill(fileList, chat.files.map((f, i) => h("li", {class: "chat-chip"},
-    h("span", {class: "chat-chip-name"}, f.name), h("span", {class: "small muted"}, fileSize(f.size)),
-    h("button", {type: "button", class: "icon-btn line-icon danger", "aria-label": `${S("remove")}: ${f.name}`, title: S("remove"),
-      onclick: () => {
-        chat.files.splice(i, 1);
-        drawFiles();
-        say(chatFilesProblem() || "", true);  // "too many files" or a refusal no longer holds
-        (fileList.querySelectorAll(".icon-btn")[i] || attach).focus();  // the button is gone: the next file's, else "attach"
-      }}, icon("close")))));
+  const drawFiles = () => {
+    fill(fileList, chat.files.map((f, i) => h("li", {class: "chat-chip"},
+      h("span", {class: "chat-chip-name"}, f.name), h("span", {class: "small muted"}, fileSize(f.size)),
+      h("button", {type: "button", class: "icon-btn line-icon danger", "aria-label": `${S("remove")}: ${f.name}`, title: S("remove"),
+        onclick: () => {
+          chat.files.splice(i, 1);
+          drawFiles();
+          say(chatFilesProblem() || "", true);  // "too many files" or a refusal no longer holds
+          (fileList.querySelectorAll(".icon-btn")[i] || text).focus();  // the button is gone: the next file's, else the field
+        }}, icon("close")))));
+    drawSend();
+  };
   const addFiles = (files) => {
     for (const f of files) if (!chat.files.some((c) => c.name === f.name && c.size === f.size)) chat.files.push(f);
     drawFiles();
     say(chatFilesProblem() || "", true);
   };
-  const native = h("input", {type: "file", multiple: true, class: "file-native", tabindex: "-1", "aria-hidden": "true",
-    accept: ((INFO && INFO.file_formats) || []).map((f) => "." + f).join(","), onchange: () => { addFiles(native.files); native.value = ""; }});
-  const attach = h("button", {type: "button", class: "btn chat-tool", "aria-label": S("chat_attach"), title: S("chat_attach"), onclick: () => native.click()}, icon("clip"));
-  const clock = h("button", {type: "button", class: "btn chat-tool", "aria-label": S("chat_schedule"), title: S("chat_schedule"), onclick: chatScheduleForm}, icon("clock"));
 
   const status = h("p", {class: "small chat-status", role: "status", "aria-live": "polite"});
   const say = (message, bad) => { status.textContent = message; status.className = "small chat-status " + (bad ? "warn-text" : "muted"); status.hidden = !message; };
   say("");
-  const send = h("button", {type: "button", class: "btn primary chat-send", "aria-label": S("chat_send"), onclick: () => { chatSend(); text.focus(); }},
-    icon("send"), h("span", {}, S("chat_send")));
-  const stop = h("button", {type: "button", class: "btn danger chat-send", hidden: true, onclick: async (e) => {
+  const send = h("button", {type: "button", class: "chat-send", "aria-label": S("chat_send"), title: `${S("chat_send")} (Enter)`, onclick: () => { chatSend(); text.focus(); }},
+    icon("up"));
+  const stop = h("button", {type: "button", class: "chat-send chat-stop", hidden: true, "aria-label": S("chat_stop"), title: `${S("chat_stop")} (Esc)`, onclick: async (e) => {
     await act(e.currentTarget, () => api("POST", `/api/chat/${chat.id}/cancel`, {}));
-  }}, "■ " + S("chat_stop"));
+  }}, h("span", {class: "chat-stop-mark", "aria-hidden": "true"}));
   // "Send" keeps its place while a reply is written, and "Stop" comes before it: a message sent then (a click where
   // "Send" always is) stopped the reply when "Stop" took that place. A send while a reply runs only says to wait.
+  // With nothing to send it is pale (not disabled: Enter on an empty field does nothing either).
   let waitSaid = false;
   const drawSend = () => {
     const held = document.activeElement === stop;
     stop.hidden = !chat.running;
     send.disabled = chat.sending;
+    send.classList.toggle("idle", !text.value.trim() && !chat.files.length);
     if (held && !chat.running) send.focus();  // the hidden button's focus
     if (waitSaid && !chat.running) { waitSaid = false; say(""); }
   };
   const sayWait = () => { waitSaid = true; say(S("chat_wait_reply"), true); };
 
-  const box = h("div", {class: "card chat-box"}, fileList, text,
-    h("div", {class: "chat-bar"}, attach, native, team, ask, picker, access, h("span", {class: "chat-acts"}, clock, stop, send)),
-    teamNote, askNote, folderRow, status);
-  box.addEventListener("dragover", (e) => {
-    if (![...(e.dataTransfer.items || [])].some((i) => i.kind === "file")) return;
-    e.preventDefault();
-    box.classList.add("drop-on");
-  });
-  box.addEventListener("dragleave", (e) => { if (!box.contains(e.relatedTarget)) box.classList.remove("drop-on"); });
-  box.addEventListener("drop", (e) => {
-    box.classList.remove("drop-on");
-    if (!(e.dataTransfer.files || []).length) return;
-    e.preventDefault();
-    addFiles(e.dataTransfer.files);
-  });
-  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, ask: askOn,
-    settings: () => ({access: access.value, folder: access.value === "chat" ? "" : folder.value.trim(), privacy: local.checked ? "local" : ""})};
-  fill($("#chat-composer"), box, h("div", {class: "chat-foot"},
-    h("label", {class: "check small chat-local", title: S("chat_local_hint")}, local, icon("kalkan"), h("span", {}, S("privacy_local_label"))),
-    where, setup, hint, h("span", {class: "small muted chat-keys"}, S("chat_keys"))),
+  // One row while the message is one line and nothing is chosen: "+", the field, send. A longer message, or a pill,
+  // puts the field over the row; the box stays so until the field is empty (it does not jump back and forth).
+  let tallText = false;
+  const shape = () => {
+    const cs = getComputedStyle(text);
+    const line = parseFloat(cs.lineHeight) || 24;
+    if (!text.value) tallText = false;
+    else if (!tallText) tallText = text.value.includes("\n") || text.scrollHeight > line * 1.5 + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    box.classList.toggle("tall", tallText || pills.childElementCount > 0);
+  };
+  function grow() {
+    text.style.height = "auto";
+    shape();
+    text.style.height = "auto";
+    text.style.height = text.scrollHeight + "px";
+  }
+  text.addEventListener("input", drawSend);
+
+  const box = h("div", {class: "chat-box"}, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
+    h("div", {class: "chat-acts"}, stop, send), h("div", {class: "chat-more"}, teamNote, askNote, folderRow, status), menu);
+  // a file dropped on the chat (chatSetUp) is added here
+  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, ask: askOn, box, addFiles,
+    stop: () => { if (!stop.hidden && !stop.disabled) stop.click(); },
+    settings: () => ({access: level, folder: level === "chat" ? "" : folder.value.trim(), privacy: picker.isLocal() ? "local" : ""})};
+  // under the box, only when there is one: a tool's problem, a usage limit
+  fill($("#chat-composer"), box, h("div", {class: "chat-foot"}, where, setup, hint),
     INFO && !(INFO.providers || []).length ? h("p", {class: "small warn-text"}, S("no_providers")) : null);
   sync();
   drawFiles();

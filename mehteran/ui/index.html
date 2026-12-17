@@ -125,11 +125,10 @@
   <section id="chat" class="panel" role="tabpanel" hidden>
     <div class="chat-layout" id="chat-layout">
       <aside class="chat-side" id="chat-side" data-i18n-label="chat_conversations">
-        <div class="row chat-side-head">
-          <h2 data-i18n="tab_chat"></h2>
-          <button type="button" class="btn small primary" id="chat-new" data-i18n="chat_new"></button>
-        </div>
-        <input type="search" id="chat-filter" data-i18n-placeholder="chat_filter" data-i18n-label="chat_filter">
+        <h2 class="visually-hidden" data-i18n="tab_chat"></h2>
+        <button type="button" class="chat-side-item" id="chat-new"><span class="chat-side-icon" data-chat-icon="compose"></span><span data-i18n="chat_new"></span></button>
+        <label class="chat-side-item chat-search"><span class="chat-side-icon" data-chat-icon="search"></span>
+          <input type="search" id="chat-filter" data-i18n-placeholder="chat_filter" data-i18n-label="chat_filter"></label>
         <ul id="chat-list" class="chat-list"></ul>
       </aside>
       <!-- under 860px the list is a drawer: this closes it -->
@@ -137,7 +136,7 @@
       <div class="chat-main">
         <div class="chat-head" id="chat-head"></div>
         <div class="chat-thread" id="chat-thread" tabindex="0" data-i18n-label="chat_thread"></div>
-        <button type="button" class="btn small chat-jump" id="chat-jump" data-i18n="chat_jump" hidden></button>
+        <button type="button" class="chat-jump" id="chat-jump" data-i18n-label="chat_jump" data-i18n-title="chat_jump" hidden><span data-chat-icon="down"></span></button>
         <div class="chat-composer" id="chat-composer"></div>
         <p class="visually-hidden" id="chat-live" role="status" aria-live="polite"></p>
       </div>

@@ -4,8 +4,8 @@ Storage: <data>/conversations/<id>/ (the id has the form of a run id).
 - conversation.json: {id, title, created, updated, model, access, folder, privacy, sessions, schedule}, written to a
   temporary file and moved into place. `sessions` keeps, per provider, the tool's own session for this conversation
   and the id of the last message that session has seen (`upto`).
-- messages.jsonl: one message per line, only appended (a retry rewrites it once, without the reply it drops). A
-  message id is never used twice.
+- messages.jsonl: one message per line, only appended (a retry rewrites it once, without the reply it drops, and with
+  the new text of the last user message when the user edited it: `edited`). A message id is never used twice.
 - files/<message id>/: the attachments of a message, moved out of the upload folder.
 - turns/<message id>/: the files of one turn (the prompt, the worker's job, answer and error, the live log,
   stream.txt with the reply as it arrives, result.json from the worker, the text of each attachment).
@@ -50,6 +50,7 @@ import secrets
 import shutil
 import threading
 import time
+import unicodedata
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -131,6 +132,26 @@ def cut_memory(text: str) -> str:
     text = split_memory(text)[0]
     head, _, last = text.rpartition("\n")
     return head.rstrip() if head and last.strip() and "MEMORY:".startswith(last.strip()) else text
+
+
+def _folded(text: str) -> str:
+    """A text for a search: lower case, without accents, and the Turkish dotted and dotless i as "i" (as fold() of
+    the page)."""
+    text = re.sub("[İIı]", "i", text).lower()
+    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+
+
+def _snippet(text: str, word: str, before: int = 50, after: int = 110) -> str:
+    """The part of `text` around the first place of `word` (folded), on one line, or "" when it is not there."""
+    where: list[int] = []
+    for i, c in enumerate(text):
+        where.extend([i] * len(_folded(c)))
+    at = "".join(_folded(c) for c in text).find(word)
+    if at < 0:
+        return ""
+    start = where[at]
+    part = " ".join(text[max(0, start - before):start + after].split())
+    return ("…" if start > before else "") + part + ("…" if start + after < len(text) else "")
 
 
 def _content(message: dict) -> str:
@@ -414,6 +435,26 @@ class Chats:
             out.append({**{key: conv[key] for key in ("id", "title", "updated", "model", "access", "privacy", "schedule")},
                         "running": self.busy(conv["id"])})
         return sorted(out, key=lambda c: (c["updated"], c["id"]), reverse=True)
+
+    def search(self, query: str, limit: int = 60) -> list[dict]:
+        """The conversations whose title or messages hold every word of `query` (case and accents ignored), the newest
+        first: [{id, snippet}]. snippet: a short text around the first word in a message, "" when only the title has it."""
+        words = _folded(query).split()[:8]
+        if not words:
+            return []
+        out = []
+        for conv in self.listing():
+            try:
+                messages = self._read(self._dir(conv["id"]))
+            except NotFound:
+                continue
+            texts = [m["text"] for m in messages if m["text"]]
+            if not all(w in _folded(" ".join([conv["title"], *texts])) for w in words):
+                continue
+            out.append({"id": conv["id"], "snippet": next((s for s in map(lambda x: _snippet(x, words[0]), texts) if s), "")})
+            if len(out) >= limit:
+                break
+        return out
 
     def update(self, conv_id: str, changes: dict) -> dict:
         folder = self._dir(conv_id)
@@ -699,11 +740,14 @@ class Chats:
             messages[-1] = {**last, "team": {**last["team"], "status": "dismissed"}}
             self._rewrite(folder, messages)
 
-    def retry(self, conv_id: str, model: str) -> int:
+    def retry(self, conv_id: str, model: str, text: str | None = None) -> int:
         """Answers the last user message again with `model`: the reply after it (whatever its status) is dropped.
-        Also answers a user message that was left without a reply (the process ended during its turn)."""
+        Also answers a user message that was left without a reply (the process ended during its turn).
+        text: the user changed that message ("Edit"): it is answered with this text; its files stay."""
         folder = self._dir(conv_id)
         self._reserve(conv_id)
+        if text is not None and (not isinstance(text, str) or len(text) > TEXT_LIMIT):
+            raise RunError([t("chat_text_too_long", limit=TEXT_LIMIT)])
         checked = self._load(folder)
         resolved = self.check(checked, model, False)
         with self.lock:
@@ -714,11 +758,18 @@ class Chats:
             dropped = messages.pop() if messages and messages[-1]["role"] == "assistant" else None
             if not messages or messages[-1]["role"] != "user":
                 raise RunError([t("chat_nothing_to_retry")])
-            if dropped:
+            edited = text is not None and text != messages[-1]["text"]
+            if edited:
+                if not text.strip() and not messages[-1]["files"]:
+                    raise RunError([t("chat_empty")])
+                messages[-1] = {**messages[-1], "text": text, "edited": True}
+            if dropped or edited:
                 self._rewrite(folder, messages)
-                # A tool session that saw the dropped reply would answer after it: such a session starts anew.
-                conv["sessions"] = {k: v for k, v in conv["sessions"].items() if int(v.get("upto") or 0) < dropped["id"]}
-                conv["last_id"] = max(conv["last_id"], dropped["id"])  # its id is not used again
+                # A tool session that saw the dropped reply (or the old text) would answer after it: it starts anew.
+                seen = messages[-1]["id"] if edited else dropped["id"]
+                conv["sessions"] = {k: v for k, v in conv["sessions"].items() if int(v.get("upto") or 0) < seen}
+                if dropped:
+                    conv["last_id"] = max(conv["last_id"], dropped["id"])  # its id is not used again
                 conv["updated"] = time.time()
                 self._store(folder, conv)
             turn = self._begin(folder, messages[-1]["id"], resolved, False)

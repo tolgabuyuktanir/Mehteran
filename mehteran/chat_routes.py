@@ -117,9 +117,18 @@ def chat_cancel(app, m, body) -> dict:
 
 
 def chat_retry(app, m, body) -> dict:
-    if not isinstance(body.get("model", ""), str):
+    """{"model"}; with "text", the last user message is answered with this text instead ("Edit")."""
+    if not isinstance(body.get("model", ""), str) or not isinstance(body.get("text", ""), str):
         raise HTTPError(400, t("bad_request"))
-    return _checked(lambda: {"id": app.chats.retry(m[1], body.get("model", ""))})
+    return _checked(lambda: {"id": app.chats.retry(m[1], body.get("model", ""), body.get("text"))})
+
+
+def chat_search(app, m, body) -> dict:
+    """{"q"}: the conversations whose title or messages hold every word: {"found": [{id, snippet}]}."""
+    query = body.get("q", "")
+    if not isinstance(query, str):
+        raise HTTPError(400, t("bad_request"))
+    return {"found": app.chats.search(query[:200])}
 
 
 def memory_get(app, m, body) -> dict:
@@ -152,6 +161,7 @@ def routes(conv: str) -> list:
     return [
         ("GET", r"/api/chat", chat_list),
         ("POST", r"/api/chat", chat_create),
+        ("POST", r"/api/chat/search", chat_search),
         ("GET", rf"/api/chat/{conv}", chat_get),
         ("PUT", rf"/api/chat/{conv}", chat_update),
         ("DELETE", rf"/api/chat/{conv}", chat_delete),
