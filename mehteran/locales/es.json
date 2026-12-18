@@ -937,6 +937,7 @@
   "change_ready_builtin": "El flujo cambiado está abajo. Aún no está guardado; se guardará como tu propia copia.",
   "change_same": "El modelo devolvió el flujo sin cambios. Describe el cambio con más precisión e inténtalo de nuevo.",
   "change_removed": "Pasos eliminados: {names}",
+  "change_unused": "Ningún paso usa ya estos campos del formulario de ejecución: {names}. Revisa las instrucciones de los pasos.",
   "change_mark_new": "Nuevo",
   "change_mark_changed": "Cambiado",
   "change_save": "Guardar el cambio",

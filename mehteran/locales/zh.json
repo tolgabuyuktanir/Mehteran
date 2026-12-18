@@ -937,6 +937,7 @@
   "change_ready_builtin": "更改后的工作流在下方，尚未保存；它将保存为你自己的副本。",
   "change_same": "模型返回的工作流没有任何更改。请更具体地描述更改后重试。",
   "change_removed": "已删除的步骤：{names}",
+  "change_unused": "已没有任何步骤使用运行表单中的这些字段：{names}。请检查各步骤的指令。",
   "change_mark_new": "新",
   "change_mark_changed": "已更改",
   "change_save": "保存更改",

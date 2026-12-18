@@ -937,6 +937,7 @@
   "change_ready_builtin": "Alur kerja yang diubah ada di bawah. Belum disimpan; akan disimpan sebagai salinan Anda sendiri.",
   "change_same": "Model mengembalikan alur kerja tanpa perubahan. Jelaskan perubahannya dengan lebih tepat lalu coba lagi.",
   "change_removed": "Langkah yang dihapus: {names}",
+  "change_unused": "Tidak ada lagi langkah yang memakai kolom formulir eksekusi ini: {names}. Periksa instruksi langkah-langkahnya.",
   "change_mark_new": "Baru",
   "change_mark_changed": "Diubah",
   "change_save": "Simpan perubahan",

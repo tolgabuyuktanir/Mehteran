@@ -937,6 +937,7 @@
   "change_ready_builtin": "Le flux modifié est ci-dessous. Il n'est pas encore enregistré ; il sera enregistré comme votre propre copie.",
   "change_same": "Le modèle a rendu le flux sans modification. Décrivez la modification plus précisément et réessayez.",
   "change_removed": "Étapes supprimées : {names}",
+  "change_unused": "Plus aucune étape n'utilise ces champs du formulaire d'exécution : {names}. Vérifiez les instructions des étapes.",
   "change_mark_new": "Nouveau",
   "change_mark_changed": "Modifié",
   "change_save": "Enregistrer la modification",

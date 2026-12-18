@@ -1,7 +1,8 @@
 """Run with Playwright and local Chrome: python tests/mehteran_editor_browser.py [folder for screenshots].
 
 "Describe a change" in the visual editor: the model gets the unsaved workflow, its change is one "Undo" step and is saved
-only by "Save"; no change, an invalid answer and an edit during the wait leave the workflow alone. The model is scripted.
+only by "Save"; no change, an invalid answer and an edit during the wait leave the workflow alone. A change that loses a
+field of the run form warns, here and on the Instructions tab. The model is scripted.
 """
 
 import re
@@ -25,6 +26,10 @@ ADDED = "  - {id: title, type: ai.cli, label: Title step, config: {provider: aut
 
 def with_title(current):
     return re.sub(r"^nodes:\n", "nodes:\n" + ADDED, current, flags=re.M)
+
+
+def without_message(current):
+    return current.replace("{{inputs.message}}", "")
 
 
 with TemporaryDirectory() as tmp:
@@ -101,9 +106,18 @@ with TemporaryDirectory() as tmp:
                     assert name.input_value() == "Edited again" and page.get_by_text("Title step").count() == 0
                     name.fill("Edited, not saved")
 
+                    # a change that loses the text the step works on
+                    prepare(without_message)
+                    lost = form.locator(".notice.warn", has_text="The message you received")
+                    lost.wait_for()
+                    page.wait_for_timeout(300)
+                    shot("lost")
+                    page.locator("#ed-undo").click()
+
                     # the change: in the editor, one step of "Undo", on the disk only after "Save"
                     prepare(with_title)
                     page.get_by_text("Title step").first.wait_for()
+                    assert lost.count() == 0
                     assert text.input_value() == "" and "Title step" not in file.read_text(encoding="utf-8")
                     page.wait_for_timeout(300)
                     shot("changed")
@@ -130,6 +144,13 @@ with TemporaryDirectory() as tmp:
                         page.wait_for_timeout(100)
                     saved = yamlio.load(file.read_text(encoding="utf-8"))
                     assert saved["id"] == "reply" and "title" in [n["id"] for n in saved["nodes"]], saved
+                    page.goto(f"http://127.0.0.1:{port}/#workflows/user/reply/steps")
+                    page.locator("#change-box-text").fill("Shorter")
+                    answers[:] = [without_message]
+                    page.locator(".change-box button[type=submit]").click()
+                    page.locator(".change-preview .notice.warn", has_text="The message you received").wait_for()
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "The page scrolls sideways"
+                    shot("lost-steps")
                     assert not errors, errors
                     page.close()
                 browser.close()

@@ -937,6 +937,7 @@
   "change_ready_builtin": "The changed workflow is below. It is not saved yet; it will be saved as your own copy.",
   "change_same": "The model gave back the workflow without a change. Describe the change more exactly and try again.",
   "change_removed": "Removed steps: {names}",
+  "change_unused": "No step uses these fields of the run form any more: {names}. Check the instructions of the steps.",
   "change_mark_new": "New",
   "change_mark_changed": "Changed",
   "change_save": "Save the change",
