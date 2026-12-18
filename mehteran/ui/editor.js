@@ -21,7 +21,7 @@ const Editor = (() => {
     sel: null, problems: [], valid: false, ports: {}, mode: "visual", yamlBase: "", lastField: null, checkSeq: 0, checkTimer: null,
     lastKey: "", lastTime: 0, canvas: null, modelsLoaded: false};
   const SHORT = {"document.extract": "extract", "ai.cli": "ai", "text.merge": "merge", "approval": "approval", "document.export": "export",
-    "condition": "condition", "ai.map": "loop", "ai.agent": "agent", "share.x": "share"};
+    "condition": "condition", "ai.map": "loop", "ai.refine": "refine", "ai.agent": "agent", "share.x": "share"};
   const arr = (v) => (Array.isArray(v) ? v : []);
   const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
   const nodes = () => arr(ed.model && ed.model.nodes).filter((n) => obj(n) && typeof n.id === "string");

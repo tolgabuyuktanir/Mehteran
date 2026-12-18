@@ -515,12 +515,13 @@ dialog.drawer {
 
 /* phase 2: condition and loop nodes, drafts, several files, quota waits, skipped branches */
 .gnode.kind-condition { border-top-color: var(--gpt); }
+.gnode.kind-ai-refine { border-top-color: var(--claude); }
 .gnode.kind-ai-map { border-top-color: var(--claude); border-top-style: double; border-top-width: 5px; }
 .gnode.kind-condition .node-glyph, .step-type.kind-condition .glyph, .step-icon.kind-condition .glyph { background: var(--good-soft); color: var(--gpt); }
-.gnode.kind-ai-map .node-glyph, .step-type.kind-ai-map .glyph, .step-icon.kind-ai-map .glyph { background: var(--claude-soft); color: var(--claude); }
+.gnode.kind-ai-map .node-glyph, .step-type.kind-ai-map .glyph, .step-icon.kind-ai-map .glyph, .gnode.kind-ai-refine .node-glyph, .step-type.kind-ai-refine .glyph { background: var(--claude-soft); color: var(--claude); }
 .gnode.kind-document-export .node-glyph, .step-type.kind-document-export .glyph, .step-icon.kind-document-export .glyph { background: var(--surface-2); color: var(--link); }
 .step-type.kind-condition { border-left-color: var(--gpt); }
-.step-type.kind-ai-map { border-left-color: var(--claude); }
+.step-type.kind-ai-map, .step-type.kind-ai-refine { border-left-color: var(--claude); }
 .gnode.kind-condition .gport-row.port-true { color: var(--good); font-weight: 600; }
 .gnode.kind-condition .gport-row.port-false { color: var(--bad); font-weight: 600; }
 .gnode.kind-condition .port-true .gport-out { border-color: var(--good); }

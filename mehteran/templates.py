@@ -168,7 +168,7 @@ def summary(source: str, template_id: str, home: Path) -> dict:
     # What a run needs, for the library cards: required files, model calls (an upper bound when a condition picks a
     # branch), loops (a model call per part).
     out["docs"] = sum(1 for s in wf.inputs.values() if s["type"] == "file" and s.get("required", True))
-    out["calls"] = sum(1 for n in wf.nodes.values() if n["type"] == "ai.cli")
+    out["calls"] = sum({"ai.cli": 1, "ai.refine": 2}.get(n["type"], 0) for n in wf.nodes.values())  # refine: write, check
     out["loops"] = sum(1 for n in wf.nodes.values() if n["type"] == "ai.map")
     out["branches"] = any(n["type"] == "condition" for n in wf.nodes.values())
     if source == BUILTIN:

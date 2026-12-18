@@ -187,7 +187,7 @@ const capital = (text) => text.charAt(0).toLocaleUpperCase(LANG) + text.slice(1)
 const badge = (status) => h("span", {class: "badge " + (STATUS_TONE[status] || "")}, capital(S("status_" + status)));
 const typeLabel = (type) => L(NODE_TYPES[type] && NODE_TYPES[type].label) || type;
 const GLYPH = {"document.extract": "¶", "ai.cli": "✦", "text.merge": "⊕", "approval": "✓", "document.export": "⇩",
-  "condition": "◇", "ai.map": "↻", "ai.agent": "◎", "share.x": "↗"};
+  "condition": "◇", "ai.map": "↻", "ai.refine": "✎", "ai.agent": "◎", "share.x": "↗"};
 // The second line of a box: the type and the id; only the id when the title already is the type.
 const nodeSub = (n) => (L(n.label) && L(n.label) !== typeLabel(n.type) ? `${typeLabel(n.type)} · ${n.id}` : n.id);
 // A branch port of a condition is shown as Yes / No (the port names stay true / false in the file).
@@ -1024,7 +1024,7 @@ function estimateSteps(est) {
   return h("details", {class: "estimate-steps small", open: refused > 0},
     h("summary", {}, S("sent_to_title"), refused ? h("span", {class: "badge bad"}, S("privacy_refused_count", {count: refused})) : null),
     h("ul", {class: "plain"}, est.steps.map((s) => h("li", {class: s.refused ? "bad-text" : ""},
-      h("b", {}, L(s.label) || s.node), ": ", h("code", {}, s.model || "–"), " → ",
+      h("b", {}, L(s.label) || s.node), s.role === "review" ? ` (${S("refine_checker")})` : "", ": ", h("code", {}, s.model || "–"), " → ",
       s.sent_to ? S(s.local ? "sent_to_local" : "sent_to", {vendor: s.sent_to}) : "–"))));
 }
 
@@ -1509,7 +1509,7 @@ function runResults(run) {
   const upstream = new Set(run.graph.edges.map((edge) => edge.from));
   return run.graph.nodes.flatMap((g) => Object.entries(run.nodes[g.id].outputs || {})
     .filter(([port, path]) => (run.node_info[g.id].ports || {})[port] === "file" || (!upstream.has(g.id) && isMarkdown(path)))
-    .map(([port, path]) => ({id: `${g.id}.${port}`, label: `${L(run.node_info[g.id].label) || g.id} · ${port}`, path})));
+    .map(([port, path]) => ({id: `${g.id}.${port}`, label: `${L(run.node_info[g.id].label) || g.id} · ${portLabel(run.node_info[g.id].type, port)}`, path})));
 }
 
 // The results of a run: the first text shown on the page once the run has ended, the other results to read, and one

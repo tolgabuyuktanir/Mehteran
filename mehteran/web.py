@@ -273,8 +273,8 @@ class App:
                 continue
             wf = schema.parse(templates.read(item["source"], item["id"], self.home))
             names = [spec["default"] for spec in wf.inputs.values() if spec["type"] == "provider" and spec.get("default")]
-            names += [n["config"]["provider"] for n in wf.nodes.values() if isinstance(n["config"].get("provider"), str)
-                      and PROVIDER_RE.match(n["config"]["provider"].strip())]
+            names += [n["config"][key] for n in wf.nodes.values() for key in ("provider", "review_provider")
+                      if isinstance(n["config"].get(key), str) and PROVIDER_RE.match(n["config"][key].strip())]
             for name in names:
                 if name.strip() in adapters.AUTO:  # `auto`: the tool it uses now; with none usable, the first adapter
                     if name not in autos:  # once per kind: each answer asks every tool for its state (not setdefault,
@@ -810,7 +810,7 @@ class App:
         return found
 
     def node_switch(self, m, body) -> dict:
-        self.engine.switch(m[1], m[2], str(body.get("provider", "")))
+        self.engine.switch(m[1], m[2], str(body.get("provider", "")), review=body.get("review") is True)
         return {"ok": True}
 
     def run_log(self, m, body, query: dict | None = None) -> dict:

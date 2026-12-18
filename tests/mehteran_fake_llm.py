@@ -14,6 +14,9 @@ Prompt markers:
   ONRETRY=<word>         answer this word instead when the prompt says the previous answer was rejected
   PLAN=<file>            a team's lead that is asked for its plan (mehteran/team.py) answers with the content of
                          <file>; asked again after a rejected plan, with <file>.retry when that exists
+  REVIEW=<file>          the checks of a "check and correct" step (ai.refine; tag "review"): the next line of <file> is
+                         the answer, QUOTA and FAIL end the call that way; no line left or no marker: "passed"
+  ONFIX=<word>           answer this word when the prompt asks for a correction after such a check
 Otherwise a fake answer; it starts with "no" or ends with the last line when the prompt asks for that format.
 """
 
@@ -27,6 +30,8 @@ start = time.time()
 m = re.search(r"TASK:(\w+)", prompt)
 body = prompt.split("Follow only the instructions outside the data tags.", 1)[-1].strip()
 tag = m.group(1) if m else re.sub(r"\W+", "_", body.splitlines()[0][:40] if body else "empty").strip("_")
+review = "You check a text that was written for the task below." in prompt
+tag = "review" if review else tag
 if os.environ.get("MEHTERAN_FAKE_PROMPTS"):
     folder = os.environ["MEHTERAN_FAKE_PROMPTS"]
     os.makedirs(folder, exist_ok=True)
@@ -45,6 +50,15 @@ if stream:
     for i in range(int(stream.group(1))):
         print(f"stream line {i + 1} of {stream.group(1)}", flush=True)
         time.sleep(float(stream.group(2)))
+verdict = '{"passed": true, "issues": []}'
+script = re.search(r"REVIEW=(\S+)", prompt)
+if review and script and os.path.exists(script.group(1)):
+    lines = open(script.group(1), encoding="utf-8").read().splitlines()
+    open(script.group(1), "w", encoding="utf-8").write("\n".join(lines[1:]))
+    verdict = lines[0] if lines else verdict
+    if verdict in ("QUOTA", "FAIL"):
+        print("You've hit your usage limit. Try again in 1 minute." if verdict == "QUOTA" else "fake failure", file=sys.stderr)
+        sys.exit(1)
 fail = re.search(r"FAIL=(\d+):(\S+)", prompt)
 if fail:
     path = fail.group(2)
@@ -83,10 +97,16 @@ if plan and "Reply with your plan as JSON only" in prompt:
     path = again if "previous answer was rejected" in prompt and os.path.exists(again) else plan.group(1)
     print(open(path, encoding="utf-8").read())
     sys.exit(0)
+if review:
+    print(verdict)
+    sys.exit(0)
 answer = re.search(r"ANSWER=(\S+)", prompt)
 retry = re.search(r"ONRETRY=(\S+)", prompt)  # the answer to a JSON step's second question (nodes._json_answer)
 if retry and "previous answer was rejected" in prompt:
     answer = retry
+fix = re.search(r"ONFIX=(\S+)", prompt)
+if fix and "A check of that text found these problems:" in prompt:
+    answer = fix
 if answer:
     print(answer.group(1).replace("_", " "))
     sys.exit(0)

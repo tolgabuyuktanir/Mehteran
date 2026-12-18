@@ -272,9 +272,17 @@ function modelChoices(current, selected, localOnly) {
   });
 }
 
+// A "check and correct" step has two models: the one that was asked last (its check, or the text) is the one that
+// waits or failed, so it is the one to change.
+function stoppedAtCheck(run, nodeId) {
+  const last = run.providers[`${nodeId}:review`] && run.events.filter((ev) => ev.node_id === nodeId && ev.kind === "progress").pop();
+  return Boolean(last && last.key === "refine_checking");
+}
+const stoppedModel = (run, nodeId) => run.providers[stoppedAtCheck(run, nodeId) ? `${nodeId}:review` : nodeId];
+
 function switchBox(run, runId, nodeId, refresh) {
   const n = run.nodes[nodeId];
-  const current = run.providers[nodeId];
+  const current = stoppedModel(run, nodeId);
   if (!current || !SWITCHABLE.has(n.status) || !run.node_info[nodeId] || !(INFO.providers || []).length) return null;
   const key = `${runId}:${nodeId}`;
   const open = state.switchOpen === key;
@@ -300,7 +308,7 @@ function switchBox(run, runId, nodeId, refresh) {
         const from = INFO.providers.find((p) => p.name === current.split("/")[0]);
         if (from?.local && target && !target.local &&
           !await askConfirm(S("switch_model"), [S("switch_cloud_confirm", {provider: target.name})], S("switch_go"))) return;
-        const r = await act(button, () => api("POST", `/api/runs/${runId}/nodes/${nodeId}/switch`, {provider}));
+        const r = await act(button, () => api("POST", `/api/runs/${runId}/nodes/${nodeId}/switch`, {provider, review: stoppedAtCheck(run, nodeId)}));
         if (r) { toast(S("switched_toast", {model: provider})); state.switchOpen = null; state.switchChoice = null; refresh(); }
       }}, S("switch_go"))));
   }

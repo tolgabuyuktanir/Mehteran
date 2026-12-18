@@ -89,7 +89,7 @@ async function showRun(runId, keep) {
   const parts = (nodeId) => {
     const last = run.events.filter((ev) => ev.node_id === nodeId && ev.kind === "progress").pop();
     if (last && last.key === "map_progress" && last.params) return {done: Number(last.params.done), count: Number(last.params.count)};
-    const m = last && /(\d+)\s*\/\s*(\d+)/.exec(last.message || "");  // older runs: the stored text
+    const m = last && !last.key && /(\d+)\s*\/\s*(\d+)/.exec(last.message || "");  // older runs: the stored text
     return m ? {done: Number(m[1]), count: Number(m[2])} : null;
   };
   const waiting = run.graph.nodes.filter((g) => run.nodes[g.id].status === "waiting_quota");
@@ -125,7 +125,7 @@ async function showRun(runId, keep) {
     live ? overall : null,
     waiting.length ? h("section", {class: "quota-notice"}, h("h3", {}, S("status_waiting_quota")),
       waiting.map(({id}) => {
-        const node = run.nodes[id], provider = run.providers[id];
+        const node = run.nodes[id], provider = stoppedModel(run, id);  // live.js
         return h("div", {class: "quota-row"}, h("div", {}, h("b", {}, L(run.node_info[id].label) || id),
           provider ? h("span", {class: "small"}, " · ", provider) : null,
           h("p", {}, node.quota_until ? S("quota_waiting", {time: fmtTime(node.quota_until)}) : node.error)),
@@ -142,6 +142,11 @@ async function showRun(runId, keep) {
       h("p", {class: "share-text"}, s.text),
       h("div", {class: "row"}, h("a", {class: "btn primary", href: s.url, target: "_blank", rel: "noopener noreferrer"}, "↗ " + S("share_on_x")),
         h("span", {class: "small muted"}, S("share_on_x_hint"))))),
+    run.graph.nodes.filter((g) => run.node_info[g.id].type === "ai.refine" && run.nodes[g.id].outputs?.issues).map((g) => {
+      const label = L(run.node_info[g.id].label) || g.id;  // the last check of a "check and correct" step still found problems
+      return h("div", {class: "notice warn row refine-left"}, h("span", {class: "grow"}, S("refine_left", {step: label})),
+        h("button", {type: "button", class: "btn small", onclick: () => openReader(runId, run.nodes[g.id].outputs.issues, `${label} · ${S("port_issues")}`)}, S("read")));
+    }),
     outputs.length ? resultsBox(run, runId, outputs) : null,
     flowFold(run, runId, h("div", {class: "run-cols"},  // history.js: one line for a finished run
       h("div", {class: "run-main"},
@@ -186,7 +191,8 @@ function nodePanel(run, runId, post) {
   const n = run.nodes[id], info = run.node_info[id];
   const parts = [h("div", {class: "row prompt-head"}, h("div", {}, h("h3", {}, L(info.label) || id),
     h("p", {class: "small muted"}, typeLabel(info.type), " · ", h("code", {}, id),
-      run.providers[id] ? h("span", {}, " · ", S("model"), ": ", h("code", {}, run.providers[id])) : null, " · ", S("attempts"), ": ", String(n.attempts))),
+      run.providers[id] ? h("span", {}, " · ", S("model"), ": ", h("code", {}, run.providers[id])) : null,
+      run.providers[`${id}:review`] ? h("span", {}, " · ", S("refine_checker"), ": ", h("code", {}, run.providers[`${id}:review`])) : null, " · ", S("attempts"), ": ", String(n.attempts))),
     // A skipped node of a finished run is a branch it did not take: nothing to retry.
     h("div", {class: "row"}, badge(n.status), RETRYABLE.has(n.status) && !run.active && !(n.status === "skipped" && run.status === "succeeded")
       ? h("button", {type: "button", class: "btn small", onclick: (e) => post(e.currentTarget, `/api/runs/${runId}/nodes/${id}/retry`, {}, S("retry_sent"))}, S("retry")) : null,
