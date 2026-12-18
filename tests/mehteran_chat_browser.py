@@ -207,6 +207,15 @@ with TemporaryDirectory() as tmp:
             assert note == "Automatic: claude · Sent to: Anthropic", note
             page.keyboard.press("Escape")
 
+            # the same picker in the schedule dialog (history.js), outside the chat's colours: its panel is not see-through
+            page.evaluate("""() => { editSchedule({id: "x", kind: "prompt", name: "Daily", prompt: "Hello", model: "auto",
+                rule: {every: "day", time: "09:00"}, enabled: true, next_at: 0}, () => {});
+                const d = document.querySelector("#confirm-dialog"); if (!d.open) d.showModal(); }""")
+            page.locator("#confirm-dialog .chat-pick-btn").click()
+            color = page.locator("#confirm-dialog .chat-pick-panel").evaluate("(e) => getComputedStyle(e).backgroundColor")
+            assert color != "rgba(0, 0, 0, 0)", color
+            page.evaluate("document.querySelector('#confirm-dialog').close()")
+
             # a narrow screen: no row, group or bar is wider than the window
             page.set_viewport_size({"width": 375, "height": 760})
             page.goto(f"http://127.0.0.1:{port}/#chat/{narrow}")
