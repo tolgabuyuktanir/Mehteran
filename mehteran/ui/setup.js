@@ -220,10 +220,11 @@ function toolCard(tool, terminal) {
       tool.sign_in_info ? h("div", {class: "small muted"}, tool.sign_in_info) : null,
       quota && q.until > Date.now() / 1000 ? quota : null,
       tool.provider ? usageMini(canonicalProvider(tool.provider)) : null,  // live.js: what is left of its limit, without opening Details
-      h("details", {class: "tool-more"}, h("summary", {class: "small"}, S("details")),
-        h("div", {class: "stack"}, h("div", {class: "uses"}, uses), h("div", {class: "small muted"}, tool.requirements),
-          tool.provider ? usageSlot(canonicalProvider(tool.provider)) : null, keyForm, h("div", {class: "actions"}, actions.filter((b) => b !== test)))),
-      test ? h("div", {class: "actions"}, test) : null);
+      h("div", {class: "tool-foot"},
+        h("details", {class: "tool-more"}, h("summary", {class: "small"}, S("details")),
+          h("div", {class: "stack"}, h("div", {class: "uses"}, uses), h("div", {class: "small muted"}, tool.requirements),
+            tool.provider ? usageSlot(canonicalProvider(tool.provider)) : null, keyForm, h("div", {class: "actions"}, actions.filter((b) => b !== test)))),
+        test));
   }
   return h("article", {class: "card tool", "data-id": tool.id},
     h("div", {class: "tool-head"}, h("h3", {}, tool.name), h("span", {class: "muted small"}, tool.version)),
@@ -281,6 +282,7 @@ async function loadLocal() {
     if (ollama.installed || ollama.running) models = await api("GET", "/api/ollama/models");
   } catch (e) {
     fill($("#local-tools"), problemsBox(e));
+    fill($("#local-models"), problemsBox(e));
     return;
   }
   if (state.tab !== "setup" || seq !== state.localSeq) return;
@@ -289,13 +291,13 @@ async function loadLocal() {
   // A finished download changes the models offered by the editor and the run window.
   if (state.pulling && !pulling) api("GET", "/api/info").then((info) => { INFO = info; }).catch(() => {});
   state.pulling = pulling;
+  if (pulling) state.pullSeen = pull.name;
   const [ollama, ocr] = [data.tools.find((x) => x.id === "ollama"), data.tools.find((x) => x.id === "ocr")];
   fill($("#local-tools"),
     h("p", {class: "muted local-head"}, S("local_intro")),  // the fold's summary is the title
-    // The small tools side by side; Ollama, with its model list, across the whole width below them.
     h("div", {class: "local-grid"}, state.pdfTool ? pdfToolCard(state.pdfTool) : h("div", {id: "pdf-tool", hidden: true}),
-      ocrCard(ocr), ...["typst", "pandoc", "speech", "qpdf", "browser"].map((id) => localToolCard(data.tools.find((x) => x.id === id)))),
-    ollamaCard(ollama, models, pull));
+      ocrCard(ocr), ...["typst", "pandoc", "speech", "qpdf", "browser"].map((id) => localToolCard(data.tools.find((x) => x.id === id)))));
+  fill($("#local-models"), ollamaCard(ollama, models, pull));
   // An install job: the whole section again (its log grows). A download: only its progress line, so that the
   // buttons stay in place (a click on Cancel is not lost to a redraw); the section again when it ends.
   const jobs = data.tools.flatMap((x) => [x.job, x.languages_job, x.models_job]);
@@ -311,6 +313,7 @@ async function pollPull() {
   $(".pull-box .pull-text").textContent = pullText(pull);
   $(".pull-box .fill").style.width = (pull.percent || 0) + "%";
   $(".pull-box progress").value = pull.percent || 0;
+  for (const el of document.querySelectorAll("[data-pull]")) el.textContent = percentText(Math.round(pull.percent || 0));
   state.localPoll = setTimeout(pollPull, 1000);
 }
 
@@ -344,25 +347,40 @@ function ollamaCard(tool, models, pull) {
   };
   return h("article", {class: "card tool local-tool", "data-id": "ollama"},
     h("div", {class: "tool-head"}, h("h3", {}, tool.name), h("span", {class: "muted small"}, tool.version || "")),
-    h("div", {class: "badges"}, need(false),
-      h("span", {class: "badge " + (tool.installed ? "good" : "bad")}, S(tool.installed ? "installed" : "not_installed")),
-      tool.installed || tool.running ? h("span", {class: "badge " + (tool.running ? "good" : "")}, S(tool.running ? "ollama_running" : "ollama_stopped")) : null,
-      tool.source ? h("span", {class: "badge"}, sourceText(tool)) : null),
-    h("p", {class: "small muted"}, S("ollama_about")),
-    h("p", {class: "small notice warn"}, S("ollama_honest")),
-    h("p", {class: "small muted"}, S("memory_line", {ram: gb(tool.memory), free: gb(tool.disk_free)}),
-      tool.installed ? [" · ", S("models_dir_line", {path: tool.models_dir})] : null),
+    h("div", {class: "badges"}, tool.installed || tool.running
+      ? h("span", {class: "badge " + (tool.running ? "good" : "")}, S(tool.running ? "ollama_running" : "ollama_stopped"))
+      : [need(false), h("span", {class: "badge bad"}, S("not_installed"))]),
+    tool.installed ? null : h("p", {class: "small muted"}, S("ollama_about")),
+    h("p", {class: "small muted"}, S("ollama_honest")),
+    h("p", {class: "small muted"}, S("memory_line", {ram: gb(tool.memory), free: gb(tool.disk_free)})),
+    tool.installed ? h("details", {class: "tool-more", open: Boolean(state.ollamaMore), ontoggle: (e) => { state.ollamaMore = e.currentTarget.open; }},
+      h("summary", {class: "small"}, S("details")),
+      h("div", {class: "stack small muted"}, h("div", {}, S("ollama_about")),
+        h("div", {class: "path-line"}, [sourceText(tool), S("models_dir_line", {path: tool.models_dir})].filter(Boolean).join(" · ")))) : null,
     jobBox(tool.job, "ollama"),
     !tool.installed || (tool.job && !running && tool.job.code !== 0)
       ? h("div", {class: "actions"}, h("button", {type: "button", class: "btn primary", disabled: running, onclick: install}, S(running ? "installing" : "install"))) : null,
     models ? modelManager(models, pull) : null);
 }
 
+// A new conversation with this model: the next step after a download.
+function chatButton(name) {
+  return h("button", {type: "button", class: "btn small", "aria-label": `${S("tab_chat")}: ${name}`, onclick: async (e) => {
+    e.currentTarget.disabled = true;
+    chat.wantModel = "ollama/" + name;
+    remember("mehteran.chatModel", chat.wantModel);
+    INFO = await api("GET", "/api/info").catch(() => INFO);  // the picker's list has the new model
+    go("chat");
+  }}, S("tab_chat"));
+}
+const chatsWith = (name) => !/embed|bge/i.test(name);  // an embedding model cannot answer
+
 function modelManager(models, pull) {
   const pulling = pull.name && !pull.done;
   const tooBig = (m) => (models.memory && m.ram > models.memory ? S("too_big_ram", {ram: gb(m.ram), have: gb(models.memory)})
     : models.disk_free != null && m.size > models.disk_free ? S("too_big_disk", {size: gb(m.size), free: gb(models.disk_free)}) : "");
   const start = async (button, name, force) => {
+    state.pullSeen = name;
     try {
       const res = await api("POST", "/api/ollama/pull", {name, force: Boolean(force)});
       if (res.warnings && res.warnings.length) toast(res.warnings.join(" "));
@@ -371,16 +389,20 @@ function modelManager(models, pull) {
         if (await askConfirm(err.message, err.problems, S("pull_anyway"))) return start(button, name, true);
       } else toast(err.message, true);
     }
-    loadLocal();
+    await loadLocal();
+    const box = $(".pull-box");  // the progress is above the lists: show it
+    if (box) box.scrollIntoView({block: "nearest"});
   };
   const custom = h("input", {type: "text", class: "mono", placeholder: "qwen2.5:7b", "aria-label": S("custom_model"), spellcheck: "false",
-    pattern: "[A-Za-z0-9][A-Za-z0-9._\\-]{0,63}(/[A-Za-z0-9][A-Za-z0-9._\\-]{0,63})?(:[A-Za-z0-9][A-Za-z0-9._\\-]{0,63})?", required: true});
-  const progress = pull.name ? h("div", {class: "pull-box", role: "status"},
+    pattern: "(hf\\.co/[A-Za-z0-9][A-Za-z0-9._\\-]{0,79}/)?[A-Za-z0-9][A-Za-z0-9._\\-]{0,79}(/[A-Za-z0-9][A-Za-z0-9._\\-]{0,79})?(:[A-Za-z0-9][A-Za-z0-9._\\-]{0,79})?", required: true});
+  // The server remembers the last download: once it ended well it is shown only to the page that saw it run.
+  const progress = pull.name && (pulling || pull.error || state.pullSeen === pull.name) ? h("div", {class: "pull-box", role: "status"},
     h("div", {class: "row"}, h("b", {}, pull.name), h("span", {class: "small muted grow pull-text"}, pullText(pull)),
-      pulling ? h("button", {type: "button", class: "btn small danger", onclick: async (e) => { await act(e.currentTarget, () => api("POST", "/api/ollama/pull/cancel")); loadLocal(); }}, S("cancel")) : null),
+      pulling ? h("button", {type: "button", class: "btn small danger", onclick: async (e) => { await act(e.currentTarget, () => api("POST", "/api/ollama/pull/cancel")); loadLocal(); }}, S("cancel"))
+        : !pull.error && !pull.cancelled && chatsWith(pull.name) ? chatButton(pull.name) : null),
     h("div", {class: "track", "aria-hidden": "true"}, h("div", {class: "fill" + (pull.error ? " failed" : pull.cancelled ? " stopped" : ""), "data-w": pull.done && !pull.error ? 100 : pull.percent || 0})),
     h("progress", {max: 100, value: pull.percent || 0, class: "visually-hidden", "aria-label": S("pull_progress", {name: pull.name})})) : null;
-  // An accordion: the installed models and the recommended ones, each folded. A part stays as the user left it when
+  // An accordion: the installed models (open), Ollama's own library and Hugging Face (folded). A part stays as the user left it when
   // the card is drawn again (a download redraws it every second); with no model yet the recommended ones are open.
   const fold = (key, title, openFirst, ...body) => {
     const open = state.modelFolds && key in state.modelFolds ? state.modelFolds[key] : openFirst;
@@ -390,35 +412,99 @@ function modelManager(models, pull) {
   const rest = models.recommended.filter((m) => tooBig(m) || m.kind === "embedding");
   const el = h("section", {class: "models-box stack"},
     progress,
-    fold("installed", S("models_installed_count", {count: models.installed.length}), false,
+    fold("installed", S("models_installed_count", {count: models.installed.length}), models.installed.length > 0 || !models.running,
       models.installed.length ? h("ul", {class: "plain model-list"}, models.installed.map((m) => h("li", {class: "row"},
         h("code", {}, m.name), h("span", {class: "small muted grow"}, `${gb(m.size)}${m.modified ? " · " + fmtTime(Date.parse(m.modified) / 1000) : ""}`),
+        chatsWith(m.name) ? chatButton(m.name) : null,
         h("button", {type: "button", class: "btn small danger", onclick: async (e) => {
-          if (!confirm(S("model_delete_confirm", {name: m.name}))) return;
-          if (await act(e.currentTarget, () => api("POST", "/api/ollama/delete", {name: m.name}))) { toast(S("deleted")); loadLocal(); }
+          const b = e.currentTarget;
+          if (!await askConfirm(S("delete"), [S("model_delete_confirm", {name: m.name})], S("delete"), true)) return;
+          if (await act(b, () => api("POST", "/api/ollama/delete", {name: m.name}))) { toast(S("deleted")); loadLocal(); }
         }}, S("delete")))))
         : h("p", {class: "small muted"}, S(models.running ? "no_local_models" : "ollama_not_running"))),
-    fold("recommended", S("models_recommended"), !models.installed.length,
+    fold("recommended", S("models_from_ollama"), !models.installed.length && models.running,
+      h("p", {class: "small muted"}, S("models_recommended"), " · ",
+        h("a", {href: "https://ollama.com/library", target: "_blank", rel: "noopener noreferrer"}, "↗ " + S("ollama_library"))),
       // One line per model: those that this computer runs well; the others (too big, or not for chatting) folded.
-      recTable(models.recommended.filter((m) => !tooBig(m) && m.kind !== "embedding"), tooBig, start, pulling),
+      recTable(models.recommended.filter((m) => !tooBig(m) && m.kind !== "embedding"), tooBig, start, pull),
       rest.length ? h("details", {class: "small rec-more"}, h("summary", {}, S("models_more", {count: rest.length})),
-        recTable(rest, tooBig, start, pulling)) : null,
+        recTable(rest, tooBig, start, pull)) : null,
       h("form", {class: "row custom-model", onsubmit: (e) => { e.preventDefault(); start($("button", e.currentTarget), custom.value.trim()); }},
         h("label", {}, S("custom_model")), custom, h("button", {type: "submit", class: "btn", disabled: pulling}, S("download"))),
-      h("p", {class: "small muted"}, S("one_pull_note"))));
+      h("p", {class: "small muted"}, S("one_pull_note"))),
+    fold("huggingface", S("models_from_hf"), false, hfPanel(models, tooBig, start, pull)));
   el.querySelectorAll(".fill[data-w]").forEach((x) => (x.style.width = x.dataset.w + "%"));
   return el;
 }
 
-function recTable(list, tooBig, start, pulling) {
+// Models of Hugging Face: a link, a name or search words → the files of one model, or the models found. What was found
+// stays in state.hf, so that it is still there when a download draws the card again.
+function hfPanel(models, tooBig, start, pull) {
+  const field = h("input", {type: "text", dir: "ltr", maxlength: 300, required: true, "aria-label": S("hf_field"), placeholder: S("hf_field"),
+    spellcheck: "false", autocomplete: "off", value: state.hfQuery || "", oninput: (e) => { state.hfQuery = e.currentTarget.value; }});
+  const button = h("button", {type: "submit", class: "btn"}, S("hf_find"));
+  const out = h("div", {class: "stack hf-found", role: "status"});
+  const draw = state.hfDraw = () => {
+    const hf = state.hf || {};
+    button.disabled = Boolean(hf.busy);
+    fill(out, hf.busy ? h("p", {class: "small muted"}, S("loading")) : hf.error ? h("p", {class: "small warn-text"}, hf.error)
+      : !hf.data ? null : hf.data.model ? hfModel(hf.data.model, models, tooBig, start, pull) : hfResults(hf, find));
+  };
+  const find = async (query) => {
+    const hf = state.hf = {query, busy: true};
+    field.value = state.hfQuery = query;
+    draw();
+    try { hf.data = await api("POST", "/api/huggingface/find", {query}); } catch (err) { hf.error = err.message; }
+    hf.busy = false;
+    if (state.hf === hf) state.hfDraw();  // the card may have been drawn again meanwhile, the search repeated
+  };
+  draw();
+  return [h("form", {class: "row custom-model", onsubmit: (e) => { e.preventDefault(); find(field.value.trim()); }}, field, button),
+    h("p", {class: "small muted"}, S("hf_hint")), out];
+}
+
+const hfLink = (repo) => h("a", {href: "https://huggingface.co/" + repo, target: "_blank", rel: "noopener noreferrer"}, "↗ " + repo);
+
+function hfResults(hf, find) {
+  const {results, repo} = hf.data;
+  if (!results.length) return h("p", {class: "small"}, S("hf_none", {query: hf.query}));
+  return [repo ? h("p", {class: "small"}, S("hf_no_gguf", {repo})) : null,
+    h("ul", {class: "plain model-list"}, results.map((r) => h("li", {class: "row"},
+      h("button", {type: "button", class: "linkish hf-repo", onclick: () => find(r.repo)}, r.repo),
+      h("span", {class: "small muted"}, S("hf_downloads", {count: r.downloads.toLocaleString(LANG)})))))];
+}
+
+function hfModel(model, models, tooBig, start, pull) {
+  const installed = new Set(models.installed.map((m) => m.name.toLowerCase()));
+  // The link above names the model: a file is named by its tag, or in full when two files share one.
+  const tags = model.files.map((f) => f.tag);
+  const list = model.files.map((f) => ({...f, label: tags.indexOf(f.tag) === tags.lastIndexOf(f.tag) ? f.tag : f.file, installed: installed.has(f.name.toLowerCase())}));
+  // One file is offered first: Q4_K_M, the usual balance of size and quality; else the largest one up to its size that
+  // this computer can run; else the smallest.
+  const usual = list.find((f) => f.tag.toUpperCase() === "Q4_K_M") || list.find((f) => /^(UD-)?Q4/i.test(f.tag));
+  const first = list.filter((f) => !tooBig(f) && (!usual || f.size <= usual.size)).pop() || list[0];
+  const others = list.filter((f) => f !== first);
+  return [h("p", {class: "small"}, hfLink(model.repo)),
+    model.gated ? h("p", {class: "small notice warn"}, S("hf_gated")) : [
+      first ? recTable([first], tooBig, start, pull) : null,
+      others.length ? h("details", {class: "small rec-more"}, h("summary", {}, S("hf_others", {count: others.length})),
+        recTable(others, tooBig, start, pull)) : null,
+      model.split ? h("p", {class: "small muted"}, S("hf_split", {count: model.split})) : null]];
+}
+
+function recTable(list, tooBig, start, pull) {
+  const pulling = pull.name && !pull.done;
   return h("div", {class: "table-wrap"}, h("table", {class: "rec-table"}, h("tbody", {}, list.map((m) => {
     const warn = tooBig(m);
     return h("tr", {class: warn ? "too-big" : ""},
-      h("th", {scope: "row"}, h("code", {}, m.name),
+      h("th", {scope: "row"}, h("code", {title: m.file}, m.label || m.name),
         m.kind === "vision" || m.kind === "embedding" ? [" ", h("span", {class: "badge"}, S(m.kind === "vision" ? "model_kind_vision" : "model_kind_embedding"))] : null),
-      h("td", {class: "small muted nowrap"}, S("model_facts", {size: gb(m.size), ram: gb(m.ram), languages: m.languages.join(", ")})),
-      h("td", {class: "small"}, L(m.notes), warn ? h("div", {class: "warn-text"}, "⚠ " + warn) : null),
-      h("td", {class: "rec-action"}, m.installed ? h("span", {class: "badge good"}, S("installed"))
+      h("td", {class: "small muted nowrap"}, m.languages
+        ? S("model_facts", {size: gb(m.size), ram: gb(m.ram), languages: m.languages.join(", ")}) : S("hf_need", {size: gb(m.size), ram: gb(m.ram)})),
+      h("td", {class: "small"}, m.notes ? L(m.notes) : null, warn ? h("div", {class: "warn-text"}, "⚠ " + warn) : null),
+      h("td", {class: "rec-action"}, pulling && pull.name === m.name
+        ? h("span", {class: "badge", "data-pull": "", "aria-label": S("pull_progress", {name: m.name})}, percentText(Math.round(pull.percent || 0)))
+        : m.installed ? h("span", {class: "badge good"}, S("installed"))
         : h("button", {type: "button", class: "btn small" + (warn ? "" : " primary"), disabled: pulling, onclick: (e) => start(e.currentTarget, m.name)}, S("download"))));
   }))));
 }

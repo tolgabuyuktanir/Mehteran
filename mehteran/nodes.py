@@ -27,6 +27,7 @@ from typing import Callable
 from . import languages, paths, tables, winjob
 from .common import figure
 from .i18n import MESSAGES, message_of, t, text_of
+from .ollama import MODEL_NAME as OLLAMA_NAME
 from .placeholders import only_reference, references
 from .placeholders import parse as parse_ref
 from .placeholders import render as render_template
@@ -34,8 +35,9 @@ from .placeholders import render as render_template
 ID = r"[a-z][a-z0-9_-]{0,63}"
 ID_RE = re.compile(rf"{ID}\Z")  # \Z, not $: "$" also matches before a final newline
 # "provider", "provider/model", optionally "@effort". A model never starts with "-" (it must not look like an option).
-PROVIDER_RE = re.compile(r"^(?:auto:(?:strong|fast|local)|[A-Za-z0-9_][A-Za-z0-9_-]{0,39}(/[A-Za-z0-9._:][A-Za-z0-9._:-]{0,80})?"
-                         r"(@[a-z]{1,10})?)\Z")  # auto, auto:strong, auto:fast, auto:local: chosen when a run starts
+# An Ollama model's name may have "/" in it ("ollama/hf.co/user/repository:tag").
+PROVIDER_RE = re.compile(r"^(?:auto:(?:strong|fast|local)|[A-Za-z0-9_][A-Za-z0-9_-]{0,39}"
+                         rf"(/(?:[A-Za-z0-9._:][A-Za-z0-9._:-]{{0,80}}|{OLLAMA_NAME}))?(@[a-z]{{1,10}})?)\Z")  # auto, auto:strong, auto:fast, auto:local: chosen when a run starts
 # pdf: Typst; epub: Pandoc (Setup tab). eml: an e-mail draft (never sent); json, csv: when the text is JSON or a table.
 FORMATS = ("md", "docx", "html", "pdf", "epub", "eml", "json", "csv")
 MAP_LIMIT = 200  # the most parts a loop (ai.map) may have

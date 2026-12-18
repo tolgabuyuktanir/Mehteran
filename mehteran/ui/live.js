@@ -618,7 +618,7 @@ function skeleton(kind) {
   const el = kind === "run"
     ? h("div", {class: "skeleton sk-run", "aria-hidden": "true"}, h("div", {class: "sk-line sk-title"}), line(40), h("div", {class: "sk-block"}),
       h("div", {class: "sk-cols"}, h("div", {class: "sk-block"}), h("div", {class: "sk-block short"})))
-    : h("div", {class: "skeleton sk-grid " + kind, "aria-hidden": "true"}, Array.from({length: kind === "tools" ? 3 : 6}, card));
+    : h("div", {class: "skeleton sk-grid " + kind, "aria-hidden": "true"}, Array.from({length: kind === "tools" ? 4 : 6}, card));
   el.querySelectorAll("[data-sk]").forEach((x) => (x.style.width = x.dataset.sk + "%"));
   return h("div", {class: "sk-wrap", role: "status", "aria-label": S("loading")}, el);
 }

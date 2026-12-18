@@ -577,7 +577,8 @@ dialog.drawer {
 .file-pick { position: relative; display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .file-chosen { overflow: hidden; text-overflow: ellipsis; max-width: 360px; white-space: nowrap; }
 dialog.confirm-dialog { width: min(520px, calc(100vw - 32px)); }
-@media (max-width: 1100px) { .local-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .local-grid { grid-template-columns: minmax(0, 1fr); } }
+.local-tool, .background-panel { overflow-wrap: anywhere; }  /* a folder's path */
 @media (prefers-reduced-motion: reduce) { .pull-box .fill { transition: none; } }
 
 /* every card: an icon tile in the category's colour, then the badges */
@@ -803,6 +804,7 @@ details.advanced > .node-settings { gap: 12px; }
 .foot-col a, .foot-col .linkish { color: var(--ink); text-decoration: none; font-size: 14px; }
 .foot-col a:hover, .foot-col .linkish:hover { color: var(--link); text-decoration: underline; }
 .foot-col p { margin: 0; }
+.foot-col .btn { background: transparent; }  /* its text is light here */
 .foot-path { font-size: 12px; word-break: break-all; background: var(--surface-2); padding: 4px 6px; border-radius: 6px; }
 body.fill .site-footer { display: none; }
 @media (max-width: 860px) { .foot-inner { grid-template-columns: 1fr 1fr; } .foot-brand { grid-column: 1 / -1; } }
@@ -877,8 +879,10 @@ body.fill .site-footer { display: none; }
    keep their place before their content comes */
 main { min-height: calc(100vh - var(--top-h, 73px)); }
 #template-filters { min-height: 30px; }
-.sk-grid.tools { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-.sk-grid.tools .sk-card { min-height: 300px; }
+.tool-grid.ai-tools > .sk-wrap { grid-column: 1 / -1; }
+.sk-grid.tools { grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); }  /* as the loaded cards */
+.sk-grid.tools .sk-card { min-height: 148px; }
+#local-models:empty { min-height: 480px; }
 #onboarding:empty { min-height: 76px; }
 
 /* the first-start welcome: a few choices above the library, built like its cards (app.js: drawWelcome) */
@@ -1197,11 +1201,17 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .tool-more > summary { cursor: pointer; color: var(--muted); }
 .tool-more > .stack { margin-top: 10px; gap: 10px; }
 .setup-more { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.setup-more > summary { cursor: pointer; padding: 14px 18px; font: 600 17px var(--serif); }
+.models-section + .setup-more { margin-top: 28px; }
+.setup-sub { margin-inline-start: 8px; font: 400 14px ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif; }
+.tool-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: auto; }
+.tool-foot > .tool-more { flex: 1 1 0; min-width: 0; }
+.setup-more > summary { cursor: pointer; margin: 0; padding: 14px 18px; font: 600 17px var(--serif); }
 .setup-more[open] > summary { border-bottom: 1px solid var(--line); }
 .setup-more > section { margin: 0; border: 0; box-shadow: none; border-radius: 0 0 var(--radius) var(--radius); }
 .setup-more > section > .panel-head:first-child h2, .setup-more > section > .tool-head:first-child h3 { display: none; }
 .setup-more > .local-tools { padding: 16px 18px; }
+.models-section { margin-top: 28px; }
+.models-section h2 { margin: 0 0 12px; }
 
 /* --- the editor: the folded palette is one labelled "+ Add step" rail; the model picker's extras folded --- */
 .pal-add { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 40px; padding: 12px 0; border: 1px dashed var(--edge);
@@ -1283,14 +1293,26 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .usage-chip-window { color: var(--muted); font-weight: 400; }
 .mono { font-family: var(--mono); }
 
-/* Local tools: Ollama across the width; its recommended models as one table, the rest folded. */
-.local-tools > .local-tool[data-id="ollama"] { margin-top: 0; }
+/* Local models: the recommended models and the files of a Hugging Face model as one table each, the rest folded. */
+.hf-repo { color: var(--link); }
+.hf-found th code, .hf-repo, .pull-box b { overflow-wrap: anywhere; }
 .rec-table { width: 100%; border-collapse: collapse; }
 .rec-table th, .rec-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--line); font-weight: 400; }
 .rec-table tr:first-child th, .rec-table tr:first-child td { border-top: 0; }
 .rec-table tr.too-big { color: var(--muted); }
 .rec-table .rec-action { text-align: right; white-space: nowrap; }
 .rec-table .nowrap { white-space: nowrap; }
+@media (max-width: 700px) {  /* a phone: the name and its button in one line, the facts below them */
+  .rec-table, .rec-table tbody { display: block; }
+  .rec-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .rec-table tr:first-child { border-top: 0; }
+  .rec-table th, .rec-table td { border: 0; padding: 0; text-align: start; }
+  .rec-table td:not(.rec-action) { grid-column: 1 / -1; }
+  .rec-table td:empty { display: none; }
+  .rec-table .rec-action { grid-area: 1 / 2; }
+  .rec-table .nowrap { white-space: normal; }
+  .models-box .model-list code { flex-basis: 100%; width: fit-content; background: none; padding: 0; }
+}
 .rec-more { margin-top: 6px; }
 .rec-more summary { cursor: pointer; color: var(--muted); }
 .providers-block { margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -1299,7 +1321,7 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .providers-more summary { cursor: pointer; font: 600 18px var(--serif); }
 .ocr-more summary { cursor: pointer; color: var(--link); }
 .model-fold { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.model-fold > summary { cursor: pointer; padding: 10px 14px; font: 600 16px var(--serif); }
+.model-fold > summary { cursor: pointer; margin: 0; padding: 10px 14px; font: 600 16px var(--serif); }
 .model-fold[open] > summary { border-bottom: 1px solid var(--line); }
 .model-fold > .stack { padding: 10px 14px 14px; }
 .job-log.transcript { max-height: 320px; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.55 var(--mono); }
@@ -1314,7 +1336,8 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .chat-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px minmax(0, 1fr); position: relative;
   --surface: #fcfcfc; --surface-2: #f4f4f4; --side: #fcfcfc; --hover: rgb(0 0 0 / .08); --pressed: rgb(0 0 0 / .1);
   --ink: #0d0d0d; --muted: #5d5d5d; --line: rgb(0 0 0 / .1); --bubble: #edf3fe; --bubble-ink: #2451da; --code: #e7e7e7;
-  --inline-code: rgb(238 238 238 / .82); --placeholder: #8f8f8f; --composer: #ffffff; --edge: rgb(0 0 0 / .1); --menu: #ffffff;
+  --inline-code: rgb(238 238 238 / .82); --placeholder: #8f8f8f; --composer: #ffffff; --chat-edge: rgb(0 0 0 / .1);
+  --menu: #ffffff; --menu-line: rgb(0 0 0 / .05); --menu-shadow: 0 8px 12px rgb(0 0 0 / .08), 0 0 1px rgb(0 0 0 / .62);
   --send: #0d0d0d; --send-ink: #ffffff;
   --composer-shadow: 0 0 0 1px rgb(0 0 0 / .04), 0 2px 8px rgb(0 0 0 / .04), 0 4px 80px 8px rgb(0 0 0 / .024);
   font-family: ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";

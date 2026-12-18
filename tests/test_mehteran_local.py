@@ -21,7 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mehteran_fake_ollama import FakeOllama  # noqa: E402
 from mehteran_support import HomeCase, ai, workflow  # noqa: E402
 
-from mehteran import localtools, ocr, ollama, schema, settings  # noqa: E402
+from mehteran import huggingface, localtools, ocr, ollama, schema, settings  # noqa: E402
+from mehteran.providers import ADAPTERS, ENTRY_RE  # noqa: E402
 from mehteran.web import App, make_handler  # noqa: E402
 
 TESTS = Path(__file__).resolve().parent
@@ -136,10 +137,111 @@ class OllamaProviderTests(LocalCase):
         self.assertEqual(ollama.base_url(), self.fake.url)
 
     def test_model_names(self):
-        for good in ("qwen2.5:7b", "gemma3", "library/gemma3:4b", "user/my-model:q4_K_M", "MedGemma1.5:4b"):
+        for good in ("qwen2.5:7b", "gemma3", "library/gemma3:4b", "user/my-model:q4_K_M", "MedGemma1.5:4b",
+                     "hf.co/user/My-Model-GGUF:Q4_K_M", "hf.co/user/repo", "hf.co/user/repo:Model-3B-Q6_K.gguf"):
             self.assertTrue(ollama.MODEL_RE.match(good), good)
-        for bad in ("", ".x", "a b", "../x", "x:", "a/b/c", "-x", "x;rm", "x\n"):
+        for bad in ("", ".x", "a b", "../x", "x:", "a/b/c", "-x", "x;rm", "x\n",
+                    "evil.example/user/repo:Q4_K_M", "hf.co/user/../x", "hf.co/user/repo/file", "http://hf.co/user/repo"):
             self.assertFalse(ollama.MODEL_RE.match(bad), bad)
+
+    def test_a_hugging_face_model_is_offered_and_runs(self):
+        name = "hf.co/user/Tiny-GGUF:Q4_K_M"
+        self.fake.models = {name: 1000, "qwen2.5:0.5b": 1000}
+        choice = next(p for p in settings.provider_choices(self.cfg()) if p["name"] == "ollama")
+        self.assertIn(name, choice["models"])
+        self.assertEqual(ADAPTERS["ollama"].list_models()[-1], name, "auto:local takes Ollama's own models first")
+        self.assertTrue(ENTRY_RE.match(f"ollama/{name}"))  # the user's model order
+        engine = self.engine()
+        engine._provider_cfg = self.cfg()
+        run_id = engine.start(workflow(ai("ask", "Hi", provider=f"ollama/{name}"), []))
+        self.assertEqual(engine.wait(run_id, 30), "succeeded", engine.get(run_id)["nodes"]["ask"]["error"])
+        self.assertEqual(next(r for r in self.fake.requests if r["path"] == "/api/chat")["model"], name)
+
+
+MB = 1_000_000
+HF_FILES = {"Tiny-Q4_K_M.gguf": 700 * MB, "Tiny-Q8_0.gguf": 1200 * MB, "Tiny-Q4_K_L.gguf": 750 * MB, "mmproj-Tiny-f16.gguf": 90 * MB,
+            "Tiny.imatrix.gguf": 5 * MB, "README.md": 10, "big/Tiny-BF16-00001-of-00002.gguf": 900 * MB,
+            "big/Tiny-BF16-00002-of-00002.gguf": 900 * MB}
+
+
+def fake_hugging_face(path: str):
+    """huggingface.co for the tests (huggingface._get): one repository with GGUF files, one without, one that asks for permission."""
+    repo = path.partition("/api/models/")[2].partition("?")[0]
+    if path.startswith("/api/models?"):
+        return [{"id": "user/Tiny-GGUF", "downloads": 12345}, {"id": "bad name", "downloads": 1}] if "Tiny" in path else []
+    if repo in ("user/Tiny-GGUF", "user/Gated-GGUF"):
+        return {"gated": "manual" if "Gated" in repo else False,
+                "siblings": [{"rfilename": name, "size": size} for name, size in HF_FILES.items()]}
+    if repo == "maker/Tiny":
+        return {"gated": False, "siblings": [{"rfilename": "model.safetensors", "size": 5}]}
+    if path == "/v2/user/Tiny-GGUF/manifests/Q4_K_M":
+        return {"layers": [{"size": 700 * MB}, {"size": 500}]}
+    raise huggingface.HuggingFaceError("Hugging Face: not found", 404)
+
+
+class HuggingFaceTests(unittest.TestCase):
+    def setUp(self):
+        patch = mock.patch.object(huggingface, "_get", side_effect=fake_hugging_face)
+        self.get = patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_repo_of(self):
+        for text in ("user/Tiny-GGUF", "https://huggingface.co/user/Tiny-GGUF", "hf.co/user/Tiny-GGUF:Q4_K_M",
+                     " https://huggingface.co/user/Tiny-GGUF/blob/main/Tiny-Q4_K_M.gguf?download=true "):
+            self.assertEqual(huggingface.repo_of(text), "user/Tiny-GGUF", text)
+        for text in ("tiny", "turkish llama", "a/../b", "https://evil.example/user/repo", "user/repo name"):
+            self.assertIsNone(huggingface.repo_of(text), text)
+
+    def test_files(self):
+        model = huggingface.files("user/Tiny-GGUF")
+        # Smallest first; without the image part and the imatrix; Q4_K_L is refused as a tag, so the whole file name.
+        self.assertEqual([f["name"] for f in model["files"]], ["hf.co/user/Tiny-GGUF:Q4_K_M",
+                         "hf.co/user/Tiny-GGUF:Tiny-Q4_K_L.gguf", "hf.co/user/Tiny-GGUF:Q8_0"])
+        self.assertEqual((model["split"], model["gated"]), (1, False))
+        self.assertGreater(model["files"][0]["ram"], model["files"][0]["size"])
+        self.assertTrue(huggingface.files("user/Gated-GGUF")["gated"])
+
+    def test_two_files_with_the_same_tag_keep_their_file_names(self):
+        self.get.side_effect = lambda path: {"siblings": [{"rfilename": f"{n}-Q4_0.gguf", "size": 5} for n in ("a", "b")]}
+        self.assertEqual([f["name"] for f in huggingface.files("u/r")["files"]], ["hf.co/u/r:a-Q4_0.gguf", "hf.co/u/r:b-Q4_0.gguf"])
+
+    def test_find(self):
+        self.assertEqual(huggingface.find("hf.co/user/Tiny-GGUF")["model"]["repo"], "user/Tiny-GGUF")
+        found = [{"repo": "user/Tiny-GGUF", "downloads": 12345}]
+        self.assertEqual(huggingface.find("Tiny model"), {"results": found, "repo": None})
+        self.assertEqual(huggingface.find("maker/Tiny"), {"results": found, "repo": "maker/Tiny"})  # the original, no GGUF
+        self.assertEqual(huggingface.find("nobody/Tiny"), {"results": found, "repo": "nobody/Tiny"})  # there is none
+        self.get.side_effect = huggingface.HuggingFaceError("Hugging Face: 500", 500)
+        with self.assertRaises(huggingface.HuggingFaceError):
+            huggingface.find("user/Tiny-GGUF")
+
+
+class HuggingFaceRequestTests(unittest.TestCase):
+    def test_a_redirect_stays_on_the_site(self):
+        handler = huggingface._SameSite()
+        request = urllib.request.Request("https://huggingface.co/api/models/old/name")
+        self.assertIsNotNone(handler.redirect_request(request, None, 307, "", {}, "https://huggingface.co/api/models/new/name"))
+        for url in ("http://huggingface.co/x", "https://evil.example/x", "https://huggingface.co.evil.example/x", "http://127.0.0.1:1/"):
+            self.assertIsNone(handler.redirect_request(request, None, 307, "", {}, url), url)
+
+    def test_errors_and_the_size_limit(self):
+        opener = mock.Mock()
+        with mock.patch.object(urllib.request, "build_opener", return_value=opener):
+            opener.open.side_effect = urllib.error.HTTPError("u", 401, "no", {}, io.BytesIO(b'{"error": "Access is restricted"}'))
+            with self.assertRaises(huggingface.HuggingFaceError) as e:
+                huggingface._get("/x")
+            self.assertEqual((e.exception.code, "Access is restricted" in str(e.exception)), (401, True))
+            for error in (urllib.error.URLError("no network"), TimeoutError("timed out")):
+                opener.open.side_effect = error
+                with self.assertRaises(huggingface.HuggingFaceError) as e:
+                    huggingface._get("/x")
+                self.assertEqual(e.exception.code, 0)
+            self.assertEqual(opener.open.call_args.kwargs["timeout"], huggingface.TIMEOUT)
+            opener.open.side_effect = None
+            for body in (b"not json", b" " * 20):
+                opener.open.return_value = io.BytesIO(body)
+                with mock.patch.object(huggingface, "MAX_BYTES", 10), self.assertRaises(huggingface.HuggingFaceError):
+                    huggingface._get("/x")
 
 
 @unittest.skipUnless(POSIX, "the fake ollama program is a shell script")
@@ -385,6 +487,25 @@ class LocalToolsApiTests(LocalCase):
             status, data = self.json("POST", "/api/ollama/pull", {"name": "gemma3:12b", "force": True})
         self.assertEqual(status, 200)
         self.wait_for(lambda: self.json("GET", "/api/ollama/pull")[1]["done"])
+
+    def test_hugging_face_find_and_pull(self):
+        name = "hf.co/user/Tiny-GGUF:Q4_K_M"
+        with mock.patch.object(huggingface, "_get", side_effect=fake_hugging_face):
+            status, data = self.json("POST", "/api/huggingface/find", {"query": "https://huggingface.co/user/Tiny-GGUF"})
+            self.assertEqual((status, data["model"]["files"][0]["name"]), (200, name))
+            for query in ("", "  ", "x" * 301):
+                self.assertEqual(self.json("POST", "/api/huggingface/find", {"query": query})[0], 400)
+            # What Hugging Face refuses is said before the download starts.
+            status, data = self.json("POST", "/api/ollama/pull", {"name": "hf.co/user/Gated-GGUF:Q4_K_M"})
+            self.assertEqual((status, "Hugging Face" in data["error"]), (400, True))
+            self.assertEqual(self.json("POST", "/api/ollama/pull", {"name": "evil.example/user/Tiny:Q4_K_M"})[0], 400)
+            with mock.patch.object(ollama, "disk_free", return_value=1000):  # its size is known: the disk is checked
+                self.assertEqual(self.json("POST", "/api/ollama/pull", {"name": name})[0], 409)
+            self.assertEqual(self.json("POST", "/api/ollama/pull", {"name": name})[0], 200)
+            self.wait_for(lambda: self.json("GET", "/api/ollama/pull")[1]["done"])
+        self.assertIn(name, self.fake.models)
+        with mock.patch.object(huggingface, "_get", side_effect=huggingface.HuggingFaceError("Hugging Face: no answer")):
+            self.assertEqual(self.json("POST", "/api/huggingface/find", {"query": "tiny"})[0], 502)
 
     def test_install_jobs_and_cancel(self):
         self.assertEqual(self.json("POST", "/api/local-tools/ocr-languages/install", {"languages": ["ota"]})[0], 400)

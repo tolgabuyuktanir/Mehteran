@@ -148,16 +148,18 @@
     <div class="panel-head">
       <div>
         <h2 data-i18n="setup_title"></h2>
-        <p class="muted" id="setup-intro" data-i18n="setup_intro"></p>
+        <p class="muted" id="setup-intro" data-i18n="setup_intro" hidden></p>
       </div>
       <button type="button" class="btn" id="tools-refresh" data-i18n="refresh_status"></button>
     </div>
     <section class="card box onboarding" id="onboarding"></section>
     <div id="tools" class="tool-grid ai-tools"></div>
-    <details class="config-details"><summary class="small" data-i18n="config_details"></summary>
-      <p class="small muted config-note" id="config-note"></p></details>
+    <!-- the models on this computer: Ollama, its downloads and those from Hugging Face (setup.js: ollamaCard) -->
+    <section class="models-section"><h2 data-i18n="models_title"></h2>
+      <div id="local-models"></div></section>
     <!-- the settings that are rarely changed: folded under their titles -->
-    <details class="setup-more"><summary data-i18n="providers_title"></summary>
+    <details class="setup-more"><summary><span data-i18n="providers_title"></span>
+      <span class="small muted setup-sub"><span data-i18n="order_title"></span> · <span data-i18n="tool_settings_title"></span></span></summary>
       <section class="card box providers-panel" id="providers-panel"></section></details>
     <details class="setup-more"><summary data-i18n="background_title"></summary>
       <section class="card box background-panel" id="background-panel"></section></details>
@@ -168,6 +170,8 @@
       <summary data-i18n="video_settings_title"></summary>
       <section class="card box" id="video-settings"></section>
     </details>
+    <details class="config-details"><summary class="small" data-i18n="config_details"></summary>
+      <p class="small muted config-note" id="config-note"></p></details>
   </section>
 </main>
 
