@@ -740,7 +740,10 @@ class App:
         name = str(body.get("name", "")).strip()
         if not ollama.MODEL_RE.match(name):
             raise HTTPError(400, t("ollama_bad_model", name=name))
-        warnings, blocked = ollama.pull_warnings(name)
+        try:
+            warnings, blocked = ollama.pull_warnings(name)
+        except ollama.ToolError as e:  # Hugging Face: it cannot be downloaded, or the site does not answer
+            raise HTTPError(400, str(e)) from None
         if blocked and body.get("force") is not True:
             raise HTTPError(409, t("ollama_disk_blocked"), warnings)
         try:
@@ -748,6 +751,18 @@ class App:
         except ollama.OllamaError as e:
             raise HTTPError(409, str(e)) from None
         return {"started": True, "warnings": warnings}
+
+    def huggingface_find(self, m, body) -> dict:
+        """The GGUF files of a Hugging Face repository, or the repositories found for search words (huggingface.py)."""
+        from . import huggingface
+        text = str(body.get("query", "")).strip()
+        if not text or len(text) > 300:
+            raise HTTPError(400, t("hf_query_empty"))
+        try:
+            found = huggingface.find(text)
+        except huggingface.HuggingFaceError as e:
+            raise HTTPError(502, str(e)) from None
+        return found
 
     def ollama_pull_state(self, m, body) -> dict:
         return self.pulls.info()
@@ -1340,6 +1355,7 @@ ROUTES = [
     ("GET", r"/api/ollama/pull", App.ollama_pull_state),
     ("POST", r"/api/ollama/pull/cancel", App.ollama_pull_cancel),
     ("POST", r"/api/ollama/delete", App.ollama_delete),
+    ("POST", r"/api/huggingface/find", App.huggingface_find),
     ("GET", r"/api/usage", App.usage),
     ("POST", r"/api/usage/probe/([a-z][a-z0-9_-]{0,39})", App.usage_probe),
     ("POST", rf"/api/runs/{RUN}/nodes/{ID}/switch", App.node_switch),

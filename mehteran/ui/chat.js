@@ -352,6 +352,8 @@ async function showChat(parts) {
   const id = parts[0] || null, epoch = chat.epoch;
   // The same screen drawn again (another language, a second click on it): what the composer holds unsent stays.
   const kept = id === chat.id && chat.ui ? {model: chat.ui.picker.read(), ...chat.ui.settings(), files: chat.files} : null;
+  if (kept && chat.wantModel) kept.model = chat.wantModel;  // "Chat" on a model of the Setup tab (setup.js: chatButton)
+  chat.wantModel = null;
   Object.assign(chat, {id, conv: null, messages: [], lastId: 0, running: false, files: kept ? kept.files : [], follow: true});
   chatSide(false);
   chatLoadList();  // the list and the thread come on their own

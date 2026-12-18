@@ -19,7 +19,8 @@ class Ollama(Adapter):
 
     def list_models(self) -> list[str]:
         from mehteran import ollama
-        return [m["name"] for m in ollama.installed_models() if ollama.MODEL_RE.match(m["name"]) and "/" not in m["name"]]
+        names = [m["name"] for m in ollama.installed_models() if ollama.MODEL_RE.match(m["name"])]
+        return sorted(names, key=lambda name: "/" in name)  # `auto:local` takes the first: one of Ollama's own library
 
     def login(self) -> dict:
         from mehteran import ollama

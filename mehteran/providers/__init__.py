@@ -25,6 +25,7 @@ import time
 import tomllib
 from pathlib import Path
 
+from ..ollama import MODEL_NAME as OLLAMA_NAME
 from .antigravity import Antigravity
 from .base import BILLED_KEYS, BILLING_KINDS, SYSTEM_PROMPT, Adapter, CallError, UsageLimit, guarded_env  # noqa: F401
 from .claude import Claude
@@ -42,7 +43,7 @@ OPTION_KEYS = {"num_ctx": int, "temperature": float, "top_p": float, "seed": int
 # for it is the one Setup asks for; the others stay optional. "" = not chosen (Setup then asks for the tools the
 # templates use).
 PRIMARY = ("claude", "codex", "antigravity", "ollama")
-ENTRY_RE = re.compile(r"^[a-z][a-z0-9_-]{0,39}(/[A-Za-z0-9._:][A-Za-z0-9._:-]{0,80})?(@[a-z]{1,10})?\Z")
+ENTRY_RE = re.compile(rf"^[a-z][a-z0-9_-]{{0,39}}(/(?:[A-Za-z0-9._:][A-Za-z0-9._:-]{{0,80}}|{OLLAMA_NAME}))?(@[a-z]{{1,10}})?\Z")
 MAX_CONCURRENCY = 8
 
 

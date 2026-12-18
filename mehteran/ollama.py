@@ -46,8 +46,12 @@ ASSETS = {
     ("windows", "arm64"): ("ollama-windows-arm64.zip", "86d2b329cae3125684ff29b506623710b68e1393f679594f1c6aa267beac31c2"),
 }
 DEFAULT_URL = "http://127.0.0.1:11434"
-# A model name as Ollama writes it: "qwen2.5:7b", "library/gemma3:4b", "user/model:tag".
-MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}(/[A-Za-z0-9][A-Za-z0-9._-]{0,63})?(:[A-Za-z0-9][A-Za-z0-9._-]{0,63})?\Z")
+HF_HOST = "hf.co"  # Ollama downloads a GGUF model of Hugging Face under this host's name (huggingface.py)
+# A model name as Ollama writes it: "qwen2.5:7b", "library/gemma3:4b", "user/model:tag", "hf.co/user/repository:tag".
+# Ollama allows 80 characters in each part. Only these two sources: no other host can be named.
+_PART = r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}"
+MODEL_NAME = rf"(?:(?:hf\.co/{_PART}/)?|{_PART}/){_PART}(?::{_PART})?"
+MODEL_RE = re.compile(rf"{MODEL_NAME}\Z")
 # Ollama's own default context is small and cuts a long document silently. The context (num_ctx) of a call is sized
 # from the prompt: at least MIN_CTX, at most the model's maximum and what the computer's memory can hold.
 MIN_CTX = 8192
@@ -316,6 +320,10 @@ def chat(model: str, prompt: str, system_prompt: str, timeout: float, options: d
 def pull_warnings(name: str) -> tuple[list[str], bool]:
     """Warnings before a model is downloaded, and whether the download must not start (the disk is too full)."""
     known = next((m for m in RECOMMENDED if m["name"] == name), None)
+    if name.startswith(HF_HOST + "/"):  # raises ToolError with the reason when it cannot be downloaded
+        from . import huggingface
+        size = huggingface.download_size(name)
+        known = {"size": size, "ram": huggingface.memory_needed(size)}
     warnings, blocked = [], False
     if known is None:
         warnings.append(t("ollama_size_unknown"))
