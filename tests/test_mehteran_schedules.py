@@ -137,31 +137,31 @@ class ScheduleTests(HomeCase):
 
     def test_a_workflow_that_no_longer_starts_is_reported(self):
         item = self.make()
-        item.pop("workflow_yaml")  # a schedule created before snapshots were stored
-        schedules._save(self.home, [item])
         (self.home / "templates" / "daily.yaml").unlink()
         self.assertEqual(self.scheduler.tick(item["next_at"] + 1), [])
         self.assertTrue(schedules.load(self.home)[0]["last_error"])
         self.assertTrue(self.sent and "could not start" in self.sent[0])
 
-    def test_new_schedule_uses_snapshot_after_template_is_removed(self):
+    def test_each_run_uses_the_workflow_as_it_is_then(self):
         item = self.make()
-        (self.home / "templates" / "daily.yaml").unlink()
-        run_id = schedules.run_now(self.eng, item["id"])
-        self.assertEqual(self.eng.wait(run_id, 30), "succeeded")
-        self.assertEqual(self.eng.get(run_id)["workflow_yaml"], item["workflow_yaml"])
+        old = {**item, "workflow_yaml": FLOW}  # older versions kept a copy in the schedule
+        schedules._save(self.home, [old])
+        changed = FLOW.replace("Say {{inputs.topic}}", "Sing {{inputs.topic}}")
+        (self.home / "templates" / "daily.yaml").write_text(changed, encoding="utf-8")
+        [timed] = self.scheduler.tick(item["next_at"] + 1)
+        self.assertEqual(self.eng.wait(timed, 30), "succeeded")
+        by_hand = schedules.run_now(self.eng, item["id"])
+        self.assertEqual(self.eng.wait(by_hand, 30), "succeeded")
+        self.assertEqual([self.eng.get(r)["workflow_yaml"] for r in (timed, by_hand)], [changed, changed])
 
-    def test_legacy_schedule_recovers_its_last_run_version(self):
+    def test_a_workflow_that_became_invalid_or_needs_a_file_is_reported(self):
         item = self.make()
-        prior = schedules.run_now(self.eng, item["id"])
-        self.assertEqual(self.eng.wait(prior, 30), "succeeded")
-        [legacy] = schedules.load(self.home)
-        legacy.pop("workflow_yaml")
-        schedules._save(self.home, [legacy])
-        (self.home / "templates" / "daily.yaml").unlink()
-        schedules.pin_legacy_schedules(self.eng)
-        [pinned] = schedules.load(self.home)
-        self.assertEqual(pinned["workflow_yaml"], item["workflow_yaml"])
+        for number, text in enumerate(("nodes: [", FILE_FLOW)):
+            (self.home / "templates" / "daily.yaml").write_text(text, encoding="utf-8")
+            schedules._change(self.home, item["id"], lambda s: s.update(next_at=item["next_at"], last_error=None))
+            self.assertEqual(self.scheduler.tick(item["next_at"] + 1), [])
+            self.assertTrue(schedules.load(self.home)[0]["last_error"])
+            self.assertEqual(len(self.sent), number + 1)
 
     def test_what_cannot_be_scheduled(self):
         with self.assertRaises(RunError) as caught:
@@ -466,12 +466,10 @@ class PromptScheduleTests(HomeCase):
         (self.home / "templates" / "daily.yaml").write_text(FLOW, encoding="utf-8")
         old = {"id": "0123456789ab", "name": "Old", "template": "user:daily", "values": {"topic": "rain"}, "every_step": "",
                "privacy": "", "output_dir": None, "lang": "en", "rule": DAILY, "enabled": True, "created": 1.0,
-               "next_at": at("2026-01-05 08:00"), "last_at": None, "last_run": None, "last_error": None}  # no kind, no snapshot
+               "next_at": at("2026-01-05 08:00"), "last_at": None, "last_run": None, "last_error": None}  # no kind
         schedules._save(self.home, [old])
         item = self.make(name="Morning")
-        schedules.pin_legacy_schedules(self.eng)
-        pinned, prompt = schedules.load(self.home)
-        self.assertEqual((pinned["workflow_yaml"], prompt), (FLOW, item))
+        self.assertEqual(schedules.load(self.home), [old, item])
         self.assertEqual([s["kind"] for s in schedules.listing(self.eng)], ["workflow", "prompt"])  # also without chats
         self.assertNotIn("workflow_yaml", schedules.listing(self.eng)[0])
         printed = io.StringIO()

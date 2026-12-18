@@ -1614,7 +1614,6 @@ def serve(port: int = 8766, open_browser: bool = True, engine: Engine | None = N
     app = App(engine or Engine())
     try:
         templates.recover_used_builtins(app.engine)
-        schedules.pin_legacy_schedules(app.engine)
         schedules.refresh_marks(app.home, app.chats)
     except OSError as exc:
         print(f"[mehteran storage] {type(exc).__name__}: {exc}", flush=True)

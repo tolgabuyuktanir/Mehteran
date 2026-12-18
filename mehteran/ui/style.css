@@ -1100,6 +1100,8 @@ dialog.draft-dialog { width: min(680px, calc(100vw - 32px)); }
 .flow-fold[open] > summary { margin-bottom: 12px; }
 .run-extras { padding-top: 10px; border-top: 1px solid var(--line); gap: 8px; }
 .run-extras input.mono { width: 100%; direction: ltr; }
+.run-schedule { gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.run-schedule > p { margin: 0; }
 .sched-box { gap: 8px; }
 .sched-days { flex-wrap: wrap; gap: 6px 12px; }
 .sched-box input[type=number] { width: 5em; }

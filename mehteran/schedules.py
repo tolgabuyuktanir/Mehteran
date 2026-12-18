@@ -17,7 +17,8 @@ scheduled messages: a prompt that is sent to a conversation of the Chat tab at s
   While the schedule's last run is still queued or running, or while the conversation of a scheduled message has a
   running turn, the time is skipped. A one-off is not lost that way: it stays due and starts when the way is free.
   A run that waits for an approval does not hold up the next one.
-- New schedules keep their workflow YAML. At startup, older schedules acquire a snapshot when one is available.
+- Each run uses the workflow as it is at that moment. When it was deleted or is no longer valid, the run does not
+  start and last_error says why. (Older versions kept a copy, `workflow_yaml`, in the schedule: it is ignored.)
 - File inputs cannot be scheduled: a schedule keeps only text values.
 - A desktop notification tells when a scheduled run waits for an approval, succeeded or failed (notify()), and
   when the reply to a scheduled message is ready or failed (Chats.on_finish), in the schedule's language.
@@ -178,27 +179,6 @@ def _workflow(ref: str, home: Path) -> tuple[str, str]:
     return templates.read(source, template_id, home), f"{source}:{template_id}"
 
 
-def pin_legacy_schedules(engine) -> None:
-    """Prefer a schedule's own last executed version, then its current template."""
-    with _lock:
-        items = load(engine.home)
-        changed = False
-        for item in items:
-            if "workflow_yaml" in item or item.get("kind") == "prompt":
-                continue
-            prior = engine.store.run(item["last_run"]) if item.get("last_run") else None
-            try:
-                text = prior["workflow_yaml"] if prior and prior.get("schedule") == item["id"] else \
-                    _workflow(item["template"], engine.home)[0]
-                _check_inputs(engine, text, item.get("values") or {})
-            except (RunError, templates.TemplateError, schema.WorkflowError):
-                continue
-            item["workflow_yaml"] = text
-            changed = True
-        if changed:
-            _save(engine.home, items)
-
-
 def _check_inputs(engine, text: str, values: dict) -> None:
     wf = schema.parse(text)
     if any(spec["type"] == "file" and spec.get("required", True) for spec in wf.inputs.values()):
@@ -219,7 +199,7 @@ def create(engine, ref: str, values: dict, rule, name: str = "", every_step: str
     name = _name(name)
     now = time.time()
     item = {"id": secrets.token_hex(6), "name": name or i18n.localized(schema.parse(text).data.get("name")) or ref,
-            "template": ref, "workflow_yaml": text, "values": values, "every_step": every_step or "", "privacy": privacy or "",
+            "template": ref, "values": values, "every_step": every_step or "", "privacy": privacy or "",
             "output_dir": output_dir, "lang": i18n.current(), "rule": rule, "enabled": True, "created": now,
             "next_at": _first(rule, now), "last_at": None, "last_run": None, "last_error": None}
     _add(home, item)
@@ -390,10 +370,7 @@ def _send(chats, item: dict) -> int:
 def start(engine, item: dict, kick=None) -> str:
     """One run of a schedule, now. kick: the Automation's, for a run that saves its results to a folder."""
     with _language(item.get("lang")):
-        ref = item["template"]
-        text = item.get("workflow_yaml")
-        if text is None:
-            text, ref = _workflow(ref, engine.home)
+        text, ref = _workflow(item["template"], engine.home)  # as it is now
         _check_inputs(engine, text, item.get("values") or {})
         run_id = engine.start(text, item.get("values") or {}, {}, template=ref, launch=False,
                               privacy=item.get("privacy") or "", every_step=item.get("every_step") or "", unattended=True)

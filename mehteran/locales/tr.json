@@ -948,7 +948,7 @@
   "describe_chip_2": "Sözleşme → riskli maddeler",
   "describe_chip_3": "E-posta → kibar hâli",
   "run_options_title": "Seçenekler",
-  "run_options_hint": "Modeller kendiliğinden seçilir; klasöre kaydetme ve zamanlama da burada.",
+  "run_options_hint": "Modeller kendiliğinden seçilir; klasöre kaydetme de burada.",
   "count_workflows": "{count} iş akışı",
   "add_step": "Adım ekle",
   "stale_restart": "Yeniden başlat",

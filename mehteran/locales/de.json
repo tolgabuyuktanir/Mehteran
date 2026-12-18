@@ -948,7 +948,7 @@
   "describe_chip_2": "Vertrag → riskante Klauseln",
   "describe_chip_3": "E-Mail → höfliche Fassung",
   "run_options_title": "Optionen",
-  "run_options_hint": "Die Modelle werden automatisch gewählt; Speichern in einen Ordner und Zeitplanung sind auch hier.",
+  "run_options_hint": "Die Modelle werden automatisch gewählt; Speichern in einen Ordner ist auch hier.",
   "count_workflows": "{count} Workflow(s)",
   "add_step": "Schritt hinzufügen",
   "stale_restart": "Neu starten",

@@ -948,7 +948,7 @@
   "describe_chip_2": "Contrato → cláusulas de risco",
   "describe_chip_3": "E-mail → versão cortês",
   "run_options_title": "Opções",
-  "run_options_hint": "Os modelos são escolhidos automaticamente; guardar numa pasta e agendar também estão aqui.",
+  "run_options_hint": "Os modelos são escolhidos automaticamente; guardar numa pasta também está aqui.",
   "count_workflows": "{count} fluxo(s)",
   "add_step": "Adicionar passo",
   "stale_restart": "Reiniciar",

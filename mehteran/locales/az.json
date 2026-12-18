@@ -948,7 +948,7 @@
   "describe_chip_2": "Müqavilə → riskli maddələr",
   "describe_chip_3": "E-poçt → nəzakətli forma",
   "run_options_title": "Seçimlər",
-  "run_options_hint": "Modellər avtomatik seçilir; qovluğa saxlama və planlama da buradadır.",
+  "run_options_hint": "Modellər avtomatik seçilir; qovluğa saxlama da buradadır.",
   "count_workflows": "{count} iş axını",
   "add_step": "Addım əlavə et",
   "stale_restart": "Yenidən başlat",

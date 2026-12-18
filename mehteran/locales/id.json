@@ -948,7 +948,7 @@
   "describe_chip_2": "Kontrak → klausul berisiko",
   "describe_chip_3": "Email → versi sopan",
   "run_options_title": "Opsi",
-  "run_options_hint": "Model dipilih otomatis; simpan ke folder dan penjadwalan juga di sini.",
+  "run_options_hint": "Model dipilih otomatis; simpan ke folder juga di sini.",
   "count_workflows": "{count} alur kerja",
   "add_step": "Tambah langkah",
   "stale_restart": "Mulai ulang",

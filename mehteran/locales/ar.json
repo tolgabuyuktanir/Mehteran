@@ -948,7 +948,7 @@
   "describe_chip_2": "عقد ← بنود خطرة",
   "describe_chip_3": "بريد ← صيغة مهذبة",
   "run_options_title": "الخيارات",
-  "run_options_hint": "تُختار النماذج تلقائيًا؛ الحفظ في مجلد والجدولة هنا أيضًا.",
+  "run_options_hint": "تُختار النماذج تلقائيًا؛ الحفظ في مجلد هنا أيضًا.",
   "count_workflows": "{count} مسار عمل",
   "add_step": "أضف خطوة",
   "stale_restart": "إعادة التشغيل",

@@ -948,7 +948,7 @@
   "describe_chip_2": "合同 → 风险条款",
   "describe_chip_3": "邮件 → 礼貌版本",
   "run_options_title": "选项",
-  "run_options_hint": "模型会自动选择；保存到文件夹和定时运行也在这里。",
+  "run_options_hint": "模型会自动选择；保存到文件夹也在这里。",
   "count_workflows": "{count} 个工作流",
   "add_step": "添加步骤",
   "stale_restart": "重新启动",

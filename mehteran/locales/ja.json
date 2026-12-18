@@ -948,7 +948,7 @@
   "describe_chip_2": "契約書 → リスクのある条項",
   "describe_chip_3": "メール → 丁寧な文面",
   "run_options_title": "オプション",
-  "run_options_hint": "モデルは自動で選ばれます。フォルダーへの保存とスケジュールもここにあります。",
+  "run_options_hint": "モデルは自動で選ばれます。フォルダーへの保存もここにあります。",
   "count_workflows": "{count} 件のワークフロー",
   "add_step": "ステップを追加",
   "stale_restart": "再起動",

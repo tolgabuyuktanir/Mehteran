@@ -948,7 +948,7 @@
   "describe_chip_2": "Kontratë → klauzola të rrezikshme",
   "describe_chip_3": "Email → version i sjellshëm",
   "run_options_title": "Opsionet",
-  "run_options_hint": "Modelet zgjidhen automatikisht; ruajtja në dosje dhe planifikimi janë gjithashtu këtu.",
+  "run_options_hint": "Modelet zgjidhen automatikisht; ruajtja në dosje është gjithashtu këtu.",
   "count_workflows": "{count} rrjedha pune",
   "add_step": "Shto hap",
   "stale_restart": "Rinis",

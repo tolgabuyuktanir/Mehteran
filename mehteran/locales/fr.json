@@ -948,7 +948,7 @@
   "describe_chip_2": "Contrat → clauses à risque",
   "describe_chip_3": "E-mail → version polie",
   "run_options_title": "Options",
-  "run_options_hint": "Les modèles sont choisis automatiquement ; l'enregistrement dans un dossier et la planification sont aussi ici.",
+  "run_options_hint": "Les modèles sont choisis automatiquement ; l'enregistrement dans un dossier est aussi ici.",
   "count_workflows": "{count} flux",
   "add_step": "Ajouter une étape",
   "stale_restart": "Redémarrer",

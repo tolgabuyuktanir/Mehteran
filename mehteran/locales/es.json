@@ -948,7 +948,7 @@
   "describe_chip_2": "Contrato → cláusulas de riesgo",
   "describe_chip_3": "Correo → versión cortés",
   "run_options_title": "Opciones",
-  "run_options_hint": "Los modelos se eligen solos; guardar en una carpeta y programar también están aquí.",
+  "run_options_hint": "Los modelos se eligen solos; guardar en una carpeta también está aquí.",
   "count_workflows": "{count} flujo(s)",
   "add_step": "Añadir paso",
   "stale_restart": "Reiniciar",

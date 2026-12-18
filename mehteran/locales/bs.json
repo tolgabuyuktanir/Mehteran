@@ -948,7 +948,7 @@
   "describe_chip_2": "Ugovor → rizične klauzule",
   "describe_chip_3": "E-pošta → ljubaznija verzija",
   "run_options_title": "Opcije",
-  "run_options_hint": "Modeli se biraju automatski; spremanje u folder i zakazivanje su također ovdje.",
+  "run_options_hint": "Modeli se biraju automatski; spremanje u folder je također ovdje.",
   "count_workflows": "{count} tok(ova) rada",
   "add_step": "Dodaj korak",
   "stale_restart": "Ponovo pokreni",

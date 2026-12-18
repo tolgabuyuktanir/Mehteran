@@ -948,7 +948,7 @@
   "describe_chip_2": "Contratto → clausole rischiose",
   "describe_chip_3": "Email → versione cortese",
   "run_options_title": "Opzioni",
-  "run_options_hint": "I modelli sono scelti automaticamente; salvataggio in cartella e pianificazione sono qui.",
+  "run_options_hint": "I modelli sono scelti automaticamente; anche il salvataggio in cartella è qui.",
   "count_workflows": "{count} flussi",
   "add_step": "Aggiungi passaggio",
   "stale_restart": "Riavvia",

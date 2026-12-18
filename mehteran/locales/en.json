@@ -948,7 +948,7 @@
   "describe_chip_2": "Contract → risky clauses",
   "describe_chip_3": "Email → polite version",
   "run_options_title": "Options",
-  "run_options_hint": "The models are chosen automatically; saving to a folder and scheduling are here too.",
+  "run_options_hint": "The models are chosen automatically; saving to a folder is here too.",
   "count_workflows": "{count} workflow(s)",
   "add_step": "Add step",
   "stale_restart": "Restart",

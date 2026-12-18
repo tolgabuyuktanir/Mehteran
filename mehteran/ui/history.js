@@ -308,9 +308,10 @@ function scheduleField(tpl, onChange) {
   const box = h("div", {class: "stack sched-box", hidden: true}, rule,
     h("label", {class: "fld-label", for: "sched-name"}, S("schedule_name")), name,
     h("p", {class: "small muted"}, S("schedule_hint")), backgroundNote());
-  // A workflow that needs a file cannot be scheduled (a schedule keeps only text values): no choice is shown.
-  const el = h("section", {class: "run-extras stack", hidden: files},
-    h("label", {class: "check", for: "sched-on"}, on, S("schedule_on")), box);
+  // A workflow that needs a file cannot be scheduled (a schedule keeps only text values): the reason is shown instead.
+  const el = h("section", {class: "run-schedule stack"},
+    files ? h("p", {class: "small muted"}, S("schedule_needs_files"))
+      : [h("label", {class: "check", for: "sched-on"}, on, S("schedule_on")), box]);
   el.read = () => (on.checked ? rule.read() : null);
   el.name = () => name.value.trim();
   return el;

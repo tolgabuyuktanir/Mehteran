@@ -819,13 +819,15 @@ function builtCard(tpl, source, id) {
       }}, S("delete"))));
 }
 
-// The runs of one workflow, newest first: the rows of the Runs tab.
+// The schedules of one workflow, then its runs, newest first: the rows of the Runs tab.
 async function workflowRuns(source, id) {
-  const runs = (await api("GET", "/api/runs")).filter((r) => r.template === `${source}:${id}`);
-  if (!runs.length) return h("div", {class: "empty"}, S("wf_no_runs"),
+  const mine = (r) => r.template === `${source}:${id}`;
+  const [allRuns, allPlans] = await Promise.all([api("GET", "/api/runs"), api("GET", "/api/schedules").catch(() => [])]);
+  const runs = allRuns.filter(mine), plans = allPlans.filter(mine);
+  if (!runs.length && !plans.length) return h("div", {class: "empty"}, S("wf_no_runs"),
     h("div", {class: "row"}, h("button", {type: "button", class: "btn small primary", onclick: () => go(`workflows/${source}/${id}/run`)}, "▶ " + S("run"))));
   const refresh = () => showWorkflowPage(source, id, "runs");
-  return h("div", {class: "book-list wf-runs"}, h("ul", {}, runs.map((r) => historyRow(r, null, refresh))));  // history.js: the Runs tab's rows
+  return h("div", {class: "book-list wf-runs"}, h("ul", {}, plans.map((p) => scheduleRow(p, refresh)), runs.map((r) => historyRow(r, null, refresh))));  // history.js: the Runs tab's rows
 }
 
 // A read-only drawing of a template or run: the editor's canvas without editing.
@@ -1471,9 +1473,10 @@ function runForm(tpl, source, id, priorRun) {
       toast(S("last_filled"));
     }}, "↺ " + S("same_as_last")), h("span", {class: "small muted"}, S("same_as_last_hint"))) : null,
     fields.length ? fields.filter((f) => f.spec.type !== "provider").map((f) => f.row) : h("p", {class: "muted"}, S("no_inputs")),
-    // The options: the models (chosen by themselves; the line beside "Start" names them), a folder, a schedule.
+    // The options: the models (chosen by themselves; the line beside "Start" names them), a folder.
     h("details", {class: "run-models"}, h("summary", {}, h("b", {}, S("run_options_title")), h("span", {class: "small muted"}, S("run_options_hint"))),
-      h("div", {class: "stack"}, everyStep, fields.filter((f) => f.spec.type === "provider").map((f) => f.row), privacy, extras, schedule))),
+      h("div", {class: "stack"}, everyStep, fields.filter((f) => f.spec.type === "provider").map((f) => f.row), privacy, extras)),
+    schedule),
   // "Start" at the end of the form, with one line of what the run calls; the whole estimate under "Details".
   h("div", {class: "run-foot"}, h("div", {class: "run-start"}, submit, summary), status,
     h("details", {class: "run-more"}, h("summary", {class: "small"}, S("details")), estimate)));
