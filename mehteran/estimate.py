@@ -7,6 +7,9 @@ tell what one call costs, so nothing here is a share of a usage limit.
 - condition with the operator "ai": one call per attempt, and one more when the answer is not a clear yes or no.
 - ai.map (a loop): one call per part. The number of parts depends on the text, so it is not counted: the step is
   reported as a loop with its largest number of parts (max_items).
+- ai.refine (check and correct): two entries, the model that writes (role "") and the one that checks (role "review").
+  One pass is one text and one check. At most max_checks of each per attempt, and every check may be asked once more
+  when its answer is not the JSON it must be.
 - A step after a condition runs only on the branch that is taken: it is counted and marked "conditional".
 
 "calls" is one pass in which every step runs once, without the loop parts. "max_calls" is the upper bound: every
@@ -17,7 +20,7 @@ asks twice. A wait for a usage limit repeats a call without using an attempt; it
 from __future__ import annotations
 
 from . import placeholders, schema
-from .nodes import MAP_LIMIT, PROVIDER_RE, REGISTRY
+from .nodes import MAP_LIMIT, MAX_CHECKS, PROVIDER_RE, REGISTRY
 
 
 def _calls(node: dict) -> tuple[int, int, int] | None:
@@ -30,6 +33,9 @@ def _calls(node: dict) -> tuple[int, int, int] | None:
         return 1, 1, 0
     if node["type"] == "condition" and (config.get("operator") or "contains") == "ai":
         return 1, 2, 0
+    if node["type"] == "ai.refine":
+        checks = config.get("max_checks")
+        return 1, checks if isinstance(checks, int) and not isinstance(checks, bool) else MAX_CHECKS, 0
     if node["type"] == "ai.map":
         parts = config.get("max_items")
         parts = min(parts, MAP_LIMIT) if isinstance(parts, int) and not isinstance(parts, bool) and parts > 0 else 50
@@ -65,7 +71,7 @@ def estimate(wf: schema.Workflow, values: dict, cfg: dict, resolve=None, privacy
     privacy "local" (or the workflow's "privacy: local"): a step that would leave this computer is "refused".
     every_step: one model for every step (Engine.start's every_step).
 
-    {steps: [{node, label, type, provider, model, retries, calls, per_part, max_parts, conditional, max_calls}],
+    {steps: [{node, role, label, type, provider, model, retries, calls, per_part, max_parts, conditional, max_calls}],
      models: [{provider, model, configured, calls, loops, max_parts, max_calls}],
      calls, loops, max_parts, conditional, max_calls}
     provider: the tool's name in the configuration ("claude"); model: the full choice ("claude/opus@high")."""
@@ -85,35 +91,40 @@ def estimate(wf: schema.Workflow, values: dict, cfg: dict, resolve=None, privacy
         if counted is None:
             continue
         once, per_attempt, parts = counted
-        template = (node.get("config") or {}).get("provider")
-        if isinstance(template, str) and every_step.strip():
-            template = every_step
-        model = placeholders.render(template.strip(), lambda ref: inputs.get(ref[7:], "")).strip() \
-            if isinstance(template, str) else ""
-        model, chosen_by = _concrete(model, cfg, resolve, privacy)
-        provider = model.partition("@")[0].partition("/")[0] if PROVIDER_RE.match(model) else ""
-        retries = node.get("retries", REGISTRY[node["type"]].default_retries)
-        step = {"node": node_id, "label": node.get("label"), "type": node["type"], "provider": provider, "model": model,
-                "retries": retries, "calls": once, "per_part": bool(parts), "max_parts": parts,
-                "conditional": node_id in after_condition, "max_calls": per_attempt * (retries + 1),
-                **_sent_to(model, cfg, privacy), "auto": chosen_by}
-        if fallback := node.get("fallback_provider"):
-            fallback, _ = _concrete(every_step or fallback, cfg, resolve, privacy)
-            if fallback != model:
-                step["fallback"] = fallback
-        steps.append(step)
-        group = models.setdefault(model, {"provider": provider, "model": model,
-                                          "configured": provider in cfg["providers"], "calls": 0, "loops": 0,
-                                          "max_parts": 0, "max_calls": 0, "sent_to": step["sent_to"],
-                                          "local": step["local"], "auto": step["auto"]})
-        group["calls"] += once
-        group["loops"] += 1 if parts else 0
-        group["max_parts"] += parts
-        group["max_calls"] += step["max_calls"]
+        config = node.get("config") or {}
+        for role in ("", "review") if node["type"] == "ai.refine" else ("",):
+            template = config.get("provider")
+            if role and str(config.get("review_provider") or "").strip():
+                template = config["review_provider"]
+            if isinstance(template, str) and every_step.strip():
+                template = every_step
+            model = placeholders.render(template.strip(), lambda ref: inputs.get(ref[7:], "")).strip() \
+                if isinstance(template, str) else ""
+            model, chosen_by = _concrete(model, cfg, resolve, privacy)
+            provider = model.partition("@")[0].partition("/")[0] if PROVIDER_RE.match(model) else ""
+            retries = node.get("retries", REGISTRY[node["type"]].default_retries)
+            step = {"node": node_id, "role": role, "label": node.get("label"), "type": node["type"], "provider": provider,
+                    "model": model, "retries": retries, "calls": once, "per_part": bool(parts), "max_parts": parts,
+                    "conditional": node_id in after_condition,
+                    "max_calls": per_attempt * (2 if role else 1) * (retries + 1),
+                    **_sent_to(model, cfg, privacy), "auto": chosen_by}
+            if fallback := node.get("fallback_provider"):
+                fallback, _ = _concrete(every_step or fallback, cfg, resolve, privacy)
+                if fallback != model:
+                    step["fallback"] = fallback
+            steps.append(step)
+            group = models.setdefault(model, {"provider": provider, "model": model,
+                                              "configured": provider in cfg["providers"], "calls": 0, "loops": 0,
+                                              "max_parts": 0, "max_calls": 0, "sent_to": step["sent_to"],
+                                              "local": step["local"], "auto": step["auto"]})
+            group["calls"] += once
+            group["loops"] += 1 if parts else 0
+            group["max_parts"] += parts
+            group["max_calls"] += step["max_calls"]
     return {"steps": steps, "models": list(models.values()),
             "calls": sum(s["calls"] for s in steps), "loops": sum(1 for s in steps if s["per_part"]),
             "max_parts": sum(s["max_parts"] for s in steps),
-            "conditional": sum(1 for s in steps if s["conditional"]),
+            "conditional": sum(1 for s in steps if s["conditional"] and not s["role"]),
             "max_calls": sum(s["max_calls"] for s in steps),
             "privacy": privacy, "refused": sum(1 for s in steps if s["refused"]),
             **({"quota_max_hours": cfg.get("general", {}).get("quota_max_hours", 24)} if steps else {})}

@@ -195,6 +195,7 @@ class NodeTypeBasicTests(HomeCase):
         self.assertEqual(basic, {"document.extract": [], "ai.cli": ["provider", "prompt"], "text.merge": [],
                                  "approval": ["instructions"], "document.export": ["formats"],
                                  "condition": ["question", "provider"], "ai.map": ["provider", "prompt"],
+                                 "ai.refine": ["provider", "prompt", "criteria", "review_provider"],
                                  "ai.agent": ["provider", "prompt", "sites", "mode"], "share.x": ["text"],
                                  "expense.validate": [], "video.series": [], "video.preview": [], "video.check": []})
         self.assertEqual(types["condition"]["initial_config"], {"operator": "ai"})

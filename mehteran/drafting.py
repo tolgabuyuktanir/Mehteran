@@ -264,8 +264,9 @@ Rules of the workflow file (YAML):
   and list that final text under outputs: {id, from: <node id>.text, label}.
 - Use the fewest steps that do the job well (usually 3 to 6). Use ai.map only for long documents that must be
   processed part by part, a condition only when two different paths are really needed, an approval only when a
-  person must check a text before the next step.
-- ai.cli and ai.map receive text. Use document.extract to read a supplied file. If the task requires browsing
+  person must check a text before the next step. Use ai.refine in place of ai.cli when the person asks that a text
+  is checked and corrected; leave review_provider out.
+- ai.cli, ai.map and ai.refine receive text. Use document.extract to read a supplied file. If the task requires browsing
   named sites, use ai.agent with its sites and mode settings. Use read mode for research. For an explicitly
   requested site change, connect an approval before the agent in act mode.
 """
@@ -405,6 +406,7 @@ def normalize(data, taken: set[str], provider: str, previous: dict | None = None
         model.pop("required", None)
         for node in calls:
             node["config"]["provider"] = "{{inputs.%s}}" % model["id"]
+            node["config"].pop("review_provider", None)  # a draft has one model; the person may choose a second one
     if previous is not None:
         return data
     # the language of the answer: an input "language" of type language (nodes.language_line reads that id)

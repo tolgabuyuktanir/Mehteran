@@ -54,6 +54,8 @@ class Aborted(Exception):
 class QuotaWait(NodeError):
     """The tool reported a usage limit; the engine waits until `until` (epoch seconds) and tries again."""
 
+    review = False  # the limit of the second model of a "check and correct" step (ai.refine)
+
     def __init__(self, message: str, until: float):
         super().__init__(message)
         self.until = until
@@ -98,6 +100,7 @@ class Ctx:
     log: Path | None = None                     # the node's live log (livelog.py)
     blocked: Callable[[str], float] | None = None  # provider -> until when a known usage limit blocks it (0: free)
     memory: str = ""                            # the user's saved facts as a prompt part (engine.memory_text)
+    reviewer: Ctx | None = None                 # ai.refine: the same step with the model that checks the text
 
 
 @dataclass
@@ -1125,6 +1128,119 @@ def _map(ctx: Ctx) -> dict:
     return {"text": "\n\n".join(out)}
 
 
+# --- ai.refine: write, check, correct ----------------------------------------------
+# One model writes the text, a second one checks it against the task, its data and the criteria, and the first one
+# corrects what the check found. It ends when a check finds nothing or after max_checks checks; the problems of the
+# last check are then the output "issues". Each answer is kept under calls/ with a hash of its prompt (without the
+# memory), so a retry, a resumed run or a switched model goes on from the last finished call.
+
+MAX_CHECKS = 3
+REVIEW_SCHEMA = {"type": "object", "required": ["passed", "issues"], "additionalProperties": False, "properties": {
+    "passed": {"type": "boolean"}, "issues": {"type": "array", "items": {"type": "string", "minLength": 1}}}}
+
+
+def _kept_call(ctx: Ctx, stem: str, body: str, ask: Callable[[str, Path], str]) -> str:
+    """The stored answer to this prompt, or ask(prompt, its file), stored when it succeeds."""
+    folder = ctx.node_dir / "calls"
+    folder.mkdir(parents=True, exist_ok=True)
+    done = folder / f"{stem}-{hashlib.sha256(body.encode()).hexdigest()[:16]}.md"
+    if done.exists():
+        return done.read_text(encoding="utf-8")
+    prompt = DATA_PREAMBLE + memory_part(ctx) + body
+    prompt_file = folder / f"{stem}.prompt.txt"
+    prompt_file.write_text(prompt, encoding="utf-8")
+    answer = ask(prompt, prompt_file)
+    tmp = done.with_name(done.name + ".tmp")
+    tmp.write_text(answer, encoding="utf-8", newline="\n")
+    paths.replace(tmp, done)
+    return answer
+
+
+def _review_problem(answer: str) -> tuple[object, str]:
+    value, problem = json_problem(answer, REVIEW_SCHEMA)
+    if not problem and not value["passed"] and not value["issues"]:
+        return None, '"passed" is false, but "issues" is empty.'
+    return value, problem
+
+
+def _check(ctx: Ctx, n: int, checks: int, task: str, criteria: str, text: str) -> list[str]:
+    """The problems that the second model finds in the text (none: it passed). An answer that is not such JSON is asked
+    for once more; a second one fails the attempt, so a text never counts as checked without a verdict."""
+    body = (
+        "You check a text that was written for the task below. Do not do the task yourself and do not rewrite the text."
+        f"\n\nThe task that the text was written for:\n\n{task}\n\nEnd of the task.\n\nThe text to check:\n"
+        f"{wrap_data('text to check', text)}\n\nCheck these points:\n"
+        "- The text does what the task asks: content, form, length and language.\n"
+        "- Every fact, number, name, date and quotation agrees with the data given with the task, when there is data. "
+        "Nothing is stated as the source's that the source does not say.\n"
+        "- Nothing that the task needs is missing.\n"
+        + (f"- The text meets these criteria:\n\n{criteria}\n" if criteria else "")
+        + "\nReport only real problems that a careful reader would want corrected, not matters of taste. For each one, say "
+        "where it is, what is wrong and how to correct it, in the language of the text. \"passed\" is true only when there "
+        "is no such problem; \"issues\" is then empty." + json_request(json.dumps(REVIEW_SCHEMA)))
+
+    def ask(prompt: str, file: Path) -> str:
+        if ctx.progress:
+            ctx.progress(t("refine_checking", n=n, max=checks, name=ctx.provider))
+        label = file.name.removesuffix(".prompt.txt")
+        value, problem = _review_problem(ask_model(ctx, file, f"{label}-attempt-{ctx.attempt}", shape=REVIEW_SCHEMA))
+        if problem:
+            retry = file.with_name(f"{label}.retry.prompt.txt")
+            retry.write_text(f"{prompt}\n\nYour previous answer was rejected: {problem}\nAnswer again with the corrected "
+                             "JSON only.", encoding="utf-8")
+            value, problem = _review_problem(ask_model(ctx, retry, f"{label}-attempt-{ctx.attempt}-json",
+                                                       shape=REVIEW_SCHEMA))
+        if problem:
+            raise NodeError(t("json_failed", error=problem[:500]))
+        return json.dumps(value, ensure_ascii=False)
+
+    try:
+        value = json.loads(_kept_call(ctx, f"{n}-check", body, ask))
+    except QuotaWait as e:
+        e.review = True  # the engine waits for, or replaces, the model that checks
+        raise
+    except NodeError as e:
+        raise NodeError(t("refine_check_failed", name=ctx.provider, error=message_of(e))) from None
+    return [] if value["passed"] else value["issues"]
+
+
+def _refine(ctx: Ctx) -> dict:
+    if has_empty_input(ctx, str(ctx.config.get("prompt") or "")):
+        raise NodeError(t("ai_input_empty"))
+    task = instruction(ctx)
+    criteria = render(ctx, "criteria", wrap=True).strip()
+    order = task + (f"\n\nThe text must meet these criteria:\n\n{criteria}" if criteria else "")  # for the model that writes
+    checks = min(ctx.config.get("max_checks") or MAX_CHECKS, MAX_CHECKS)
+
+    def write(stem: str, body: str) -> str:
+        return _kept_call(ctx, stem, body, lambda _, file: ask_model(ctx, file, f"{stem}-attempt-{ctx.attempt}"))
+
+    def say(key: str, **params) -> None:
+        if ctx.progress:
+            ctx.progress(t(key, **params))
+
+    ctx.node_dir.mkdir(parents=True, exist_ok=True)
+    (ctx.node_dir / "prompt.txt").write_text(DATA_PREAMBLE + memory_part(ctx) + order, encoding="utf-8")
+    text = write("0-write", order)
+    for n in range(1, checks + 1):
+        issues = _check(ctx.reviewer or ctx, n, checks, task, criteria, text)
+        if not issues:
+            say("refine_passed", n=n, max=checks)
+            return {"text": text}
+        listed = "\n".join("- " + " ".join(issue.split()) for issue in issues)
+        if n == checks:
+            say("refine_unresolved", max=checks, count=len(issues))
+            return {"text": text, "issues": listed}
+        say("refine_found", n=n, max=checks, count=len(issues))
+        text = write(f"{n}-correct", (
+            f"{order}\n\nThis text was already written for the task above:\n{wrap_data('text', text)}\n\n"
+            f"A check of that text found these problems:\n{wrap_data('problems', listed)}\n\n"
+            "Correct the text. Compare each problem with the task and its data first; where the text is right and the check "
+            "is wrong, leave the text as it is. Keep everything else unchanged and add nothing that the data does not support. "
+            "Answer with the complete corrected text only, without a word about the corrections."))
+    raise AssertionError("unreachable")
+
+
 # --- approval -------------------------------------------------------------------
 # No run function: the engine stops at an approval node until a person approves or rejects it.
 
@@ -1331,6 +1447,29 @@ register(NodeType("ai.map", {
                    "çağırır ve cevapları sırayla birleştirir. Biten parçalar saklanır; devam ettirince yeniden sorulmaz.",
                    "Splits a text by headings, paragraphs, length or files; asks the model once per part and joins "
                    "the answers in order. Finished parts are kept; a resumed run does not ask for them again.")))
+
+register(NodeType("ai.refine", {
+    "provider": Field("template", True, label=_l("Yazan ve düzelten model", "Model that writes and corrects"),
+                      widget="provider", basic=True),
+    "prompt": Field("template", True, label=_l("Talimat", "Instruction"), widget="area", basic=True, help=INSTRUCTION_HELP),
+    "criteria": Field("template", label=_l("Denetim ölçütleri", "What to check"), widget="area", basic=True,
+                      help=_l("İsteğe bağlı. Metnin talimata ve verilen kaynağa uyduğu her zaman denetlenir; başka ölçütleriniz "
+                              "varsa yazın. Örneğin: “En çok 200 kelime. Her iddianın yanında sayfa numarası.”",
+                              "Optional. The text is always checked against the instruction and the source; add your own "
+                              "criteria. For example: “At most 200 words. A page number beside every claim.”")),
+    "review_provider": Field("template", label=_l("Denetleyen model", "Model that checks"), widget="provider", basic=True,
+                             help=_l("Boşsa yazan model. Başka bir model, hataları daha iyi yakalar.",
+                                     "Empty: the model that writes. Another model catches mistakes better.")),
+    "max_checks": Field("int", default=MAX_CHECKS, low=2, high=MAX_CHECKS, label=_l("En çok denetim", "Checks at most"),
+                        help=_l("Her denetim bir model çağrısıdır; sorun bulursa düzeltme bir çağrı daha ekler.",
+                                "Each check is one model call; when it finds a problem, the correction is one more."))},
+    lambda c: {"text": "text", "issues": "text"}, _refine, default_retries=2, default_timeout=1200, timeout_per_call=True,
+    label=_l("Denetle ve düzelt", "Check and correct"),
+    description=_l("Bir model metni yazar, ikincisi talimata, kaynağa ve ölçütlerinize göre denetler, birincisi düzeltir. "
+                   "Denetim sorun bulmayınca ya da denetim sınırı dolunca biter; kalan sorunlar 'issues' çıkışındadır.",
+                   "One model writes the text, a second one checks it against the instruction, the source and your criteria, "
+                   "and the first one corrects it. It ends when a check finds no problem or at the limit of checks; the "
+                   "problems that are left are in the output 'issues'.")))
 
 
 def _premium_video(ctx: Ctx) -> bool:

@@ -517,15 +517,19 @@ def _type_rules(node_id: str, kind: str, config: dict, inputs: dict, nodes: dict
                 raise ValueError("not an object")
         except ValueError as e:
             add(f"{here}.json_schema", "bad_json_schema", error=e)
-    if "provider" in REGISTRY[kind].config and isinstance(config.get("provider"), str):
-        provider = config["provider"].strip()
+    for key in ("provider", "review_provider"):
+        if key not in REGISTRY[kind].config or not isinstance(config.get(key), str):
+            continue
+        provider = config[key].strip()
+        if key == "review_provider" and not provider:
+            continue  # the model that writes checks too
         ref = placeholders.only_reference(provider)
         if ref is not None:
             parsed = placeholders.parse(ref)
             if not parsed or parsed[0] != "inputs" or inputs.get(parsed[1], {}).get("type") != "provider":
-                add(f"{here}.provider", "provider_reference")
+                add(f"{here}.{key}", "provider_reference")
         elif not PROVIDER_RE.match(provider):
-            add(f"{here}.provider", "bad_provider", value=provider)
+            add(f"{here}.{key}", "bad_provider", value=provider)
 
 
 def _fallbacks(nodes: dict, inputs: dict, add) -> None:

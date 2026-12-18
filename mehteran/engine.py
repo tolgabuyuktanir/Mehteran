@@ -30,6 +30,7 @@ import shutil
 import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from dataclasses import replace
 from pathlib import Path
 
 from .common import system
@@ -282,7 +283,8 @@ class Engine:
 
     def _resolve_providers(self, wf: schema.Workflow, inputs: dict, problems: list, privacy: str,
                            every_step: str = "", unattended: bool = False) -> tuple[dict, dict]:
-        """({node_id: model, "<node>:fallback": model}, {"nodes": {node_id: kind}, "candidates": {kind: [model]}}).
+        """({node_id: model, "<node>:fallback": model, "<node>:review": the model that checks (ai.refine)},
+        {"nodes": {node_id or "<node>:review": kind}, "candidates": {kind: [model]}}).
 
         An old name becomes the adapter's ("chatgpt" -> "codex"). `auto` kinds take the first usable model of the
         user's model order whose provider has no known usage limit now; the others stay as candidates for a later
@@ -307,7 +309,7 @@ class Engine:
                 auto["candidates"][kind] = sorted(found, key=lambda c: adapters.split(c)[0] in known["blocked"])
             return auto["candidates"][kind]
 
-        def resolve(template: str, where: str, agent: bool = False) -> str:
+        def resolve(template: str, where: str, agent: bool = False, key: str = "") -> str:
             name = adapters.canonical(placeholders.render(template.strip(), lambda ref: inputs.get(ref[7:], "")), cfg["providers"])
             if name in adapters.AUTO:
                 kind = "auto:local" if local_only else name
@@ -317,8 +319,8 @@ class Engine:
                 if not found:
                     problems.append(f"{where}: {t('auto_none_local' if kind == 'auto:local' else 'auto_none_unattended' if unattended else 'auto_none')}")
                     return name
-                if where.count(".") == 1:  # a step's own model (not its fallback)
-                    auto["nodes"][where.split(".")[1]] = kind
+                if key:  # a step's own model or its second one (not its fallback)
+                    auto["nodes"][key] = kind
                 return found[0]
             problem = self.provider_problem(name)
             if not problem and local_only and not self.is_local(name):
@@ -344,7 +346,11 @@ class Engine:
                 own = node["config"]["provider"]
                 chosen = every_step if every_step and (not agent or every_step in adapters.AUTO
                                                        or adapters.split(every_step)[0] == "claude") else own
-                providers[node_id] = resolve(chosen, f"nodes.{node_id}", agent)
+                providers[node_id] = resolve(chosen, f"nodes.{node_id}", agent, node_id)
+                if node["type"] == "ai.refine":
+                    review = node["config"].get("review_provider") or ""
+                    providers[f"{node_id}:review"] = resolve(every_step or (review if review.strip() else own),
+                                                             f"nodes.{node_id}.config.review_provider", key=f"{node_id}:review")
                 if agent and adapters.split(providers[node_id])[0] != "claude":
                     problems.append(f"nodes.{node_id}: {t('agent_needs_claude', name=providers[node_id])}")
         return providers, auto
@@ -802,9 +808,9 @@ class Engine:
                 if wf.inputs[ident]["type"] == "file":
                     return "\n".join(str(run_dir / rel) for rel in _as_list(text) if rel)
                 return text
-            if nodes[ident]["status"] == "skipped" or (wf.nodes[ident]["type"] == "condition"
+            if nodes[ident]["status"] == "skipped" or (wf.nodes[ident]["type"] in ("condition", "ai.refine")
                                                         and port not in nodes[ident]["outputs"]):
-                return ""  # a join: the branch that was not taken adds nothing
+                return ""  # a join: the branch that was not taken adds nothing; a check that found no problem
             rel = nodes[ident]["outputs"].get(port)
             if not rel:
                 raise NodeError(t("output_missing", ref=ref))
@@ -861,14 +867,17 @@ class Engine:
         log = node_dir / livelog.NAME
         saved = self.store.nodes(run_id)[node_id]
         wake_at = float(saved.get("quota_until") or 0)
+        review_key = f"{node_id}:review"  # the second model of a "check and correct" step
         if wake_at > time.time():
-            provider_before = run["providers"].get(node_id)
+            def models(providers: dict) -> tuple:
+                return providers.get(node_id), providers.get(review_key)
+            before = models(run["providers"])
             until = time.strftime("%H:%M", time.localtime(wake_at))
             message = t("quota_waiting", time=until)
             self.store.update_node(run_id, node_id, status="waiting_quota", error=message)
             self.store.event(run_id, node_id, "quota_wait", message)
             while time.time() < wake_at and not cancel.wait(min(0.5, max(0.0, wake_at - time.time()))):
-                if self.store.run(run_id)["providers"].get(node_id) != provider_before:
+                if models(self.store.run(run_id)["providers"]) != before:
                     break
         while True:
             if cancel.is_set():
@@ -880,6 +889,11 @@ class Engine:
             livelog.append(log, t("log_attempt", attempt=attempt, node=node_id) + (f" ({provider})" if provider else ""),
                            stamp=True)
             abort = threading.Event()
+
+            def limits(name: str):
+                # a usage limit known from another call blocks the provider without a call; not right after this step
+                # waited for it (the wait was for that limit)
+                return None if waited == name else lambda tool: self.known_limits((run_id, node_id)).get(tool, 0)
             ctx = Ctx(run_dir=self.run_dir(run_id), node_dir=node_dir, node_id=node_id, config=node.get("config") or {},
                       value=self._resolver(run, wf), wrapped=self._resolver(run, wf, wrap=True),
                       provider=provider, provider_cfg=fresh["provider_cfg"], abort=abort,
@@ -893,10 +907,10 @@ class Engine:
                       record=lambda name, started, outcome, until=None, message="": self.store.record_call(
                           run_id, node_id, name, started, outcome, until, message),
                       log=log, memory=self.memory_text(provider, fresh["provider_cfg"]) if provider else "",
-                      # a usage limit known from another call blocks the provider without a call; not right after
-                      # this step waited for it (the wait was for that limit)
-                      blocked=None if waited == provider else
-                      lambda name: self.known_limits((run_id, node_id)).get(name, 0))
+                      blocked=limits(provider))
+            if reviewer := fresh["providers"].get(review_key):
+                ctx.reviewer = replace(ctx, provider=reviewer, blocked=limits(reviewer),
+                                       memory=self.memory_text(reviewer, fresh["provider_cfg"]))
             result: dict = {}
 
             def work():
@@ -946,14 +960,16 @@ class Engine:
             elif "quota" in result:
                 # A usage limit: wait until it resets and try again; not counted as a failed attempt.
                 limit = result["quota"]
-                nxt = self._next_auto(fresh, node_id, provider, limit.until)
+                key = review_key if limit.review else node_id  # which of the step's models has the limit
+                provider = fresh["providers"].get(key, "")
+                nxt = self._next_auto(fresh, key, provider, limit.until)
                 if nxt:  # an `auto` step: the next model of the user's order that has no usage limit now
-                    self._set_provider(run_id, node_id, nxt, auto=True)
+                    self._set_provider(run_id, key, nxt, auto=True)
                     quota_since = None
                     continue
                 fallback = fresh["providers"].get(f"{node_id}:fallback")
                 if fallback and fallback != provider:  # the workflow names another model for this case: no waiting
-                    self._set_provider(run_id, node_id, fallback, auto=True)
+                    self._set_provider(run_id, key, fallback, auto=True)
                     quota_since = None
                     continue
                 quota_since = quota_since or time.time()
@@ -969,7 +985,7 @@ class Engine:
                     # Wait, but end the wait when the model of this node is switched (switch(), any process).
                     end = time.time() + delay
                     while time.time() < end and not cancel.wait(min(0.5, max(0.0, end - time.time()))):
-                        if self.store.run(run_id)["providers"].get(node_id, "") != provider:
+                        if self.store.run(run_id)["providers"].get(key, "") != provider:
                             quota_since = None
                             break
                     else:
@@ -990,12 +1006,15 @@ class Engine:
 
     # --- switching the model of a step ------------------------------------------------
 
-    def switch(self, run_id: str, node_id: str, provider: str) -> None:
+    def switch(self, run_id: str, node_id: str, provider: str, review: bool = False) -> None:
         """Gives an AI step another model ("gemini/<model>"). A step waiting for a usage limit stops waiting and runs
-        again at once (a loop keeps its finished parts); a failed, cancelled or interrupted one is retried."""
+        again at once (a loop keeps its finished parts); a failed, cancelled or interrupted one is retried.
+        review: the model that checks, of a "check and correct" step."""
         run = self.get(run_id)
         wf = schema.parse(run["workflow_yaml"])
         if node_id not in wf.nodes or not isinstance((wf.nodes[node_id].get("config") or {}).get("provider"), str):
+            raise RunError([t("node_no_model", id=node_id)])
+        if review and f"{node_id}:review" not in run["providers"]:
             raise RunError([t("node_no_model", id=node_id)])
         status = run["nodes"][node_id]["status"]
         if status not in ("waiting_quota", "failed", "interrupted", "cancelled"):
@@ -1010,19 +1029,21 @@ class Engine:
             raise RunError([problem])
         if local_only and not self.is_local(provider):
             raise RunError([t("privacy_refused", name=provider)])
-        self._set_provider(run_id, node_id, provider, auto=False)
+        self._set_provider(run_id, f"{node_id}:review" if review else node_id, provider, auto=False)
         if status != "waiting_quota":  # the waiting thread sees the switch by itself
             self.store.update_node(run_id, node_id, quota_until=None)
             self.resume(run_id, node_id)
 
-    def _set_provider(self, run_id: str, node_id: str, provider: str, auto: bool) -> None:
+    def _set_provider(self, run_id: str, key: str, provider: str, auto: bool) -> None:
+        """key: the node id, or "<node>:review" for the model that checks (ai.refine)."""
+        node_id = key.partition(":")[0]
         run = self.store.run(run_id)
-        old = run["providers"].get(node_id, "")
+        old = run["providers"].get(key, "")
         cfg = run["provider_cfg"]
         name = provider.partition("@")[0].partition("/")[0]
         if name not in cfg["providers"]:  # frozen with the run from now on, like the others
             cfg["providers"][name] = self.provider_cfg["providers"][name]
-        self.store.update_run(run_id, providers=json.dumps({**run["providers"], node_id: provider}),
+        self.store.update_run(run_id, providers=json.dumps({**run["providers"], key: provider}),
                               provider_cfg=json.dumps(cfg, ensure_ascii=False))
         message = t("event_switched_auto" if auto else "event_switched", old=old, new=provider)
         self.store.event(run_id, node_id, "provider_switched", message)
