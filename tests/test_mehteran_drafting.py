@@ -317,6 +317,24 @@ class DraftTests(JobCase):
         _, body = self.post("/api/editor/draft", {"model": current, "description": "Nothing", "provider": "drafter"})
         self.assertTrue(self.finish(body["id"])["result"]["same"])
 
+    def test_a_change_names_the_fields_of_the_run_form_that_it_left_unused(self):
+        current = yamlio.load(drafting.EXAMPLE_TEXT)
+        changed = yamlio.load(drafting.EXAMPLE_TEXT)
+        config = changed["nodes"][0]["config"]
+        config["prompt"] = config["prompt"].replace("{{inputs.message}}", "").replace("{{inputs.wish}}", "{{ inputs.wish }}")
+        label = next(i["label"] for i in current["inputs"] if i["id"] == "message")
+        for how in ({"model": current}, {"previous": drafting.EXAMPLE_TEXT}):
+            self.answers(schema.dump(changed))
+            for mark in self.drafts.glob("prompt-*.txt"):
+                mark.unlink()
+            _, body = self.post("/api/editor/draft", {**how, "description": "At most three sentences", "provider": "drafter"})
+            result = self.finish(body["id"])["result"]
+            self.assertEqual((result["valid"], result["unused"]), (True, [label]))
+        # nothing was lost, or the field itself went too
+        self.assertEqual(drafting.unused_fields(current, current), [])
+        changed["inputs"] = [i for i in changed["inputs"] if i["id"] != "message"]
+        self.assertEqual(drafting.unused_fields(current, changed), [])
+
     def test_editor_revision_of_a_local_workflow_asks_only_for_a_local_model(self):
         current = {**yamlio.load(drafting.EXAMPLE_TEXT), "privacy": "local"}
         asked = []

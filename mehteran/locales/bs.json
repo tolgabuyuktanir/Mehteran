@@ -937,6 +937,7 @@
   "change_ready_builtin": "Izmijenjeni tok rada je ispod. Još nije spremljen; bit će spremljen kao vaša vlastita kopija.",
   "change_same": "Model je vratio tok rada bez izmjene. Opišite izmjenu preciznije i pokušajte ponovo.",
   "change_removed": "Uklonjeni koraci: {names}",
+  "change_unused": "Nijedan korak više ne koristi ova polja obrasca za pokretanje: {names}. Provjerite upute koraka.",
   "change_mark_new": "Novo",
   "change_mark_changed": "Izmijenjeno",
   "change_save": "Spremi izmjenu",

@@ -937,6 +937,7 @@
   "change_ready_builtin": "Der geänderte Workflow steht unten. Er ist noch nicht gespeichert; er wird als Ihre eigene Kopie gespeichert.",
   "change_same": "Das Modell hat den Workflow ohne Änderung zurückgegeben. Beschreiben Sie die Änderung genauer und versuchen Sie es erneut.",
   "change_removed": "Entfernte Schritte: {names}",
+  "change_unused": "Kein Schritt verwendet diese Felder des Ausführungsformulars mehr: {names}. Prüfen Sie die Anweisungen der Schritte.",
   "change_mark_new": "Neu",
   "change_mark_changed": "Geändert",
   "change_save": "Änderung speichern",

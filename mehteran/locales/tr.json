@@ -937,6 +937,7 @@
   "change_ready_builtin": "Değiştirilmiş iş akışı aşağıda. Henüz kaydedilmedi; kendi kopyanız olarak kaydedilecek.",
   "change_same": "Model iş akışını değiştirmeden geri verdi. Değişikliği daha açık anlatıp yeniden deneyin.",
   "change_removed": "Kaldırılan adımlar: {names}",
+  "change_unused": "Çalıştırma formunun şu alanlarını artık hiçbir adım kullanmıyor: {names}. Adımların talimatlarını kontrol edin.",
   "change_mark_new": "Yeni",
   "change_mark_changed": "Değişti",
   "change_save": "Değişikliği kaydet",

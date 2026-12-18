@@ -18,6 +18,7 @@ The draft:
 from __future__ import annotations
 
 import copy
+import json
 import re
 import secrets
 import shutil
@@ -497,7 +498,20 @@ def draft(description: str, provider: str, taken: set[str], ask_model, lang: str
     found.pop("english")
     if current is not None and found["valid"]:
         found["same"] = _without_layout(found["model"]).strip() == previous
+    if changed is not None and found["valid"]:
+        found["unused"] = unused_fields(changed, found["model"])
     return {**found, "calls": calls, "provider": provider}
+
+
+def unused_fields(before: dict, after: dict) -> list:
+    """The labels of the fields of the run form that a step used before a change and no step uses after it: a small
+    model may drop the text a step works on ({{inputs.message}}), and the file still passes the check."""
+    def used(model: dict) -> set[str]:
+        refs = placeholders.references(json.dumps(model.get("nodes"), ensure_ascii=False, default=str))
+        return {parsed[1] for ref in refs if (parsed := placeholders.parse(ref)) and parsed[0] == "inputs"}
+
+    lost = used(before) - used(after)
+    return [item.get("label") or item["id"] for item in after.get("inputs") or [] if item["id"] in lost]
 
 
 def _without_layout(model: dict) -> str:

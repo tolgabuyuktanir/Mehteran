@@ -937,6 +937,7 @@
   "change_ready_builtin": "Aliran kerja yang diubah ada di bawah. Ia belum disimpan; ia akan disimpan sebagai salinan anda sendiri.",
   "change_same": "Model memulangkan aliran kerja tanpa perubahan. Terangkan perubahan dengan lebih tepat dan cuba lagi.",
   "change_removed": "Langkah yang dibuang: {names}",
+  "change_unused": "Tiada lagi langkah yang menggunakan medan borang larian ini: {names}. Semak arahan langkah-langkah itu.",
   "change_mark_new": "Baharu",
   "change_mark_changed": "Diubah",
   "change_save": "Simpan perubahan",

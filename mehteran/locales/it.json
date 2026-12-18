@@ -937,6 +937,7 @@
   "change_ready_builtin": "Il flusso modificato è qui sotto. Non è ancora salvato; verrà salvato come tua copia.",
   "change_same": "Il modello ha restituito il flusso senza modifiche. Descrivi la modifica in modo più preciso e riprova.",
   "change_removed": "Passaggi rimossi: {names}",
+  "change_unused": "Nessun passaggio usa più questi campi del modulo di esecuzione: {names}. Controlla le istruzioni dei passaggi.",
   "change_mark_new": "Nuovo",
   "change_mark_changed": "Modificato",
   "change_save": "Salva la modifica",

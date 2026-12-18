@@ -937,6 +937,7 @@
   "change_ready_builtin": "Dəyişdirilmiş iş axını aşağıdadır. Hələ yadda saxlanmayıb; öz nüsxəniz kimi yadda saxlanılacaq.",
   "change_same": "Model iş axınını dəyişmədən qaytardı. Dəyişikliyi daha dəqiq təsvir edib yenidən cəhd edin.",
   "change_removed": "Silinmiş addımlar: {names}",
+  "change_unused": "İcra formasının bu sahələrini artıq heç bir addım istifadə etmir: {names}. Addımların təlimatlarını yoxlayın.",
   "change_mark_new": "Yeni",
   "change_mark_changed": "Dəyişib",
   "change_save": "Dəyişikliyi yadda saxla",

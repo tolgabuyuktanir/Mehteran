@@ -1054,7 +1054,7 @@ const Editor = (() => {
         ed.wfTab = "general";
         ensureLayout();
         input.value = "";
-        fill(progress, h("p", {role: "status"}, S("workflow_revision_ready")));
+        fill(progress, h("p", {role: "status"}, S("workflow_revision_ready")), Drafter.unusedNote(end.result));
         changed();
         requestAnimationFrame(() => ed.canvas.fit());  // the new steps in view
       });
@@ -1688,6 +1688,9 @@ const Drafter = (() => {
   }
 
   const failure = (state) => (state.status === "cancelled" ? S("describe_cancelled") : state.error || S("describe_failed"));
+  // A change that leaves a field of the run form without a step that uses it: probably not meant (drafting.py).
+  const unusedNote = (result) => ((result.unused || []).length
+    ? h("p", {class: "notice warn", role: "alert"}, S("change_unused", {names: result.unused.map((label) => L(label)).join(", ")})) : null);
   const provider = () => recall("mehteran.draftModel") || "auto";
 
   // The library's box: the first thing on the Workflows tab. A workflow that passes the check is saved and its page
@@ -1744,7 +1747,8 @@ const Drafter = (() => {
       if (!end.result.valid || !end.result.model) return fill(el, problemsBox({message: S("built_change_invalid"), problems: end.result.problems || []}));
       try {
         await saveWorkflowModel(id, {...end.result.model, id});  // app.js
-        toast(S("built_changed"));
+        const unused = unusedNote(end.result);
+        toast(unused ? unused.textContent : S("built_changed"), Boolean(unused));
         done();
       } catch (err) { fill(el, problemsBox(err)); }
     });
@@ -1773,11 +1777,11 @@ const Drafter = (() => {
           form.hidden = false;
           return fill(work, problemsBox({message: S("built_change_invalid"), problems: end.result.problems || []}));
         }
-        preview(end.result.model);
+        preview(end.result.model, unusedNote(end.result));
       });
     };
     // What changed, step by step: a new id is "new", the same id with other settings "changed", a missing id removed.
-    const preview = (model) => {
+    const preview = (model, unused) => {
       const before = new Map((tpl.model.nodes || []).map((n) => [n.id, JSON.stringify(n)]));
       const after = new Set(model.nodes.map((n) => n.id));
       const marks = {};
@@ -1788,6 +1792,7 @@ const Drafter = (() => {
       fill(work, h("div", {class: "change-preview"},
         h("p", {class: "notice " + (same ? "warn" : "")}, S(same ? "change_same" : own ? "change_ready" : "change_ready_builtin")),
         removed.length ? h("p", {class: "small"}, S("change_removed", {names: removed.join(", ")})) : null,
+        unused,
         same ? null : stepsList({model}, source, id, marks),  // app.js
         h("div", {class: "row"},
           same ? null : h("button", {type: "button", class: "btn primary", onclick: (e) => save(e.currentTarget, model)}, S(own ? "change_save" : "change_save_copy")),
@@ -1821,5 +1826,5 @@ const Drafter = (() => {
   // A change of the workflow that is open in the editor, with its unsaved edits (the workflow panel).
   const revise = (body, el, onEnd) => inline({...body, provider: provider()}, el, onEnd);
 
-  return {open, box, change, changeBox, failure, revise};
+  return {open, box, change, changeBox, failure, revise, unusedNote};
 })();

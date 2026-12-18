@@ -937,6 +937,7 @@
   "change_ready_builtin": "Rrjedha e ndryshuar është më poshtë. Ende nuk është ruajtur; do të ruhet si kopja juaj.",
   "change_same": "Modeli e ktheu rrjedhën pa ndryshim. Përshkruajeni ndryshimin më saktë dhe provoni përsëri.",
   "change_removed": "Hapat e hequr: {names}",
+  "change_unused": "Asnjë hap nuk i përdor më këto fusha të formularit të ekzekutimit: {names}. Kontrolloni udhëzimet e hapave.",
   "change_mark_new": "I ri",
   "change_mark_changed": "I ndryshuar",
   "change_save": "Ruaj ndryshimin",

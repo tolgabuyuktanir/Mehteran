@@ -937,6 +937,7 @@
   "change_ready_builtin": "O fluxo alterado está abaixo. Ainda não foi salvo; será salvo como a sua própria cópia.",
   "change_same": "O modelo devolveu o fluxo sem alterações. Descreva a alteração com mais precisão e tente de novo.",
   "change_removed": "Passos removidos: {names}",
+  "change_unused": "Nenhum passo usa já estes campos do formulário de execução: {names}. Verifique as instruções dos passos.",
   "change_mark_new": "Novo",
   "change_mark_changed": "Alterado",
   "change_save": "Salvar a alteração",
