@@ -1455,6 +1455,14 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
   border-radius: 12px; background: var(--surface); font-size: 13px; }
 .chat-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-chip > .small { flex: none; white-space: nowrap; }  /* a file's size stays on one line */
+.chat-offer { display: flex; gap: 12px; margin-block: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.chat-offer[hidden] { display: none; }
+.chat-offer > svg { width: 22px; height: 22px; flex: none; color: var(--accent); }
+.chat-offer-main, .chat-offer-main > div { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.chat-offer-main > .row, .chat-offer-main .row { flex-direction: row; align-items: center; margin-top: 4px; }
+.chat-offer p { margin: 0; overflow-wrap: anywhere; }
+.chat-offer-label { color: var(--muted); }
+.chat-offer-title { font-weight: 600; }
 .chat-fact { border-inline-start: 3px solid var(--good); }
 .chat-fact.suggested { border-inline-start-color: var(--gold); background: var(--gold-soft); border-color: var(--gold); }
 .chat-fact .chat-chip-name { white-space: normal; overflow-wrap: anywhere; }

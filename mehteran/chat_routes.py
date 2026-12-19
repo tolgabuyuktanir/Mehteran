@@ -83,9 +83,10 @@ def chat_send(app, m, body) -> dict:
     if not isinstance(body.get("text", ""), str) or not isinstance(body.get("model", ""), str) or not isinstance(files, list):
         raise HTTPError(400, t("bad_request"))
     team, ask = body.get("team", False), body.get("ask", False)
-    if not isinstance(team, bool) or not isinstance(ask, bool):
+    suggest = body.get("suggest", False)
+    if not all(isinstance(value, bool) for value in (team, ask, suggest)):
         raise HTTPError(400, t("bad_request"))
-    return _checked(lambda: {"id": app.chats.send(m[1], body.get("text", ""), body.get("model", ""), files, team_mode=team, ask=ask)})
+    return _checked(lambda: {"id": app.chats.send(m[1], body.get("text", ""), body.get("model", ""), files, team_mode=team, ask=ask, suggest=suggest)})
 
 
 def chat_team(app, m, body) -> dict:

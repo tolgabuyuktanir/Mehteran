@@ -514,12 +514,7 @@ function ocrCard(tool) {
   const boxes = tool.available_languages.map((l) => h("label", {class: "check"},
     h("input", {type: "checkbox", value: l.code, checked: l.installed || ["tur", "eng"].includes(l.code), disabled: l.installed}),
     h("span", {}, `${S("ocr_lang_" + l.code)} (${l.code})`), h("span", {class: "small muted"}, l.installed ? " · " + S("installed") : ` · ${gb(l.size)}`)));
-  const install = async (e) => {
-    const ok = await askConfirm(S("ocr_install_title"), [S("ocr_install_what", {version: tool.pinned_version}), S("ocr_install_source")], S("install"));
-    if (!ok) return;
-    await act(e.currentTarget, () => api("POST", "/api/local-tools/ocr/install"));
-    loadLocal();
-  };
+  const install = async (e) => { if (await installLocalTool(tool, e.currentTarget)) loadLocal(); };
   const languages = async (e) => {
     const codes = boxes.map((b) => $("input", b)).filter((i) => i.checked && !i.disabled).map((i) => i.value);
     if (!codes.length) return toast(S("ocr_pick_languages"), true);
@@ -549,6 +544,7 @@ function ocrCard(tool) {
 // Typst, Pandoc, speech to text (whisper.cpp + ffmpeg) and qpdf: one card each, as the OCR card (install with a
 // confirmation of version, size and source; the job log with cancel). Speech to text also lists its models.
 const TOOL_TEXT = {
+  ocr: {title: "Tesseract OCR", about: "ocr_about", ask: "ocr_install_title", what: "ocr_install_what", source: "ocr_install_source"},
   typst: {title: "Typst", about: "typst_about", ask: "typst_install_title", what: "typst_install_what", source: "typst_install_source"},
   pandoc: {title: "Pandoc", about: "pandoc_about", ask: "pandoc_install_title", what: "pandoc_install_what", source: "pandoc_install_source"},
   speech: {title: null, about: "speech_about", ask: "speech_install_title", what: "speech_install_what", source: "speech_install_source"},
@@ -556,22 +552,24 @@ const TOOL_TEXT = {
   browser: {title: null, about: "browser_about", ask: "browser_install_title", what: "browser_install_what", source: "browser_install_source"},
 };
 
+// Asks with the version, the source and the size, then starts the install (also from the Chat tab). Falsy: not started.
+async function installLocalTool(tool, button) {
+  const text = TOOL_TEXT[tool.id];
+  const ok = await askConfirm(S(text.ask), [
+    S(text.what, {version: tool.pinned_version, ffmpeg: tool.ffmpeg_version || ""}),
+    S(text.source),
+    tool.download_size ? S("download_size_line", {size: gb(tool.download_size)}) : null,
+    tool.poppler_first ? S("poppler_first_line") : null,
+    tool.install_dir ? S("install_where", {path: tool.install_dir}) : null,
+    tool.disk_free ? S("disk_free_line", {free: gb(tool.disk_free)}) : null], S("install"));
+  return ok && act(button, () => api("POST", `/api/local-tools/${tool.id}/install`));
+}
+
 function localToolCard(tool) {
   if (!tool) return null;
   const text = TOOL_TEXT[tool.id];
   const running = tool.job && tool.job.running;
-  const install = async (e) => {
-    const ok = await askConfirm(S(text.ask), [
-      S(text.what, {version: tool.pinned_version, ffmpeg: tool.ffmpeg_version || ""}),
-      S(text.source),
-      S("download_size_line", {size: gb(tool.download_size)}),
-      tool.poppler_first ? S("poppler_first_line") : null,
-      S("install_where", {path: tool.install_dir}),
-      S("disk_free_line", {free: gb(tool.disk_free)})], S("install"));
-    if (!ok) return;
-    await act(e.currentTarget, () => api("POST", `/api/local-tools/${tool.id}/install`));
-    loadLocal();
-  };
+  const install = async (e) => { if (await installLocalTool(tool, e.currentTarget)) loadLocal(); };
   const extra = [];
   if (tool.id === "typst" && tool.installed) extra.push(h("span", {class: "badge"}, S(tool.arabic_font ? "typst_font_ok" : "typst_font_system")));
   if (tool.id === "speech" && tool.path && !tool.ffmpeg) extra.push(h("span", {class: "badge warn"}, S("speech_no_ffmpeg")));

@@ -734,11 +734,58 @@ function chatReply(m, facts) {
     m.status === "stopped" ? h("p", {class: "small muted chat-stopped"}, "■ " + S("chat_stopped")) : null,
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
+    (m.offers || []).map((o) => (o.kind === "tool" ? chatToolOffer(o.id) : chatWorkflowOffer(o.id))),
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
     m.memory_left > 0 ? h("p", {class: "small muted chat-memory-left"}, S("chat_memory_left", {count: m.memory_left})) : null,
     h("div", {class: "small muted chat-meta"}, copy,
       m.seconds ? h("span", {}, duration(1, 1 + m.seconds)) : null,
       (m.tools || []).length ? h("span", {class: "chat-used"}, S("chat_tools_used"), " ", m.tools.map((name) => h("span", {class: "chip"}, name))) : null));
+}
+
+// --- offers under a reply (offers.py): a workflow made for the job, or a tool that is missing. The reply carries only
+// the name; every text on the card is Mehteran's own. Nothing starts before the user's click.
+const chatOfferCard = (name, label, ...rest) => h("section", {class: "chat-offer", "aria-label": label},
+  icon(name), h("div", {class: "chat-offer-main"}, h("p", {class: "small chat-offer-label"}, label), ...rest));
+
+function chatWorkflowOffer(ref) {
+  const main = h("div", {});
+  const card = chatOfferCard("documents", S("chat_offer_workflow"), main);
+  card.hidden = true;  // until its texts are there; a workflow that was deleted since shows no card
+  (state.templates && state.templates.length ? Promise.resolve(state.templates) : loadTemplateList()).then((list) => {
+    const item = list.find((x) => x.ref === ref);
+    if (!item) return card.remove();
+    fill(main, h("p", {class: "chat-offer-title"}, L(item.name)), h("p", {class: "small"}, L(item.description)),
+      h("div", {class: "row"}, h("button", {type: "button", class: "btn small primary", onclick: () => go(`workflows/${item.source}/${item.id}/run`)}, S("chat_offer_open")),
+        h("span", {class: "small muted"}, needsLine(item))));
+    card.hidden = false;
+    chatFollow();
+  }).catch(() => card.remove());
+  return card;
+}
+
+// Installed from here as on the Setup tab: the same question first, then the install job, asked for until it ends.
+function chatToolOffer(id) {
+  const about = h("p", {class: "small"}), row = h("div", {class: "row", "aria-live": "polite"});
+  const card = chatOfferCard("other", S("chat_offer_tool"), h("p", {class: "chat-offer-title"}, TOOL_TEXT[id].title || S(id + "_title")), about, row);
+  about.textContent = S(TOOL_TEXT[id].about);
+  let started = false;
+  const draw = async () => {
+    let tool;
+    try { tool = (await api("GET", "/api/local-tools")).tools.find((x) => x.id === id); } catch { tool = null; }
+    const running = Boolean(tool && tool.job && tool.job.running);
+    if (running) {
+      started = true;
+      if (!row.querySelector(".spinner")) fill(row, h("span", {class: "spinner", "aria-hidden": "true"}), h("span", {class: "small"}, S("installing")));
+      setTimeout(() => { if (card.isConnected) draw(); }, 1500);
+      return;
+    }
+    if (tool && tool.installed && (id !== "speech" || tool.models.length)) return fill(row, h("span", {class: "small"}, "✓ " + S("chat_offer_ready")));
+    fill(row, tool ? h("button", {type: "button", class: "btn small primary", onclick: async (e) => { if (await installLocalTool(tool, e.currentTarget)) draw(); }}, S("install")) : null,
+      started || !tool ? h("span", {class: "small warn-text"}, S("chat_offer_failed")) : null,
+      started || !tool ? h("button", {type: "button", class: "linkish small", onclick: () => go("setup")}, S("go_setup")) : null);
+  };
+  draw();
+  return card;
 }
 
 // A fact a reply saved to the memory: shown under the reply, with "remove". A suggested one (the turn read a file or
@@ -1051,13 +1098,13 @@ function chatReveal(now) {
   if (shown < total) chat.reveal = requestAnimationFrame(chatReveal);
 }
 
-// A streaming reply without the MEMORY: lines at its end (chat.split_memory takes them off the saved reply), also
+// A streaming reply without the MEMORY: and SUGGEST: lines at its end (chat.py takes them off the saved reply), also
 // one that is still being written ("MEM").
 function chatWithoutMemory(text) {
   const lines = text.split("\n");
   while (lines.length) {
     const last = lines[lines.length - 1].trim();
-    if (last && !last.startsWith("MEMORY:") && !(lines.length > 1 && "MEMORY:".startsWith(last))) break;
+    if (last && !["MEMORY:", "SUGGEST:"].some((mark) => last.startsWith(mark) || (lines.length > 1 && mark.startsWith(last)))) break;
     lines.pop();
   }
   return lines.join("\n");
@@ -1182,6 +1229,11 @@ function chatDrawComposer(kept) {
     setAsk(!askWanted);
   };
 
+  // Offers of workflows and missing tools (offers.py), kept in this browser: on at first, but off for the models on this
+  // computer (a small one was measured to name none, and to write about the line instead).
+  const suggestKey = () => (chatTarget(picker.read()).local ? "mehteran.chatSuggestLocal" : "mehteran.chatSuggest");
+  const suggestOn = () => (recall(suggestKey()) || (suggestKey() === "mehteran.chatSuggest" ? "1" : "0")) === "1";
+
   // "+": files, the team, ask, a schedule, and what the tool may do (when it may do more than chat). A choice that is
   // on shows as a pill in the composer, with its "×". The menu is fixed over the button: the composer may scroll.
   const native = h("input", {type: "file", multiple: true, class: "file-native", tabindex: "-1", "aria-hidden": "true",
@@ -1198,6 +1250,7 @@ function chatDrawComposer(kept) {
     item("clip", S("chat_attach"), () => native.click()),
     item("tug", S("chat_team"), toggleTeam, {role: "menuitemcheckbox", checked: teamOn(), why: level !== "chat" ? S("chat_team_needs_chat") : ""}),
     item("ask", S("chat_ask"), toggleAsk, {role: "menuitemcheckbox", checked: askOn(), why: askBlocked()}),
+    item("documents", S("chat_suggest"), () => remember(suggestKey(), suggestOn() ? "0" : "1"), {role: "menuitemcheckbox", checked: suggestOn()}),
     item("clock", S("chat_schedule"), chatScheduleForm),
     allowed.length > 1 ? h("div", {class: "chat-menu-group", role: "group", "aria-label": S("chat_access")},
       h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("chat_access")),
@@ -1344,7 +1397,7 @@ function chatDrawComposer(kept) {
   const box = h("div", {class: "chat-box"}, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
     h("div", {class: "chat-acts"}, stop, send), h("div", {class: "chat-more"}, teamNote, askNote, folderRow, status), menu);
   // a file dropped on the chat (chatSetUp) is added here
-  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, ask: askOn, box, addFiles,
+  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, ask: askOn, suggest: suggestOn, box, addFiles,
     stop: () => { if (!stop.hidden && !stop.disabled) stop.click(); },
     settings: () => ({access: level, folder: level === "chat" ? "" : folder.value.trim(), privacy: picker.isLocal() ? "local" : ""})};
   // under the box, only when there is one: a tool's problem, a usage limit
@@ -1390,7 +1443,7 @@ async function chatSend() {
   const ui = chat.ui;
   if (ui && chat.running) return ui.sayWait();  // the message stays in the field
   if (!ui || chat.sending) return;
-  const text = ui.text.value.trim(), model = ui.picker.read(), files = chat.files.slice(), team = ui.team(), ask = ui.ask();
+  const text = ui.text.value.trim(), model = ui.picker.read(), files = chat.files.slice(), team = ui.team(), ask = ui.ask(), suggest = ui.suggest();
   if (!text && !files.length) return;
   const problem = chatFilesProblem();
   if (problem) return ui.say(problem, true);
@@ -1409,7 +1462,7 @@ async function chatSend() {
       if (epoch === chat.epoch) ui.say(S("uploading", {name: file.name}));
       ids.push((await api("PUT", `/api/uploads?file=${encodeURIComponent(file.name)}`, undefined, file)).upload);
     }
-    await api("POST", `/api/chat/${id}/messages`, {text, model, files: ids, team, ask});
+    await api("POST", `/api/chat/${id}/messages`, {text, model, files: ids, team, ask, suggest});
     remember("mehteran.chatModel", model);
     chat.drafts.delete(id);
     if (epoch !== chat.epoch) return;

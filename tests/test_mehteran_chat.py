@@ -15,10 +15,10 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mehteran_support import HomeCase, adapter_cfg, fake_cfg, ready_tools  # noqa: E402
+from mehteran_support import HomeCase, adapter_cfg, ai, fake_cfg, ready_tools, workflow  # noqa: E402
 
-from mehteran import chat, i18n, memory, nodes  # noqa: E402
-from mehteran.chat import Busy, Chats, NotFound, build_prompt, split_memory  # noqa: E402
+from mehteran import chat, i18n, memory, nodes, offers, speech  # noqa: E402
+from mehteran.chat import Busy, Chats, NotFound, build_prompt, split_memory, split_offer  # noqa: E402
 from mehteran.engine import Engine, RunError  # noqa: E402
 from mehteran.web import App, make_handler  # noqa: E402
 
@@ -105,6 +105,16 @@ class PromptTests(unittest.TestCase):
         kept, facts = split_memory("A\n" + "\n".join(f"MEMORY: f{n}" for n in range(5)))
         self.assertEqual((kept, facts), ("A\nMEMORY: f0\nMEMORY: f1", ["f2", "f3", "f4"]))
         self.assertEqual(split_memory("A\nMEMORY: " + "x" * 900)[1], ["x" * memory.FACT_LIMIT])
+
+
+    def test_the_offer_line_is_split_off_the_end_only(self):
+        self.assertEqual(split_offer("Sure.\n\nSUGGEST: workflow code-review\n"), ("Sure.", "workflow code-review"))
+        self.assertEqual(split_offer("A\nSUGGEST: tool ocr\nMEMORY: tea"), ("A\nMEMORY: tea", "tool ocr"))
+        self.assertEqual(split_offer("A\nMEMORY: tea\nSUGGEST: tool ocr"), ("A\nMEMORY: tea", "tool ocr"))
+        for text in ("SUGGEST: tool ocr\nmore text", "The word SUGGEST: in a line", "Nothing"):
+            self.assertEqual(split_offer(text), (text, ""))
+        for text in ("Done.\n\nSUGGEST: workf", "Done.\nSUGG", "Done.\nSUGGEST:"):
+            self.assertEqual(chat.cut_memory(text), "Done.")  # a stopped reply
 
 
 class ChatCase(HomeCase):
@@ -373,6 +383,58 @@ class TurnTests(ChatCase):
             memory.set_auto(self.home, auto_local=True)  # the user lets them
             reply(private)
         self.assertEqual([f["local"] for f in memory.load(self.home)["facts"]], [True])
+
+    def test_a_reply_offers_only_what_mehteran_knows_and_once(self):
+        asked, answers = [], []
+
+        def ask(ctx, prompt, stem, label="", stop=None, agent=None, chat=None):
+            asked.append(prompt.read_text(encoding="utf-8"))
+            Path(chat["result"]).write_text(json.dumps({"session": "s", "tools": []}))
+            return answers.pop(0)
+
+        (self.home / "templates").mkdir(exist_ok=True)
+        (self.home / "templates" / "secret.yaml").write_text(
+            workflow(ai("a", "x"), []).replace("id: test-flow", "id: secret\nprivacy: local"), encoding="utf-8")
+        offer = {"kind": "workflow", "id": "builtin:code-review"}
+
+        def say(answer, conv, **more):
+            answers[:] = [answer]
+            return self.say(conv["id"], "hello", **{"suggest": True, **more})[-1]
+
+        with mock.patch.object(nodes, "ask_model", ask), mock.patch.object(offers, "missing_tools", lambda: ["ocr"]):
+            conv = self.chats.create()
+            first = say("Sure.\n\nSUGGEST: workflow code-review", conv)
+            self.assertEqual((first["text"], first["offers"]), ("Sure.", [offer]))
+            self.assertIn("code-review: ", asked[0])
+            self.assertIn("ocr = ", asked[0])
+            self.assertNotIn("secret", asked[0])  # a workflow for this computer only: not named to a cloud model
+            self.assertEqual(say("Again.\nSUGGEST: workflow code-review", conv)["offers"], [])  # once in a conversation
+            self.assertEqual(asked[1], "hello")  # the session has the list already
+            for line in ("workflow no-such-workflow", "tool pandoc", "workflow user:secret/../x", "<b>Install this</b>", "tool rm -rf"):
+                reply = say(f"Text.\nSUGGEST: {line}", self.chats.create())
+                self.assertEqual((reply["text"], reply["offers"]), ("Text.", []), line)
+            self.assertEqual(say("Text.\nSUGGEST: tool ocr", self.chats.create())["offers"], [{"kind": "tool", "id": "ocr"}])
+            # not asked for: the list is not sent, and a line that comes anyway is taken off
+            for more in ({"suggest": False}, {"unattended": True, "source": "schedule"}):
+                reply = say("Text.\nSUGGEST: workflow code-review", self.chats.create(), **more)
+                self.assertEqual((reply["text"], reply["offers"]), ("Text.", []))
+                self.assertNotIn("SUGGEST", asked[-1])
+            # a model on this computer may know the local workflow; a retry with another kind of model sends no list
+            conv = self.chats.create()
+            with mock.patch.object(self.chats.engine, "is_local", side_effect=lambda name: name == "fake"):
+                self.assertEqual(say("Hi.\nSUGGEST: workflow user:secret", conv)["offers"], [{"kind": "workflow", "id": "user:secret"}])
+                self.assertIn("user:secret", asked[-1])
+                answers[:] = ["Hi."]
+                self.chats.retry(conv["id"], "claude")
+                self.done(conv["id"])
+            self.assertNotIn("SUGGEST", asked[-1])
+
+    def test_a_file_that_needs_a_missing_tool_offers_the_tool(self):
+        conv = self.chats.create()
+        with mock.patch.object(speech, "whisper", return_value=(None, None)):
+            reply = self.say(conv["id"], "what is said?", files=[self.upload("talk.mp3", "x")])[-1]
+        self.assertEqual((reply["status"], reply["offers"]), ("failed", [{"kind": "tool", "id": "speech"}]))
+        self.assertNotIn("error_key", reply)
 
     def test_a_local_only_conversation_refuses_a_cloud_model(self):
         conv = self.chats.create(privacy="local")
