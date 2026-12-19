@@ -1463,6 +1463,10 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .chat-offer p { margin: 0; overflow-wrap: anywhere; }
 .chat-offer-label { color: var(--muted); }
 .chat-offer-title { font-weight: 600; }
+.from-chat { display: flex; flex-direction: column; gap: 8px; margin-block: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.from-chat p { margin: 0; overflow-wrap: anywhere; }
+.from-chat p:empty { display: none; }
+.from-chat-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; }
 .chat-fact { border-inline-start: 3px solid var(--good); }
 .chat-fact.suggested { border-inline-start-color: var(--gold); background: var(--gold-soft); border-color: var(--gold); }
 .chat-fact .chat-chip-name { white-space: normal; overflow-wrap: anywhere; }

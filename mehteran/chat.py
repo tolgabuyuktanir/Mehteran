@@ -444,6 +444,15 @@ class Chats:
     def messages(self, conv_id: str, after: int = 0) -> list[dict]:
         return [shown(m) for m in self._read(self._dir(conv_id)) if m["id"] > after]
 
+    def file(self, conv_id: str, message_id: int, name: str) -> Path:
+        """A file that the user attached to a message: only a name that the message has."""
+        folder = self._dir(conv_id)
+        message = next((m for m in self._read(folder) if m["id"] == message_id), None)
+        path = paths.inside(folder / "files" / str(message_id), name)
+        if not message or all(f["name"] != name for f in message["files"]) or path is None or not path.is_file():
+            raise NotFound([t("file_not_found")])
+        return path
+
     def listing(self) -> list[dict]:
         """Every conversation, the newest first: {id, title, updated, model, access, privacy, running, schedule}."""
         out = []
