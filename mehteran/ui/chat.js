@@ -734,7 +734,7 @@ function chatReply(m, facts) {
     m.status === "stopped" ? h("p", {class: "small muted chat-stopped"}, "■ " + S("chat_stopped")) : null,
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
-    (m.offers || []).map((o) => (o.kind === "tool" ? chatToolOffer(o.id) : chatWorkflowOffer(o.id))),
+    (m.offers || []).map((o) => (o.kind === "tool" ? chatToolOffer(o.id) : chatWorkflowOffer(o.id, m.id))),
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
     m.memory_left > 0 ? h("p", {class: "small muted chat-memory-left"}, S("chat_memory_left", {count: m.memory_left})) : null,
     h("div", {class: "small muted chat-meta"}, copy,
@@ -747,7 +747,7 @@ function chatReply(m, facts) {
 const chatOfferCard = (name, label, ...rest) => h("section", {class: "chat-offer", "aria-label": label},
   icon(name), h("div", {class: "chat-offer-main"}, h("p", {class: "small chat-offer-label"}, label), ...rest));
 
-function chatWorkflowOffer(ref) {
+function chatWorkflowOffer(ref, replyId) {
   const main = h("div", {});
   const card = chatOfferCard("documents", S("chat_offer_workflow"), main);
   card.hidden = true;  // until its texts are there; a workflow that was deleted since shows no card
@@ -755,12 +755,74 @@ function chatWorkflowOffer(ref) {
     const item = list.find((x) => x.ref === ref);
     if (!item) return card.remove();
     fill(main, h("p", {class: "chat-offer-title"}, L(item.name)), h("p", {class: "small"}, L(item.description)),
-      h("div", {class: "row"}, h("button", {type: "button", class: "btn small primary", onclick: () => go(`workflows/${item.source}/${item.id}/run`)}, S("chat_offer_open")),
+      h("div", {class: "row"}, h("button", {type: "button", class: "btn small primary", onclick: () => { state.fromChat = chatForForm(ref, replyId); go(`workflows/${item.source}/${item.id}/run`); }}, S("chat_offer_open")),
         h("span", {class: "small muted"}, needsLine(item))));
     card.hidden = false;
     chatFollow();
   }).catch(() => card.remove());
   return card;
+}
+
+// What the run form gets from the conversation: the message that the reply answers, and its files (none: those of the
+// closest message before it that has files).
+function chatForForm(ref, replyId) {
+  const asked = chat.messages.filter((m) => m.role === "user" && m.id < replyId).reverse();
+  const source = asked.find((m) => (m.files || []).length);
+  return {ref, conv: chat.id, text: asked.length ? asked[0].text.trim() : "", local: Boolean(chat.conv && chat.conv.privacy === "local"),
+    message: source ? source.id : 0, files: source ? source.files.map((f) => f.name) : []};
+}
+
+// Which file goes to which file field: by its type, required fields first; a field for one file takes the next one
+// that fits, a field for several takes all that are left. Returns [[field, names]] and the names that fit nowhere.
+function chatPlaceFiles(fields, names) {
+  let left = [...names];
+  const places = [];
+  const files = fields.filter((f) => f.spec.type === "file");
+  for (const field of [...files.filter((f) => f.spec.required !== false), ...files.filter((f) => f.spec.required === false)]) {
+    const formats = field.spec.formats || INFO.file_formats;
+    const fit = left.filter((name) => formats.includes(name.split(".").pop().toLowerCase())).slice(0, field.spec.multiple ? undefined : 1);
+    if (fit.length) places.push([field, fit]);
+    left = left.filter((name) => !fit.includes(name));
+  }
+  return {places, left};
+}
+
+// Fills the run form (app.js) and returns the note above its fields. The message goes into the first required text
+// field; into another field only when the user chooses it: a request is seldom an "audience" or a "topic".
+function chatFillForm(from, fields, privacy, submit) {
+  if (from.local && !privacy.setLocal()) return null;  // what stayed on this computer is not put into a form that sends it
+  const texts = from.text ? fields.filter((f) => f.spec.type === "text") : [];
+  const first = texts.find((f) => f.spec.required !== false && !f.control.read());
+  if (first) first.control.write(from.text);
+  const {places, left} = chatPlaceFiles(fields, from.files);
+  const missing = h("p", {class: "small", "aria-live": "polite"});
+  const drawMissing = () => { missing.textContent = left.length ? S("chat_form_left", {names: left.join(", ")}) : ""; };
+  drawMissing();
+  if (places.length) {
+    submit.disabled = true;  // an optional file that is still on its way would be left out of the run
+    Promise.all(places.map(async ([field, names]) => {
+      for (const name of names) {
+        try { field.control.add([await chatFile(from.conv, from.message, name)]); } catch { left.push(name); }
+      }
+    })).then(() => { submit.disabled = false; drawMissing(); });
+  }
+  if (!from.text && !from.files.length) return null;
+  return h("section", {class: "from-chat", "aria-label": S("chat_form_title")}, h("p", {class: "small"}, h("b", {}, S("chat_form_title"))),
+    from.text ? h("p", {class: "small from-chat-text", dir: "auto"}, from.text) : null,
+    texts.length ? h("div", {class: "row small"}, h("span", {class: "muted"}, S("chat_form_put")), texts.map(({spec, control}) =>
+      h("button", {type: "button", class: "btn small", onclick: () => {
+        const now = control.read().trim();  // the workflow's own text gives way, the user's stays
+        if (!now.includes(from.text)) control.write(now && now !== (L(spec.default) || "").trim() ? `${now}\n${from.text}` : from.text);
+        control.focus({preventScroll: true});
+        control.scrollIntoView({block: "center"});  // not behind the bar with "Start the run"
+      }}, L(spec.label) || spec.id))) : null,
+    missing);
+}
+
+async function chatFile(conv, message, name) {
+  const res = await fetch(`/api/chat/${conv}/files/${message}/${encodeURIComponent(name)}`, {headers: {"X-Token": TOKEN, "X-Lang": LANG}});
+  if (!res.ok) throw new Error(S("request_failed", {status: res.status}));
+  return new File([await res.blob()], name);
 }
 
 // Installed from here as on the Setup tab: the same question first, then the install job, asked for until it ends.

@@ -1038,6 +1038,10 @@ function privacyField(tpl, estimate) {
   const row = h("div", {class: "stack privacy-row"}, h("label", {class: "check"}, box, h("span", {}, S("privacy_local_label"))),
     h("span", {class: "small muted"}, S(fixed ? "privacy_local_fixed" : web ? "privacy_local_web" : "privacy_local_hint")));
   row.read = () => (box.checked ? "local" : "");
+  row.setLocal = () => {  // false: this workflow cannot run so
+    if (!box.disabled) { box.checked = true; box.dispatchEvent(new Event("change")); }
+    return box.checked;
+  };
   return row;
 }
 
@@ -1224,14 +1228,17 @@ async function putSample(input) {
   try {
     const res = await fetch(name);
     if (!res.ok) throw new Error(res.statusText);
-    const file = new File([await res.blob()], S("sample_file_name"), {type: "text/markdown"});
-    const list = new DataTransfer();
-    list.items.add(file);
-    input.files = list.files;
-    input.dispatchEvent(new Event("change"));
+    putFile(input, new File([await res.blob()], S("sample_file_name"), {type: "text/markdown"}));
   } catch (e) {
     toast(e.message, true);
   }
+}
+
+function putFile(input, file) {
+  const list = new DataTransfer();
+  list.items.add(file);
+  input.files = list.files;
+  input.dispatchEvent(new Event("change"));
 }
 
 const fileSize = (bytes) => (bytes < 1024 * 1024 ? `${bytes ? Math.max(1, Math.round(bytes / 1024)) : 0} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
@@ -1244,9 +1251,8 @@ function multiFileField(spec, accept) {
   const note = h("p", {class: "small muted", "aria-live": "polite"});
   const total = () => chosen.reduce((sum, f) => sum + f.size, 0);
   const picker = h("input", {type: "file", multiple: true, accept, "aria-label": L(spec.label) || spec.id, onchange: () => {
-    for (const f of picker.files) if (!chosen.some((c) => c.name === f.name && c.size === f.size)) chosen.push(f);
+    wrap.add(picker.files);
     picker.value = "";
-    draw();
   }});
   const draw = () => {
     fill(list, chosen.map((f, i) => h("li", {}, h("span", {class: "file-name"}, f.name), h("span", {class: "small muted"}, fileSize(f.size)),
@@ -1257,6 +1263,10 @@ function multiFileField(spec, accept) {
   };
   const wrap = h("div", {class: "multi-file"}, filePicker(picker, true), list, note);
   wrap.read = () => chosen.slice();
+  wrap.add = (files) => {
+    for (const f of files) if (!chosen.some((c) => c.name === f.name && c.size === f.size)) chosen.push(f);
+    draw();
+  };
   wrap.check = () => {
     if (chosen.length > INFO.max_files) return S("files_too_many", {max: INFO.max_files});
     if (total() > INFO.files_limit_mb * 1024 * 1024) return S("files_too_large_ui", {limit: INFO.files_limit_mb});
@@ -1337,6 +1347,7 @@ function runForm(tpl, source, id, priorRun) {
         const input = h("input", {type: "file", accept, required: spec.required !== false});
         control = filePicker(input, false);
         control.read = () => input.files[0];
+        control.add = ([file]) => putFile(input, file);
         if (state.sampleRun) {  // "Try with a sample document": the first file field gets the sample
           state.sampleRun = false;
           putSample(input);
@@ -1391,6 +1402,9 @@ function runForm(tpl, source, id, priorRun) {
   const status = h("div", {class: "small grow", "aria-live": "polite"});
   const submit = h("button", {class: "btn primary", type: "submit"}, "▶ " + S("start_run"));
   const summary = h("span", {class: "small muted run-summary", "aria-live": "polite"});
+  // opened from a card in Chat: the message and its files (chat.js)
+  const fromChat = !priorRun && state.fromChat && state.fromChat.ref === `${source}:${id}` ? chatFillForm(state.fromChat, fields, privacy, submit) : null;
+  state.fromChat = null;
   estimate.onDraw = (est) => {
     const tools = [...new Set(est.models.map((m) => m.tool_name || m.provider).filter(Boolean))];
     const missing = est.models.some((m) => !m.configured);
@@ -1462,7 +1476,7 @@ function runForm(tpl, source, id, priorRun) {
   }},
   // The description is one or two sentences: shown as it is ("Details" further down folds the estimate).
   h("div", {class: "run-fields"}, tpl.description ? h("p", {class: "muted run-desc"}, L(tpl.description)) : null,
-    h("p", {class: "small muted"}, S("new_run_lede")),
+    h("p", {class: "small muted"}, S("new_run_lede")), fromChat,
     // warnings of the workflow (schema.warnings): shown before the run; they do not block it
     (tpl.warnings || []).length ? h("details", {class: "notice warn run-warnings"}, h("summary", {}, S("warnings_found", {count: tpl.warnings.length})),
       h("ul", {class: "failures"}, tpl.warnings.map((w) => h("li", {}, w.label ? h("b", {}, `“${w.label}”: `) : null, w.message)))) : null,

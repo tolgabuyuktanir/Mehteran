@@ -1406,6 +1406,7 @@ ROUTES = [
 TEMPLATE_DOWNLOAD_RE = re.compile(rf"/api/templates/(builtin|user)/{ID}/download")
 TEMPLATE_SHARE_RE = re.compile(rf"/api/templates/(builtin|user)/{ID}/share")  # ?author=<name>: the shared file
 FILE_RE = re.compile(rf"/api/runs/{RUN}/files/(.+)")
+CHAT_FILE_RE = re.compile(rf"/api/chat/{RUN}/files/([0-9]{{1,9}})/([^/]+)")  # a file attached to a message
 LOG_RE = re.compile(rf"/api/runs/{RUN}/log")  # ?node=<id>&offset=<bytes>: a node's live log from offset
 EVENTS_RE = re.compile(rf"/api/runs/{RUN}/events")
 
@@ -1477,6 +1478,8 @@ def make_handler(app: App, port: int):
                     return self.send_json(200, app.engine.store.events(m[1], before=int(before)))
                 if method == "GET" and (m := FILE_RE.fullmatch(path)):
                     return self.send_file(m[1], m[2], bool(query.get("download")))
+                if method == "GET" and (m := CHAT_FILE_RE.fullmatch(path)):
+                    return self.send_chat_file(m[1], int(m[2]), m[3])
                 if method == "GET" and (m := TEMPLATE_DOWNLOAD_RE.fullmatch(path)):
                     text = templates.read(m[1], m[2], app.home)
                     return self.send(200, text.encode("utf-8"), "application/x-yaml",
@@ -1537,6 +1540,14 @@ def make_handler(app: App, port: int):
                 return self.send(200, path.read_bytes(), "text/plain")
             return self.send(200, path.read_bytes(), "application/octet-stream",
                              {"Content-Disposition": f"attachment; filename*=UTF-8''{name}"})
+
+        def send_chat_file(self, conv_id: str, message_id: int, name: str):
+            try:
+                data = chat_routes._checked(lambda: app.chats.file(conv_id, message_id, name)).read_bytes()
+            except OSError:  # the conversation was deleted meanwhile
+                raise HTTPError(404, t("file_not_found")) from None
+            return self.send(200, data, "application/octet-stream",
+                             {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
 
         def static(self, method: str, path: str):
             if method != "GET":

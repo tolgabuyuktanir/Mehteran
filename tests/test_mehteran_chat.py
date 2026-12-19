@@ -1,6 +1,7 @@
 """The Chat tab's core: conversations, turns with a shared context, sessions, the refusals of a turn, cancel and
 retry, attachments, limits, and the HTTP routes (token, Host, ids)."""
 
+import io
 import json
 import os
 import sys
@@ -12,6 +13,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -964,6 +966,31 @@ class RouteTests(HomeCase):
         self.assertEqual(self.call("POST", "/api/chat/search", {"q": "x"}, token=False)[0], 403)
         self.assertEqual(self.call("PUT", url, {"schedule": "0123456789ab", "model": "fake"})[1]["schedule"], "")  # not the user's to set
         self.assertEqual(self.app.chats.messages(conv["id"]), [])
+
+    def test_a_file_of_a_message_is_read_back(self):
+        conv, other = self.app.chats.create(), self.app.chats.create()
+        folder = self.home / "conversations" / conv["id"]
+        name = "kira sözleşmesi #1.txt"
+        upload = self.app.upload(name, 5, io.BytesIO(b"hello"))
+        self.call("POST", f"/api/chat/{conv['id']}/messages", {"text": "TASK:file", "model": "fake", "files": [upload["upload"]]})
+        self.wait_for(lambda: not self.app.chats.busy())
+        stored = self.app.chats.messages(conv["id"])[0]["files"][0]["name"]
+        (folder / "files" / "1" / "not-listed.txt").write_text("x", encoding="utf-8")
+
+        def get(path, token=self.app.token):
+            req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/chat/{path}", headers={"X-Token": token})
+            try:
+                with urllib.request.urlopen(req, timeout=30) as res:
+                    return res.status, res.read(), res.headers["Content-Type"], res.headers["Content-Disposition"].split(";")[0]
+            except urllib.error.HTTPError as e:
+                with e:
+                    return e.code
+        url = f"{conv['id']}/files/1/"
+        self.assertEqual(get(url + quote(stored)), (200, b"hello", "application/octet-stream", "attachment"))
+        self.assertEqual(get(url + quote(stored), token="wrong"), 403)
+        for path in (url + "not-listed.txt", url + "..%2F..%2Fconversation.json", url + "..", f"{conv['id']}/files/2/{quote(stored)}",
+                     f"{other['id']}/files/1/{quote(stored)}", f"{conv['id']}/files/x/{quote(stored)}"):
+            self.assertEqual(get(path), 404, path)
 
     def test_the_page_script_is_served(self):
         from mehteran import web

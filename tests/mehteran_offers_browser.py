@@ -1,8 +1,8 @@
 """Run with Playwright and local Chrome: python tests/mehteran_offers_browser.py [folder for screenshots].
 
-The cards under a reply of the Chat tab: a workflow that the model named opens its run form; a file that needs a missing
-tool offers the tool, which is installed after the question; the "+" menu turns the suggestions off. The model, the tool
-and its install are fakes.
+The cards under a reply of the Chat tab: a workflow that the model named opens its run form, filled with the message and
+its files; a file that needs a missing tool offers the tool, which is installed after the question; the "+" menu turns
+the suggestions off. The model, the tool and its install are fakes.
 """
 
 import sys
@@ -28,11 +28,11 @@ with TemporaryDirectory() as tmp:
     engine.tool_states = ready_tools
     app = App(engine)
     tool = {"installed": False, "running": False}
-    prompts, started = [], []
+    prompts, started, answers = [], [], [ANSWER]
 
     def ask(ctx, prompt, stem, **more):
         prompts.append(prompt.read_text(encoding="utf-8"))
-        return ANSWER
+        return answers[0]
 
     def install(key, args):
         started.append(key)
@@ -55,6 +55,7 @@ with TemporaryDirectory() as tmp:
                 for width, locale, scheme in ((1280, "en-US", "light"), (390, "en-US", "dark"), (1280, "ar", "light")):
                     tool.update(installed=False, running=False)
                     started.clear()
+                    answers[:] = [ANSWER]
                     context = browser.new_context(viewport={"width": width, "height": 850}, locale=locale, color_scheme=scheme)
                     context.set_default_timeout(8000)
                     page = context.new_page()
@@ -115,12 +116,65 @@ with TemporaryDirectory() as tmp:
                     page.locator(".chat-msg.assistant").wait_for()
                     assert len(prompts) == before + 1 and "SUGGEST" not in prompts[-1] and page.locator(".chat-offer").count() == 0
 
-                    # the card opens the run form
-                    page.go_back()
-                    page.locator(".chat-row-open").nth(1).click() if width > 1000 else None
-                    if width > 1000:
+                    # the card opens the run form with the files and the message of the conversation
+                    def ask_with(workflow, text, files, page=page, local=False):
+                        answers[:] = [f"Sure.\n\nSUGGEST: workflow {workflow}"]
+                        page.goto(f"http://127.0.0.1:{port}/#chat")
+                        page.reload()
+                        page.locator("#chat-input").wait_for()
+                        if files:
+                            page.locator("input.file-native").set_input_files(
+                                [{"name": name, "mimeType": "text/plain", "buffer": data} for name, data in files])
+                        send(text)
+                        page.locator(".chat-offer .btn.primary").first.wait_for()
+                        if local:
+                            page.evaluate("chat.conv.privacy = 'local'")
                         page.locator(".chat-offer .btn.primary").first.click()
-                        page.wait_for_url("**/#workflows/builtin/contract-risk-review/run")
+                        page.wait_for_url(f"**/#workflows/builtin/{workflow}/run")
+                        page.locator(".from-chat").wait_for()
+                        page.locator(".run-start .btn.primary:enabled").wait_for()
+
+                    page.locator(".chat-plus").click()
+                    choice.click()  # on again
+                    page.keyboard.press("Escape")
+                    ask_with("contract-risk-review", "Is the deposit clause fair?", [("data.csv", b"a,b\n1,2\n"), ("my lease #1.txt", b"The tenant pays.")])
+                    note = page.locator(".from-chat")
+                    held = page.locator(".run-fields input[type=file]").first.evaluate("async (el) => [el.files[0].name, await el.files[0].text()]")
+                    assert held == ["my lease #1.txt", "The tenant pays."], held
+                    assert "data.csv" in note.inner_text() and "lease" not in note.inner_text(), note.inner_text()
+                    concerns = page.locator("#in-concerns")
+                    assert concerns.input_value() == "", "An optional field is filled only when the user chooses it"
+                    shot("form")
+                    note.locator("button").last.click()
+                    assert concerns.input_value() == "Is the deposit clause fair?"
+                    note.locator("button").last.click()
+                    assert concerns.input_value() == "Is the deposit clause fair?", "Twice is once"
+                    page.wait_for_timeout(300)
+                    assert concerns.evaluate("(el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + 20, r.y + r.height / 2)); }"), "The field is in sight"
+                    shot("form-text")
+                    note.locator("button").first.click()
+                    assert page.locator("#in-party").input_value() == "Is the deposit clause fair?", "The workflow's own text gives way"
+
+                    # started: the run has the file
+                    page.locator(".run-start .btn.primary").click()
+                    page.wait_for_url("**/#runs/*")
+                    run = app.engine.get(page.url.split("/")[-1])
+                    assert run["inputs"]["contract"].startswith("inputs/") and run["inputs"]["concerns"] == "Is the deposit clause fair?", run["inputs"]
+
+                    # several files for one field; and a required text field gets the message
+                    ask_with("receipts-to-expense-table", "List these", [("a.txt", b"one"), ("b.txt", b"two")])
+                    assert page.locator(".run-fields .file-name").all_inner_texts() == ["a.txt", "b.txt"]
+                    assert not page.locator(".privacy-row input").is_checked()
+                    ask_with("job-posting-writer", "A nurse for our clinic", [], local=True)
+                    assert page.locator(".privacy-row input").is_checked(), "What stayed on this computer stays there"
+                    assert page.locator("#in-role").input_value() == "A nurse for our clinic"
+
+                    # opened by another way, the form is empty
+                    page.goto(f"http://127.0.0.1:{port}/#workflows")
+                    page.goto(f"http://127.0.0.1:{port}/#workflows/builtin/job-posting-writer/run")
+                    page.locator(".from-chat").wait_for(state="detached")  # the form drawn before is gone
+                    page.locator("#in-role").wait_for()
+                    assert page.locator("#in-role").input_value() == ""
                     assert not errors, errors
                     context.close()
                 browser.close()
