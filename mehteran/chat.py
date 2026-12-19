@@ -40,6 +40,9 @@ Questions to other models (asks.py): a message sent with ask=True lets the tool 
 while it writes. Only the access level "chat", only a tool with chat_ask, not for a schedule and not with a team. The
 reply carries `asks`: [{model, question, text, status, error, seconds}]. A tool's session continues only with the
 same `ask`: it was started with those tools. A retry with a tool that cannot ask answers without questions.
+
+Offers (offers.py): a message sent with suggest=True lets the model name a workflow or a missing tool in a SUGGEST:
+line; the reply carries `offers`: [{kind: "workflow" | "tool", id}]. The same offer comes once in a conversation.
 """
 
 from __future__ import annotations
@@ -55,7 +58,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import asks, i18n, livelog, memory, nodes, paths, schema, team
+from . import asks, i18n, livelog, memory, nodes, offers, paths, schema, team
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -106,6 +109,19 @@ def short_title(text: str, limit: int = 60) -> str:
     return (cut[:space] if space > limit // 2 else cut).rstrip(" ,;:.-") + "…"
 
 
+def split_offer(answer: str) -> tuple[str, str]:
+    """(the reply without the SUGGEST: line among the lines at its end, what that line says or ""): offers.py.
+    It may stand before, between or after the MEMORY: lines; these stay for split_memory."""
+    lines = answer.rstrip().split("\n")
+    for at in range(len(lines) - 1, -1, -1):
+        found = offers.LINE.fullmatch(lines[at])
+        if found:
+            return "\n".join(lines[:at] + lines[at + 1:]).rstrip(), found[1].strip()
+        if lines[at].strip() and not MEMORY_LINE.fullmatch(lines[at]):
+            break
+    return answer, ""
+
+
 def split_memory(answer: str) -> tuple[str, list[str]]:
     """(the reply without the MEMORY: lines at its end, their facts in order). Only whole lines at the very end
     count, at most MEMORY_LINES; a reply without them comes back as it is."""
@@ -128,10 +144,11 @@ def split_memory(answer: str) -> tuple[str, list[str]]:
 
 
 def cut_memory(text: str) -> str:
-    """A reply that was stopped: without its MEMORY: lines, also one that was cut while it was written."""
-    text = split_memory(text)[0]
+    """A reply that was stopped: without its MEMORY: and SUGGEST: lines, also one that was cut while it was written."""
+    text = split_memory(split_offer(text)[0])[0]
     head, _, last = text.rpartition("\n")
-    return head.rstrip() if head and last.strip() and "MEMORY:".startswith(last.strip()) else text
+    cut = last.strip() and (last.strip().startswith("SUGGEST:") or any(mark.startswith(last.strip()) for mark in ("MEMORY:", "SUGGEST:")))
+    return head.rstrip() if head and cut else text
 
 
 def _folded(text: str) -> str:
@@ -215,7 +232,8 @@ def build_prompt(messages: list[dict], new: dict, *, style: str, memory_text: st
 def _message(role: str, **fields) -> dict:
     return {"id": 0, "role": role, "text": "", "model": "", "created": time.time(), "status": "ok", "error": "",
             "error_key": None, "error_params": None, "until": None, "files": [], "source": "", "seconds": None,
-            "tools": [], "memory": [], "memory_left": 0, "team": None, "ask": False, "asks": [], **fields}
+            "tools": [], "memory": [], "memory_left": 0, "team": None, "ask": False, "asks": [],
+            "suggest": False, "offers": [], **fields}
 
 
 def _error(error) -> dict:
@@ -228,9 +246,12 @@ def _error(error) -> dict:
 
 
 def shown(message: dict) -> dict:
-    """A message as the API gives it: `error` in the request language, without the key and its values."""
+    """A message as the API gives it: `error` in the request language, without the key and its values. A reply that
+    failed because a tool of Mehteran is missing offers that tool."""
     out = {key: value for key, value in message.items() if key not in ("error_key", "error_params")}
     out["error"] = i18n.render(message.get("error_key"), message.get("error_params"), message.get("error") or "")
+    if message.get("error_key") in offers.MISSING:
+        out["offers"] = [{"kind": "tool", "id": offers.MISSING[message["error_key"]]}]
     return out
 
 
@@ -248,6 +269,7 @@ class Turn:
         self.local_only = False
         self.tools: list[str] = []   # the tool names the worker has reported so far (result.json)
         self.ask = False             # the tool may ask other models
+        self.suggest = False         # the model may offer a workflow or a missing tool (offers.py)
         self.memory_left = 0          # facts of the memory that did not fit the model's context
         self.asks: list[dict] = []   # its questions so far; they change under Chats.lock
         self.kind = "reply"          # "reply" | "plan" (the lead plans) | "team" (the tasks, then the lead's answer)
@@ -572,10 +594,11 @@ class Chats:
 
     # --- turns ---
     def send(self, conv_id: str, text: str, model: str, files=(), source: str = "", unattended: bool = False,
-             team_mode: bool = False, ask: bool = False) -> int:
+             team_mode: bool = False, ask: bool = False, suggest: bool = False) -> int:
         """Adds the user's message and starts the reply in a thread. Returns the id of the user message.
         files: upload ids. team_mode: `model` is the lead of a team and its first turn is a plan (team.py). ask: the
-        tool that answers may ask other models (asks.py).
+        tool that answers may ask other models (asks.py). suggest: the model may offer a workflow or a missing tool
+        under its reply (offers.py); not for a team or a schedule, where nobody reads along.
         Raises RunError when the turn is refused (Busy while a turn runs)."""
         folder = self._dir(conv_id)
         self._reserve(conv_id)
@@ -604,7 +627,7 @@ class Chats:
                 if ask:
                     self._ask_check(conv, resolved, unattended)
             message = _message("user", text=text, model=resolved, source="schedule" if source == "schedule" else "",
-                               team=True if team_mode else None, ask=ask)
+                               team=True if team_mode else None, ask=ask, suggest=suggest and not team_mode and not unattended)
             message["id"] = self._next_id(folder, conv)
             message["files"] = self._attach(folder, message["id"], uploads)
             if not conv["title"]:
@@ -613,7 +636,7 @@ class Chats:
                 conv["model"] = model.strip()  # what the user chose (also `auto`): the picker shows it next time
             self._append(folder, conv, message)
             turn = self._begin(folder, message["id"], resolved, unattended)
-            turn.ask = ask
+            turn.ask, turn.suggest = ask, message["suggest"]
             if team_mode:
                 turn.kind, turn.phase = "plan", "plan"
         self._start(turn)
@@ -774,6 +797,8 @@ class Chats:
                 self._store(folder, conv)
             turn = self._begin(folder, messages[-1]["id"], resolved, False)
             turn.ask = messages[-1]["ask"] is True and conv["access"] == "chat" and self.asks_of(adapters.split(resolved)[0])
+            # the user's choice was made for the kind of model that was asked first (off at first for a local one)
+            turn.suggest = messages[-1].get("suggest") is True and self.engine.is_local(resolved) == self.engine.is_local(messages[-1]["model"])
         self._start(turn)
         return messages[-1]["id"]
 
@@ -881,9 +906,12 @@ class Chats:
                 reply["text"] = self._team(folder, turn)
             else:
                 answer, result, session = self._answer(folder, turn)
+                answer, offered = split_offer(answer)
                 reply["text"], facts = split_memory(answer)
                 reply["tools"] = self._tools(turn)
                 reply["memory"] = self._remember(turn, facts, session)
+                if offered and turn.suggest:
+                    reply["offers"] = offers.checked(self.home, offered, [o for m in self._read(folder) for o in m.get("offers") or []])
         except nodes.Aborted:
             reply.update(status="stopped", text=cut_memory(self._streamed(turn)))  # a stopped reply proposes nothing
         except nodes.QuotaWait as e:
@@ -971,7 +999,10 @@ class Chats:
                 resume = False  # the session was given a fact that is deleted, switched off or changed now: a new one
             block = memory.block(facts, local_model, propose=not turn.unattended, chars=chars)
             seen = resume and known.get("memory_rev") == facts["rev"]
-            built = build_prompt(messages, new, style=style, memory_text="" if seen else block,
+            offer = offers.block(self.home, local_model, chars) if turn.suggest else ""
+            offer_seen = resume and known.get("offers") == offers.mark(offer)
+            before = "\n\n".join(part for part in ("" if seen else block, "" if offer_seen else offer) if part)
+            built = build_prompt(messages, new, style=style, memory_text=before,
                                  upto=int(known.get("upto") or 0) if resume else 0, context=context)
             session_id = known["id"] if resume else str(uuid.uuid4()) if spec.get("adapter") == "claude" else ""
             chat = {"system": CHAT_SYSTEM, "access": access, "folder": where, "cwd": str(work),
@@ -996,9 +1027,11 @@ class Chats:
                     old.unlink(missing_ok=True)
                 turn.tools = []
         result = self._result(turn)
+        told = offers.mark(offer) or (known.get("offers") if resume else "")  # the list the session was given
         # An unattended turn was not asked to propose facts: -1 makes the next turn send the memory again.
         return answer, result, {"id": str(result.get("session") or ""), "access": access, "folder": where, **({"ask": True} if turn.ask else {}),
-                                "memory_rev": -1 if turn.unattended else facts["rev"], "memory_sent": given}
+                                "memory_rev": -1 if turn.unattended else facts["rev"], "memory_sent": given,
+                                **({"offers": told} if told else {})}
 
     def _serve_asks(self, folder: Path, turn: Turn, conv: dict, attempt: int) -> asks.Served:
         models = self._ask_check(conv, turn.model, turn.unattended)
