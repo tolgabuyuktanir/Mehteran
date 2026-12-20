@@ -1448,6 +1448,7 @@ def make_handler(app: App, port: int):
             url = urlparse(self.path)
             path, query = unquote(url.path), parse_qs(url.query)
             i18n.set_request(self.headers.get("X-Lang") or query.get("lang", [None])[0])
+            body_read = False
             try:
                 if self.headers.get("Host") not in allowed_hosts:
                     raise HTTPError(403, t("bad_host"))
@@ -1467,6 +1468,7 @@ def make_handler(app: App, port: int):
                     raise HTTPError(400, t("bad_request"))
 
                 if method == "PUT" and path == "/api/uploads":
+                    body_read = True
                     return self.send_json(200, app.upload(query.get("file", [""])[0], length, self.rfile))
                 if method == "GET" and (m := LOG_RE.fullmatch(path)):
                     return self.send_json(200, app.run_log(m, {}, query))
@@ -1498,6 +1500,7 @@ def make_handler(app: App, port: int):
                 if length:
                     if length > JSON_LIMIT:
                         raise HTTPError(413, t("request_too_large"))
+                    body_read = True
                     try:
                         body = json.loads(self.rfile.read(length))
                     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -1525,6 +1528,20 @@ def make_handler(app: App, port: int):
                 self.send_json(500, {"error": t("unexpected_error")})
             finally:
                 i18n.set_request(None)
+                if not body_read:
+                    self.drop_body()
+
+        def drop_body(self):
+            """Reads the body of a request that was answered without it. The system resets a connection that is closed
+            with unread data, and the client then loses the answer (a 403, for example). Limited in size and in time."""
+            try:
+                left = min(int(self.headers.get("Content-Length") or 0), 2 * JSON_LIMIT)
+                self.connection.settimeout(1)
+                end = time.monotonic() + 5
+                while left > 0 and time.monotonic() < end and (chunk := self.rfile.read1(min(65536, left))):
+                    left -= len(chunk)
+            except (OSError, ValueError):
+                pass
 
         def send_file(self, run_id: str, rel: str, download: bool):
             try:

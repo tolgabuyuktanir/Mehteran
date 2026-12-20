@@ -338,7 +338,8 @@ class BatchTests(Server):
         most = 0
         end = time.time() + 40
         while time.time() < end:
-            runs = [self.app.engine.store.run(r) for r in data["ids"]]
+            # read at once: between two reads one run can end and the next one start
+            runs = [r for r in self.app.engine.store.runs() if r["id"] in data["ids"]]
             most = max(most, sum(r["status"] == "running" for r in runs))
             if all(r["status"] == "succeeded" for r in runs):
                 break

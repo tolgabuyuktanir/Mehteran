@@ -1,6 +1,7 @@
 """Mehteran web server: Host and token checks, limits, path traversal, uploads, and a run from start to download."""
 
 import json
+import socket
 import sys
 import threading
 import time
@@ -130,6 +131,17 @@ class WebTests(HomeCase):
         self.assertEqual(self.call("GET", f"/api/templates?token={self.app.token}", token=False)[0], 200)
         _, data = self.json("GET", "/api/templates", token=False, lang="tr")
         self.assertIn("Oturum anahtarı", data["error"])
+
+    def test_a_refusal_arrives_although_the_body_was_not_read(self):
+        # closed with unread data, the connection is reset and the client gets an error in place of the answer
+        body = b" " * 300_000
+        for _ in range(10):
+            with socket.create_connection(("127.0.0.1", self.port), timeout=10) as client:
+                client.sendall(b"POST /api/chat HTTP/1.1\r\nHost: evil.example\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+                answer = b""
+                while piece := client.recv(65536):
+                    answer += piece
+            self.assertIn(b" 403 ", answer.split(b"\r\n")[0])
 
     def test_json_limit(self):
         with mock.patch.object(web, "JSON_LIMIT", 100):
