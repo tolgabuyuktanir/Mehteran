@@ -115,7 +115,7 @@ class NodeType:
     label: dict = field(default_factory=dict)
     description: dict = field(default_factory=dict)
     joins: bool = False                 # runs when at least one incoming branch was taken (merge, export)
-    timeout_per_call: bool = False      # the timeout applies to each model call, not to the whole node (ai.map)
+    timeout_per_call: bool = False      # the timeout applies to each model call, not to the whole node (ai.map, ai.agent)
     initial: dict = field(default_factory=dict)  # the config of a node the editor adds (e.g. a condition asks a model)
 
 
@@ -483,7 +483,11 @@ def _agent(ctx: Ctx) -> dict:
         mcp_file = ctx.node_dir / "browser-mcp.json"
         mcp_file.write_text(json.dumps(config, indent=1), encoding="utf-8")
         agent = {"mcp_file": str(mcp_file), "tools": browser.allowed_tools(mode), "hosts": hosts}
-    return {"text": ask_model(ctx, ctx.node_dir / "prompt.txt", f"attempt-{ctx.attempt}", agent=agent)}
+    with browser.turn(ctx.run_dir.parent.parent, ctx.abort,
+                      lambda: ctx.progress(t("agent_waits_browser")) if ctx.progress else None) as mine:
+        if not mine:
+            raise Aborted()
+        return {"text": ask_model(ctx, ctx.node_dir / "prompt.txt", f"attempt-{ctx.attempt}", agent=agent)}
 
 
 # --- share.x: the X (Twitter) post window, filled in; the person sends it --------------------------------------
@@ -1341,6 +1345,7 @@ register(NodeType("ai.agent", {
                 "The browser uses Mehteran's own Chrome profile (Setup → Browser).")),
     "headless": Field("bool", default=False, label=_l("Pencere göstermeden", "Without a window"))},
     lambda c: {"text": "text"}, _agent, default_retries=0, default_timeout=1800,
+    timeout_per_call=True,  # the wait for the browser (another step has it) does not count
     label=_l("Tarayıcı ajanı", "Browser agent"),
     description=_l("Bir model, Mehteran'ın Chrome profiliyle siteleri açar, okur ve (izin verildiyse) form doldurur. Her "
                    "eylem çalıştırma günlüğüne yazılır.",

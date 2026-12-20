@@ -9,8 +9,8 @@ The draft:
 1. The prompt: a compact summary of the workflow file made from the node registry (nodes.REGISTRY, the same data as
    GET /api/node-types), the rules of an instruction-only workflow, two short examples, and the user's description
    between data tags (it is data, not instructions).
-2. The answer -> YAML (yamlio.load, the safe loader) -> forced style (normalize: every model step takes the run
-   form's model input, there is a "language" input, no layout) -> the schema check.
+2. The answer -> YAML (yamlio.load, the safe loader) -> forced style (normalize: every model step takes a model input
+   of the run form, every model input is used, there is a "language" input, no layout) -> the schema check.
 3. An answer that does not pass gets one repair turn with the list of problems. If the second answer does not pass
    either, the result is the text with its problems: the editor opens it on the YAML tab.
 """
@@ -244,7 +244,10 @@ Rules of the workflow file (YAML):
 - inputs: what the person fills in before a run. Each has id, type and label. Types: file (with formats; add
   "multiple: true" for several files), text (add "multiline: true" for a long text), choice (with options),
   provider (the AI model), language (the language of the answer). "required: false" makes an input optional.
-- Always include exactly one provider input with id "model" and one language input with id "language".
+- Always include a provider input with id "model" and one language input with id "language". One provider input is
+  enough, unless the person asks for different models (for example a low-cost model that searches, or a second model
+  that checks): then add one provider input for each further role, with a label that names the role, and give it to
+  the steps of that role. Every provider input must be used by a step.
 - nodes: the steps. Each has id, type, label and config. Use only the node types listed below.
 - connections: {from: <node id>.<output>, to: <node id>}. A step receives the texts of the steps connected to it.
   Every step except the first ones needs an incoming connection; every step's result must be used by a
@@ -258,14 +261,15 @@ Rules of the workflow file (YAML):
 - For extraction or review, say which input supports each finding and how to handle missing evidence.
   For a creative step, specify audience and format. For an approval, tell the reviewer what to check and
   what approving starts. Keep these instructions specific to the requested workflow.
-- Every step that calls a model has provider: "{{inputs.model}}".
+- Every step that calls a model has provider: "{{inputs.model}}", or "{{inputs.<id>}}" of the provider input of its role.
 - Do not tell the model which language to answer in: the "language" input does that.
 - End with one document.export step (config.formats, e.g. [md, docx]) connected from the step with the final text,
   and list that final text under outputs: {id, from: <node id>.text, label}.
 - Use the fewest steps that do the job well (usually 3 to 6). Use ai.map only for long documents that must be
   processed part by part, a condition only when two different paths are really needed, an approval only when a
   person must check a text before the next step. Use ai.refine in place of ai.cli when the person asks that a text
-  is checked and corrected; leave review_provider out.
+  is checked and corrected; set review_provider ("{{inputs.<id>}}" of a second provider input) only when the person
+  asks that another model checks, else leave it out.
 - ai.cli, ai.map and ai.refine receive text. Use document.extract to read a supplied file. If the task requires browsing
   named sites, use ai.agent with its sites and mode settings. Use read mode for research. For an explicitly
   requested site change, connect an approval before the agent in act mode.
@@ -345,7 +349,8 @@ def slug(text: str) -> str:
 
 def normalize(data, taken: set[str], provider: str, previous: dict | None = None):
     """Forces the style of a draft on the parsed answer, where its form allows (anything else is left for the check):
-    no layout or based_on, a free id, one model input that every model step uses, a "language" input.
+    no layout or based_on, a free id, every model step on a model input of the run form (its own choice when it names
+    one, else the main one), no model input that nothing uses, a "language" input.
     previous (the parsed workflow that was changed): a change instead. Every step keeps the model it has (a workflow
     may check one model's answer with another); only a new model step without one gets the first model input. The
     layout of the steps that are still there and based_on come from previous; the language input is not touched."""
@@ -380,7 +385,7 @@ def normalize(data, taken: set[str], provider: str, previous: dict | None = None
     def free(wanted: str) -> str:
         return next(x for x in [wanted, *(f"{wanted}{k}" for k in range(2, 99))] if x not in ids)
 
-    # the model: one provider input; every step that calls a model takes it
+    # the models: every step that calls a model takes a provider input of the run form
     calls = [node for node in steps if isinstance(node, dict) and isinstance(node.get("config"), dict)
              and "provider" in getattr(nodes.REGISTRY.get(node.get("type")) if isinstance(node.get("type"), str) else None,
                                        "config", {})
@@ -393,20 +398,32 @@ def normalize(data, taken: set[str], provider: str, previous: dict | None = None
             node["config"]["provider"] = "{{inputs.%s}}" % model["id"] if model else "auto"
         return data
     if calls:
-        model = next((item for item in inputs if isinstance(item, dict) and item.get("type") == "provider"
-                      and isinstance(item.get("id"), str)), None)
-        if model is None:
-            model = {"id": free("model"), "type": "provider", "label": {"tr": "Model", "en": "Model"}}
-            inputs.append(model)
-            ids.add(model["id"])
+        models = [item for item in inputs if isinstance(item, dict) and item.get("type") == "provider"
+                  and isinstance(item.get("id"), str)]
+        if not models:
+            models = [{"id": free("model"), "type": "provider", "label": {"tr": "Model", "en": "Model"}}]
+            inputs.append(models[0])
+            ids.add(models[0]["id"])
+        main = next((item for item in models if item["id"] == "model"), models[0])
+        refs = {"{{inputs.%s}}" % item["id"] for item in models}
+
+        def chosen(value) -> str:
+            return re.sub(r"\s", "", value) if isinstance(value, str) else ""
+        for node in calls:
+            if chosen(node["config"].get("provider")) not in refs:
+                node["config"]["provider"] = "{{inputs.%s}}" % main["id"]
+            if chosen(node["config"].get("review_provider")) not in refs:
+                node["config"].pop("review_provider", None)  # no second model: the step's own one checks
         # `auto` (stream P): the user's model order; a draft written by a local model stays local by default
         from . import providers as adapters
         name, sub, _ = adapters.split(provider)
-        model["default"] = "auto:local" if adapters.destination(name, sub)["local"] and name in adapters.ADAPTERS else "auto"
-        model.pop("required", None)
-        for node in calls:
-            node["config"]["provider"] = "{{inputs.%s}}" % model["id"]
-            node["config"].pop("review_provider", None)  # a draft has one model; the person may choose a second one
+        used = set(placeholders.references(json.dumps(steps, ensure_ascii=False, default=str)))
+        for item in models:
+            if f"inputs.{item['id']}" not in used:  # a field of the run form that would change nothing
+                inputs.remove(item)
+                continue
+            item["default"] = "auto:local" if adapters.destination(name, sub)["local"] and name in adapters.ADAPTERS else "auto"
+            item.pop("required", None)
     if previous is not None:
         return data
     # the language of the answer: an input "language" of type language (nodes.language_line reads that id)

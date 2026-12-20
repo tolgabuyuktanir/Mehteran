@@ -7,6 +7,7 @@ and the browser's MCP configuration is replaced where a test needs one.
 import json
 import os
 import sys
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -67,6 +68,20 @@ class BrowserRulesTests(unittest.TestCase):
         self.assertIn("evil.org", stop)  # a click on a link that left the sites
         self.assertEqual(check(tool_result("### Page\n- Page URL: https://www.example.com/\n")), (None, None))
         self.assertEqual(check("not json"), (None, None))
+
+    def test_a_step_has_a_result_only_when_a_page_opened(self):
+        def seen(*lines):
+            opened = browser.Opened()
+            for line in lines:
+                opened.feed(line)
+            return opened.problem()
+        page, blank = tool_result("### Page\n- Page URL: https://example.com/\n"), tool_result("### Page\n- Page URL: about:blank\n")
+        busy = tool_result("### Error\nError: Browser is already in use for /x/profile, use --isolated")
+        failed = tool_result("### Error\nError: page.goto: net::ERR_NAME_NOT_RESOLVED")
+        self.assertEqual(seen(busy, busy), i18n.t("agent_browser_in_use"))
+        self.assertIn("ERR_NAME_NOT_RESOLVED", seen(failed, blank))
+        for lines in ((failed, page), (page, failed), (), ("not json", tool_use("browser_close"))):
+            self.assertIsNone(seen(*lines), lines)
 
     def test_read_steps_cannot_type_and_no_step_runs_code_or_uploads(self):
         read, act = browser.allowed_tools("read"), browser.allowed_tools("act")
@@ -197,6 +212,48 @@ class AgentRunTests(HomeCase):
         prompt = (node_dir / "prompt.txt").read_text(encoding="utf-8")
         self.assertIn("Open only these sites and their subdomains: example.com", prompt)
         self.assertIn("Do not change anything on any site", prompt)
+
+    def run_agents(self, engine: Engine, text: str) -> str:
+        fake_config = lambda home, out, hosts, headless: {"mcpServers": {}}  # noqa: E731
+        with mock.patch.object(browser, "mcp_config", fake_config):
+            run_id = engine.start(text)
+            engine.wait(run_id, 40)
+        return run_id
+
+    def test_two_browser_steps_take_turns_and_the_wait_is_not_in_their_time_limit(self):
+        # Both are ready at once. Chrome opens a profile once only: the second one met "Browser is already in use",
+        # read nothing, and its answer still counted as a result.
+        step = "  - {id: %s, type: ai.agent, timeout: 5, config: {provider: claude, sites: example.com, prompt: 'TASK:%s SLEEP=3 BROWSER=open'}}\n"
+        engine = self.adapter_engine()
+        run_id = self.run_agents(engine, workflow(step % ("one", "one") + step % ("two", "two"), []))
+        self.assertEqual(engine.get(run_id)["status"], "succeeded", engine.get(run_id)["error"])
+        calls = sorted((float(start), float(end)) for _, start, end in map(str.split, self.log.read_text().splitlines()))
+        self.assertEqual(len(calls), 2)
+        self.assertGreaterEqual(calls[1][0], calls[0][1])
+        logs = [(engine.run_dir(run_id) / "nodes" / n / "log.txt").read_text(encoding="utf-8") for n in ("one", "two")]
+        self.assertEqual(sum(i18n.t("agent_waits_browser") in log for log in logs), 1)
+
+    def test_a_step_whose_browser_did_not_open_fails(self):
+        engine = self.adapter_engine()
+        run_id = self.run_agents(engine, workflow(AGENT.replace("TASK:look", "TASK:look BROWSER=busy") % "", []))
+        self.assertEqual(engine.get(run_id)["status"], "failed")
+        self.assertEqual(engine.get(run_id)["nodes"]["look"]["error"], i18n.t("agent_browser_in_use"))
+        run_id = self.run_agents(engine, workflow(AGENT.replace("TASK:look", "TASK:look BROWSER=late") % "", []))
+        self.assertEqual(engine.get(run_id)["status"], "succeeded", engine.get(run_id)["error"])
+
+    def test_a_step_that_waits_for_the_browser_can_be_cancelled(self):
+        engine = self.adapter_engine()
+        with mock.patch.object(browser, "mcp_config", lambda *a: {"mcpServers": {}}), \
+                browser.turn(self.home, threading.Event()) as mine:
+            self.assertTrue(mine)
+            run_id = engine.start(workflow(AGENT % "", []))
+            log = engine.run_dir(run_id) / "nodes" / "look" / "log.txt"
+            end = time.time() + 20
+            while time.time() < end and not (log.exists() and i18n.t("agent_waits_browser") in log.read_text(encoding="utf-8")):
+                time.sleep(0.05)
+            engine.cancel(run_id)
+            self.assertEqual(engine.wait(run_id, 20), "cancelled")
+        self.assertFalse(self.log.exists())  # no model call was made
 
 
 class ShareTests(HomeCase):

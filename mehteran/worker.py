@@ -235,19 +235,20 @@ def _chat_call(job: dict, spec: dict, prompt: str, log: Path | None, provider: s
 
 def _agent(job: dict, log: Path | None, prefix: str) -> dict | None:
     """An agent step's browser (job["agent"]: mcp_file, tools, hosts): the guard stops the step when it leaves its
-    sites, and writes each browser action to the live log."""
+    sites, and writes each browser action to the live log; "opened" knows whether any page opened."""
     spec = job.get("agent")
     if not spec:
         return None
     from mehteran import browser
-    check = browser.guard(spec["hosts"])
+    check, opened = browser.guard(spec["hosts"]), browser.Opened()
 
     def guard(line: str) -> str | None:
+        opened.feed(line)
         stop, action = check(line)
         if action and log:
             livelog.append(log, "".join(f"{prefix}» {a}\n" for a in action.splitlines()), stamp=True)
         return stop
-    return {"mcp_file": spec["mcp_file"], "tools": spec["tools"], "guard": guard}
+    return {"mcp_file": spec["mcp_file"], "tools": spec["tools"], "guard": guard, "opened": opened}
 
 
 def _adapter_call(job: dict, spec: dict, prompt: str, log: Path | None, prefix: str) -> int:
@@ -260,10 +261,12 @@ def _adapter_call(job: dict, spec: dict, prompt: str, log: Path | None, prefix: 
         livelog.append(log, f"{prefix}--- {job['name']}: {adapter.program} ---\n")
     live = toolstream.LiveOutput(log, [], prefix, stream_json=adapter.stream_json) if log else None
     shown, stdout = "", ""
+    agent = _agent(job, log, prefix)
     try:
         answer, stdout = base.run(adapter, spec, model, effort, prompt, job["timeout"], live.feed if live else None,
-                                  default_wait=job["cfg"]["general"].get("quota_wait_minutes", 30) * 60,
-                                  agent=_agent(job, log, prefix))
+                                  default_wait=job["cfg"]["general"].get("quota_wait_minutes", 30) * 60, agent=agent)
+        if agent and (problem := agent["opened"].problem()):
+            raise base.CallError(problem)
     except base.UsageLimit as e:
         _write(Path(job["error"]), t("quota_hit", name=provider, time=time.strftime("%H:%M", time.localtime(e.until))))
         if job.get("quota"):
