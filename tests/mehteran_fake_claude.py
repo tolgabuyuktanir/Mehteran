@@ -7,6 +7,8 @@ Environment: MEHTERAN_FAKE_ARGV, a file: the arguments of each call, one JSON li
              MEHTERAN_FAKE_CWD, a file: the working folder of each call, one per line.
              MEHTERAN_FAKE_SESSIONS, a folder: the sessions that exist (one empty file per id).
 Prompt marker ENVCHECK: the answer names the API key variables that the call's environment has.
+Prompt marker BROWSER=<open|busy|late>, for an agent step: a page opens; the browser does not start (its profile is in
+use); the first page fails and the second one opens. The results are as Playwright MCP 0.0.84 gives them.
 
 For chat turns (shapes as Claude Code 2.1.316 prints them):
   --session-id <id>             starts that session; every event carries "session_id"
@@ -82,6 +84,14 @@ if "ENVCHECK" in prompt:
     say(answer)
     emit({"type": "result", "subtype": "success", "is_error": False, "result": answer})
     sys.exit(0)
+for state in re.findall(r"\bBROWSER=(\w+)", prompt):
+    page = {"content": [{"type": "text", "text": "### Page\n- Page URL: https://example.com/\n- Page Title: x"}]}
+    failed = {"is_error": True, "content": "### Error\nError: " + (
+        "Browser is already in use for /data/browser/profile, use --isolated to run multiple instances"
+        if state == "busy" else "page.goto: net::ERR_CONNECTION_REFUSED")}
+    for result in {"open": [page], "busy": [failed, failed], "late": [failed, page]}.get(state, [failed]):
+        use("mcp__browser__browser_navigate")
+        emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_fake", **result}]}})
 denials = []
 for kind, name in re.findall(r"\b(TOOL|DENY)=(\w+)", prompt):
     use(name)

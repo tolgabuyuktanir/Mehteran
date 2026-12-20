@@ -4,7 +4,8 @@
   only when the user asks (the Setup tab, `mehter install-local browser`) with `npm ci --ignore-scripts` into
   <code folder>/.runtime/browser-mcp. It needs Node.js (npm) and Google Chrome on this computer.
 - The profile: <data>/browser/profile, a Chrome profile of its own. The person signs in there once (Setup: "Open the
-  browser to sign in"); agent steps then use those sign-ins. The person's own Chrome profile is never used.
+  browser to sign in"); agent steps then use those sign-ins. The person's own Chrome profile is never used. Chrome
+  cannot use a profile twice at the same time, so agent steps take turns (turn()), over all runs.
 - The tools: a "read" step gets the tools that look and move around (navigate, read the page, click a link); an
   "act" step also gets the tools that type, fill forms and choose options. Running code in the page, uploading files
   and dropping files are never given. Claude Code refuses every other tool (--permission-mode dontAsk).
@@ -20,6 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -192,6 +194,22 @@ def mcp_config(home: Path, out_dir: Path, hosts: list[str], headless: bool) -> d
     return {"mcpServers": {SERVER: {"command": str(program), "args": args}}}
 
 
+@contextmanager
+def turn(home: Path, abort, on_wait=None):
+    """The browser profile for one agent step. Waits while another step has it, in this run, another run or another
+    process (on_wait() is called once); yields False when abort was set during the wait."""
+    from .common import system
+    folder = profile_dir(home).parent
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / ".lock").open("a+b") as lock:  # closing the file gives the turn back
+        got = system.try_lock(lock)
+        if not got and on_wait:
+            on_wait()
+        while not got and not abort.wait(0.2):
+            got = system.try_lock(lock)
+        yield got
+
+
 def allowed_tools(mode: str) -> list[str]:
     return [f"mcp__{SERVER}__{name}" for name in (ACT_TOOLS if mode == "act" else READ_TOOLS)]
 
@@ -225,3 +243,37 @@ def guard(hosts: list[str]):
                 stop = t("agent_site_refused", url=url[:200], sites=", ".join(hosts))
         return stop, "\n".join(actions) or None
     return check
+
+
+class Opened:
+    """Whether the browser opened a page at all, from the lines of Claude Code's stream-json output. A model whose
+    browser did not start still answers ("I could not read any site"), and that answer is no result of the step."""
+
+    def __init__(self) -> None:
+        self.page, self.error = False, ""
+
+    def feed(self, line: str) -> None:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            return
+        if not isinstance(event, dict) or event.get("type") != "user":
+            return
+        for part in (event.get("message") or {}).get("content") or []:
+            if not isinstance(part, dict) or part.get("type") != "tool_result":
+                continue
+            content = part.get("content")
+            text = content if isinstance(content, str) else "\n".join(
+                str(c.get("text") or "") for c in content or [] if isinstance(c, dict))
+            if any(url != "about:blank" for url in PAGE_URL.findall(text)):
+                self.page = True
+            elif part.get("is_error") or text.startswith("### Error"):
+                self.error = text.removeprefix("### Error").strip()
+
+    def problem(self) -> str | None:
+        """Why the step has no result: the browser was asked, failed, and no page ever opened. Else None."""
+        if self.page or not self.error:
+            return None
+        if "already in use" in self.error:
+            return t("agent_browser_in_use")
+        return t("agent_no_page", error=self.error[:300])

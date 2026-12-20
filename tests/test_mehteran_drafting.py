@@ -196,6 +196,41 @@ layout:
         self.assertEqual(model["nodes"][0]["config"]["provider"], "{{inputs.model}}")
         self.assertEqual(schema.warnings(schema.parse(found["yaml"])), [])
 
+    def test_the_models_of_the_roles_stay_and_an_unused_one_goes(self):
+        # "Search with a low-cost model, check with another one": every step was put on the first model input, and the
+        # run form still asked for the others, which changed nothing.
+        data = yamlio.load(drafting.EXAMPLE_TEXT)
+        data["inputs"] += [{"id": "check_model", "type": "provider", "label": "Model that checks", "required": False},
+                           {"id": "spare", "type": "provider", "label": "Spare"}]
+        first, second = data["nodes"][:2]
+        second["config"]["provider"] = "{{ inputs.check_model }}"
+        found = drafting.read_answer(schema.dump(data), set(), "claude")
+        self.assertTrue(found["valid"], found["problems"])
+        model = found["model"]
+        self.assertEqual([n["config"].get("provider") for n in model["nodes"][:2]], ["{{inputs.model}}", "{{ inputs.check_model }}"])
+        self.assertEqual({i["id"]: i.get("default") for i in model["inputs"] if i["type"] == "provider"},
+                         {"model": "auto", "check_model": "auto"})
+        self.assertNotIn("required", next(i for i in model["inputs"] if i["id"] == "check_model"))
+        # a name that is not a field of the form is replaced by the main model, also when that is not the first one
+        data["inputs"].insert(0, data["inputs"].pop())
+        first["config"]["provider"], second["config"]["provider"] = "claude/opus", "{{inputs.ghost}}"
+        model = drafting.normalize(data, set(), "claude")
+        self.assertEqual([n["config"].get("provider") for n in model["nodes"][:2]], ["{{inputs.model}}"] * 2)
+        self.assertEqual([i["id"] for i in model["inputs"] if i["type"] == "provider"], ["model"])
+
+    def test_a_second_model_that_checks_stays_only_when_the_form_has_it(self):
+        data = yamlio.load(drafting.EXAMPLE_TEXT)
+        data["inputs"].append({"id": "checker", "type": "provider", "label": "Checker"})
+        step = data["nodes"][1]
+        step.update(type="ai.refine", config={**step["config"], "review_provider": "{{inputs.checker}}"})
+        found = drafting.read_answer(schema.dump(data), set(), "claude")
+        self.assertTrue(found["valid"], found["problems"])
+        self.assertEqual(found["model"]["nodes"][1]["config"]["review_provider"], "{{inputs.checker}}")
+        step["config"]["review_provider"] = "codex"
+        model = drafting.normalize(data, set(), "claude")
+        self.assertNotIn("review_provider", model["nodes"][1]["config"])
+        self.assertNotIn("checker", [i["id"] for i in model["inputs"]])
+
     def test_a_language_choice_becomes_the_language_input(self):
         data = yamlio.load(drafting.EXAMPLE_TEXT)
         data["inputs"][3] = {"id": "language", "type": "choice", "options": ["tr", "en"], "default": "tr"}

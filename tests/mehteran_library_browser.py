@@ -2,7 +2,6 @@
 
 import sys
 import threading
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -10,14 +9,14 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mehteran.engine import Engine
-from mehteran.web import App, make_handler
+from mehteran.web import App, Server, make_handler
 from tests.mehteran_support import fake_cfg, ready_tools
 
 with TemporaryDirectory() as folder:
     engine = Engine(Path(folder), fake_cfg())
     engine.tool_states = ready_tools
     app = App(engine)
-    with ThreadingHTTPServer(("127.0.0.1", 0), None) as server:
+    with Server(("127.0.0.1", 0), None) as server:
         port = server.server_address[1]
         server.RequestHandlerClass = make_handler(app, port)
         threading.Thread(target=server.serve_forever, daemon=True).start()
