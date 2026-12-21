@@ -21,7 +21,7 @@ Mehteran is for people who do not write code. Every improvement here makes it ea
 | --- | --- |
 | No programming | [Review a translation](#review-a-translation) · [The sample document in your language](#the-sample-document-in-your-language) · [New screenshots](#new-screenshots) · [Test with a screen reader and the keyboard](#test-with-a-screen-reader-and-the-keyboard) · [Share a workflow](#share-a-workflow) |
 | A terminal | [Audio through Gemini](#audio-through-gemini) |
-| Python and JavaScript | [Template defaults in the interface language](#template-defaults-in-the-interface-language) · [Updates for zip copies](#updates-for-zip-copies) · [Sign-in without a terminal window](#sign-in-without-a-terminal-window) · [Describe a workflow by voice](#describe-a-workflow-by-voice) · [MCP servers in agent steps](#mcp-servers-in-agent-steps) · [Instructions file for a step](#instructions-file-for-a-step) |
+| Python and JavaScript | [Updates for zip copies](#updates-for-zip-copies) · [Sign-in without a terminal window](#sign-in-without-a-terminal-window) · [Describe a workflow by voice](#describe-a-workflow-by-voice) · [MCP servers in agent steps](#mcp-servers-in-agent-steps) · [Instructions file for a step](#instructions-file-for-a-step) |
 
 ## No programming
 
@@ -61,13 +61,6 @@ Gemini models understand audio. Speech-to-text today runs on this computer with 
 - **Done when:** we know if it works. If it does, offering it as a second way is a next item.
 
 ## Python and JavaScript
-
-### Template defaults in the interface language
-🟡 · [issue #6](https://github.com/tolgabuyuktanir/Mehteran/issues/6) · You need: Python, JavaScript, YAML.
-Some text fields have an English default in every language. Example: "Who will read it" in `document-explainer.yaml` has `default: "a person with no legal or technical background"`. Six text defaults in five templates are like this.
-- **Do:** let `default` take a text per language, as `label` already does (`{tr: "...", en: "..."}`). Then give those defaults a Turkish text.
-- **Start at:** `mehteran/schema.py` (the `default` check of text inputs), `mehteran/engine.py`, `mehteran/ui/app.js` (the run form), `mehteran/ui/editor.js` (the "Default" field).
-- **Done when:** the Turkish run form shows Turkish defaults, and a test covers it.
 
 ### Updates for zip copies
 🟡 · [issue #9](https://github.com/tolgabuyuktanir/Mehteran/issues/9) · You need: Python, JavaScript.
@@ -126,7 +119,7 @@ Mehteran, kod yazmayan insanlar için. Buradaki her iyileştirme, onlardan birin
 | --- | --- |
 | Programlama bilmiyorum | [Bir çeviriyi gözden geçirin](#bir-çeviriyi-gözden-geçirin) · [Örnek belge sizin dilinizde](#örnek-belge-sizin-dilinizde) · [Yeni ekran görüntüleri](#yeni-ekran-görüntüleri) · [Ekran okuyucu ve klavyeyle deneyin](#ekran-okuyucu-ve-klavyeyle-deneyin) · [Bir iş akışı paylaşın](#bir-iş-akışı-paylaşın) |
 | Terminal | [Gemini üzerinden ses](#gemini-üzerinden-ses) |
-| Python ve JavaScript | [Şablon varsayılanları arayüz dilinde](#şablon-varsayılanları-arayüz-dilinde) · [ZIP kopyaları için güncelleme](#zip-kopyaları-için-güncelleme) · [Terminal penceresi olmadan giriş](#terminal-penceresi-olmadan-giriş) · [Sesle iş akışı anlatmak](#sesle-iş-akışı-anlatmak) · [Ajan adımlarında MCP sunucuları](#ajan-adımlarında-mcp-sunucuları) · [Bir adım için talimat dosyası](#bir-adım-için-talimat-dosyası) |
+| Python ve JavaScript | [ZIP kopyaları için güncelleme](#zip-kopyaları-için-güncelleme) · [Terminal penceresi olmadan giriş](#terminal-penceresi-olmadan-giriş) · [Sesle iş akışı anlatmak](#sesle-iş-akışı-anlatmak) · [Ajan adımlarında MCP sunucuları](#ajan-adımlarında-mcp-sunucuları) · [Bir adım için talimat dosyası](#bir-adım-için-talimat-dosyası) |
 
 ## Programlama gerekmez
 
@@ -166,13 +159,6 @@ Gemini modelleri sesi anlayabiliyor. Konuşmayı yazıya dökme bugün bu bilgis
 - **Bitti sayılır:** çalışıp çalışmadığını öğrendiğimizde. Çalışıyorsa ikinci bir yol olarak sunmak ayrı bir madde olur.
 
 ## Python ve JavaScript
-
-### Şablon varsayılanları arayüz dilinde
-🟡 · [issue #6](https://github.com/tolgabuyuktanir/Mehteran/issues/6) · Gereken: Python, JavaScript, YAML.
-Bazı metin alanlarının varsayılanı her dilde İngilizce. Örnek: `document-explainer.yaml` içindeki "Kim okuyacak" alanında `default: "a person with no legal or technical background"` yazıyor. Beş şablonda böyle altı varsayılan var.
-- **Yapılacak:** `default` alanının da `label` gibi her dil için bir metin almasını sağlayın (`{tr: "...", en: "..."}`). Sonra bu varsayılanlara Türkçe metin verin.
-- **Nereden başlanır:** `mehteran/schema.py` (metin girdilerinde `default` denetimi), `mehteran/engine.py`, `mehteran/ui/app.js` (çalıştırma formu), `mehteran/ui/editor.js` ("Varsayılan" alanı).
-- **Bitti sayılır:** Türkçe çalıştırma formu Türkçe varsayılanları gösterdiğinde ve bir test bunu denetlediğinde.
 
 ### ZIP kopyaları için güncelleme
 🟡 · [issue #9](https://github.com/tolgabuyuktanir/Mehteran/issues/9) · Gereken: Python, JavaScript.
