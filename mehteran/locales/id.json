@@ -434,7 +434,7 @@
   "node_simple_condition": "Memilih satu dari dua cabang berdasarkan sebuah pertanyaan: cabang Ya berjalan jika jawabannya ya, jika tidak cabang Tidak.",
   "node_simple_text_merge": "Menggabungkan teks masukan secara berurutan.",
   "node_simple_document_extract": "Membaca teks berkas yang diberikan di formulir eksekusi. Pengenalan teks untuk halaman hasil pindai: Pengaturan lanjutan.",
-  "node_simple_document_export": "Menyimpan teks masukan sebagai dokumen dalam format yang Anda pilih.",
+  "node_simple_document_export": "Menyimpan teks yang masuk sebagai dokumen dalam format pilihan Anda. Hubungkan langkah gambar ke sini agar gambarnya masuk ke dokumen: langkah-langkah masuk sesuai urutan sambungannya.",
   "node_simple_approval": "Menampilkan teks masukan kepada seseorang; jika disetujui, alur berlanjut; jika ditolak, cabang ini berhenti.",
   "add_file_input": "Masukan berkas baru",
   "file_input_hint": "Berkas yang diminta saat alur kerja dijalankan. Masukan baru ditambahkan ke tab Masukan alur kerja.",
@@ -1620,6 +1620,7 @@
   "image_ready": "Gambar di komputer ini siap ({model}).",
   "image_local_missing": "Gambar di komputer ini memerlukan alat \"Gambar di komputer ini\": pasang di tab Penyiapan.",
   "image_local_failed": "Gambar tidak dapat digambar di komputer ini: {error}",
-  "image_drawing_here": "Menggambar di komputer ini…"
+  "image_drawing_here": "Menggambar di komputer ini…",
+  "pictures_need_typst": "Typst belum terpasang, jadi Word dan PowerPoint menampilkan diagram dan gambar sebagai deskripsinya. Pasang Typst di tab Penyiapan agar semuanya digambar."
  }
 }

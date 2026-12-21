@@ -823,9 +823,10 @@ class Engine:
             return wrap_data(ref, text) if wrap else text
         return value
 
-    def _upstream(self, run: dict, wf: schema.Workflow, node_id: str) -> list[tuple[str, str]]:
+    def _upstream(self, run: dict, wf: schema.Workflow, node_id: str, pictures: bool = False) -> list[tuple[str, str]]:
         """The text outputs connected to node_id, in connection order: [(reference, label)]. A connection from a
-        whole node brings its "text" output."""
+        whole node brings its "text" output. With pictures (an export step): the picture of each connected image
+        step too, in the same order."""
         out: list[tuple[str, str]] = []
         for source, port in wf.incoming(node_id):
             ports = wf.ports(source)
@@ -833,7 +834,8 @@ class Engine:
             label = i18n.localized(wf.nodes[source].get("label"), run["lang"]) or source
             for name in names:
                 ref = f"nodes.{source}.{name}"
-                if ports.get(name) == "text" and ref not in (r for r, _ in out):
+                picture = pictures and ports.get(name) == "file" and wf.nodes[source]["type"] == "image.generate"
+                if (ports.get(name) == "text" or picture) and ref not in (r for r, _ in out):
                     out.append((ref, label))
         return out
 
@@ -900,7 +902,7 @@ class Engine:
                       timeout=timeout, attempt=attempt, lang=run["lang"], files=self._files(run, wf), slots=slots,
                       progress=lambda message: (self.store.event(run_id, node_id, "progress", message),
                                                 livelog.append(log, str(message), stamp=True)),
-                      upstream=lambda: self._upstream(run, wf, node_id),
+                      upstream=lambda pictures=False: self._upstream(run, wf, node_id, pictures),
                       input_types={i: spec["type"] for i, spec in wf.inputs.items()},
                       several_urls=frozenset(i for i, spec in wf.inputs.items()
                                              if spec["type"] == "url" and spec.get("multiple")),

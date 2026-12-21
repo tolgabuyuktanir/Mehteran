@@ -298,11 +298,27 @@ def plain_links(markdown: str) -> str:
     return _MD_LINK.sub(lambda m: f"{m.group(1)} ({m.group(2)})" if m.group(1) else m.group(3), markdown)
 
 
-def to_html(markdown: str, title: str, lang: str) -> str:
-    """mehteran.common.export.to_html with real tables and links."""
+PICTURE_CSS = ("figure.picture { margin: 1em 0 1.2em; text-align: center; break-inside: avoid; page-break-inside: avoid; } "
+               "figure.picture img { max-width: 100%; height: auto; } "
+               "figure.picture figcaption { font-size: .85em; color: #5a6475; margin-top: .4em; }")
+
+
+def to_html(markdown: str, title: str, lang: str, pictures: dict | None = None) -> str:
+    """mehteran.common.export.to_html with real tables, links and pictures (pictures: {marker: Picture},
+    mehteran/pictures.py; each goes into the page as a data: URL)."""
     from .common import export
     text, tables = extract(markdown)
     page = html_links(export.to_html(text, title, lang))
+    shown = False
+    for marker, picture in (pictures or {}).items():
+        url = picture.data_url(svg=True)
+        caption = f"<figcaption>{html.escape(picture.caption)}</figcaption>" if picture.caption else ""
+        block = (f'<figure class="picture"><img src="{url}" alt="{html.escape(picture.alt)}" width="{picture.width}" '
+                 f'height="{picture.height}">{caption}</figure>') if url else f"<p><em>{html.escape(picture.alt)}</em></p>"
+        page, count = re.subn(rf"<p[^>]*>{marker}</p>", lambda _m, block=block: block, page)
+        shown = shown or bool(count)
+    if shown:
+        page = page.replace("</style>", f"  {PICTURE_CSS}\n</style>", 1)
     for marker, table in tables.items():
         width = max(len(r) for r in table["rows"])
         rows = []
@@ -355,20 +371,75 @@ def _docx_table(table: dict, rtl: bool) -> str:
             f'{"".join(rows)}</w:tbl><w:p/>')
 
 
-def to_docx(markdown: str, title: str, lang: str) -> bytes:
-    """mehteran.common.export.to_docx with real tables; a link is written as its text and its address."""
+PICTURE_NS = ('xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+              'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+              'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"')
+PICTURE_W, PICTURE_H, EMU_PX = 5760000, 7200000, 9525  # the text width of the page (16 cm), 20 cm, one pixel at 96 dpi
+
+
+def _docx_picture(n: int, picture, rtl: bool) -> tuple[str, tuple[str, bytes] | None]:
+    """The paragraphs of a picture (its caption under it) and its media file; its description without one."""
+    from .pictures import fit
+    found = picture.drawable(svg=False)
+    bidi = "<w:bidi/>" if rtl else ""
+    if not found:
+        return f'<w:p><w:pPr>{bidi}</w:pPr>{_runs(picture.description(), False)}</w:p>', None
+    data, kind = found
+    cx, cy = fit(picture.width, picture.height, PICTURE_W, PICTURE_H, EMU_PX)
+    alt = xml_escape(_XML_INVALID.sub("", picture.alt), {'"': "&quot;"})
+    drawing = (f'<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="{cx}" cy="{cy}"/>'
+               f'<wp:docPr id="{1000 + n}" name="Picture {n}" descr="{alt}"/><wp:cNvGraphicFramePr>'
+               '<a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData '
+               'uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr>'
+               f'<pic:cNvPr id="{1000 + n}" name="picture{n}" descr="{alt}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>'
+               f'<a:blip r:embed="rIdPicture{n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm>'
+               f'<a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+               '</pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>')
+    keep = "<w:keepNext/>" if picture.caption else ""
+    out = f'<w:p><w:pPr>{keep}{bidi}<w:jc w:val="center"/></w:pPr><w:r>{drawing}</w:r></w:p>'
+    if picture.caption:
+        caption = xml_escape(_XML_INVALID.sub("", picture.caption))
+        out += (f'<w:p><w:pPr>{bidi}<w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:i/><w:iCs/><w:sz w:val="20"/>'
+                f'</w:rPr><w:t xml:space="preserve">{caption}</w:t></w:r></w:p>')
+    return out, (f"media/picture{n}.{'jpeg' if kind == 'jpeg' else 'png'}", data)
+
+
+def to_docx(markdown: str, title: str, lang: str, pictures: dict | None = None) -> bytes:
+    """mehteran.common.export.to_docx with real tables and pictures (pictures: {marker: Picture},
+    mehteran/pictures.py); a link is written as its text and its address."""
     from .common import export
     text, tables = extract(plain_links(markdown))
     data = export.to_docx(text, title, lang)
-    if not tables:
+    pictures = {marker: picture for marker, picture in (pictures or {}).items() if marker in text}
+    if not tables and not pictures:
         return data
     source = zipfile.ZipFile(io.BytesIO(data))
     document = source.read("word/document.xml").decode("utf-8")
+    rtl = export.is_rtl(lang)
     for marker, table in tables.items():
         document = re.sub(rf"<w:p>(?:(?!<w:p>).)*?{marker}</w:t></w:r></w:p>",
-                          lambda _m: _docx_table(table, export.is_rtl(lang)), document, flags=re.S)
+                          lambda _m: _docx_table(table, rtl), document, flags=re.S)
+    media = {}
+    for n, (marker, picture) in enumerate(pictures.items(), 1):
+        block, file = _docx_picture(n, picture, rtl)
+        document = re.sub(rf"<w:p>(?:(?!<w:p>).)*?{marker}</w:t></w:r></w:p>", lambda _m: block, document, flags=re.S)
+        if file:
+            media[f"rIdPicture{n}"] = file
+    parts = {}
+    if media:
+        document = document.replace("<w:document ", f"<w:document {PICTURE_NS} ", 1)
+        rels = source.read("word/_rels/document.xml.rels").decode("utf-8")
+        parts["word/_rels/document.xml.rels"] = rels.replace("</Relationships>", "".join(
+            f'<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+            f'Target="{name}"/>' for rid, (name, _) in media.items()) + "</Relationships>")
+        types = source.read("[Content_Types].xml").decode("utf-8")
+        parts["[Content_Types].xml"] = types.replace("<Default Extension=\"xml\"", '<Default Extension="png" ContentType="image/png"/>'
+                                                     '<Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="xml"', 1)
+    parts["word/document.xml"] = document
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         for item in source.infolist():
-            z.writestr(item, document if item.filename == "word/document.xml" else source.read(item.filename))
+            z.writestr(item, parts.get(item.filename) or source.read(item.filename))
+        for name, file in media.values():
+            z.writestr(f"word/{name}", file)
     return buffer.getvalue()

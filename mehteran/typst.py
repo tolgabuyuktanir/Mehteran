@@ -10,6 +10,8 @@
 - Converting: headings, paragraphs, bullet and numbered lists (nested), quotes, code blocks, tables, rules, bold,
   italic, strike-through, inline code, links and footnotes. Every piece of text goes into the Typst file as a string
   (#"..."), so no character of the text can act as Typst markup or code. LaTeX math stays as text.
+- Pictures (mehteran/pictures.py): each marker paragraph becomes a figure with its picture, copied into the folder
+  that Typst may read; to_png() draws an SVG as a PNG for Word and PowerPoint.
 """
 
 from __future__ import annotations
@@ -114,8 +116,9 @@ def string(text: str) -> str:
 
 
 class _Converter:
-    def __init__(self, markdown: str, rtl_doc: bool):
+    def __init__(self, markdown: str, rtl_doc: bool, pictures: dict | None = None):
         self.rtl_doc = rtl_doc
+        self.pictures = pictures or {}  # marker -> (file name, Picture)
         lines = markdown.replace("\r\n", "\n").replace("\r", "\n").split("\n")
         self.notes = {}
         kept = []
@@ -189,6 +192,10 @@ class _Converter:
                 out.append(self.table(self.tables[line.strip()]))
                 i += 1
                 continue
+            if line.strip() in self.pictures:
+                out.append(self.picture(*self.pictures[line.strip()]))
+                i += 1
+                continue
             heading = _HEADING.match(line)
             if heading:
                 out.append(f"#heading(level: {len(heading.group(1))})[{self.inline(heading.group(2))}]")
@@ -221,7 +228,7 @@ class _Converter:
             body = []
             while i < len(lines) and lines[i].strip() and not (
                     _FENCE.match(lines[i]) or _HEADING.match(lines[i]) or _RULE.match(lines[i])
-                    or lines[i].strip() in self.tables or lines[i].lstrip().startswith(">")
+                    or lines[i].strip() in self.tables or lines[i].strip() in self.pictures or lines[i].lstrip().startswith(">")
                     or (body and _LIST.match(lines[i]))):
                 body.append(lines[i].strip())
                 i += 1
@@ -248,6 +255,13 @@ class _Converter:
             lines.append("  " * (len(stack) - 1) + f"{mark} {self.inline(text)}")
         return "\n".join(lines)
 
+    def picture(self, name: str, picture) -> str:
+        from .pictures import fit
+        # the text width of an A4 page (465 pt) and at most two thirds of its height; a pixel is 0.75 pt at most
+        width, _ = fit(picture.width, picture.height, 465, 500, 0.75)
+        caption = f", caption: [{self.inline(picture.caption)}]" if picture.caption else ""
+        return f"#figure(image({string(name)}, width: {width}pt, alt: {string(picture.alt)}){caption})"
+
     def table(self, table: dict) -> str:
         rows = table["rows"]
         width = max(len(r) for r in rows)
@@ -259,12 +273,12 @@ class _Converter:
                 f"  table.header({cells(rows[0])}){body})")
 
 
-def to_typst(markdown: str, title: str, lang: str) -> str:
-    """The Typst source of a document."""
+def to_typst(markdown: str, title: str, lang: str, pictures: dict | None = None) -> str:
+    """The Typst source of a document; pictures: marker -> (its file name in the Typst folder, Picture)."""
     from .common.export import is_rtl
     language, _, region = (lang or "en").partition("-")
     region_arg = f", region: {string(region)}" if re.fullmatch(r"[A-Za-z]{2}", region) else ""
-    converter = _Converter(markdown, is_rtl(lang))
+    converter = _Converter(markdown, is_rtl(lang), pictures)
     body = "\n\n".join(converter.blocks(converter.text))
     return (f"#set document(title: {string(title)})\n"
             '#set page(paper: "a4", margin: (x: 2.3cm, y: 2.4cm), numbering: "1")\n'
@@ -277,14 +291,20 @@ def to_typst(markdown: str, title: str, lang: str) -> str:
             "#show link: underline\n\n" + body + "\n")
 
 
-def to_pdf(markdown: str, title: str, lang: str, abort: threading.Event | None = None) -> bytes:
-    """The PDF of a Markdown text. Raises ToolError when Typst is missing or fails, InterruptedError on a cancel."""
+def to_pdf(markdown: str, title: str, lang: str, abort: threading.Event | None = None, pictures: dict | None = None) -> bytes:
+    """The PDF of a Markdown text; pictures: {marker: Picture} (mehteran/pictures.py). Raises ToolError when Typst is
+    missing or fails, InterruptedError on a cancel."""
     program, _ = binary()
     if program is None:
         raise ToolError(t("typst_missing"))
     with tempfile.TemporaryDirectory(prefix="mehteran-typst-") as tmp:
         source, out = Path(tmp) / "document.typ", Path(tmp) / "document.pdf"
-        source.write_text(to_typst(markdown, title, lang), encoding="utf-8")
+        files = {}
+        for n, (marker, picture) in enumerate((pictures or {}).items()):
+            name = f"picture-{n}.{'jpg' if picture.kind == 'jpeg' else picture.kind}"
+            (Path(tmp) / name).write_bytes(picture.data)
+            files[marker] = (name, picture)
+        source.write_text(to_typst(markdown, title, lang, files), encoding="utf-8")
         argv = [str(program), "compile", "--root", tmp]
         if fonts_dir().is_dir():
             argv += ["--font-path", str(fonts_dir())]
@@ -292,3 +312,24 @@ def to_pdf(markdown: str, title: str, lang: str, abort: threading.Event | None =
         if code != 0 or not out.is_file():
             raise ToolError(t("typst_failed", error=errors.strip()[-400:]))
         return out.read_bytes()
+
+
+def to_png(svg: bytes, abort: threading.Event | None = None) -> bytes | None:
+    """An SVG drawn as a PNG about 1600 pixels wide, on white; None when Typst is missing or cannot draw it."""
+    program, _ = binary()
+    if program is None:
+        return None
+    with tempfile.TemporaryDirectory(prefix="mehteran-typst-") as tmp:
+        (Path(tmp) / "picture.svg").write_bytes(svg)
+        source, out = Path(tmp) / "picture.typ", Path(tmp) / "picture.png"
+        source.write_text('#set page(width: auto, height: auto, margin: 0pt, fill: white)\n#image("picture.svg", width: 600pt)\n',
+                          encoding="utf-8")
+        argv = [str(program), "compile", "--root", tmp, "--format", "png", "--ppi", "192"]
+        if fonts_dir().is_dir():
+            argv += ["--font-path", str(fonts_dir())]
+        try:
+            code, _ = run(argv + [str(source), str(out)], abort, TIMEOUT)
+        except ToolError:
+            return None
+        data = out.read_bytes() if code == 0 and out.is_file() else b""
+        return data if data.startswith(b"\x89PNG\r\n\x1a\n") else None

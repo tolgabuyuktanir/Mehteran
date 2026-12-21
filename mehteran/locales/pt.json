@@ -434,7 +434,7 @@
   "node_simple_condition": "Escolhe um de dois ramos com uma pergunta: o ramo Sim corre quando a resposta é sim; caso contrário, o ramo Não.",
   "node_simple_text_merge": "Junta os textos recebidos por ordem.",
   "node_simple_document_extract": "Lê o texto do ficheiro indicado no formulário de execução. Reconhecimento de texto para páginas digitalizadas: Definições avançadas.",
-  "node_simple_document_export": "Guarda o texto recebido como documento nos formatos que escolher.",
+  "node_simple_document_export": "Salva os textos recebidos como um documento nos formatos escolhidos. Ligue aqui uma etapa de imagem para colocar a imagem no documento: as etapas entram na ordem das suas ligações.",
   "node_simple_approval": "Mostra o texto recebido a uma pessoa; se aprovado, o fluxo continua; se rejeitado, este ramo pára.",
   "add_file_input": "Nova entrada de ficheiro",
   "file_input_hint": "O ficheiro pedido quando o fluxo de trabalho é executado. Uma nova entrada é adicionada ao separador Entradas do fluxo de trabalho.",
@@ -1620,6 +1620,7 @@
   "image_ready": "As imagens neste computador estão prontas ({model}).",
   "image_local_missing": "As imagens neste computador precisam da ferramenta «Imagens neste computador»: instale-a no separador Instalação.",
   "image_local_failed": "Não foi possível desenhar a imagem neste computador: {error}",
-  "image_drawing_here": "A desenhar a imagem neste computador…"
+  "image_drawing_here": "A desenhar a imagem neste computador…",
+  "pictures_need_typst": "O Typst não está instalado, por isso o Word e o PowerPoint mostram diagramas e figuras como a sua descrição. Instale o Typst na aba Instalação para desenhá-los."
  }
 }

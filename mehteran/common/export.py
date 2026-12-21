@@ -215,7 +215,7 @@ REPORT_CSS = f"""  .report {{ max-width: 40em; }}
   .fig .fig-value {{ fill: #161f30; font-size: 11px; font-weight: 600; }}
   .fig .fig-fill {{ fill-opacity: .12; }}
 """ + "".join(f"  .fig .fig-c{n} {{ stroke: {c}; }} .fig :is(.fig-t{n}, .fig-d{n}, .fig-f{n}) {{ fill: {c}; }}\n"
-              for n, c in enumerate(("#2151af", "#b6322b", "#1c6d51", "#5b4a9e")))
+              for n, c in enumerate(figure.PALETTE))
 
 _CHOICE = re.compile(r"^\(?([A-F])[).]\s+(.+)$")
 

@@ -434,7 +434,7 @@
   "node_simple_condition": "通过一个问题选择两个分支之一：回答为“是”时走“是”分支，否则走“否”分支。",
   "node_simple_text_merge": "按顺序合并传入的文本。",
   "node_simple_document_extract": "读取运行表单中给定文件的文本。扫描页面的文字识别：高级设置。",
-  "node_simple_document_export": "将传入的文本按你选择的格式保存为文档。",
+  "node_simple_document_export": "将收到的文本按您选择的格式保存为文档。把图像步骤连接到这里，其图片就会放入文档：各步骤按连接顺序排列。",
   "node_simple_approval": "把传入的文本展示给一个人；批准后流程继续，拒绝则此分支停止。",
   "add_file_input": "新建文件输入",
   "file_input_hint": "工作流运行时所要求的文件。新的输入会添加到工作流的“输入”标签页。",
@@ -1620,6 +1620,7 @@
   "image_ready": "在这台电脑上生成图片已就绪（{model}）。",
   "image_local_missing": "在这台电脑上生成图片需要“在这台电脑上生成图片”工具：请在“安装设置”标签页中安装。",
   "image_local_failed": "无法在这台电脑上绘制图片：{error}",
-  "image_drawing_here": "正在这台电脑上绘制图片…"
+  "image_drawing_here": "正在这台电脑上绘制图片…",
+  "pictures_need_typst": "未安装 Typst，因此 Word 和 PowerPoint 只以描述文字显示图表和插图。请在“安装设置”标签页中安装 Typst 以绘制它们。"
  }
 }

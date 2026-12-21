@@ -434,7 +434,7 @@
   "node_simple_condition": "Pitanjem odabire jednu od dvije grane: grana Da izvršava se kada je odgovor da, inače grana Ne.",
   "node_simple_text_merge": "Spaja pristigle tekstove redom.",
   "node_simple_document_extract": "Čita tekst datoteke navedene u obrascu za pokretanje. Prepoznavanje teksta za skenirane stranice: Napredne postavke.",
-  "node_simple_document_export": "Sprema pristigli tekst kao dokument u formatima koje odaberete.",
+  "node_simple_document_export": "Sprema dolazne tekstove kao dokument u formatima koje odaberete. Povežite ovdje korak slike da njegova slika uđe u dokument: koraci ulaze redoslijedom svojih veza.",
   "node_simple_approval": "Prikazuje pristigli tekst osobi; ako se odobri, tok se nastavlja; ako se odbije, ova grana se zaustavlja.",
   "add_file_input": "Novi ulaz datoteke",
   "file_input_hint": "Datoteka koja se traži kada se radni tok pokrene. Novi ulaz dodaje se na karticu Ulazi radnog toka.",
@@ -1620,6 +1620,7 @@
   "image_ready": "Slike na ovom računaru su spremne ({model}).",
   "image_local_missing": "Za slike na ovom računaru potreban je alat „Slike na ovom računaru“: instalirajte ga na kartici Postavljanje.",
   "image_local_failed": "Slika se nije mogla nacrtati na ovom računaru: {error}",
-  "image_drawing_here": "Slika se crta na ovom računaru…"
+  "image_drawing_here": "Slika se crta na ovom računaru…",
+  "pictures_need_typst": "Typst nije instaliran, pa Word i PowerPoint prikazuju dijagrame i slike kao njihov opis. Instalirajte Typst na kartici Postavljanje da bi se nacrtali."
  }
 }

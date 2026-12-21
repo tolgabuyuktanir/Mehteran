@@ -277,7 +277,10 @@ Rules of the workflow file (YAML):
 - Use image.generate only when the person asks for a picture, an illustration or a diagram. Its source: diagram
   (with provider, the step's model draws an SVG) for a scheme, a chart or a flow chart; local (free, on this computer,
   no provider) for a photo-like picture, or openai or gemini (a paid cloud service with a key from Setup) when the
-  person names one. List its image output under outputs.
+  person names one. List its image output under outputs. When the picture belongs in a document, also connect the
+  image step to its document.export step, in the order of the document: connections into an export step are put
+  together in the order they are listed (for example the text, then the picture, then a second text). Word, PDF,
+  PowerPoint, HTML and EPUB hold the picture.
 - ai.cli, ai.map and ai.refine receive text. Use document.extract to read a supplied file. If the task requires browsing
   named sites, use ai.agent with its sites and mode settings. Use read mode for research. For an explicitly
   requested site change, connect an approval before the agent in act mode.
