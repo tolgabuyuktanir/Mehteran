@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Serviços de imagem e vídeo",
   "video_settings_help": "Chaves da etapa de imagem (OpenAI, Gemini) e do fluxo de vídeos para redes sociais (OpenAI Images, ElevenLabs). Os novos valores são guardados neste computador. Deixe um campo vazio para manter a configuração atual. Use uma voz nativa do idioma da narração.",
-  "video_openai_key": "Chave de API da OpenAI",
-  "video_gemini_key": "Chave de API do Google Gemini",
-  "video_elevenlabs_key": "Chave de API da ElevenLabs",
+  "video_openai_key": "Chave de API da OpenAI: imagens e cenas de vídeo",
+  "video_gemini_key": "Chave de API do Google Gemini: imagens",
+  "video_elevenlabs_key": "Chave de API da ElevenLabs: narração de vídeo",
   "video_voice_id": "ID de voz da ElevenLabs (opcional)",
   "video_paste_key": "Cole uma nova chave",
   "video_voice_reset": "Repor a voz",
@@ -14,7 +14,7 @@
   "video_source_saved": "Guardada neste computador",
   "video_source_environment": "Do ambiente de arranque",
   "video_source_default": "A usar a voz predefinida",
-  "video_source_missing": "Chave necessária",
+  "video_source_missing": "Não salva",
   "tagline": "Fluxos de trabalho de IA locais",
   "nav_library": "Modelos",
   "nav_runs": "Execuções",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "Deixam de ser enviadas mensagens a partir dele. A conversa mantém-se.",
   "schedule_edit_title": "Editar o agendamento",
   "schedule_edit_name": "Nome do agendamento",
-  "schedule_edit_prompt": "Mensagem"
+  "schedule_edit_prompt": "Mensagem",
+  "model_name": "Nome do modelo",
+  "image_description": "Descrição da imagem",
+  "image_key_missing": "Nenhuma chave de API da {service} está salva. Adicione-a em {place}.",
+  "image_local_not_ready": "“{tool}” ainda não está instalado. Instale-o na aba {place}.",
+  "image_texts": "Texto na imagem",
+  "opens_new_tab": "abre em uma nova aba"
  },
  "messages": {
   "video_settings_invalid": "Verifique a chave ou o ID de voz. Cole apenas o valor, sem espaços.",

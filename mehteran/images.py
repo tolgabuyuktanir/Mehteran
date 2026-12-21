@@ -115,7 +115,9 @@ def diagram_prompt(description: str, shape: str) -> str:
             "illustration made of shapes and text. Answer with only the SVG, from <svg to </svg>, with "
             f'xmlns="http://www.w3.org/2000/svg" and viewBox="0 0 {width} {height}". Use only shapes, paths, gradients, '
             "text and inline style attributes: no script, no link, no image, no external font, no foreignObject. "
-            "Keep every text inside the picture, large enough to read, and do not let texts overlap. What to draw:"
+            "Keep every text inside the picture, large enough to read, and do not let texts overlap. Begin the SVG with "
+            "a <title> and a <desc> that says in one or two sentences what the picture shows, in the language of the "
+            "description: it is read to people who cannot see the picture. What to draw:"
             f"\n\n{description}")
 
 

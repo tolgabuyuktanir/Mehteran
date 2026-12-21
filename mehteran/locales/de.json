@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Bild- und Videodienste",
   "video_settings_help": "Schlüssel für den Bildschritt (OpenAI, Gemini) und den Social-Video-Workflow (OpenAI Images, ElevenLabs). Neue Werte werden auf diesem Computer gespeichert. Lassen Sie Felder leer, um die aktuellen Einstellungen beizubehalten. Verwenden Sie für die Sprache der Vertonung eine muttersprachliche Stimme.",
-  "video_openai_key": "OpenAI-API-Schlüssel",
-  "video_gemini_key": "Google-Gemini-API-Schlüssel",
-  "video_elevenlabs_key": "ElevenLabs-API-Schlüssel",
+  "video_openai_key": "OpenAI-API-Schlüssel: Bilder und Videoszenen",
+  "video_gemini_key": "Google-Gemini-API-Schlüssel: Bilder",
+  "video_elevenlabs_key": "ElevenLabs-API-Schlüssel: Videosprecher",
   "video_voice_id": "ElevenLabs-Stimmen-ID (optional)",
   "video_paste_key": "Neuen Schlüssel einfügen",
   "video_voice_reset": "Stimme zurücksetzen",
@@ -14,7 +14,7 @@
   "video_source_saved": "Auf diesem Computer gespeichert",
   "video_source_environment": "Aus der Startumgebung",
   "video_source_default": "Standardstimme wird verwendet",
-  "video_source_missing": "Schlüssel erforderlich",
+  "video_source_missing": "Nicht gespeichert",
   "tagline": "Lokale KI-Workflows",
   "nav_library": "Vorlagen",
   "nav_runs": "Läufe",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "Daraus werden keine Nachrichten mehr gesendet. Die Unterhaltung bleibt erhalten.",
   "schedule_edit_title": "Zeitplan bearbeiten",
   "schedule_edit_name": "Name des Zeitplans",
-  "schedule_edit_prompt": "Nachricht"
+  "schedule_edit_prompt": "Nachricht",
+  "model_name": "Modellname",
+  "image_description": "Beschreibung des Bildes",
+  "image_key_missing": "Es ist kein {service}-API-Schlüssel gespeichert. Fügen Sie ihn unter {place} hinzu.",
+  "image_local_not_ready": "„{tool}“ ist noch nicht installiert. Installieren Sie es im Tab {place}.",
+  "image_texts": "Text im Bild",
+  "opens_new_tab": "öffnet in einem neuen Tab"
  },
  "messages": {
   "video_settings_invalid": "Prüfen Sie den Schlüssel oder die Stimmen-ID. Fügen Sie nur den Wert ein, ohne Leerzeichen.",

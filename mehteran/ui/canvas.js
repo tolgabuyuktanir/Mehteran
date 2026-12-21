@@ -148,7 +148,7 @@ class GraphCanvas {
       box.tabIndex = 0;
       box.setAttribute("role", "button");
       box.setAttribute("aria-pressed", String(Boolean(selected)));
-      box.setAttribute("aria-label", `${n.title} · ${n.sub}` + (n.status ? ` · ${L.status ? L.status(n.status) : n.status}` : "")
+      box.setAttribute("aria-label", (n.sub && n.sub !== n.title ? `${n.title} · ${n.sub}` : n.title) + (n.status ? ` · ${L.status ? L.status(n.status) : n.status}` : "")
         + (n.problem ? ` · ${n.problem}` : ""));
       box.style.transform = `translate(${n.x}px, ${n.y}px)`;
       box.style.height = nodeHeight(n.ports) + "px";

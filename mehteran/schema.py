@@ -611,7 +611,8 @@ def _layout(value, nodes: dict, add) -> None:
 
 def warnings(wf: Workflow) -> list[Problem]:
     """The warnings of a checked workflow, each with its place:
-    - a step that needs a text but has no incoming connection and names no input of the run form,
+    - a step that needs a text but has no incoming connection and names no input of the run form (a reading step
+      and an image step need none: the image step's description is enough),
     - a step whose result nobody uses: no connection leaves it and it is not a result of the workflow,
     - a workflow that saves nothing: no export step and no result."""
     out: list[Problem] = []
@@ -620,7 +621,7 @@ def warnings(wf: Workflow) -> list[Problem]:
     for node_id, node in wf.nodes.items():
         node_type = REGISTRY[node["type"]]
         config = node.get("config") or {}
-        if node["type"] != "document.extract" and not wf.upstream[node_id]:
+        if node["type"] not in ("document.extract", "image.generate") and not wf.upstream[node_id]:
             named = [parsed for key, spec in node_type.config.items()
                      if spec.kind == "template" and spec.widget != "provider" and isinstance(config.get(key), str)
                      for ref in placeholders.references(config[key]) for parsed in [placeholders.parse(ref)]

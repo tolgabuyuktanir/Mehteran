@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "تصویر اور ویڈیو سروسز",
   "video_settings_help": "تصویر والے مرحلے (OpenAI، Gemini) اور سوشل ویڈیو ورک فلو (OpenAI Images، ElevenLabs) کی کلیدیں۔ نئی قدریں اسی کمپیوٹر پر محفوظ ہوتی ہیں۔ موجودہ ترتیب رکھنے کے لیے خانہ خالی چھوڑیں۔ بیانیے کی زبان کے لیے اہلِ زبان کی آواز منتخب کریں۔",
-  "video_openai_key": "OpenAI API کلید",
-  "video_gemini_key": "Google Gemini API کلید",
-  "video_elevenlabs_key": "ElevenLabs API کلید",
+  "video_openai_key": "OpenAI کی API کلید: تصاویر اور ویڈیو کے مناظر",
+  "video_gemini_key": "Google Gemini کی API کلید: تصاویر",
+  "video_elevenlabs_key": "ElevenLabs کی API کلید: ویڈیو کی آواز",
   "video_voice_id": "ElevenLabs آواز کی شناخت (اختیاری)",
   "video_paste_key": "نئی کلید پیسٹ کریں",
   "video_voice_reset": "آواز ری سیٹ کریں",
@@ -14,7 +14,7 @@
   "video_source_saved": "اس کمپیوٹر پر محفوظ",
   "video_source_environment": "اسٹارٹ اپ ماحول سے",
   "video_source_default": "ڈیفالٹ آواز استعمال ہو رہی ہے",
-  "video_source_missing": "کلید درکار ہے",
+  "video_source_missing": "محفوظ نہیں",
   "tagline": "مقامی اے آئی ورک فلوز",
   "nav_library": "ٹیمپلیٹس",
   "nav_runs": "رنز",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "اس سے مزید پیغامات نہیں بھیجے جائیں گے۔ گفتگو باقی رہے گی۔",
   "schedule_edit_title": "شیڈول میں ترمیم کریں",
   "schedule_edit_name": "شیڈول کا نام",
-  "schedule_edit_prompt": "پیغام"
+  "schedule_edit_prompt": "پیغام",
+  "model_name": "ماڈل کا نام",
+  "image_description": "تصویر کی تفصیل",
+  "image_key_missing": "{service} کی کوئی API کلید محفوظ نہیں ہے۔ اسے {place} میں شامل کریں۔",
+  "image_local_not_ready": "“{tool}” ابھی انسٹال نہیں ہے۔ اسے {place} ٹیب سے انسٹال کریں۔",
+  "image_texts": "تصویر میں لکھا متن",
+  "opens_new_tab": "نئے ٹیب میں کھلتا ہے"
  },
  "messages": {
   "video_settings_invalid": "کلید یا آواز کی شناخت جانچیں۔ صرف قدر پیسٹ کریں، خالی جگہوں کے بغیر۔",

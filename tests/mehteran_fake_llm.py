@@ -92,7 +92,7 @@ if "Encode the approved script as JSON" in prompt:
     print(json.dumps([[scene, scene], [scene]]))
     sys.exit(0)
 if "Answer with only the SVG" in prompt:  # an image step's diagram, with what the cleaning must take out
-    print('Here is the drawing:\n<svg viewBox="0 0 100 50" onload="alert(1)"><script>alert(2)</script>'
+    print('Here is the drawing:\n<svg viewBox="0 0 100 50" onload="alert(1)"><desc>Sales rose in 2026.</desc><script>alert(2)</script>'
           '<defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient></defs>'
           '<rect width="100" height="50" fill="url(#g)" style="fill: url(https://example.com/x)"/>'
           '<image href="https://example.com/a.png"/><a href="javascript:alert(3)"><text x="5" y="20">Link</text></a>'

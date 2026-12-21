@@ -21,7 +21,8 @@ const Editor = (() => {
     sel: null, problems: [], valid: false, ports: {}, mode: "visual", yamlBase: "", lastField: null, checkSeq: 0, checkTimer: null,
     lastKey: "", lastTime: 0, canvas: null, modelsLoaded: false};
   const SHORT = {"document.extract": "extract", "ai.cli": "ai", "text.merge": "merge", "approval": "approval", "document.export": "export",
-    "condition": "condition", "ai.map": "loop", "ai.refine": "refine", "ai.agent": "agent", "share.x": "share"};
+    "condition": "condition", "ai.map": "loop", "ai.refine": "refine", "ai.agent": "agent", "share.x": "share",
+    "image.generate": "image"};
   const arr = (v) => (Array.isArray(v) ? v : []);
   const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
   const nodes = () => arr(ed.model && ed.model.nodes).filter((n) => obj(n) && typeof n.id === "string");
@@ -520,11 +521,20 @@ const Editor = (() => {
   }
 
   // A labelled field. where: the check's place for it (problems show under the field).
+  // The label names the control alone; the help under it and the field's problem describe it (a label around them
+  // all would read the whole help, and the reference buttons, as the control's name).
   function field(label, control, where, opts = {}) {
-    return h("label", {class: "fld" + (opts.wide ? " wide" : ""), "data-where": where || null, "data-deep": opts.deep ? "1" : null},
-      h("span", {class: "fld-label"}, label, opts.hint ? h("span", {class: "muted small"}, " · " + opts.hint) : null),
-      control, opts.after || null, h("span", {class: "field-problem small", "aria-live": "polite"}));
+    const target = control.matches("input, select, textarea") ? control : control.querySelector("input, select, textarea");
+    const id = target ? target.id || (target.id = "fld-" + ++fieldCount) : "";
+    const problem = h("span", {class: "field-problem small", "aria-live": "polite", id: id ? id + "-problem" : null});
+    const helps = [opts.after].flat().filter((el) => el && el.classList && el.classList.contains("fld-help"));
+    helps.forEach((el, i) => { if (id) el.id = `${id}-help${i}`; });
+    if (target) target.setAttribute("aria-describedby", [...helps.map((el) => el.id), problem.id].join(" "));
+    return h("div", {class: "fld" + (opts.wide ? " wide" : ""), "data-where": where || null, "data-deep": opts.deep ? "1" : null},
+      h("label", {class: "fld-label", for: id || null}, label, opts.hint ? h("span", {class: "muted small"}, " · " + opts.hint) : null),
+      control, opts.after || null, problem);
   }
+  let fieldCount = 0;
 
   function textControl(get, set, key, opts = {}) {
     const el = opts.area ? h("textarea", {rows: opts.rows || 3, spellcheck: opts.spell ? "true" : "false", "data-key": key})
@@ -561,10 +571,16 @@ const Editor = (() => {
       if (Object.keys(map).length) target[key] = map; else delete target[key];
     };
     const langs = opts.only === "main" ? [main] : opts.only === "other" ? [other] : ["tr", "en"];
+    // Each box is named by the field's label and, beside it, its language tag ("TR").
+    const id = "pair-" + ++fieldCount;
+    const cell = (lang) => {
+      const box = textControl(() => get(lang), (v) => set(lang, v), `${where}:${lang}`, {area: opts.area, rows: opts.rows, spell: true});
+      box.setAttribute("aria-labelledby", opts.only === "main" ? id : `${id} ${id}-${lang}`);
+      return h("span", {class: "pair-cell"}, opts.only === "main" ? null : h("span", {class: "lang-tag", id: `${id}-${lang}`}, lang.toUpperCase()), box);
+    };
     return h("div", {class: "pair" + (opts.wide ? " wide" : "") + (opts.only === "main" ? " single" : ""), "data-where": where, "data-deep": "1"},
-      h("span", {class: "fld-label"}, label, opts.required ? h("span", {class: "muted small"}, " · " + S("required")) : null),
-      h("div", {class: "pair-row"}, langs.map((lang) => h("span", {class: "pair-cell"}, opts.only === "main" ? null : h("span", {class: "lang-tag"}, lang.toUpperCase()),
-        textControl(() => get(lang), (v) => set(lang, v), `${where}:${lang}`, {area: opts.area, rows: opts.rows, spell: true})))),
+      h("span", {class: "fld-label", id}, label, opts.required ? h("span", {class: "muted small"}, " · " + S("required")) : null),
+      h("div", {class: "pair-row"}, langs.map(cell)),
       h("span", {class: "field-problem small"}));
   }
 
@@ -601,12 +617,14 @@ const Editor = (() => {
     if (!obj(n.config)) n.config = {};
     const config = info ? info.config : [];
     // The instruction (or question) first, the model last: what the step does, then who does it.
-    const rank = (spec) => (spec.widget === "provider" ? 2 : spec.kind === "template" || spec.kind === "localized" ? 0 : 1);
+    // An image step starts with its source: what can be written below depends on it.
+    const rank = (spec) => (n.type === "image.generate" && spec.name === "source" ? -1
+      : spec.widget === "provider" ? 2 : spec.kind === "template" || spec.kind === "localized" ? 0 : 1);
     const basic = config.filter((spec) => isBasic(n, spec)).sort((a, b) => rank(a) - rank(b));
     const advanced = config.filter((spec) => !isBasic(n, spec));
     const note = UI["node_simple_" + n.type.replace(/\W/g, "_")] ? S("node_simple_" + n.type.replace(/\W/g, "_")) : info ? L(info.description) : S("unknown_type");
     const head = h("div", {class: "inspector-head simple-head", "data-where": where + ".label", "data-deep": "1"},
-      h("span", {class: "node-glyph"}, GLYPH[n.type] || "?"),
+      h("span", {class: "node-glyph", "aria-hidden": "true"}, GLYPH[n.type] || "?"),
       h("div", {class: "grow"}, titleControl(n, where), h("p", {class: "muted small"}, typeLabel(n.type))),
       h("button", {type: "button", class: "icon-btn danger", "data-edit": "1", onclick: deleteSelection, title: S("remove_node"), "aria-label": S("remove_node")}, "🗑"));
     const idInput = h("input", {type: "text", class: "mono", value: n.id, "data-key": where + ".id", spellcheck: "false"});
@@ -638,11 +656,47 @@ const Editor = (() => {
       more.push(field(S("fallback_provider"), input, where + ".fallback_provider",
         {hint: S("fallback_provider_hint"), after: h("datalist", {id: listId}, names.map((x) => h("option", {value: x})))}));
     }
-    return [head, h("p", {class: "simple-note"}, note),
-      // "Test this step" stands right under the instruction (or the condition's question): the answer shows there.
-      h("div", {class: "node-settings simple"}, basic.map((spec) => [simpleField(n, spec, `${where}.config.${spec.name}`),
-        (spec.name === "prompt" || spec.name === "question") && canTry(n) ? tryBox(n) : null])),
-      advancedBox("node:" + n.id, more)];
+    // "Test this step" stands right under the instruction (or the condition's question): the answer shows there.
+    const settings = h("div", {class: "node-settings simple"}, basic.map((spec) => [simpleField(n, spec, `${where}.config.${spec.name}`),
+      (spec.name === "prompt" || spec.name === "question") && canTry(n) ? tryBox(n) : null]));
+    if (n.type === "image.generate") imageForm(n, settings);
+    return [head, h("p", {class: "simple-note"}, note), settings, advancedBox("node:" + n.id, more)];
+  }
+
+  // The image step's form follows its source: only a diagram is drawn by a model, so the model field shows for it
+  // alone; and a line under the source says when a cloud source has no saved key, or when "on this computer" is not
+  // installed yet (both in the Setup tab).
+  function imageForm(n, settings) {
+    const spec = typeInfo(n.type).config.find((f) => f.name === "source");
+    const select = settings.querySelector('[data-where$=".config.source"] select');
+    const model = settings.querySelector('[data-where$=".config.provider"]');
+    if (!spec || !select) return;
+    const line = h("p", {class: "small warn-text image-setup", role: "status", id: select.id + "-setup"});
+    select.closest(".fld").querySelector(".field-problem").before(line);
+    select.setAttribute("aria-describedby", `${select.getAttribute("aria-describedby") || ""} ${line.id}`.trim());
+    let count = 0;
+    const update = async () => {
+      const source = n.config.source || spec.default;
+      if (model) model.hidden = source !== "diagram";
+      line.textContent = "";
+      const mine = ++count;
+      let text = "";
+      try {
+        if (source === "openai" || source === "gemini") {
+          const keys = await api("GET", "/api/video-settings");
+          if (keys.sources[source + "_key"] === "missing") {
+            text = S("image_key_missing", {service: source === "openai" ? "OpenAI" : "Google Gemini",
+              place: `${S("tab_setup")} → ${S("video_settings_title")}`});
+          }
+        } else if (source === "local") {
+          const tool = (await api("GET", "/api/local-tools")).tools.find((t) => t.id === "image");
+          if (tool && !(tool.installed && tool.models_ready)) text = S("image_local_not_ready", {tool: S("image_title"), place: S("tab_setup")});
+        }
+      } catch { return; }  // no line when the check fails: the run says what is missing
+      if (mine === count) line.textContent = text;
+    };
+    select.addEventListener("change", update);
+    update();
   }
 
   // --- "Test this step": one step runs alone (POST /api/editor/try), nothing is saved ------------------------
@@ -788,7 +842,8 @@ const Editor = (() => {
     if (spec.kind === "template" && spec.widget === "provider") return modelPicker(n, key, w, L(spec.label) || S("model"));
     if (n.type === "document.extract" && key === "file") return fileInputPicker(n, key, w, L(spec.label) || key);
     if (spec.kind === "template" || spec.kind === "localized") {
-      const label = key === "prompt" ? S("instruction") : key === "question" ? S("condition_question") : L(spec.label) || key;
+      const label = n.type === "image.generate" && key === "prompt" ? S("image_description")
+        : key === "prompt" ? S("instruction") : key === "question" ? S("condition_question") : L(spec.label) || key;
       const hint = L(spec.help) || (key === "prompt" ? S("instruction_hint") : "");
       if (spec.kind === "localized") return localizedPair(n.config, key, w, label, {area: true, rows: 3, wide: true, only: "main"});
       return field(label, textControl(() => n.config[key], (v) => setOrDelete(n.config, key, v), w,
@@ -803,7 +858,7 @@ const Editor = (() => {
   function configField(n, spec, w) {
     const key = spec.name;
     const label = L(spec.label) || key;
-    const hint = spec.kind === "bool" ? null : spec.required ? S("required") : S("optional");
+    const hint = spec.kind === "bool" || (spec.kind === "choice" && spec.default != null) ? null : spec.required ? S("required") : S("optional");
     const help = L(spec.help) ? h("span", {class: "small muted fld-help"}, L(spec.help)) : null;
     if (spec.kind === "template" && spec.widget === "provider") return modelPicker(n, key, w, label);
     if (spec.kind === "template") {
@@ -951,6 +1006,7 @@ const Editor = (() => {
     if (chosen && modelName && !chosen.models.includes(modelName)) models.push([modelName, modelName]);
     const testName = inputRef ? (provInputs.find((i) => i.id === inputRef[1]) || {}).default : value;
     const raw = textControl(() => n.config[key], (v) => setOrDelete(n.config, key, v.trim()), where, {mono: true, placeholder: "claude/opus@high"});
+    raw.setAttribute("aria-label", S("model_name"));
     raw.addEventListener("change", () => renderInspector());
     const advanced = h("details", {class: "model-advanced", open: Boolean(modelName || effort) || undefined},
       h("summary", {class: "small"}, S("details")),

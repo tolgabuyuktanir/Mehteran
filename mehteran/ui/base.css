@@ -102,7 +102,7 @@ input, select, textarea {
   border-radius: 8px; padding: 7px 10px; min-width: 0;
 }
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
-input:focus, select:focus, textarea:focus, .btn:focus-visible, .tab:focus-visible {
+input:focus, select:focus, textarea:focus, .btn:focus-visible, .tab:focus-visible, summary:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }
 label { font-size: 13px; font-weight: 600; color: var(--muted); }

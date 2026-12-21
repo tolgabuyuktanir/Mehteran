@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "图像和视频服务",
   "video_settings_help": "图像步骤（OpenAI、Gemini）和社交视频工作流（OpenAI Images、ElevenLabs）的密钥。新值保存在这台电脑上。字段留空则保留当前设置。请为旁白语言选择母语者的声音。",
-  "video_openai_key": "OpenAI API 密钥",
-  "video_gemini_key": "Google Gemini API 密钥",
-  "video_elevenlabs_key": "ElevenLabs API 密钥",
+  "video_openai_key": "OpenAI API 密钥：图片和视频场景",
+  "video_gemini_key": "Google Gemini API 密钥：图片",
+  "video_elevenlabs_key": "ElevenLabs API 密钥：视频旁白",
   "video_voice_id": "ElevenLabs 声音 ID（可选）",
   "video_paste_key": "粘贴新密钥",
   "video_voice_reset": "重置声音",
@@ -14,7 +14,7 @@
   "video_source_saved": "已保存在这台电脑上",
   "video_source_environment": "来自启动环境",
   "video_source_default": "使用默认声音",
-  "video_source_missing": "需要密钥",
+  "video_source_missing": "未保存",
   "tagline": "本地 AI 工作流",
   "nav_library": "模板",
   "nav_runs": "运行",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "之后不会再按它发送消息。对话会保留。",
   "schedule_edit_title": "编辑计划",
   "schedule_edit_name": "计划名称",
-  "schedule_edit_prompt": "消息"
+  "schedule_edit_prompt": "消息",
+  "model_name": "模型名称",
+  "image_description": "图片描述",
+  "image_key_missing": "尚未保存 {service} API 密钥。请在 {place} 中添加。",
+  "image_local_not_ready": "“{tool}”尚未安装。请在 {place} 标签页中安装。",
+  "image_texts": "图片中的文字",
+  "opens_new_tab": "在新标签页中打开"
  },
  "messages": {
   "video_settings_invalid": "请检查密钥或声音 ID。只粘贴值本身，不要带空格。",

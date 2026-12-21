@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Şəkil və video xidmətləri",
   "video_settings_help": "Şəkil addımı (OpenAI, Gemini) və sosial media video axını (OpenAI Images, ElevenLabs) üçün açarlar. Yeni dəyərlər bu kompüterdə saxlanılır. Mövcud ayarı saxlamaq üçün sahəni boş buraxın. Səsləndirmə dili üçün həmin dilin daşıyıcısı olan səs seçin.",
-  "video_openai_key": "OpenAI API açarı",
-  "video_gemini_key": "Google Gemini API açarı",
-  "video_elevenlabs_key": "ElevenLabs API açarı",
+  "video_openai_key": "OpenAI API açarı: şəkillər və video səhnələri",
+  "video_gemini_key": "Google Gemini API açarı: şəkillər",
+  "video_elevenlabs_key": "ElevenLabs API açarı: video səsləndirməsi",
   "video_voice_id": "ElevenLabs səs ID-si (könüllü)",
   "video_paste_key": "Yeni açar yapışdırın",
   "video_voice_reset": "Səsi sıfırla",
@@ -14,7 +14,7 @@
   "video_source_saved": "Bu kompüterdə saxlanılıb",
   "video_source_environment": "Başlanğıc mühitindən",
   "video_source_default": "Susmaya görə səs istifadə olunur",
-  "video_source_missing": "Açar tələb olunur",
+  "video_source_missing": "Yadda saxlanmayıb",
   "tagline": "Yerli süni intellekt iş axınları",
   "nav_library": "Şablonlar",
   "nav_runs": "İcralar",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "Bundan sonra bu cədvəldən mesaj göndərilməyəcək. Söhbət qalır.",
   "schedule_edit_title": "Cədvələ düzəliş et",
   "schedule_edit_name": "Cədvəlin adı",
-  "schedule_edit_prompt": "Mesaj"
+  "schedule_edit_prompt": "Mesaj",
+  "model_name": "Model adı",
+  "image_description": "Şəklin təsviri",
+  "image_key_missing": "{service} API açarı yadda saxlanmayıb. Onu {place} bölməsində əlavə edin.",
+  "image_local_not_ready": "“{tool}” hələ quraşdırılmayıb. Onu {place} bölməsində quraşdırın.",
+  "image_texts": "Şəkildəki yazılar",
+  "opens_new_tab": "yeni tabda açılır"
  },
  "messages": {
   "video_settings_invalid": "Açarı və ya səs ID-sini yoxlayın. Yalnız dəyəri, boşluqsuz yapışdırın.",
