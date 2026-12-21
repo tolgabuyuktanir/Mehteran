@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Shërbimet e figurave dhe videove",
   "video_settings_help": "Çelësat për hapin e figurës (OpenAI, Gemini) dhe për rrjedhën e videove për rrjetet sociale (OpenAI Images, ElevenLabs). Vlerat e reja ruhen në këtë kompjuter. Lëreni fushën bosh për të mbajtur cilësimin aktual. Zgjidhni një zë amtare për gjuhën e rrëfimit.",
-  "video_openai_key": "Çelësi OpenAI API",
-  "video_gemini_key": "Çelësi API i Google Gemini",
-  "video_elevenlabs_key": "Çelësi ElevenLabs API",
+  "video_openai_key": "Çelësi API i OpenAI: figura dhe skena video",
+  "video_gemini_key": "Çelësi API i Google Gemini: figura",
+  "video_elevenlabs_key": "Çelësi API i ElevenLabs: rrëfimi i videos",
   "video_voice_id": "ID e zërit ElevenLabs (opsionale)",
   "video_paste_key": "Ngjitni një çelës të ri",
   "video_voice_reset": "Rivendos zërin",
@@ -14,7 +14,7 @@
   "video_source_saved": "Ruajtur në këtë kompjuter",
   "video_source_environment": "Nga mjedisi i nisjes",
   "video_source_default": "Përdoret zëri i parazgjedhur",
-  "video_source_missing": "Kërkohet çelësi",
+  "video_source_missing": "Nuk është ruajtur",
   "tagline": "Rrjedha pune lokale me IA",
   "nav_library": "Shabllonet",
   "nav_runs": "Ekzekutimet",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "Prej tij nuk dërgohen më mesazhe. Biseda mbetet.",
   "schedule_edit_title": "Përpuno orarin",
   "schedule_edit_name": "Emri i orarit",
-  "schedule_edit_prompt": "Mesazhi"
+  "schedule_edit_prompt": "Mesazhi",
+  "model_name": "Emri i modelit",
+  "image_description": "Përshkrimi i figurës",
+  "image_key_missing": "Nuk është ruajtur asnjë çelës API i {service}. Shtojeni te {place}.",
+  "image_local_not_ready": "“{tool}” nuk është instaluar ende. Instalojeni te skeda {place}.",
+  "image_texts": "Teksti në figurë",
+  "opens_new_tab": "hapet në një skedë të re"
  },
  "messages": {
   "video_settings_invalid": "Kontrolloni çelësin ose ID-në e zërit. Ngjitni vetëm vlerën, pa hapësira.",

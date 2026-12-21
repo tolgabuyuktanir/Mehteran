@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Image and video services",
   "video_settings_help": "Keys for the image step (OpenAI, Gemini) and the social video workflow (OpenAI Images, ElevenLabs). New values are saved on this computer. Leave fields blank to keep their current settings. Use a native voice for the narration language.",
-  "video_openai_key": "OpenAI API key",
-  "video_gemini_key": "Google Gemini API key",
-  "video_elevenlabs_key": "ElevenLabs API key",
+  "video_openai_key": "OpenAI API key: pictures and video scenes",
+  "video_gemini_key": "Google Gemini API key: pictures",
+  "video_elevenlabs_key": "ElevenLabs API key: video narration",
   "video_voice_id": "ElevenLabs voice ID (optional)",
   "video_paste_key": "Paste a new key",
   "video_voice_reset": "Reset voice",
@@ -14,7 +14,7 @@
   "video_source_saved": "Saved on this computer",
   "video_source_environment": "From the startup environment",
   "video_source_default": "Using the default voice",
-  "video_source_missing": "Key required",
+  "video_source_missing": "Not saved",
   "tagline": "Local AI workflows",
   "nav_library": "Templates",
   "nav_runs": "Runs",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "No more messages are sent from it. The conversation stays.",
   "schedule_edit_title": "Edit the schedule",
   "schedule_edit_name": "Name of the schedule",
-  "schedule_edit_prompt": "Message"
+  "schedule_edit_prompt": "Message",
+  "model_name": "Model name",
+  "image_description": "Description of the picture",
+  "image_key_missing": "No {service} API key is saved. Add it in {place}.",
+  "image_local_not_ready": "“{tool}” is not installed yet. Install it in the {place} tab.",
+  "image_texts": "Text in the picture",
+  "opens_new_tab": "opens in a new tab"
  },
  "messages": {
   "video_settings_invalid": "Check the key or voice ID. Paste only the value, without spaces.",

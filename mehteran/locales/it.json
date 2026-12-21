@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Servizi di immagini e video",
   "video_settings_help": "Chiavi per il passo immagine (OpenAI, Gemini) e per il flusso di video social (OpenAI Images, ElevenLabs). I nuovi valori vengono salvati su questo computer. Lascia vuoto un campo per mantenere l’impostazione attuale. Usa una voce madrelingua per la lingua della narrazione.",
-  "video_openai_key": "Chiave API OpenAI",
-  "video_gemini_key": "Chiave API di Google Gemini",
-  "video_elevenlabs_key": "Chiave API ElevenLabs",
+  "video_openai_key": "Chiave API OpenAI: immagini e scene video",
+  "video_gemini_key": "Chiave API Google Gemini: immagini",
+  "video_elevenlabs_key": "Chiave API ElevenLabs: narrazione video",
   "video_voice_id": "ID voce ElevenLabs (facoltativo)",
   "video_paste_key": "Incolla una nuova chiave",
   "video_voice_reset": "Reimposta voce",
@@ -14,7 +14,7 @@
   "video_source_saved": "Salvata su questo computer",
   "video_source_environment": "Dall’ambiente di avvio",
   "video_source_default": "Viene usata la voce predefinita",
-  "video_source_missing": "Chiave richiesta",
+  "video_source_missing": "Non salvata",
   "tagline": "Flussi di lavoro IA in locale",
   "nav_library": "Modelli",
   "nav_runs": "Esecuzioni",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "Non verranno più inviati messaggi da questa pianificazione. La conversazione resta.",
   "schedule_edit_title": "Modifica la pianificazione",
   "schedule_edit_name": "Nome della pianificazione",
-  "schedule_edit_prompt": "Messaggio"
+  "schedule_edit_prompt": "Messaggio",
+  "model_name": "Nome del modello",
+  "image_description": "Descrizione dell’immagine",
+  "image_key_missing": "Nessuna chiave API {service} salvata. Aggiungila in {place}.",
+  "image_local_not_ready": "«{tool}» non è ancora installato. Installalo nella scheda {place}.",
+  "image_texts": "Testo nell’immagine",
+  "opens_new_tab": "si apre in una nuova scheda"
  },
  "messages": {
   "video_settings_invalid": "Controlla la chiave o l’ID voce. Incolla solo il valore, senza spazi.",

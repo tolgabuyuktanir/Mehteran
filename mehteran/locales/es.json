@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Servicios de imagen y vídeo",
   "video_settings_help": "Claves del paso de imagen (OpenAI, Gemini) y del flujo de vídeos para redes sociales (OpenAI Images, ElevenLabs). Los valores nuevos se guardan en este ordenador. Deje un campo vacío para conservar su ajuste actual. Use una voz nativa del idioma de la narración.",
-  "video_openai_key": "Clave de API de OpenAI",
-  "video_gemini_key": "Clave de API de Google Gemini",
-  "video_elevenlabs_key": "Clave de API de ElevenLabs",
+  "video_openai_key": "Clave de API de OpenAI: imágenes y escenas de vídeo",
+  "video_gemini_key": "Clave de API de Google Gemini: imágenes",
+  "video_elevenlabs_key": "Clave de API de ElevenLabs: narración de vídeo",
   "video_voice_id": "ID de voz de ElevenLabs (opcional)",
   "video_paste_key": "Pegue una clave nueva",
   "video_voice_reset": "Restablecer la voz",
@@ -14,7 +14,7 @@
   "video_source_saved": "Guardada en este equipo",
   "video_source_environment": "Del entorno de inicio",
   "video_source_default": "Se usa la voz predeterminada",
-  "video_source_missing": "Clave necesaria",
+  "video_source_missing": "No guardada",
   "tagline": "Flujos de trabajo de IA en local",
   "nav_library": "Plantillas",
   "nav_runs": "Ejecuciones",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "Ya no se enviarán más mensajes desde ella. La conversación se queda.",
   "schedule_edit_title": "Editar la programación",
   "schedule_edit_name": "Nombre de la programación",
-  "schedule_edit_prompt": "Mensaje"
+  "schedule_edit_prompt": "Mensaje",
+  "model_name": "Nombre del modelo",
+  "image_description": "Descripción de la imagen",
+  "image_key_missing": "No hay ninguna clave de API de {service} guardada. Añádala en {place}.",
+  "image_local_not_ready": "«{tool}» aún no está instalado. Instálelo en la pestaña {place}.",
+  "image_texts": "Texto de la imagen",
+  "opens_new_tab": "se abre en una pestaña nueva"
  },
  "messages": {
   "video_settings_invalid": "Compruebe la clave o el ID de voz. Pegue solo el valor, sin espacios.",

@@ -666,7 +666,8 @@ function drawVideoSettings(settings, notice = "") {
     const voice = key === "voice_id";
     const id = "video-setting-" + key;
     const input = h("input", {id, type: voice ? "text" : "password", maxlength: voice ? 64 : 512,
-      autocomplete: "off", spellcheck: "false", dir: "ltr", placeholder: voice ? settings.voice_id : S("video_paste_key")});
+      autocomplete: "off", spellcheck: "false", dir: "ltr", placeholder: voice ? settings.voice_id : S("video_paste_key"),
+      "aria-describedby": id + "-source"});
     controls.set(key, input);
     const source = settings.sources[key];
     return h("div", {class: "stack video-settings-field"},
@@ -674,7 +675,7 @@ function drawVideoSettings(settings, notice = "") {
       h("div", {class: "row"}, input,
         source === "saved" ? h("button", {type: "button", class: "btn small", onclick: (event) =>
           update(event.currentTarget, {[key]: null})}, S(voice ? "video_voice_reset" : "video_key_remove")) : null),
-      h("span", {class: "small muted"}, S("video_source_" + source)));
+      h("span", {class: "small muted", id: id + "-source"}, S("video_source_" + source)));
   }),
   h("div", {class: "row"}, h("button", {type: "submit", class: "btn primary"}, S("save")), status));
   fill($("#video-settings"), form);

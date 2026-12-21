@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Сервисы изображений и видео",
   "video_settings_help": "Ключи для шага изображения (OpenAI, Gemini) и для процесса видео для соцсетей (OpenAI Images, ElevenLabs). Новые значения сохраняются на этом компьютере. Оставьте поле пустым, чтобы сохранить текущую настройку. Выберите голос носителя языка озвучки.",
-  "video_openai_key": "Ключ API OpenAI",
-  "video_gemini_key": "API-ключ Google Gemini",
-  "video_elevenlabs_key": "Ключ API ElevenLabs",
+  "video_openai_key": "Ключ API OpenAI: изображения и сцены видео",
+  "video_gemini_key": "Ключ API Google Gemini: изображения",
+  "video_elevenlabs_key": "Ключ API ElevenLabs: озвучка видео",
   "video_voice_id": "ID голоса ElevenLabs (необязательно)",
   "video_paste_key": "Вставьте новый ключ",
   "video_voice_reset": "Сбросить голос",
@@ -14,7 +14,7 @@
   "video_source_saved": "Сохранён на этом компьютере",
   "video_source_environment": "Из среды запуска",
   "video_source_default": "Используется голос по умолчанию",
-  "video_source_missing": "Нужен ключ",
+  "video_source_missing": "Не сохранён",
   "tagline": "Локальные рабочие процессы с ИИ",
   "nav_library": "Шаблоны",
   "nav_runs": "Запуски",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "Сообщения по нему больше не отправляются. Чат остаётся.",
   "schedule_edit_title": "Изменить расписание",
   "schedule_edit_name": "Название расписания",
-  "schedule_edit_prompt": "Сообщение"
+  "schedule_edit_prompt": "Сообщение",
+  "model_name": "Название модели",
+  "image_description": "Описание изображения",
+  "image_key_missing": "Ключ API {service} не сохранён. Добавьте его в разделе {place}.",
+  "image_local_not_ready": "«{tool}» ещё не установлено. Установите его на вкладке «{place}».",
+  "image_texts": "Текст на изображении",
+  "opens_new_tab": "открывается в новой вкладке"
  },
  "messages": {
   "video_settings_invalid": "Проверьте ключ или ID голоса. Вставляйте только значение, без пробелов.",

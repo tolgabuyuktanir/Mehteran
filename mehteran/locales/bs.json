@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Usluge za slike i video",
   "video_settings_help": "Ključevi za korak slike (OpenAI, Gemini) i tok rada videa za društvene mreže (OpenAI Images, ElevenLabs). Nove vrijednosti čuvaju se na ovom računaru. Ostavite polje prazno da zadržite trenutnu postavku. Za jezik naracije odaberite glas izvornog govornika.",
-  "video_openai_key": "OpenAI API ključ",
-  "video_gemini_key": "Google Gemini API ključ",
-  "video_elevenlabs_key": "ElevenLabs API ključ",
+  "video_openai_key": "OpenAI API ključ: slike i video scene",
+  "video_gemini_key": "Google Gemini API ključ: slike",
+  "video_elevenlabs_key": "ElevenLabs API ključ: naracija videa",
   "video_voice_id": "ElevenLabs ID glasa (neobavezno)",
   "video_paste_key": "Zalijepite novi ključ",
   "video_voice_reset": "Poništi glas",
@@ -14,7 +14,7 @@
   "video_source_saved": "Spremljeno na ovom računaru",
   "video_source_environment": "Iz početnog okruženja",
   "video_source_default": "Koristi se zadani glas",
-  "video_source_missing": "Ključ je obavezan",
+  "video_source_missing": "Nije sačuvan",
   "tagline": "Lokalni AI radni tokovi",
   "nav_library": "Predlošci",
   "nav_runs": "Pokretanja",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "Iz njega se više ne šalju poruke. Razgovor ostaje.",
   "schedule_edit_title": "Uredi raspored",
   "schedule_edit_name": "Naziv rasporeda",
-  "schedule_edit_prompt": "Poruka"
+  "schedule_edit_prompt": "Poruka",
+  "model_name": "Naziv modela",
+  "image_description": "Opis slike",
+  "image_key_missing": "Nijedan {service} API ključ nije sačuvan. Dodajte ga u {place}.",
+  "image_local_not_ready": "„{tool}” još nije instaliran. Instalirajte ga na kartici {place}.",
+  "image_texts": "Tekst na slici",
+  "opens_new_tab": "otvara se u novoj kartici"
  },
  "messages": {
   "video_settings_invalid": "Provjerite ključ ili ID glasa. Zalijepite samo vrijednost, bez razmaka.",

@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "سرویس‌های تصویر و ویدیو",
   "video_settings_help": "کلیدهای مرحلهٔ تصویر (OpenAI، Gemini) و گردش‌کار ویدیوی شبکه‌های اجتماعی (OpenAI Images، ElevenLabs). مقادیر جدید روی همین رایانه ذخیره می‌شوند. برای نگه داشتن تنظیم کنونی، فیلد را خالی بگذارید. برای زبان روایت صدای یک گویشور بومی را برگزینید.",
-  "video_openai_key": "کلید OpenAI API",
-  "video_gemini_key": "کلید API گوگل Gemini",
-  "video_elevenlabs_key": "کلید ElevenLabs API",
+  "video_openai_key": "کلید API برای OpenAI: تصویرها و صحنه‌های ویدیو",
+  "video_gemini_key": "کلید API برای Google Gemini: تصویرها",
+  "video_elevenlabs_key": "کلید API برای ElevenLabs: گویندگی ویدیو",
   "video_voice_id": "شناسهٔ صدای ElevenLabs (اختیاری)",
   "video_paste_key": "یک کلید جدید جای‌گذاری کنید",
   "video_voice_reset": "بازنشانی صدا",
@@ -14,7 +14,7 @@
   "video_source_saved": "ذخیره‌شده روی این رایانه",
   "video_source_environment": "از محیط راه‌اندازی",
   "video_source_default": "از صدای پیش‌فرض استفاده می‌شود",
-  "video_source_missing": "کلید لازم است",
+  "video_source_missing": "ذخیره نشده",
   "tagline": "گردش‌کارهای محلی هوش مصنوعی",
   "nav_library": "الگوها",
   "nav_runs": "اجراها",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "دیگر پیامی از آن فرستاده نمی‌شود. گفتگو می‌ماند.",
   "schedule_edit_title": "ویرایش زمان‌بندی",
   "schedule_edit_name": "نام زمان‌بندی",
-  "schedule_edit_prompt": "پیام"
+  "schedule_edit_prompt": "پیام",
+  "model_name": "نام مدل",
+  "image_description": "توصیف تصویر",
+  "image_key_missing": "هیچ کلید API برای {service} ذخیره نشده است. آن را در {place} اضافه کنید.",
+  "image_local_not_ready": "«{tool}» هنوز نصب نشده است. آن را از زبانه {place} نصب کنید.",
+  "image_texts": "متن داخل تصویر",
+  "opens_new_tab": "در زبانه‌ای تازه باز می‌شود"
  },
  "messages": {
   "video_settings_invalid": "کلید یا شناسهٔ صدا را بررسی کنید. فقط مقدار را بدون فاصله جای‌گذاری کنید.",

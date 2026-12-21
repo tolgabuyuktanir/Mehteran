@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Resim ve video servisleri",
   "video_settings_help": "Resim adımı (OpenAI, Gemini) ve sosyal medya video akışı (OpenAI Images, ElevenLabs) için anahtarlar. Yeni değerler bu bilgisayarda saklanır. Mevcut ayarı korumak için alanı boş bırakın. Seslendirme dilini ana dili olarak konuşan bir ses seçin.",
-  "video_openai_key": "OpenAI API anahtarı",
-  "video_gemini_key": "Google Gemini API anahtarı",
-  "video_elevenlabs_key": "ElevenLabs API anahtarı",
+  "video_openai_key": "OpenAI API anahtarı: resimler ve video sahneleri",
+  "video_gemini_key": "Google Gemini API anahtarı: resimler",
+  "video_elevenlabs_key": "ElevenLabs API anahtarı: video seslendirmesi",
   "video_voice_id": "ElevenLabs ses kimliği (isteğe bağlı)",
   "video_paste_key": "Yeni anahtarı yapıştırın",
   "video_voice_reset": "Sesi sıfırla",
@@ -14,7 +14,7 @@
   "video_source_saved": "Bu bilgisayarda kayıtlı",
   "video_source_environment": "Başlatma ortamından alınıyor",
   "video_source_default": "Varsayılan ses kullanılıyor",
-  "video_source_missing": "Anahtar gerekli",
+  "video_source_missing": "Kayıtlı değil",
   "tagline": "Yerel yapay zekâ iş akışları",
   "nav_library": "Şablonlar",
   "nav_runs": "Çalıştırmalar",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "Artık bu zamanlamadan mesaj gönderilmez. Sohbet yerinde kalır.",
   "schedule_edit_title": "Zamanlamayı düzenle",
   "schedule_edit_name": "Zamanlamanın adı",
-  "schedule_edit_prompt": "Mesaj"
+  "schedule_edit_prompt": "Mesaj",
+  "model_name": "Model adı",
+  "image_description": "Resmin tarifi",
+  "image_key_missing": "{service} API anahtarı kayıtlı değil. {place} bölümünden ekleyin.",
+  "image_local_not_ready": "“{tool}” henüz kurulu değil. {place} sekmesinden kurun.",
+  "image_texts": "Resimdeki yazılar",
+  "opens_new_tab": "yeni sekmede açılır"
  },
  "messages": {
   "video_settings_invalid": "Anahtarı veya ses kimliğini kontrol edin. Yalnızca değeri boşluksuz yapıştırın.",

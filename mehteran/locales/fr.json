@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Services d’image et de vidéo",
   "video_settings_help": "Clés de l’étape d’image (OpenAI, Gemini) et du flux de vidéos pour les réseaux sociaux (OpenAI Images, ElevenLabs). Les nouvelles valeurs sont enregistrées sur cet ordinateur. Laissez un champ vide pour garder son réglage actuel. Choisissez une voix native de la langue de narration.",
-  "video_openai_key": "Clé API OpenAI",
-  "video_gemini_key": "Clé API Google Gemini",
-  "video_elevenlabs_key": "Clé API ElevenLabs",
+  "video_openai_key": "Clé API OpenAI : images et scènes vidéo",
+  "video_gemini_key": "Clé API Google Gemini : images",
+  "video_elevenlabs_key": "Clé API ElevenLabs : narration vidéo",
   "video_voice_id": "ID de voix ElevenLabs (facultatif)",
   "video_paste_key": "Collez une nouvelle clé",
   "video_voice_reset": "Réinitialiser la voix",
@@ -14,7 +14,7 @@
   "video_source_saved": "Enregistrée sur cet ordinateur",
   "video_source_environment": "Depuis l’environnement de démarrage",
   "video_source_default": "Voix par défaut utilisée",
-  "video_source_missing": "Clé requise",
+  "video_source_missing": "Non enregistrée",
   "tagline": "Flux de travail IA en local",
   "nav_library": "Modèles",
   "nav_runs": "Exécutions",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "Plus aucun message ne sera envoyé à partir d’elle. La conversation reste.",
   "schedule_edit_title": "Modifier la planification",
   "schedule_edit_name": "Nom de la planification",
-  "schedule_edit_prompt": "Message"
+  "schedule_edit_prompt": "Message",
+  "model_name": "Nom du modèle",
+  "image_description": "Description de l’image",
+  "image_key_missing": "Aucune clé API {service} n’est enregistrée. Ajoutez-la dans {place}.",
+  "image_local_not_ready": "« {tool} » n’est pas encore installé. Installez-le dans l’onglet {place}.",
+  "image_texts": "Texte de l’image",
+  "opens_new_tab": "s’ouvre dans un nouvel onglet"
  },
  "messages": {
   "video_settings_invalid": "Vérifiez la clé ou l’ID de voix. Collez uniquement la valeur, sans espaces.",

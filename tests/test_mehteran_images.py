@@ -97,6 +97,17 @@ class SchemaTests(unittest.TestCase):
         schema.parse(workflow(image_node("pic", "diagram", "A flow chart", provider="fake"), []))
         schema.parse(workflow(image_node("pic", "openai", "A photo"), []))
 
+    def test_an_image_step_needs_no_connected_text(self):
+        # Its description is enough: the editor must not say that it has no text to work on.
+        text = workflow(image_node("pic", "openai", "A photo"), []) + "outputs:\n  - {id: picture, from: pic.image}\n"
+        keys = [w.key for w in schema.warnings(schema.parse(text))]
+        self.assertEqual(keys, [])
+
+    def test_the_diagram_asks_for_a_description_read_to_people_who_cannot_see_it(self):
+        prompt = images.diagram_prompt("A flow chart of an olive harvest", "wide")
+        self.assertIn("<desc>", prompt)
+        self.assertIn('viewBox="0 0 1536 864"', prompt)
+
 
 class RunTests(HomeCase):
     def setUp(self):

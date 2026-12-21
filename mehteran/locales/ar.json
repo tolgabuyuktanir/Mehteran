@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "خدمات الصور والفيديو",
   "video_settings_help": "مفاتيح خطوة الصورة (OpenAI وGemini) وسير عمل فيديو وسائل التواصل (OpenAI Images وElevenLabs). تُحفظ القيم الجديدة على هذا الحاسوب. اترك الحقل فارغًا للإبقاء على إعداده الحالي. اختر صوتًا من أهل لغة التعليق الصوتي.",
-  "video_openai_key": "مفتاح OpenAI API",
-  "video_gemini_key": "مفتاح API لـ Google Gemini",
-  "video_elevenlabs_key": "مفتاح ElevenLabs API",
+  "video_openai_key": "مفتاح API لـ OpenAI: الصور ومشاهد الفيديو",
+  "video_gemini_key": "مفتاح API لـ Google Gemini: الصور",
+  "video_elevenlabs_key": "مفتاح API لـ ElevenLabs: التعليق الصوتي للفيديو",
   "video_voice_id": "معرّف صوت ElevenLabs (اختياري)",
   "video_paste_key": "الصق مفتاحًا جديدًا",
   "video_voice_reset": "إعادة تعيين الصوت",
@@ -14,7 +14,7 @@
   "video_source_saved": "محفوظ على هذا الحاسوب",
   "video_source_environment": "من بيئة التشغيل",
   "video_source_default": "يُستخدم الصوت الافتراضي",
-  "video_source_missing": "المفتاح مطلوب",
+  "video_source_missing": "غير محفوظ",
   "tagline": "مسارات عمل محلية بالذكاء الاصطناعي",
   "nav_library": "القوالب",
   "nav_runs": "التشغيلات",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "لن تُرسل منه أي رسائل أخرى. تبقى المحادثة.",
   "schedule_edit_title": "تعديل الجدول",
   "schedule_edit_name": "اسم الجدول",
-  "schedule_edit_prompt": "الرسالة"
+  "schedule_edit_prompt": "الرسالة",
+  "model_name": "اسم النموذج",
+  "image_description": "وصف الصورة",
+  "image_key_missing": "لم يُحفظ مفتاح API لـ {service}. أضِفه في {place}.",
+  "image_local_not_ready": "«{tool}» غير مثبّت بعد. ثبّته من تبويب {place}.",
+  "image_texts": "النص في الصورة",
+  "opens_new_tab": "يُفتح في تبويب جديد"
  },
  "messages": {
   "video_settings_invalid": "تحقق من المفتاح أو معرّف الصوت. الصق القيمة فقط، دون مسافات.",

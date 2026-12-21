@@ -208,7 +208,7 @@ body.dragging-step, body.dragging-step * { cursor: grabbing !important; }
 .lang-tag { position: absolute; left: 8px; top: 8px; font-size: 11px; font-weight: 700; color: var(--muted); pointer-events: none; }
 .ref-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
 .ref-chip {
-  font: 12px var(--mono); padding: 3px 8px; border-radius: 6px; cursor: pointer; border: 1px solid var(--edge);
+  font: 12px var(--mono); padding: 3px 8px; min-height: 24px; border-radius: 6px; cursor: pointer; border: 1px solid var(--edge);
   background: var(--surface-2); color: var(--ink);
 }
 .ref-chip.linked { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
@@ -618,7 +618,8 @@ dialog.confirm-dialog { width: min(520px, calc(100vw - 32px)); }
 .simple-note { margin: 0; font-size: 14px; color: var(--ink); background: var(--surface-2); border-radius: 8px; padding: 10px 12px; }
 .node-settings.simple textarea { font: 15px/1.55 ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif; min-height: 180px; }
 details.advanced { border-top: 1px solid var(--line); padding-top: 10px; }
-details.advanced > summary { font-weight: 600; color: var(--muted); font-size: 14px; margin: 0 0 4px; }
+details.advanced > summary { font-weight: 600; color: var(--muted); font-size: 14px; margin: 0 0 4px; min-height: 24px; }
+.image-setup { margin: 0; }
 details.advanced[open] > summary { margin-bottom: 12px; }
 details.advanced > .node-settings { gap: 12px; }
 
@@ -1223,7 +1224,7 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .pal-add-plus { font-size: 22px; font-weight: 700; line-height: 1; }
 .pal-add-text { writing-mode: vertical-rl; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
 .role-pick > select { width: 100%; }
-.model-advanced > summary { cursor: pointer; color: var(--muted); }
+.model-advanced > summary { cursor: pointer; color: var(--muted); min-height: 24px; }
 .model-advanced > .stack { margin-top: 8px; gap: 8px; }
 
 /* the library tools bleed to the page edge: by the phone gutter (16px), not the desktop one */
@@ -1236,7 +1237,13 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .result-images:empty { display: none; }
 .result-image { margin: 0; max-width: min(100%, 640px); }
 .result-image img { display: block; max-width: 100%; max-height: 480px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-.result-image figcaption { justify-content: space-between; gap: 8px; margin-top: 6px; }
+.result-image figcaption { margin-top: 6px; }
+.result-image figcaption > .row { justify-content: space-between; gap: 8px; }
+.result-image-text { margin-top: 4px; }
+.result-image-text summary { margin: 0; }
+.result-image-text p { margin: 4px 0 0; }
+/* a finger needs a larger target than a mouse pointer */
+@media (pointer: coarse) { .result-image figcaption .btn { min-width: 44px; min-height: 44px; } }
 .result-preview { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
 .result-preview-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .result-preview .reader-pane { max-height: 60vh; overflow: auto; padding: 4px 2px; }

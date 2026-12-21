@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "Layanan gambar dan video",
   "video_settings_help": "Kunci untuk langkah gambar (OpenAI, Gemini) dan alur kerja video media sosial (OpenAI Images, ElevenLabs). Nilai baru disimpan di komputer ini. Biarkan kolom kosong untuk mempertahankan pengaturan saat ini. Gunakan suara penutur asli untuk bahasa narasi.",
-  "video_openai_key": "Kunci API OpenAI",
-  "video_gemini_key": "Kunci API Google Gemini",
-  "video_elevenlabs_key": "Kunci API ElevenLabs",
+  "video_openai_key": "Kunci API OpenAI: gambar dan adegan video",
+  "video_gemini_key": "Kunci API Google Gemini: gambar",
+  "video_elevenlabs_key": "Kunci API ElevenLabs: narasi video",
   "video_voice_id": "ID suara ElevenLabs (opsional)",
   "video_paste_key": "Tempel kunci baru",
   "video_voice_reset": "Reset suara",
@@ -14,7 +14,7 @@
   "video_source_saved": "Disimpan di komputer ini",
   "video_source_environment": "Dari lingkungan saat startup",
   "video_source_default": "Memakai suara default",
-  "video_source_missing": "Kunci diperlukan",
+  "video_source_missing": "Belum tersimpan",
   "tagline": "Alur kerja AI lokal",
   "nav_library": "Templat",
   "nav_runs": "Eksekusi",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "Tidak ada pesan lagi yang dikirim darinya. Percakapannya tetap ada.",
   "schedule_edit_title": "Edit jadwal",
   "schedule_edit_name": "Nama jadwal",
-  "schedule_edit_prompt": "Pesan"
+  "schedule_edit_prompt": "Pesan",
+  "model_name": "Nama model",
+  "image_description": "Deskripsi gambar",
+  "image_key_missing": "Belum ada kunci API {service} yang tersimpan. Tambahkan di {place}.",
+  "image_local_not_ready": "“{tool}” belum terpasang. Pasang di tab {place}.",
+  "image_texts": "Teks dalam gambar",
+  "opens_new_tab": "terbuka di tab baru"
  },
  "messages": {
   "video_settings_invalid": "Periksa kunci atau ID suara. Tempel hanya nilainya, tanpa spasi.",

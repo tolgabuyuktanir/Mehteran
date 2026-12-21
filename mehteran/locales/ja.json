@@ -2,9 +2,9 @@
  "ui": {
   "video_settings_title": "画像と動画のサービス",
   "video_settings_help": "画像ステップ（OpenAI、Gemini）とSNS動画ワークフロー（OpenAI Images、ElevenLabs）のキーです。新しい値はこのコンピューターに保存されます。現在の設定を残すには欄を空のままにしてください。ナレーションの言語にはネイティブの声を選んでください。",
-  "video_openai_key": "OpenAI API キー",
-  "video_gemini_key": "Google Gemini の API キー",
-  "video_elevenlabs_key": "ElevenLabs API キー",
+  "video_openai_key": "OpenAI API キー：画像と動画のシーン",
+  "video_gemini_key": "Google Gemini API キー：画像",
+  "video_elevenlabs_key": "ElevenLabs API キー：動画のナレーション",
   "video_voice_id": "ElevenLabs 音声 ID（任意）",
   "video_paste_key": "新しいキーを貼り付け",
   "video_voice_reset": "音声をリセット",
@@ -14,7 +14,7 @@
   "video_source_saved": "このコンピューターに保存済み",
   "video_source_environment": "起動時の環境から取得",
   "video_source_default": "既定の音声を使用中",
-  "video_source_missing": "キーが必要です",
+  "video_source_missing": "未保存",
   "tagline": "ローカル AI ワークフロー",
   "nav_library": "テンプレート",
   "nav_runs": "実行",
@@ -1181,7 +1181,13 @@
   "schedule_delete_prompt_text": "このスケジュールからはメッセージが送信されなくなります。会話は残ります。",
   "schedule_edit_title": "スケジュールを編集",
   "schedule_edit_name": "スケジュール名",
-  "schedule_edit_prompt": "メッセージ"
+  "schedule_edit_prompt": "メッセージ",
+  "model_name": "モデル名",
+  "image_description": "画像の説明",
+  "image_key_missing": "{service} の API キーが保存されていません。{place} で追加してください。",
+  "image_local_not_ready": "「{tool}」はまだインストールされていません。{place} タブでインストールしてください。",
+  "image_texts": "画像内のテキスト",
+  "opens_new_tab": "新しいタブで開きます"
  },
  "messages": {
   "video_settings_invalid": "キーまたは音声 ID を確認してください。空白を含めず、値だけを貼り付けてください。",

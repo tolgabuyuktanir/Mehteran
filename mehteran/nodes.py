@@ -1636,14 +1636,11 @@ register(NodeType("image.generate", {
         ("gemini", _l("Google Gemini (Nano Banana)", "Google Gemini (Nano Banana)")),
         ("diagram", _l("Diyagram: adımın modeli SVG çizer", "Diagram: the step's model draws an SVG")),
         ("local", _l("Bu bilgisayarda (Z-Image Turbo)", "On this computer (Z-Image Turbo)"))),
-        help=_l("OpenAI ve Gemini için anahtar Kurulum → Resim ve video servisleri bölümünde saklanır; bu kaynaklar "
-                "bulut servisidir ve yalnızca bu bilgisayardaki modellere izin veren çalıştırmalarda kullanılamaz. "
-                "Diyagramı adımın modeli çizer: şema, grafik, akış çizelgesi için. 'Bu bilgisayarda' ücretsizdir ve "
-                "hiçbir şey dışarı gitmez; Kurulum sekmesindeki 'Bu bilgisayarda resim' aracını ister.",
-                "OpenAI and Gemini use the key saved in Setup → Image and video services; they are cloud services and "
-                "a run that accepts only models on this computer refuses them. A diagram is drawn by the step's model: "
-                "for schemes, charts and flow charts. 'On this computer' costs nothing and sends nothing out; it needs "
-                "the tool 'Pictures on this computer' of the Setup tab.")),
+        # Short: the editor says under the source when its key or tool is missing (editor.js, imageForm).
+        help=_l("OpenAI ve Gemini bulut servisidir. Diyagramı adımın modeli çizer: şema, grafik, akış çizelgesi için. "
+                "'Bu bilgisayarda' ücretsizdir ve hiçbir şey dışarı gitmez.",
+                "OpenAI and Gemini are cloud services. A diagram is drawn by the step's model: for schemes, charts "
+                "and flow charts. 'On this computer' costs nothing and sends nothing out.")),
     "prompt": Field("template", True, label=_l("Resmin tarifi", "Description of the picture"), widget="area", basic=True,
                     help=_l("Ne çizilecek: konu, düzen, renkler, üslup. Bağlı adımların metni tarifin sonuna eklenir.",
                             "What to draw: the subject, the layout, the colours, the style. The texts of the connected "

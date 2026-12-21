@@ -187,7 +187,8 @@ const capital = (text) => text.charAt(0).toLocaleUpperCase(LANG) + text.slice(1)
 const badge = (status) => h("span", {class: "badge " + (STATUS_TONE[status] || "")}, capital(S("status_" + status)));
 const typeLabel = (type) => L(NODE_TYPES[type] && NODE_TYPES[type].label) || type;
 const GLYPH = {"document.extract": "¶", "ai.cli": "✦", "text.merge": "⊕", "approval": "✓", "document.export": "⇩",
-  "condition": "◇", "ai.map": "↻", "ai.refine": "✎", "ai.agent": "◎", "share.x": "↗"};
+  "condition": "◇", "ai.map": "↻", "ai.refine": "✎", "ai.agent": "◎", "share.x": "↗",
+  "image.generate": "▣"};
 // The second line of a box: the type and the id; only the id when the title already is the type.
 const nodeSub = (n) => (L(n.label) && L(n.label) !== typeLabel(n.type) ? `${typeLabel(n.type)} · ${n.id}` : n.id);
 // A branch port of a condition is shown as Yes / No (the port names stay true / false in the file).
@@ -1549,11 +1550,29 @@ function resultsBox(run, runId, outputs) {
         : h("a", {class: "btn", href: fileUrl(runId, o.path, true)}, "↓ " + name(o))),
       saved.filter((f) => !outputs.some((o) => o !== shown && o.path === f.path)).map((f) => h("a", {class: "btn small", href: fileUrl(runId, f.path, true), title: f.path.split("/").pop()}, "↓ " + (FORMAT_NAMES[f.port] || f.port))),
       shown && !saved.some((f) => f.path === shown.path) ? h("a", {class: "btn small", href: fileUrl(runId, shown.path, true)}, "↓ " + name(shown)) : null),
-    h("div", {class: "result-images"}, outputs.filter((o) => isImage(o.path)).map((o) => h("figure", {class: "result-image"},
-      h("a", {href: fileUrl(runId, o.path, false), target: "_blank", rel: "noopener"}, h("img", {src: fileUrl(runId, o.path, false), alt: name(o), loading: "lazy"})),
-      h("figcaption", {class: "row"}, h("span", {class: "small"}, name(o)),
-        h("a", {class: "btn small", href: fileUrl(runId, o.path, true), "aria-label": `${S("download")}: ${name(o)}`}, "↓"))))),
+    h("div", {class: "result-images"}, outputs.filter((o) => isImage(o.path)).map((o) => resultImage(runId, o.path, name(o)))),
     shown ? resultPreview(runId, shown, name(shown)) : null);
+}
+
+// The picture of an image step; it opens full size in a new tab. A diagram (SVG) also gets a text alternative: its
+// description (<desc>) joins the alt text, and the texts drawn in it are listed under it, in order.
+function resultImage(runId, path, title) {
+  const img = h("img", {src: fileUrl(runId, path, false), alt: title, loading: "lazy"});
+  const caption = h("figcaption", {}, h("div", {class: "row"}, h("span", {class: "small"}, title),
+    h("a", {class: "btn small", href: fileUrl(runId, path, true), "aria-label": `${S("download")}: ${title}`}, "↓")));
+  if (/\.svg$/i.test(path)) {
+    api("GET", `/api/runs/${runId}/files/${filePath(path)}`).then((text) => {
+      const svg = new DOMParser().parseFromString(text, "image/svg+xml");
+      const words = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
+      const desc = words(svg.querySelector("desc"));
+      const texts = [...svg.querySelectorAll("text")].map(words).filter(Boolean);
+      if (desc) img.alt = `${title}: ${desc}`;
+      if (texts.length) caption.append(h("details", {class: "result-image-text"}, h("summary", {}, S("image_texts")), h("p", {class: "small"}, texts.join(" · "))));
+    }).catch(() => {});  // the picture stays, with its title as the alt text
+  }
+  return h("figure", {class: "result-image"},
+    h("a", {href: fileUrl(runId, path, false), target: "_blank", rel: "noopener"}, img, h("span", {class: "visually-hidden"}, ` (${S("opens_new_tab")})`)),
+    caption);
 }
 
 // The first text result on the page, formatted; "Open in full" opens the reader (plain view, edit, export).
