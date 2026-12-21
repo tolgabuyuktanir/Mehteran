@@ -434,7 +434,7 @@
   "node_simple_condition": "Sualla iki qoldan birini seçir: cavab bəli olarsa «Bəli» qolu, əks halda «Xeyr» qolu işləyir.",
   "node_simple_text_merge": "Gələn mətnləri ardıcıllıqla birləşdirir.",
   "node_simple_document_extract": "İcra formasında verilən faylın mətnini oxuyur. Skan olunmuş səhifələr üçün mətnin tanınması: Əlavə ayarlar.",
-  "node_simple_document_export": "Gələn mətni seçdiyiniz formatlarda sənəd kimi saxlayır.",
+  "node_simple_document_export": "Gələn mətnləri seçdiyiniz formatlarda sənəd kimi saxlayır. Şəkil addımını bura bağlasanız, onun şəkli sənədə düşür: addımlar sənədə bağlantı sırası ilə yerləşir.",
   "node_simple_approval": "Gələn mətni insana göstərir; təsdiqlənərsə axın davam edir, rədd edilərsə bu qol dayanır.",
   "add_file_input": "Yeni fayl girişi",
   "file_input_hint": "İş axını işə düşəndə istənilən fayl. Yeni giriş iş axınının «Girişlər» bölməsinə əlavə olunur.",
@@ -1620,6 +1620,7 @@
   "image_ready": "Bu kompüterdə şəkillər hazırdır ({model}).",
   "image_local_missing": "Bu kompüterdə şəkillər üçün «Bu kompüterdə şəkillər» aləti lazımdır: onu Quraşdırma bölməsindən quraşdırın.",
   "image_local_failed": "Şəkil bu kompüterdə çəkilə bilmədi: {error}",
-  "image_drawing_here": "Şəkil bu kompüterdə çəkilir…"
+  "image_drawing_here": "Şəkil bu kompüterdə çəkilir…",
+  "pictures_need_typst": "Typst quraşdırılmayıb, buna görə Word və PowerPoint diaqram və fiqurları təsvirləri ilə göstərir. Onların çəkilməsi üçün Typst-i Quraşdırma bölməsindən quraşdırın."
  }
 }

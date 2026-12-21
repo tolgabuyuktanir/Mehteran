@@ -6,8 +6,9 @@ result cannot carry a script, a link or a style into the page. mehteran/ui/markd
 reader with the same rules (tests/test_mehteran_figure.py compares the two).
 
 tree(spec) -> [tag, attrs, children] or ValueError; svg(text) -> the SVG markup, or None when the block is not a valid
-figure (it is then shown as code); alt_text(text) -> the description, for Word and PDF; as_text(markdown) -> the
-Markdown with each figure replaced by its description in italics.
+figure (it is then shown as code); standalone(text) -> the same SVG with its own styles, as a file of its own (a
+picture in Word, PowerPoint and PDF); alt_text(text) -> the description; as_text(markdown) -> the Markdown with each
+figure replaced by its description in italics.
 """
 
 import html
@@ -519,6 +520,31 @@ def svg(text: str) -> str | None:
     """The SVG markup of a figure block's text, or None when it is not a valid figure."""
     spec = load(text)
     return serialize(tree(spec)) if spec is not None else None
+
+
+# The figures' look outside a page: the classes of the page's styles (mehteran/common/export.py, REPORT_CSS) as simple
+# rules, which an SVG renderer without the page (Typst's) also reads.
+PALETTE = ("#2151af", "#b6322b", "#1c6d51", "#5b4a9e")
+STYLE = ("svg { font-family: sans-serif; font-size: 12px; } "
+         ".fig-grid { stroke: #e3e7ef; stroke-width: 1; fill: none; } .fig-axis { stroke: #161f30; stroke-width: 1.3; fill: none; } "
+         ".fig-arrow { fill: #161f30; } .fig-tick { fill: #5a6475; font-size: 11px; } "
+         ".fig-label { fill: #161f30; font-style: italic; font-size: 13px; } "
+         ".fig-line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; } "
+         ".fig-dash { stroke-dasharray: 6 5; } .fig-text { fill: #161f30; font-size: 13px; font-weight: 600; } "
+         ".fig-bar { fill: #2151af; opacity: .85; } .fig-value { fill: #161f30; font-size: 11px; font-weight: 600; } "
+         ".fig-fill { fill-opacity: .12; } "
+         + " ".join(f".fig-c{n} {{ stroke: {c}; }} .fig-t{n}, .fig-d{n}, .fig-f{n} {{ fill: {c}; }}" for n, c in enumerate(PALETTE)))
+
+
+def standalone(text: str) -> str | None:
+    """The SVG of a figure block's text as a file of its own: on a white ground, with its styles inside; None when the
+    block is not a valid figure."""
+    spec = load(text)
+    if spec is None:
+        return None
+    tag, attrs, children = tree(spec)
+    ground = _el("rect", {"x": "0", "y": "0", "width": "100%", "height": "100%", "fill": "#ffffff"})
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + serialize([tag, attrs, [_el("style", {}, [STYLE]), ground, *children]])
 
 
 def caption(spec: dict) -> str:

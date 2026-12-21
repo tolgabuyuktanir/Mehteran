@@ -434,7 +434,7 @@
   "node_simple_condition": "Bir soruyla iki daldan birini seçer: cevap evetse Evet dalı, değilse Hayır dalı çalışır.",
   "node_simple_text_merge": "Gelen metinleri sırayla birleştirir.",
   "node_simple_document_extract": "Çalıştırma formunda verilen dosyanın metnini okur. Taranmış sayfalar için metin tanıma: Gelişmiş ayarlar.",
-  "node_simple_document_export": "Gelen metni seçtiğiniz biçimlerde bir belge olarak kaydeder.",
+  "node_simple_document_export": "Gelen metinleri seçtiğiniz biçimlerde bir belge olarak kaydeder. Bir resim adımını buraya bağlarsanız resmi belgeye girer: adımlar belgeye bağlantı sırasıyla yerleşir.",
   "node_simple_approval": "Gelen metni bir kişiye gösterir; onaylanınca akış devam eder, reddedilirse bu dal durur.",
   "add_file_input": "Yeni dosya girdisi",
   "file_input_hint": "Çalıştırırken sorulan dosya. Yeni bir girdi, iş akışının Girdiler sekmesine eklenir.",
@@ -1621,6 +1621,7 @@
   "image_ready": "Bu bilgisayarda resim hazır ({model}).",
   "image_local_missing": "Bu bilgisayarda resim için 'Bu bilgisayarda resim' aracı gerekir: Kurulum sekmesinden kurun.",
   "image_local_failed": "Resim bu bilgisayarda çizilemedi: {error}",
-  "image_drawing_here": "Resim bu bilgisayarda çiziliyor…"
+  "image_drawing_here": "Resim bu bilgisayarda çiziliyor…",
+  "pictures_need_typst": "Typst kurulu değil; bu yüzden Word ve PowerPoint diyagramları ve şekilleri açıklamalarıyla gösterir. Çizilmeleri için Kurulum sekmesinden Typst'i kurun."
  }
 }

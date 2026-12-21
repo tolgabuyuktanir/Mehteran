@@ -434,7 +434,7 @@
   "node_simple_condition": "Memilih satu daripada dua cabang dengan soalan: cabang Ya berjalan apabila jawapannya ya, jika tidak cabang Tidak.",
   "node_simple_text_merge": "Menggabungkan teks yang masuk mengikut turutan.",
   "node_simple_document_extract": "Membaca teks fail yang diberikan dalam borang larian. Pengecaman teks untuk halaman imbasan: Tetapan lanjutan.",
-  "node_simple_document_export": "Menyimpan teks yang masuk sebagai dokumen dalam format yang anda pilih.",
+  "node_simple_document_export": "Menyimpan teks yang masuk sebagai dokumen dalam format pilihan anda. Sambungkan langkah gambar ke sini supaya gambarnya masuk ke dokumen: langkah-langkah masuk mengikut susunan sambungannya.",
   "node_simple_approval": "Menunjukkan teks yang masuk kepada seseorang; jika diluluskan, aliran diteruskan; jika ditolak, cabang ini berhenti.",
   "add_file_input": "Input fail baharu",
   "file_input_hint": "Fail yang diminta apabila aliran kerja dijalankan. Input baharu ditambah pada tab Input aliran kerja.",
@@ -1620,6 +1620,7 @@
   "image_ready": "Imej pada komputer ini sedia ({model}).",
   "image_local_missing": "Imej pada komputer ini memerlukan alat \"Imej pada komputer ini\": pasangnya dalam tab Persediaan.",
   "image_local_failed": "Imej tidak dapat dilukis pada komputer ini: {error}",
-  "image_drawing_here": "Melukis imej pada komputer ini…"
+  "image_drawing_here": "Melukis imej pada komputer ini…",
+  "pictures_need_typst": "Typst belum dipasang, jadi Word dan PowerPoint memaparkan rajah dan gambar sebagai penerangannya. Pasang Typst dalam tab Persediaan supaya ia dilukis."
  }
 }

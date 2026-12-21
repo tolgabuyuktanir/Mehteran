@@ -434,7 +434,7 @@
   "node_simple_condition": "Sceglie uno dei due rami con una domanda: il ramo Sì viene eseguito se la risposta è sì, altrimenti il ramo No.",
   "node_simple_text_merge": "Unisce in ordine i testi in ingresso.",
   "node_simple_document_extract": "Legge il testo del file indicato nel modulo di esecuzione. Riconoscimento del testo per le pagine scansionate: impostazioni avanzate.",
-  "node_simple_document_export": "Salva il testo in ingresso come documento nei formati che scegli.",
+  "node_simple_document_export": "Salva i testi in arrivo come documento nei formati scelti. Collega qui un passaggio immagine per inserire la sua immagine nel documento: i passaggi entrano nell’ordine dei loro collegamenti.",
   "node_simple_approval": "Mostra il testo in ingresso a una persona; se approvato, il flusso prosegue; se rifiutato, questo ramo si ferma.",
   "add_file_input": "Nuovo input di file",
   "file_input_hint": "Il file richiesto quando il flusso di lavoro viene eseguito. Un nuovo input viene aggiunto alla scheda Input del flusso di lavoro.",
@@ -1620,6 +1620,7 @@
   "image_ready": "Le immagini su questo computer sono pronte ({model}).",
   "image_local_missing": "Le immagini su questo computer richiedono lo strumento «Immagini su questo computer»: installalo nella scheda Installazione.",
   "image_local_failed": "Non è stato possibile disegnare l’immagine su questo computer: {error}",
-  "image_drawing_here": "Disegno dell’immagine su questo computer…"
+  "image_drawing_here": "Disegno dell’immagine su questo computer…",
+  "pictures_need_typst": "Typst non è installato, quindi Word e PowerPoint mostrano diagrammi e figure come descrizione. Installa Typst nella scheda Installazione per disegnarli."
  }
 }

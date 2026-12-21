@@ -434,7 +434,7 @@
   "node_simple_condition": "Zgjedh një nga dy degët me një pyetje: dega Po ekzekutohet kur përgjigjja është po, përndryshe dega Jo.",
   "node_simple_text_merge": "Bashkon tekstet që vijnë sipas radhës.",
   "node_simple_document_extract": "Lexon tekstin e skedarit të dhënë në formularin e ekzekutimit. Njohja e tekstit për faqet e skanuara: cilësimet e avancuara.",
-  "node_simple_document_export": "Ruan tekstin që vjen si dokument në formatet që zgjidhni.",
+  "node_simple_document_export": "I ruan tekstet që vijnë si dokument në formatet që zgjidhni. Lidhni këtu një hap figure që figura e tij të hyjë në dokument: hapat hyjnë sipas radhës së lidhjeve.",
   "node_simple_approval": "Ia tregon tekstin që vjen një personi; nëse miratohet, rrjedha vazhdon; nëse refuzohet, kjo degë ndalon.",
   "add_file_input": "Hyrje e re skedari",
   "file_input_hint": "Skedari që kërkohet kur ekzekutohet rrjedha e punës. Një hyrje e re i shtohet skedës Hyrjet të rrjedhës së punës.",
@@ -1620,6 +1620,7 @@
   "image_ready": "Figurat në këtë kompjuter janë gati ({model}).",
   "image_local_missing": "Figurat në këtë kompjuter kërkojnë mjetin «Figura në këtë kompjuter»: instalojeni te skeda Instalimi.",
   "image_local_failed": "Figura nuk u vizatua dot në këtë kompjuter: {error}",
-  "image_drawing_here": "Figura po vizatohet në këtë kompjuter…"
+  "image_drawing_here": "Figura po vizatohet në këtë kompjuter…",
+  "pictures_need_typst": "Typst nuk është instaluar, prandaj Word dhe PowerPoint i shfaqin diagramet dhe figurat si përshkrim. Instaloni Typst te skeda Instalimi që të vizatohen."
  }
 }

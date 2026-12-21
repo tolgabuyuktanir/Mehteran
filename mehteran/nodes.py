@@ -25,7 +25,6 @@ from pathlib import Path
 from typing import Callable
 
 from . import languages, paths, tables, winjob
-from .common import figure
 from .i18n import MESSAGES, message_of, t, text_of
 from .ollama import MODEL_NAME as OLLAMA_NAME
 from .placeholders import only_reference, references
@@ -93,7 +92,8 @@ class Ctx:
     files: Callable[[str], tuple[list[Path], bool]] | None = None  # a file reference -> (paths, several allowed)
     slots: threading.Semaphore | None = None    # model calls at once per run
     progress: Callable[[str], None] | None = None  # a line for the run's event log
-    upstream: Callable[[], list[tuple[str, str]]] | None = None  # the connected texts: [(reference, label)] in order
+    # the connected texts: [(reference, label)] in order; upstream(pictures=True) also the pictures of image steps
+    upstream: Callable[..., list[tuple[str, str]]] | None = None
     input_types: dict = field(default_factory=dict)  # workflow input id -> its type
     several_urls: frozenset = frozenset()       # the url inputs with "multiple: true" (one address per line)
     record: Callable[..., None] | None = None  # record(name, started, outcome, until=None, message="") for usage
@@ -818,23 +818,38 @@ def _validate_expenses(ctx: Ctx) -> dict:
     return {"text": source}
 
 def _export(ctx: Ctx) -> dict:
-    markdown = render(ctx, "source") if str(ctx.config.get("source") or "").strip() else joined_upstream(ctx, headings=True)
+    # The connected texts and pictures in connection order: a picture of an image step stands where it is connected
+    # (as a Markdown image line, mehteran/pictures.py). A written source may place them itself: "![…]({{nodes.<id>.image}})".
+    from .pictures import picture_line
+    parts = [(ref, label, ctx.value(ref)) for ref, label in (ctx.upstream(pictures=True) if ctx.upstream else [])]
+    shots = {ref: Path(value) for ref, _, value in parts if ref.endswith(".image") and value.strip()}
+    if str(ctx.config.get("source") or "").strip():
+        markdown = render(ctx, "source")
+    else:
+        several = sum(1 for ref, _, value in parts if ref not in shots and value.strip()) > 1
+        markdown = "\n\n".join(picture_line(label, shots[ref]) if ref in shots
+                                else f"## {label}\n\n{value.strip()}" if several else value.strip()
+                                for ref, label, value in parts if value.strip())
     title = render(ctx, "title") or ctx.node_id
     if not markdown.strip():
         raise NodeError(t("export_empty"))
     try:
         return export_document(markdown, ctx.config.get("formats") or ["md"], title, render(ctx, "lang"), ctx.node_dir,
-                               ctx.config.get("filename") or ctx.node_id, ctx.config.get("converter") or "auto", ctx.abort)
+                               ctx.config.get("filename") or ctx.node_id, ctx.config.get("converter") or "auto", ctx.abort,
+                               list(shots.values()), ctx.progress)
     except InterruptedError:
         raise Aborted() from None
 
 
 def export_document(markdown: str, formats: list[str], title: str, lang: str, folder: Path, name: str,
-                    converter: str = "auto", abort: threading.Event | None = None) -> dict[str, Path]:
+                    converter: str = "auto", abort: threading.Event | None = None, pictures: list[Path] | tuple = (),
+                    progress: Callable[[str], None] | None = None) -> dict[str, Path]:
     """Writes the Markdown text as <folder>/<name>.<format> for each format; {format: path}. Used by document.export
-    and by the run page's export of an edited result. A missing tool (Pandoc, Typst) is a NodeError that says what to
-    install, raised before anything is written; a failing tool is a NodeError too. InterruptedError: aborted."""
+    and by the run page's export of an edited result. pictures: the files of the connected image steps, the only
+    pictures a document may hold (mehteran/pictures.py). A missing tool (Pandoc, Typst) is a NodeError that says what
+    to install, raised before anything is written; a failing tool is a NodeError too. InterruptedError: aborted."""
     from . import pandoc, typst
+    from . import pictures as pics
     from .localtools import ToolError
     lang = (lang or "en").strip()
     if not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z]{2,4})?", lang):
@@ -851,29 +866,42 @@ def export_document(markdown: str, formats: list[str], title: str, lang: str, fo
         data["xlsx"] = workbook(markdown, lang)
     folder.mkdir(parents=True, exist_ok=True)
     out = {}
-    plain = figure.as_text(markdown)  # Word, PDF, EPUB and e-mail show a figure as its description
+    # Each figure and each connected picture as a marker paragraph that the writers of Word, PDF, PowerPoint, HTML and
+    # EPUB fill; Markdown keeps its figures and gives a picture's description, e-mail gives both descriptions.
+    text, found = pics.prepare(markdown, pictures)
+    if found and {"docx", "pptx"} & set(formats) and not pics.raster(found, abort) and progress:
+        progress(t("pictures_need_typst"))  # Word and PowerPoint show an SVG only as a PNG that Typst draws
+
+    def by_pandoc(fmt: str) -> str:  # Pandoc reads no file in its sandbox: a picture goes in as a data: URL
+        page = text
+        for marker, picture in found.items():
+            url = picture.data_url(svg=fmt == "epub")  # an EPUB shows an SVG; Word gets Typst's PNG of it
+            page = page.replace(marker, f"![{' '.join((picture.caption or picture.alt).replace(']', ')').split())}]({url})"
+                                if url else picture.description())
+        return page
     try:
         for fmt in formats:
             path = folder / f"{name}.{fmt}"
             if fmt == "md":
-                path.write_text(markdown, encoding="utf-8", newline="\n")
+                path.write_text(pics.restore(text, found, figures="source"), encoding="utf-8", newline="\n")
             elif fmt == "xlsx":
                 path.write_bytes(data[fmt])
             elif fmt in data:
                 path.write_text(data[fmt], encoding="utf-8", newline="" if fmt == "csv" else "\n")
             elif fmt == "eml":
-                path.write_bytes(email_draft(plain, title, lang))
+                path.write_bytes(email_draft(pics.restore(text, found), title, lang))
             elif fmt == "docx" and docx_by_pandoc or fmt == "epub":
-                path.write_bytes(pandoc.export(plain, fmt, title, lang, abort))
+                path.write_bytes(pandoc.export(by_pandoc(fmt), fmt, title, lang, abort))
             elif fmt == "docx":
-                path.write_bytes(tables.to_docx(plain, title, lang))
+                path.write_bytes(tables.to_docx(text, title, lang, found))
             elif fmt == "pdf":
-                path.write_bytes(typst.to_pdf(plain, title, lang, abort))
+                path.write_bytes(typst.to_pdf(text, title, lang, abort, found))
             elif fmt == "pptx":
                 from . import office
-                path.write_bytes(office.to_pptx(plain, title, lang))
+                path.write_bytes(office.to_pptx(text, title, lang, found))
             else:
-                path.write_text(tables.to_html(markdown, title, lang), encoding="utf-8", newline="\n")
+                page = pics.restore(text, found, figures="source", pictures="marker")  # the page draws its figures
+                path.write_text(tables.to_html(page, title, lang, found), encoding="utf-8", newline="\n")
             out[fmt] = path
     except ToolError as e:
         raise NodeError(message_of(e)) from None
@@ -1432,9 +1460,11 @@ register(NodeType("document.export", {"source": Field("template", label=_l("Kayn
                              if isinstance(f, str) and f in FORMATS},
                   _export, default_timeout=300, joins=True, label=_l("Belge olarak kaydet", "Export document"),
                   description=_l("Markdown metni .md, Word, HTML, PDF, EPUB, Excel ve PowerPoint dosyası olarak kaydeder; "
-                                 "Markdown tabloları gerçek tablo olur.",
+                                 "Markdown tabloları gerçek tablo, şekiller ve bağlı resim adımlarının resimleri gerçek "
+                                 "resim olur.",
                                  "Saves Markdown text as .md, Word, HTML, PDF, EPUB, Excel and PowerPoint files; Markdown "
-                                 "tables become real tables.")))
+                                 "tables become real tables, and figures and the pictures of connected image steps real "
+                                 "pictures.")))
 register(NodeType("condition", {
     "question": Field("template", label=_l("Soru", "Question"), widget="area", basic=True,
                       help=_l("Evet ya da hayır diye cevaplanacak bir soru, örneğin 'Bu talep acil mi?'. Bağlı metin modele "

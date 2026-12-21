@@ -9,7 +9,8 @@ Standard library only, like the Word export: a workbook and a deck are zips of X
   tables are real tables, and the lines of a quote ("> ") are the speaker notes of the slide. A slide after "---" keeps
   the title of the one before it. A heading with no text under it that only groups deeper headings is left out;
   "Slide 1: …", "Slide 2: …" lose their numbers. What comes before the first heading is the cover's subtitle and notes. Text that does not fit gets a smaller font, then a second slide with
-  the same title.
+  the same title. A picture (mehteran/pictures.py) gets a slide of its own with the title of its heading, as large as
+  the slide allows, its caption under it.
 - Reading a deck: its slides in order, each as a "## <n>. <title>" section with the text of its shapes and tables,
   and its speaker notes as a quote. Parts are read with the guarded readers of mehteran.common.documents.
 """
@@ -196,8 +197,9 @@ RTL, RTL_P = ' rtl="1"', '<a:pPr rtl="1" algn="r"/>'
 TABLE_ROWS = 10  # data rows of a table on one slide; the rest go on to the next one
 
 
-def _slides(markdown: str, title: str) -> tuple[str, list[dict]]:
-    """(the deck's title, [{title, items: [(kind, level, text)] or a table, notes: [text]}])."""
+def _slides(markdown: str, title: str, pictures: dict | None = None) -> tuple[str, list[dict]]:
+    """(the deck's title, [{title, items: [(kind, level, text)] or a table or a picture, notes: [text]}])."""
+    pictures = pictures or {}
     text, found = tables.extract(markdown)
     lines = text.replace("\r\n", "\n").split("\n")
     slides: list[dict] = []
@@ -235,6 +237,11 @@ def _slides(markdown: str, title: str) -> tuple[str, list[dict]]:
         elif stripped in found:
             flush()
             slides[-1]["items"].append(("table", 0, found[stripped]["rows"]))
+        elif stripped in pictures:
+            flush()
+            picture = pictures[stripped]
+            slides[-1]["items"].append(("picture", 0, picture) if picture.drawable(svg=False)
+                                       else ("text", 0, picture.alt or picture.caption))
         elif stripped.startswith(">"):
             flush()
             note = _plain(stripped.lstrip(">").strip())
@@ -286,10 +293,12 @@ def _pages(slide: dict) -> list[dict]:
             page.append(item)
         return pages + [(pt, page)] if page else pages
     for item in slide["items"] + [("end", 0, "")]:
-        if item[0] in ("table", "end"):
+        if item[0] in ("table", "picture", "end"):
             if run:
                 out += [{"title": slide["title"], "size": pt, "items": page} for pt, page in text_pages(run)]
                 run = []
+            if item[0] == "picture":
+                out.append({"title": slide["title"], "picture": item[2]})
             if item[0] == "table":
                 header, rows = item[2][0], item[2][1:] or [[]]
                 for start in range(0, len(rows), TABLE_ROWS):
@@ -365,6 +374,28 @@ def _table(rows: list[list[str]], lang: str, rtl: bool) -> str:
             f'{"".join(out)}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>')
 
 
+CAPTION_H = 457200
+
+
+def _picture(picture, n: int, lang: str, rtl: bool) -> tuple[str, str, bytes]:
+    """The shapes of a picture slide (the picture, its caption) and its media file (name, bytes)."""
+    from .pictures import fit
+    data, kind = picture.drawable(svg=False)
+    room = BODY_H - (CAPTION_H if picture.caption else 0)
+    cx, cy = fit(picture.width, picture.height, BODY_W, room, 9525 * 2)  # a pixel: twice its size at 96 dpi at most
+    x, y = MARGIN + (BODY_W - cx) // 2, BODY_TOP + (room - cy) // 2
+    shapes = ('<p:pic><p:nvPicPr><p:cNvPr id="3" name="Picture" descr="' + _x(picture.alt) + '"/><p:cNvPicPr>'
+              '<a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId3"/>'
+              f'<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="{x}" y="{y}"/>'
+              f'<a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>')
+    if picture.caption:
+        shapes += ('<p:sp><p:nvSpPr><p:cNvPr id="4" name="Caption"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>'
+                   f'<a:xfrm><a:off x="{MARGIN}" y="{y + cy}"/><a:ext cx="{BODY_W}" cy="{CAPTION_H}"/></a:xfrm>'
+                   '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr anchor="t"><a:normAutofit/>'
+                   f'</a:bodyPr><a:lstStyle/>{_para(picture.caption, lang, 14, rtl, align="ctr")}</p:txBody></p:sp>')
+    return shapes, f"picture{n}.{'jpeg' if kind == 'jpeg' else 'png'}", data
+
+
 NS = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
       f'xmlns:r="{REL}" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"')
 HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -426,10 +457,10 @@ def _notes_master() -> str:
             '<p:notesStyle><a:lvl1pPr><a:defRPr sz="1200"/></a:lvl1pPr></p:notesStyle></p:notesMaster>')
 
 
-def to_pptx(markdown: str, title: str, lang: str) -> bytes:
-    """A 16:9 deck from the Markdown text (see the module's text)."""
+def to_pptx(markdown: str, title: str, lang: str, pictures: dict | None = None) -> bytes:
+    """A 16:9 deck from the Markdown text (see the module's text); pictures: {marker: Picture}, mehteran/pictures.py."""
     rtl = is_rtl(lang)
-    deck_title, found = _slides(markdown, title)
+    deck_title, found = _slides(markdown, title, pictures)
     subtitle, notes = "", []
     if found and not found[0]["title"]:  # what comes before the first heading: the cover's subtitle and notes
         if len(found[0]["items"]) <= 2 and all(k == "text" for k, _, _ in found[0]["items"]):
@@ -439,8 +470,9 @@ def to_pptx(markdown: str, title: str, lang: str) -> bytes:
         if not found[0]["items"]:
             found = found[1:]
     pages = [{"cover": True, "title": deck_title, "subtitle": subtitle, "notes": notes}] + [page for slide in found for page in _pages(slide)]
-    parts: dict[str, str] = {}
+    parts: dict[str, str | bytes] = {}
     for n, page in enumerate(pages, 1):
+        media = None
         if page.get("cover"):
             shapes = _ph(2, "Title", '<p:ph type="ctrTitle"/>', _para(page["title"], lang, 40, rtl, align="ctr"), COVER_TITLE)
             if page["subtitle"]:
@@ -450,6 +482,11 @@ def to_pptx(markdown: str, title: str, lang: str) -> bytes:
             shapes = _ph(2, "Title", '<p:ph type="title"/>', _para(page["title"], lang, None, rtl), TITLE_BOX, ' anchor="b"')
             if "table" in page:
                 shapes += _table(page["table"], lang, rtl)
+            elif "picture" in page:
+                picture, name, data = _picture(page["picture"], n, lang, rtl)
+                shapes += picture
+                parts[f"ppt/media/{name}"] = data
+                media = name
             elif page["items"]:
                 body = "".join(_para(text, lang, page["size"], rtl, level, kind == "bullet", kind == "code")
                                for kind, level, text in page["items"])
@@ -458,6 +495,8 @@ def to_pptx(markdown: str, title: str, lang: str) -> bytes:
         parts[f"ppt/slides/slide{n}.xml"] = (f'{HEAD}<p:sld {NS}><p:cSld><p:spTree>{GROUP}{shapes}</p:spTree></p:cSld>'
                                              '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>')
         rels = [("rId1", "slideLayout", f"../slideLayouts/slideLayout{layout}.xml")]
+        if media:
+            rels.append(("rId3", "image", f"../media/{media}"))
         if page.get("notes"):
             rels.append(("rId2", "notesSlide", f"../notesSlides/notesSlide{n}.xml"))
             body = "".join(_para(note, lang, 12, rtl) for note in page["notes"])
@@ -517,7 +556,7 @@ def to_pptx(markdown: str, title: str, lang: str) -> bytes:
                  **{name: f"{p}.slide+xml" for name in parts if name.startswith("ppt/slides/slide")},
                  **{name: f"{p}.notesSlide+xml" for name in parts if name.startswith("ppt/notesSlides/notesSlide")}}
     return _zip({"[Content_Types].xml": _types({"rels": "application/vnd.openxmlformats-package.relationships+xml",
-                                                "xml": "application/xml"}, overrides),
+                                                "xml": "application/xml", "png": "image/png", "jpeg": "image/jpeg"}, overrides),
                  "_rels/.rels": _rels([("rId1", "officeDocument", "ppt/presentation.xml"),
                                        ("rId2", "metadata/core-properties", "docProps/core.xml"),
                                        ("rId3", "extended-properties", "docProps/app.xml")]),

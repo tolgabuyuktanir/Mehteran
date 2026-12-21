@@ -434,7 +434,7 @@
   "node_simple_condition": "Choisit l’une des deux branches avec une question : la branche Oui s’exécute si la réponse est oui, sinon la branche Non.",
   "node_simple_text_merge": "Assemble les textes entrants dans l’ordre.",
   "node_simple_document_extract": "Lit le texte du fichier indiqué dans le formulaire d’exécution. Reconnaissance de texte pour les pages numérisées : réglages avancés.",
-  "node_simple_document_export": "Enregistre le texte entrant sous forme de document dans les formats que vous choisissez.",
+  "node_simple_document_export": "Enregistre les textes reçus en document dans les formats choisis. Reliez ici une étape d’image pour placer son image dans le document : les étapes y entrent dans l’ordre de leurs liaisons.",
   "node_simple_approval": "Montre le texte entrant à une personne ; si elle approuve, le flux continue ; si elle refuse, cette branche s’arrête.",
   "add_file_input": "Nouvelle entrée de fichier",
   "file_input_hint": "Le fichier demandé à l’exécution du flux de travail. Une nouvelle entrée est ajoutée à l’onglet Entrées du flux de travail.",
@@ -1620,6 +1620,7 @@
   "image_ready": "Les images sur cet ordinateur sont prêtes ({model}).",
   "image_local_missing": "Les images sur cet ordinateur nécessitent l’outil « Images sur cet ordinateur » : installez-le dans l’onglet Installation.",
   "image_local_failed": "L’image n’a pas pu être dessinée sur cet ordinateur : {error}",
-  "image_drawing_here": "Dessin de l’image sur cet ordinateur…"
+  "image_drawing_here": "Dessin de l’image sur cet ordinateur…",
+  "pictures_need_typst": "Typst n’est pas installé : Word et PowerPoint affichent donc les diagrammes et les figures sous forme de description. Installez Typst dans l’onglet Installation pour les dessiner."
  }
 }

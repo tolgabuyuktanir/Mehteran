@@ -434,7 +434,7 @@
   "node_simple_condition": "Picks one of two branches with a question: the Yes branch runs when the answer is yes, else the No branch.",
   "node_simple_text_merge": "Joins the incoming texts in order.",
   "node_simple_document_extract": "Reads the text of the file given in the run form. Text recognition for scanned pages: Advanced settings.",
-  "node_simple_document_export": "Saves the incoming text as a document in the formats you choose.",
+  "node_simple_document_export": "Saves the incoming texts as a document in the formats you choose. Connect an image step here to put its picture in the document: the steps go into it in the order of their connections.",
   "node_simple_approval": "Shows the incoming text to a person; approved, the flow goes on; rejected, this branch stops.",
   "add_file_input": "New file input",
   "file_input_hint": "The file asked for when the workflow runs. A new input is added to the workflow's Inputs tab.",
@@ -1621,6 +1621,7 @@
   "image_ready": "Pictures on this computer are ready ({model}).",
   "image_local_missing": "Pictures on this computer need the tool 'Pictures on this computer': install it on the Setup tab.",
   "image_local_failed": "The picture could not be drawn on this computer: {error}",
-  "image_drawing_here": "Drawing the picture on this computer…"
+  "image_drawing_here": "Drawing the picture on this computer…",
+  "pictures_need_typst": "Typst is not installed, so Word and PowerPoint show the diagrams and figures as their description. Install Typst in the Setup tab to draw them."
  }
 }

@@ -434,7 +434,7 @@
   "node_simple_condition": "Wählt mit einer Frage einen von zwei Zweigen: Bei „Ja“ läuft der Ja-Zweig, sonst der Nein-Zweig.",
   "node_simple_text_merge": "Fügt die eingehenden Texte der Reihe nach zusammen.",
   "node_simple_document_extract": "Liest den Text der im Ausführungsformular angegebenen Datei. Texterkennung für gescannte Seiten: Erweiterte Einstellungen.",
-  "node_simple_document_export": "Speichert den eingehenden Text als Dokument in den gewählten Formaten.",
+  "node_simple_document_export": "Speichert die eingehenden Texte als Dokument in den gewählten Formaten. Verbinden Sie einen Bildschritt hierher, damit sein Bild ins Dokument kommt: Die Schritte erscheinen in der Reihenfolge ihrer Verbindungen.",
   "node_simple_approval": "Zeigt den eingehenden Text einer Person; bei Genehmigung läuft der Ablauf weiter, bei Ablehnung endet dieser Zweig.",
   "add_file_input": "Neue Dateieingabe",
   "file_input_hint": "Die Datei, die beim Ausführen des Workflows abgefragt wird. Eine neue Eingabe wird dem Tab „Eingaben“ des Workflows hinzugefügt.",
@@ -1620,6 +1620,7 @@
   "image_ready": "Bilder auf diesem Computer sind bereit ({model}).",
   "image_local_missing": "Bilder auf diesem Computer brauchen das Werkzeug „Bilder auf diesem Computer“: Installieren Sie es im Tab Einrichtung.",
   "image_local_failed": "Das Bild konnte auf diesem Computer nicht gezeichnet werden: {error}",
-  "image_drawing_here": "Das Bild wird auf diesem Computer gezeichnet…"
+  "image_drawing_here": "Das Bild wird auf diesem Computer gezeichnet…",
+  "pictures_need_typst": "Typst ist nicht installiert, daher zeigen Word und PowerPoint Diagramme und Abbildungen nur als ihre Beschreibung. Installieren Sie Typst im Tab „Einrichtung“, damit sie gezeichnet werden."
  }
 }
