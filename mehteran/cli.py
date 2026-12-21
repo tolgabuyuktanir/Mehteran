@@ -18,10 +18,10 @@
                                        that its usage report can be read (no model call)
   eval [--model m] [--case id ...]     runs the evaluation set (evals/cases.json) with real models and checks the
        [--compare a.json b.json]       results; or compares two of its reports
-  install-local ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf [name ...]
+  install-local ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|image [name ...]
                                        installs Ollama, Tesseract OCR (and OCR languages), Typst, Pandoc, whisper.cpp
-                                       (and speech models) or qpdf into the same .runtime (pinned versions, checked
-                                       SHA-256 sums; started by the Setup tab)
+                                       (and speech models), qpdf or stable-diffusion.cpp with its picture model into
+                                       the same .runtime (pinned versions, checked SHA-256 sums; started by the Setup tab)
 """
 
 from __future__ import annotations
@@ -225,11 +225,11 @@ def cmd_install(args, home: Path) -> int:
     return 0
 
 
-LOCAL_TARGETS = ["ollama", "ocr", "ocr-languages", "typst", "pandoc", "speech", "speech-models", "qpdf", "browser"]
+LOCAL_TARGETS = ["ollama", "ocr", "ocr-languages", "typst", "pandoc", "speech", "speech-models", "qpdf", "browser", "image"]
 
 
 def cmd_install_local(args, home: Path) -> int:
-    from . import browser, ocr, ollama, pandoc, qpdf, speech, typst
+    from . import browser, imagegen, ocr, ollama, pandoc, qpdf, speech, typst
     try:
         if args.target == "ollama":
             ollama.install()
@@ -242,7 +242,7 @@ def cmd_install_local(args, home: Path) -> int:
         elif args.target == "speech-models":
             speech.install_models(args.names or speech.DEFAULT_MODELS)
         else:
-            {"typst": typst, "pandoc": pandoc, "qpdf": qpdf, "browser": browser}[args.target].install()
+            {"typst": typst, "pandoc": pandoc, "qpdf": qpdf, "browser": browser, "image": imagegen}[args.target].install()
     except Exception as e:  # noqa: BLE001 - ToolError, UserError of mehteran.common.runtime, OSError: the log shows it
         _print(f"{t('cli_error')}: {e}")
         return 1

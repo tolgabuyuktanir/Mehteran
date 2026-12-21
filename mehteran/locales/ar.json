@@ -868,6 +868,12 @@
   "browser_install_title": "تثبيت المتصفح لخطوات الوكيل؟",
   "browser_install_what": "Playwright MCP {version} (Microsoft)، بإصدارات الحزم الدقيقة وبصمات التحقق الموجودة في ملف القفل الخاص بـ Mehteran.",
   "browser_install_source": "المصدر: سجل npm (npm ci --ignore-scripts: لا تُشغَّل أي سكربتات تثبيت). يستخدم Google Chrome لديك ولا يُنزَّل أي متصفح. لا حاجة إلى صلاحيات المسؤول.",
+  "image_title": "الصور على هذا الحاسوب",
+  "image_about": "يرسم صور خطوات الصورة على هذا الحاسوب باستخدام stable-diffusion.cpp ونموذج Z-Image Turbo: مجانًا، ولا يغادر شيء الحاسوب. تستغرق الصورة نحو دقيقة على جهاز Mac بمعالج Apple، وأطول بكثير بالمعالج وحده.",
+  "image_install_title": "هل تريد تثبيت الصور على هذا الحاسوب؟",
+  "image_install_what": "stable-diffusion.cpp ‏({version}) ونموذج Z-Image Turbo: نموذج الصور ومُرمِّز النص الخاص به (Qwen3 4B) وVAE.",
+  "image_install_source": "المصدر: أرشيف الإصدار على GitHub ‏(leejet/stable-diffusion.cpp) وملفات النموذج على Hugging Face ‏(Apache 2.0، دون حساب)؛ يُتحقق من كل مجموع SHA-256. لا حاجة إلى صلاحيات المسؤول.",
+  "image_low_memory": "يحتاج إلى 12 غيغابايت من الذاكرة",
   "browser_no_node": "Node.js غير موجود",
   "browser_no_chrome": "Google Chrome غير موجود",
   "browser_signin_title": "تسجيل الدخول إلى المواقع",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "يُفتح X والمنشور معبّأ؛ اقرأه ثم اضغط «نشر» بنفسك.",
   "node_simple_ai_agent": "يفتح المواقع التي تحددها في Chrome الخاص بـ Mehteran وينفّذ المهمة هناك: يقرأ أو (بعد موافقة) يكتب ويرسل. تُسجَّل كل الإجراءات في السجل.",
   "node_simple_share_x": "يعطي رابطًا يفتح X والمنشور معبّأ؛ تقرؤه وتضغط «نشر» بنفسك.",
-  "node_simple_image_generate": "ينشئ صورة واحدة من وصفك: صورة عبر OpenAI أو Gemini (المفتاح في الإعداد) أو مخططًا يرسمه نموذج الخطوة. تُضاف نصوص الخطوات المتصلة إلى الوصف.",
+  "node_simple_image_generate": "ينشئ صورة واحدة من وصفك: عبر OpenAI أو Gemini (المفتاح في الإعداد)، أو على هذا الحاسوب، أو مخططًا يرسمه نموذج الخطوة. تُضاف نصوص الخطوات المتصلة إلى الوصف.",
   "port_url": "الرابط",
   "schedule_on": "التشغيل وفق جدول بدلًا من الآن",
   "schedule_save": "حفظ الجدول",
@@ -1603,6 +1609,11 @@
   "image_bad_answer": "لم يُرجع {name} أي صورة.",
   "image_no_svg": "لم يرسم النموذج صورة SVG. أعد المحاولة أو اختر نموذجًا آخر.",
   "image_needs_model": "يرسم نموذج الخطوة المخطط: اختر نموذجًا لهذه الخطوة.",
-  "image_calling": "جارٍ طلب الصورة من {name}…"
+  "image_calling": "جارٍ طلب الصورة من {name}…",
+  "image_model_downloading": "جارٍ تنزيل ملف النموذج {name} ‏({size} ميغابايت)...",
+  "image_ready": "الصور على هذا الحاسوب جاهزة ({model}).",
+  "image_local_missing": "تحتاج الصور على هذا الحاسوب إلى أداة «الصور على هذا الحاسوب»: ثبّتها من تبويب الإعداد.",
+  "image_local_failed": "تعذّر رسم الصورة على هذا الحاسوب: {error}",
+  "image_drawing_here": "جارٍ رسم الصورة على هذا الحاسوب…"
  }
 }

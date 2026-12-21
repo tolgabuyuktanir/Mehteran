@@ -868,6 +868,12 @@
   "browser_install_title": "Installer le navigateur pour les étapes d’agent ?",
   "browser_install_what": "Playwright MCP {version} (Microsoft), avec les versions exactes des paquets et les sommes de contrôle d’intégrité du fichier de verrouillage de Mehteran.",
   "browser_install_source": "Source : le registre npm (npm ci --ignore-scripts : aucun script d’installation n’est exécuté). Il utilise votre Google Chrome ; aucun navigateur n’est téléchargé. Aucun droit d’administrateur n’est nécessaire.",
+  "image_title": "Images sur cet ordinateur",
+  "image_about": "Dessine les images des étapes d’image sur cet ordinateur avec stable-diffusion.cpp et le modèle Z-Image Turbo : gratuit, et rien ne quitte l’ordinateur. Une image prend environ une minute sur un Mac à puce Apple, beaucoup plus avec le seul processeur.",
+  "image_install_title": "Installer les images sur cet ordinateur ?",
+  "image_install_what": "stable-diffusion.cpp ({version}) et le modèle Z-Image Turbo : le modèle d’image, son encodeur de texte (Qwen3 4B) et le VAE.",
+  "image_install_source": "Source : l’archive de la version sur GitHub (leejet/stable-diffusion.cpp) et les fichiers du modèle sur Hugging Face (Apache 2.0, sans compte) ; chaque somme SHA-256 est vérifiée. Aucun droit d’administrateur n’est nécessaire.",
+  "image_low_memory": "Nécessite 12 Go de mémoire",
   "browser_no_node": "Node.js manquant",
   "browser_no_chrome": "Google Chrome manquant",
   "browser_signin_title": "Se connecter aux sites",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "X s’ouvre avec la publication remplie ; relisez-la et cliquez vous-même sur Publier.",
   "node_simple_ai_agent": "Ouvre les sites que vous indiquez dans le Chrome de Mehteran et y effectue la tâche : lit ou (après une approbation) saisit et envoie. Chaque action est inscrite au journal.",
   "node_simple_share_x": "Fournit un lien qui ouvre X avec la publication remplie ; vous la relisez et cliquez vous-même sur Publier.",
-  "node_simple_image_generate": "Crée une image à partir de votre description : une image avec OpenAI ou Gemini (clé dans Installation) ou un diagramme dessiné par le modèle de l’étape. Les textes des étapes reliées sont ajoutés à la description.",
+  "node_simple_image_generate": "Crée une image à partir de votre description : avec OpenAI ou Gemini (clé dans Installation), sur cet ordinateur, ou sous forme de diagramme dessiné par le modèle de l’étape. Les textes des étapes reliées sont ajoutés à la description.",
   "port_url": "Lien",
   "schedule_on": "Exécuter selon une planification au lieu de maintenant",
   "schedule_save": "Enregistrer la planification",
@@ -1603,6 +1609,11 @@
   "image_bad_answer": "{name} n’a renvoyé aucune image.",
   "image_no_svg": "Le modèle n’a pas dessiné d’image SVG. Réessayez ou choisissez un autre modèle.",
   "image_needs_model": "Un diagramme est dessiné par le modèle de l’étape : choisissez un modèle pour cette étape.",
-  "image_calling": "Demande de l’image à {name}…"
+  "image_calling": "Demande de l’image à {name}…",
+  "image_model_downloading": "Téléchargement du fichier de modèle {name} ({size} Mo)...",
+  "image_ready": "Les images sur cet ordinateur sont prêtes ({model}).",
+  "image_local_missing": "Les images sur cet ordinateur nécessitent l’outil « Images sur cet ordinateur » : installez-le dans l’onglet Installation.",
+  "image_local_failed": "L’image n’a pas pu être dessinée sur cet ordinateur : {error}",
+  "image_drawing_here": "Dessin de l’image sur cet ordinateur…"
  }
 }

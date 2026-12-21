@@ -868,6 +868,12 @@
   "browser_install_title": "Instalar o navegador para os passos de agente?",
   "browser_install_what": "Playwright MCP {version} (Microsoft), com as versões exatas dos pacotes e as somas de verificação de integridade do ficheiro de bloqueio do Mehteran.",
   "browser_install_source": "Origem: o registo npm (npm ci --ignore-scripts: nenhum script de instalação é executado). Usa o seu Google Chrome; nenhum navegador é transferido. Não são necessários direitos de administrador.",
+  "image_title": "Imagens neste computador",
+  "image_about": "Desenha as imagens das etapas de imagem neste computador com o stable-diffusion.cpp e o modelo Z-Image Turbo: gratuito, e nada sai do computador. Uma imagem leva cerca de um minuto num Mac com chip Apple, muito mais só com o processador.",
+  "image_install_title": "Instalar imagens neste computador?",
+  "image_install_what": "stable-diffusion.cpp ({version}) e o modelo Z-Image Turbo: o modelo de imagem, o seu codificador de texto (Qwen3 4B) e o VAE.",
+  "image_install_source": "Fonte: o arquivo da versão no GitHub (leejet/stable-diffusion.cpp) e os ficheiros do modelo no Hugging Face (Apache 2.0, sem conta); cada soma SHA-256 é verificada. Não são precisos direitos de administrador.",
+  "image_low_memory": "Precisa de 12 GB de memória",
   "browser_no_node": "Node.js em falta",
   "browser_no_chrome": "Google Chrome em falta",
   "browser_signin_title": "Iniciar sessão em sites",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "O X abre com a publicação preenchida; leia-a e prima Publicar você mesmo.",
   "node_simple_ai_agent": "Abre os sites que indicar no Chrome do Mehteran e faz lá a tarefa: lê ou (após uma aprovação) escreve e envia. Cada ação fica no registo.",
   "node_simple_share_x": "Dá uma ligação que abre o X com a publicação preenchida; você lê-a e prime Publicar.",
-  "node_simple_image_generate": "Cria uma imagem a partir da sua descrição: uma imagem com OpenAI ou Gemini (chave em Instalação) ou um diagrama desenhado pelo modelo da etapa. Os textos das etapas ligadas são adicionados à descrição.",
+  "node_simple_image_generate": "Cria uma imagem a partir da sua descrição: com OpenAI ou Gemini (chave em Instalação), neste computador ou como um diagrama desenhado pelo modelo da etapa. Os textos das etapas ligadas são adicionados à descrição.",
   "port_url": "Ligação",
   "schedule_on": "Executar segundo um agendamento em vez de agora",
   "schedule_save": "Guardar o agendamento",
@@ -1603,6 +1609,11 @@
   "image_bad_answer": "{name} não devolveu nenhuma imagem.",
   "image_no_svg": "O modelo não desenhou uma imagem SVG. Tente de novo ou escolha outro modelo.",
   "image_needs_model": "O diagrama é desenhado pelo modelo da etapa: escolha um modelo para esta etapa.",
-  "image_calling": "Pedindo a imagem a {name}…"
+  "image_calling": "Pedindo a imagem a {name}…",
+  "image_model_downloading": "A transferir o ficheiro de modelo {name} ({size} MB)...",
+  "image_ready": "As imagens neste computador estão prontas ({model}).",
+  "image_local_missing": "As imagens neste computador precisam da ferramenta «Imagens neste computador»: instale-a no separador Instalação.",
+  "image_local_failed": "Não foi possível desenhar a imagem neste computador: {error}",
+  "image_drawing_here": "A desenhar a imagem neste computador…"
  }
 }

@@ -3,6 +3,7 @@ the privacy rule, the schema rule and a run from the step to the picture on the 
 
 import base64
 import json
+import os
 import sys
 import threading
 import unittest
@@ -15,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mehteran_support import HomeCase, ai, workflow  # noqa: E402
 
-from mehteran import images, schema, video_media  # noqa: E402
+from mehteran import images, imagegen, localtools, schema, video_media  # noqa: E402
 from mehteran.web import App, make_handler  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
@@ -153,6 +154,82 @@ class RunTests(HomeCase):
         post.assert_not_called()
         self.assertIn("Gemini", self.app.engine.get(run_id)["nodes"]["pic"]["error"])
         self.assertIn("only local models", self.app.engine.get(run_id)["nodes"]["pic"]["error"])
+
+
+class LocalTests(RunTests):
+    """The "local" source: stable-diffusion.cpp, faked by mehteran_fake_sdcli.py (run through the real localtools.run)."""
+
+    def setUp(self):
+        super().setUp()
+        env = mock.patch.dict(os.environ, {"MEHTERAN_RUNTIME_ROOT": str(self.tmp / "code")})
+        env.start()
+        self.addCleanup(env.stop)
+        self.fake = Path(__file__).resolve().parent / "mehteran_fake_sdcli.py"
+        self.seen = self.fake.parent / "args.json"
+        self.addCleanup(self.seen.unlink, True)
+
+    def installed(self):
+        real_run = localtools.run
+        return (mock.patch.object(imagegen, "binary", return_value=(Path("sd-cli"), "mehteran")),
+                mock.patch.object(imagegen, "models_ready", return_value=True),
+                mock.patch.object(imagegen, "run", side_effect=lambda argv, *a, **k: real_run(
+                    [sys.executable, str(self.fake), *argv[1:]], *a, **{**k, "cwd": None})))
+
+    def start(self, prompt):
+        flow = workflow(ai("scene", "TASK:scene ANSWER=A_lighthouse_at_dawn") + image_node("pic", "local", prompt, shape="wide"),
+                        [("scene", "pic")])
+        return self.app.engine.start(flow)
+
+    def test_a_picture_is_drawn_here_also_when_only_local_models_may_run(self):
+        binary, ready, run = self.installed()
+        with binary, ready, run:
+            alone = self.app.engine.start(workflow(image_node("pic", "local", "A red apple"), []), privacy="local")
+            self.assertEqual(self.app.engine.wait(alone, 30), "succeeded", self.app.engine.get(alone)["nodes"]["pic"].get("error"))
+            run_id = self.start("Draw the scene")
+            self.assertEqual(self.app.engine.wait(run_id, 30), "succeeded", self.app.engine.get(run_id)["nodes"]["pic"].get("error"))
+        args = json.loads(self.seen.read_text(encoding="utf-8"))
+        self.assertEqual(args[args.index("-W") + 1:args.index("-W") + 4], ["1344", "-H", "768"])
+        self.assertEqual(args[args.index("--steps") + 1], "8")
+        self.assertTrue(args[args.index("--diffusion-model") + 1].endswith("z_image_turbo-Q4_K.gguf"))
+        self.assertEqual(args[args.index("-p") + 1], "Draw the scene\n\nA lighthouse at dawn")
+        body, headers = self.get(run_id, self.app.engine.get(run_id)["nodes"]["pic"]["outputs"]["image"])
+        self.assertEqual(headers["Content-Type"], "image/png")
+        self.assertTrue(body.startswith(b"\x89PNG"))
+
+    def test_a_missing_tool_and_a_failure_are_clear(self):
+        run_id = self.start("Draw the scene")
+        self.assertEqual(self.app.engine.wait(run_id, 30), "failed")
+        self.assertIn("Setup", self.app.engine.get(run_id)["nodes"]["pic"]["error"])
+        binary, ready, run = self.installed()
+        with binary, ready, run:
+            run_id = self.start("FAIL to draw")
+            self.assertEqual(self.app.engine.wait(run_id, 30), "failed")
+        self.assertIn("fake out of memory", self.app.engine.get(run_id)["nodes"]["pic"]["error"])
+
+    def test_install_takes_the_pinned_files_and_skips_what_is_there(self):
+        files = tuple((flag, repo, rev, name, sha, 5) for flag, repo, rev, name, sha, _ in imagegen.MODEL_FILES)
+        got = []
+
+        def archive(url, sha256, target):
+            got.append((url, sha256))
+            target.mkdir(parents=True)
+            (target / localtools.exe("sd-cli")).write_text("program", encoding="utf-8")
+
+        def download(url, dest, sha256):
+            got.append((url, sha256))
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(b"12345")
+        with mock.patch.object(imagegen, "MODEL_FILES", files), mock.patch.object(imagegen, "install_archive", side_effect=archive), \
+                mock.patch.object(imagegen, "download_verified", side_effect=download), \
+                mock.patch.object(imagegen, "platform_key", return_value=("darwin", "arm64")), mock.patch("sys.stdout"):
+            self.assertFalse(imagegen.status()["installed"])
+            imagegen.install()
+            self.assertTrue(imagegen.status()["installed"])
+            imagegen.install()  # nothing is missing: nothing is downloaded again
+        self.assertEqual(len(got), 4)
+        self.assertEqual(got[0], (f"{imagegen.RELEASE}/{imagegen.ASSETS[('darwin', 'arm64')][0]}", imagegen.ASSETS[("darwin", "arm64")][1]))
+        self.assertEqual(got[1], ("https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/"
+                                  "z_image_turbo-Q4_K.gguf", files[0][4]))
 
 
 if __name__ == "__main__":

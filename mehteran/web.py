@@ -667,12 +667,12 @@ class App:
                         "initial_config": nt.initial, "config": fields})
         return out
 
-    # --- local tools: Ollama, Tesseract OCR, Typst, Pandoc, whisper.cpp, qpdf (installed only when the user asks) ---
+    # --- local tools: Ollama, Tesseract OCR, Typst, Pandoc, whisper.cpp, qpdf, stable-diffusion.cpp (only when asked) ---
     def local_tools(self, m, body) -> dict:
         """The state of each local tool, with its install job (as /api/tools has it for the AI tools)."""
-        from . import browser, ocr, ollama, pandoc, qpdf, speech, typst
+        from . import browser, imagegen, ocr, ollama, pandoc, qpdf, speech, typst
         items = [ollama.status(), ocr.status(), typst.status(), pandoc.status(), speech.status(), qpdf.status(),
-                 browser.status(self.home)]
+                 browser.status(self.home), imagegen.status()]
         for item in items:
             item["job"] = self.jobs.info(f"local:{item['id']}")
         items[1]["languages_job"] = self.jobs.info("local:ocr-languages")
@@ -1350,8 +1350,8 @@ ROUTES = [
     ("GET", r"/api/local-tools", App.local_tools),
     ("GET", r"/api/video-settings", App.video_settings_get),
     ("PUT", r"/api/video-settings", App.video_settings_put),
-    ("POST", r"/api/local-tools/(ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|browser)/install", App.local_install),
-    ("POST", r"/api/local-tools/(ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|browser)/cancel", App.local_cancel),
+    ("POST", r"/api/local-tools/(ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|browser|image)/install", App.local_install),
+    ("POST", r"/api/local-tools/(ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|browser|image)/cancel", App.local_cancel),
     ("POST", r"/api/browser/signin", App.browser_signin),
     ("GET", r"/api/ollama/models", App.ollama_models),
     ("POST", r"/api/ollama/pull", App.ollama_pull),

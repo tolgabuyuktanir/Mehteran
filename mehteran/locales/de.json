@@ -868,6 +868,12 @@
   "browser_install_title": "Browser für Agent-Schritte installieren?",
   "browser_install_what": "Playwright MCP {version} (Microsoft), mit den genauen Paketversionen und Integritätsprüfsummen aus der Lock-Datei von Mehteran.",
   "browser_install_source": "Quelle: die npm-Registry (npm ci --ignore-scripts: Es werden keine Installationsskripte ausgeführt). Es wird Ihr Google Chrome verwendet; es wird kein Browser heruntergeladen. Administratorrechte sind nicht nötig.",
+  "image_title": "Bilder auf diesem Computer",
+  "image_about": "Zeichnet die Bilder von Bildschritten auf diesem Computer mit stable-diffusion.cpp und dem Modell Z-Image Turbo: kostenlos, und nichts verlässt den Computer. Ein Bild dauert auf einem Mac mit Apple-Chip etwa eine Minute, nur mit dem Prozessor viel länger.",
+  "image_install_title": "Bilder auf diesem Computer installieren?",
+  "image_install_what": "stable-diffusion.cpp ({version}) und das Modell Z-Image Turbo: das Bildmodell, sein Text-Encoder (Qwen3 4B) und das VAE.",
+  "image_install_source": "Quelle: das Release-Archiv auf GitHub (leejet/stable-diffusion.cpp) und die Modelldateien auf Hugging Face (Apache 2.0, kein Konto); jede SHA-256-Prüfsumme wird geprüft. Keine Administratorrechte nötig.",
+  "image_low_memory": "Braucht 12 GB Arbeitsspeicher",
   "browser_no_node": "Node.js fehlt",
   "browser_no_chrome": "Google Chrome fehlt",
   "browser_signin_title": "Bei Websites anmelden",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "X öffnet sich mit ausgefülltem Beitrag; lesen Sie ihn und klicken Sie selbst auf „Posten“.",
   "node_simple_ai_agent": "Öffnet die genannten Websites in Chrome von Mehteran und erledigt dort die Aufgabe: liest oder (nach einer Genehmigung) tippt und sendet. Jede Aktion wird protokolliert.",
   "node_simple_share_x": "Liefert einen Link, der X mit ausgefülltem Beitrag öffnet; Sie lesen ihn und klicken selbst auf „Posten“.",
-  "node_simple_image_generate": "Erstellt ein Bild aus Ihrer Beschreibung: ein Bild mit OpenAI oder Gemini (Schlüssel aus der Einrichtung) oder ein Diagramm, das das Modell des Schritts zeichnet. Die Texte der verbundenen Schritte werden der Beschreibung angefügt.",
+  "node_simple_image_generate": "Erstellt ein Bild aus Ihrer Beschreibung: mit OpenAI oder Gemini (Schlüssel aus der Einrichtung), auf diesem Computer oder als Diagramm, das das Modell des Schritts zeichnet. Die Texte der verbundenen Schritte werden der Beschreibung angefügt.",
   "port_url": "Link",
   "schedule_on": "Nach Zeitplan statt sofort ausführen",
   "schedule_save": "Zeitplan speichern",
@@ -1603,6 +1609,11 @@
   "image_bad_answer": "{name} hat kein Bild zurückgegeben.",
   "image_no_svg": "Das Modell hat kein SVG-Bild gezeichnet. Versuchen Sie es erneut oder wählen Sie ein anderes Modell.",
   "image_needs_model": "Ein Diagramm zeichnet das Modell des Schritts: Wählen Sie für diesen Schritt ein Modell.",
-  "image_calling": "Das Bild wird bei {name} angefragt…"
+  "image_calling": "Das Bild wird bei {name} angefragt…",
+  "image_model_downloading": "Die Modelldatei {name} wird heruntergeladen ({size} MB)...",
+  "image_ready": "Bilder auf diesem Computer sind bereit ({model}).",
+  "image_local_missing": "Bilder auf diesem Computer brauchen das Werkzeug „Bilder auf diesem Computer“: Installieren Sie es im Tab Einrichtung.",
+  "image_local_failed": "Das Bild konnte auf diesem Computer nicht gezeichnet werden: {error}",
+  "image_drawing_here": "Das Bild wird auf diesem Computer gezeichnet…"
  }
 }

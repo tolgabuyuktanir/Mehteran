@@ -868,6 +868,12 @@
   "browser_install_title": "エージェントステップ用のブラウザーをインストールしますか？",
   "browser_install_what": "Playwright MCP {version}（Microsoft）。パッケージのバージョンと整合性チェックサムは Mehteran のロックファイルと完全に一致します。",
   "browser_install_source": "提供元：npm レジストリ（npm ci --ignore-scripts：インストールスクリプトは実行されません）。お使いの Google Chrome を使用し、ブラウザーはダウンロードしません。管理者権限は不要です。",
+  "image_title": "このコンピューターで画像",
+  "image_about": "画像ステップの画像を、このコンピューター上で stable-diffusion.cpp と Z-Image Turbo モデルを使って描きます。無料で、何もコンピューターの外に出ません。Apple シリコンの Mac では1枚およそ1分、プロセッサーだけの場合はずっと長くかかります。",
+  "image_install_title": "このコンピューターで画像をインストールしますか？",
+  "image_install_what": "stable-diffusion.cpp（{version}）と Z-Image Turbo モデル：画像モデル、そのテキストエンコーダー（Qwen3 4B）、VAE。",
+  "image_install_source": "入手元：GitHub のリリースアーカイブ（leejet/stable-diffusion.cpp）と Hugging Face のモデルファイル（Apache 2.0、アカウント不要）。SHA-256 チェックサムをすべて確認します。管理者権限は不要です。",
+  "image_low_memory": "12 GB のメモリが必要",
   "browser_no_node": "Node.js が見つかりません",
   "browser_no_chrome": "Google Chrome が見つかりません",
   "browser_signin_title": "サイトにサインイン",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "投稿内容が入力された状態で X が開きます。内容を確認し、ご自身で「ポスト」を押してください。",
   "node_simple_ai_agent": "指定したサイトを Mehteran の Chrome で開き、そこで作業を行います。読み取り、または（承認後に）入力と送信を行います。すべての操作がログに記録されます。",
   "node_simple_share_x": "投稿内容が入力された状態で X が開くリンクを作成します。内容を確認し、ご自身で「ポスト」を押してください。",
-  "node_simple_image_generate": "説明から画像を1枚作ります。OpenAI または Gemini による画像（キーはセットアップで設定）か、ステップのモデルが描く図です。接続したステップのテキストが説明に加わります。",
+  "node_simple_image_generate": "説明から画像を1枚作ります。OpenAI または Gemini（キーはセットアップで設定）、このコンピューター上、またはステップのモデルが描く図として作れます。接続したステップのテキストが説明に加わります。",
   "port_url": "リンク",
   "schedule_on": "今すぐではなくスケジュールで実行",
   "schedule_save": "スケジュールを保存",
@@ -1603,6 +1609,11 @@
   "image_bad_answer": "{name} は画像を返しませんでした。",
   "image_no_svg": "モデルが SVG 画像を描きませんでした。もう一度試すか、別のモデルを選んでください。",
   "image_needs_model": "図はステップのモデルが描きます。このステップのモデルを選んでください。",
-  "image_calling": "{name} に画像を依頼しています…"
+  "image_calling": "{name} に画像を依頼しています…",
+  "image_model_downloading": "モデルファイル {name} をダウンロードしています（{size} MB）...",
+  "image_ready": "このコンピューターで画像を作る準備ができました（{model}）。",
+  "image_local_missing": "このコンピューターで画像を作るには「このコンピューターで画像」ツールが必要です。セットアップタブでインストールしてください。",
+  "image_local_failed": "このコンピューターで画像を描けませんでした：{error}",
+  "image_drawing_here": "このコンピューターで画像を描いています…"
  }
 }

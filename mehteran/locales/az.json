@@ -868,6 +868,12 @@
   "browser_install_title": "Agent addımları üçün brauzer quraşdırılsın?",
   "browser_install_what": "Playwright MCP {version} (Microsoft), Mehteran-ın lock faylındakı dəqiq paket versiyaları və bütövlük yoxlama məbləğləri ilə.",
   "browser_install_source": "Mənbə: npm reyestri (npm ci --ignore-scripts: quraşdırma skriptləri işə düşmür). Sizin Google Chrome-dan istifadə olunur; brauzer yüklənmir. Admin hüququ lazım deyil.",
+  "image_title": "Bu kompüterdə şəkillər",
+  "image_about": "Şəkil addımlarının şəkillərini bu kompüterdə stable-diffusion.cpp və Z-Image Turbo modeli ilə çəkir: pulsuzdur və heç nə kompüterdən çıxmır. Apple çipli Mac-da bir şəkil təxminən bir dəqiqə çəkir, yalnız prosessorla isə xeyli uzun.",
+  "image_install_title": "Bu kompüterdə şəkillər quraşdırılsın?",
+  "image_install_what": "stable-diffusion.cpp ({version}) və Z-Image Turbo modeli: şəkil modeli, onun mətn kodlayıcısı (Qwen3 4B) və VAE.",
+  "image_install_source": "Mənbə: GitHub-dakı buraxılış arxivi (leejet/stable-diffusion.cpp) və Hugging Face-dəki model faylları (Apache 2.0, hesab tələb olunmur); hər SHA-256 yoxlama cəmi yoxlanılır. Administrator hüquqları lazım deyil.",
+  "image_low_memory": "12 GB yaddaş lazımdır",
   "browser_no_node": "Node.js tapılmadı",
   "browser_no_chrome": "Google Chrome tapılmadı",
   "browser_signin_title": "Saytlara daxil olun",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "X paylaşım mətni doldurulmuş şəkildə açılır; mətni oxuyun və Paylaş düyməsini özünüz basın.",
   "node_simple_ai_agent": "Göstərdiyiniz saytları Mehteran-ın Chrome-unda açır və tapşırığı orada yerinə yetirir: oxuyur və ya (təsdiqdən sonra) yazıb göndərir. Hər əməl jurnala yazılır.",
   "node_simple_share_x": "X-i paylaşım mətni doldurulmuş şəkildə açan keçid verir; mətni oxuyur və Paylaş düyməsini özünüz basırsınız.",
-  "node_simple_image_generate": "Təsvirinizdən bir şəkil yaradır: OpenAI və ya Gemini ilə şəkil (açar Quraşdırmada) və ya addımın modelinin çəkdiyi diaqram. Bağlı addımların mətnləri təsvirə əlavə olunur.",
+  "node_simple_image_generate": "Təsvirinizdən bir şəkil yaradır: OpenAI və ya Gemini ilə (açar Quraşdırmada), bu kompüterdə və ya addımın modelinin çəkdiyi diaqram kimi. Bağlı addımların mətnləri təsvirə əlavə olunur.",
   "port_url": "Keçid",
   "schedule_on": "İndi yox, cədvəl üzrə icra et",
   "schedule_save": "Cədvəli saxla",
@@ -1603,6 +1609,11 @@
   "image_bad_answer": "{name} şəkil qaytarmadı.",
   "image_no_svg": "Model SVG şəkli çəkmədi. Yenidən cəhd edin və ya başqa model seçin.",
   "image_needs_model": "Diaqramı addımın modeli çəkir: bu addım üçün model seçin.",
-  "image_calling": "Şəkil {name} xidmətindən istənilir…"
+  "image_calling": "Şəkil {name} xidmətindən istənilir…",
+  "image_model_downloading": "{name} model faylı endirilir ({size} MB)...",
+  "image_ready": "Bu kompüterdə şəkillər hazırdır ({model}).",
+  "image_local_missing": "Bu kompüterdə şəkillər üçün «Bu kompüterdə şəkillər» aləti lazımdır: onu Quraşdırma bölməsindən quraşdırın.",
+  "image_local_failed": "Şəkil bu kompüterdə çəkilə bilmədi: {error}",
+  "image_drawing_here": "Şəkil bu kompüterdə çəkilir…"
  }
 }

@@ -868,6 +868,12 @@
   "browser_install_title": "安装智能体步骤使用的浏览器？",
   "browser_install_what": "Playwright MCP {version}（Microsoft），软件包版本和完整性校验值与 Mehteran 的锁定文件完全一致。",
   "browser_install_source": "来源：npm 注册表（npm ci --ignore-scripts：不运行任何安装脚本）。使用您已安装的 Google Chrome，不会下载浏览器。无需管理员权限。",
+  "image_title": "在这台电脑上生成图片",
+  "image_about": "用 stable-diffusion.cpp 和 Z-Image Turbo 模型在这台电脑上绘制图像步骤的图片：免费，且任何内容都不会离开电脑。在搭载 Apple 芯片的 Mac 上一张图约需一分钟，仅用处理器则会慢得多。",
+  "image_install_title": "安装“在这台电脑上生成图片”？",
+  "image_install_what": "stable-diffusion.cpp（{version}）和 Z-Image Turbo 模型：图像模型、其文本编码器（Qwen3 4B）和 VAE。",
+  "image_install_source": "来源：GitHub 上的发布包（leejet/stable-diffusion.cpp）和 Hugging Face 上的模型文件（Apache 2.0，无需账号）；会校验每个 SHA-256 校验和。无需管理员权限。",
+  "image_low_memory": "需要 12 GB 内存",
   "browser_no_node": "未找到 Node.js",
   "browser_no_chrome": "未找到 Google Chrome",
   "browser_signin_title": "登录网站",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "X 会打开并填入帖子内容；请先阅读，然后自行点击“发布”。",
   "node_simple_ai_agent": "在 Mehteran 的 Chrome 中打开您指定的网站并在那里完成任务：阅读，或（经批准后）输入并发送。每个操作都会记入日志。",
   "node_simple_share_x": "生成一个链接，打开 X 并填入帖子内容；由您阅读后自行点击“发布”。",
-  "node_simple_image_generate": "根据你的描述生成一张图片：用 OpenAI 或 Gemini 生成图像（密钥在“安装设置”中），或由此步骤的模型绘制图表。相连步骤的文本会附加到描述中。",
+  "node_simple_image_generate": "根据你的描述生成一张图片：用 OpenAI 或 Gemini（密钥在“安装设置”中）、在这台电脑上生成，或由此步骤的模型绘制成图表。相连步骤的文本会附加到描述中。",
   "port_url": "链接",
   "schedule_on": "按计划运行，而不是立即运行",
   "schedule_save": "保存计划",
@@ -1603,6 +1609,11 @@
   "image_bad_answer": "{name} 没有返回图像。",
   "image_no_svg": "模型没有绘制 SVG 图像。请重试或选择其他模型。",
   "image_needs_model": "图表由此步骤的模型绘制：请为此步骤选择一个模型。",
-  "image_calling": "正在向 {name} 请求图像…"
+  "image_calling": "正在向 {name} 请求图像…",
+  "image_model_downloading": "正在下载模型文件 {name}（{size} MB）...",
+  "image_ready": "在这台电脑上生成图片已就绪（{model}）。",
+  "image_local_missing": "在这台电脑上生成图片需要“在这台电脑上生成图片”工具：请在“安装设置”标签页中安装。",
+  "image_local_failed": "无法在这台电脑上绘制图片：{error}",
+  "image_drawing_here": "正在这台电脑上绘制图片…"
  }
 }

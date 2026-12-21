@@ -868,6 +868,12 @@
   "browser_install_title": "Të instalohet shfletuesi për hapat e agjentit?",
   "browser_install_what": "Playwright MCP {version} (Microsoft), me versionet e sakta të paketave dhe shumat e kontrollit të integritetit nga skedari i kyçjes së Mehteran.",
   "browser_install_source": "Burimi: regjistri npm (npm ci --ignore-scripts: nuk ekzekutohet asnjë skript instalimi). Përdor Google Chrome tuaj; nuk shkarkohet asnjë shfletues. Nuk nevojiten të drejta administratori.",
+  "image_title": "Figura në këtë kompjuter",
+  "image_about": "Vizaton figurat e hapave të figurës në këtë kompjuter me stable-diffusion.cpp dhe modelin Z-Image Turbo: falas, dhe asgjë nuk del nga kompjuteri. Një figurë zgjat rreth një minutë në një Mac me çip Apple, shumë më gjatë vetëm me procesorin.",
+  "image_install_title": "Të instalohen figurat në këtë kompjuter?",
+  "image_install_what": "stable-diffusion.cpp ({version}) dhe modeli Z-Image Turbo: modeli i figurës, koduesi i tij i tekstit (Qwen3 4B) dhe VAE.",
+  "image_install_source": "Burimi: arkivi i versionit në GitHub (leejet/stable-diffusion.cpp) dhe skedarët e modelit në Hugging Face (Apache 2.0, pa llogari); verifikohet çdo shumë kontrolli SHA-256. Nuk nevojiten të drejta administratori.",
+  "image_low_memory": "Kërkon 12 GB memorie",
   "browser_no_node": "Mungon Node.js",
   "browser_no_chrome": "Mungon Google Chrome",
   "browser_signin_title": "Hyrja në faqe",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "X hapet me postimin të plotësuar; lexojeni dhe shtypni vetë Post.",
   "node_simple_ai_agent": "Hap faqet që emërtoni në Chrome të Mehteran dhe e kryen detyrën aty: lexon ose (pas një miratimi) shkruan dhe dërgon. Çdo veprim regjistrohet në ditar.",
   "node_simple_share_x": "Jep një lidhje që hap X me postimin të plotësuar; ju e lexoni dhe shtypni vetë Post.",
-  "node_simple_image_generate": "Krijon një figurë nga përshkrimi juaj: një figurë me OpenAI ose Gemini (çelësi te Instalimi) ose një diagram që e vizaton modeli i hapit. Tekstet e hapave të lidhur shtohen te përshkrimi.",
+  "node_simple_image_generate": "Krijon një figurë nga përshkrimi juaj: me OpenAI ose Gemini (çelësi te Instalimi), në këtë kompjuter, ose si diagram që e vizaton modeli i hapit. Tekstet e hapave të lidhur shtohen te përshkrimi.",
   "port_url": "Lidhja",
   "schedule_on": "Ekzekuto sipas orarit në vend të tani",
   "schedule_save": "Ruaj orarin",
@@ -1603,6 +1609,11 @@
   "image_bad_answer": "{name} nuk ktheu asnjë figurë.",
   "image_no_svg": "Modeli nuk vizatoi një figurë SVG. Provoni përsëri ose zgjidhni një model tjetër.",
   "image_needs_model": "Diagramin e vizaton modeli i hapit: zgjidhni një model për këtë hap.",
-  "image_calling": "Figura po kërkohet nga {name}…"
+  "image_calling": "Figura po kërkohet nga {name}…",
+  "image_model_downloading": "Po shkarkohet skedari i modelit {name} ({size} MB)...",
+  "image_ready": "Figurat në këtë kompjuter janë gati ({model}).",
+  "image_local_missing": "Figurat në këtë kompjuter kërkojnë mjetin «Figura në këtë kompjuter»: instalojeni te skeda Instalimi.",
+  "image_local_failed": "Figura nuk u vizatua dot në këtë kompjuter: {error}",
+  "image_drawing_here": "Figura po vizatohet në këtë kompjuter…"
  }
 }

@@ -868,6 +868,12 @@
   "browser_install_title": "Instal browser untuk langkah agen?",
   "browser_install_what": "Playwright MCP {version} (Microsoft), dengan versi paket dan checksum integritas persis sesuai file kunci Mehteran.",
   "browser_install_source": "Sumber: registri npm (npm ci --ignore-scripts: tidak ada skrip instalasi yang dijalankan). Menggunakan Google Chrome Anda; tidak ada browser yang diunduh. Tidak memerlukan hak admin.",
+  "image_title": "Gambar di komputer ini",
+  "image_about": "Menggambar gambar langkah gambar di komputer ini dengan stable-diffusion.cpp dan model Z-Image Turbo: gratis, dan tidak ada yang keluar dari komputer. Satu gambar butuh sekitar satu menit di Mac dengan chip Apple, jauh lebih lama jika hanya dengan prosesor.",
+  "image_install_title": "Pasang gambar di komputer ini?",
+  "image_install_what": "stable-diffusion.cpp ({version}) dan model Z-Image Turbo: model gambar, penyandi teksnya (Qwen3 4B), dan VAE.",
+  "image_install_source": "Sumber: arsip rilis di GitHub (leejet/stable-diffusion.cpp) dan berkas model di Hugging Face (Apache 2.0, tanpa akun); setiap checksum SHA-256 diverifikasi. Tidak perlu hak admin.",
+  "image_low_memory": "Butuh memori 12 GB",
   "browser_no_node": "Node.js tidak ditemukan",
   "browser_no_chrome": "Google Chrome tidak ditemukan",
   "browser_signin_title": "Masuk ke situs",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "X terbuka dengan postingan yang sudah terisi; baca dan tekan Posting sendiri.",
   "node_simple_ai_agent": "Membuka situs yang Anda sebutkan di Chrome milik Mehteran dan mengerjakan tugasnya di sana: membaca, atau (setelah persetujuan) mengetik dan mengirim. Setiap tindakan masuk ke log.",
   "node_simple_share_x": "Memberikan tautan yang membuka X dengan postingan yang sudah terisi; Anda membacanya dan menekan Posting sendiri.",
-  "node_simple_image_generate": "Membuat satu gambar dari deskripsi Anda: gambar dengan OpenAI atau Gemini (kunci di Penyiapan) atau diagram yang digambar model langkah ini. Teks dari langkah yang terhubung ditambahkan ke deskripsi.",
+  "node_simple_image_generate": "Membuat satu gambar dari deskripsi Anda: dengan OpenAI atau Gemini (kunci di Penyiapan), di komputer ini, atau sebagai diagram yang digambar model langkah ini. Teks dari langkah yang terhubung ditambahkan ke deskripsi.",
   "port_url": "Tautan",
   "schedule_on": "Jalankan sesuai jadwal, bukan sekarang",
   "schedule_save": "Simpan jadwal",
@@ -1603,6 +1609,11 @@
   "image_bad_answer": "{name} tidak mengembalikan gambar.",
   "image_no_svg": "Model tidak menggambar gambar SVG. Coba lagi atau pilih model lain.",
   "image_needs_model": "Diagram digambar oleh model langkah ini: pilih model untuk langkah ini.",
-  "image_calling": "Meminta gambar dari {name}…"
+  "image_calling": "Meminta gambar dari {name}…",
+  "image_model_downloading": "Mengunduh berkas model {name} ({size} MB)...",
+  "image_ready": "Gambar di komputer ini siap ({model}).",
+  "image_local_missing": "Gambar di komputer ini memerlukan alat \"Gambar di komputer ini\": pasang di tab Penyiapan.",
+  "image_local_failed": "Gambar tidak dapat digambar di komputer ini: {error}",
+  "image_drawing_here": "Menggambar di komputer ini…"
  }
 }
