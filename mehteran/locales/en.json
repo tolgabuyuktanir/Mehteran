@@ -868,6 +868,12 @@
   "browser_install_title": "Install the browser for agent steps?",
   "browser_install_what": "Playwright MCP {version} (Microsoft), with the exact package versions and integrity checksums of Mehteran's lock file.",
   "browser_install_source": "Source: the npm registry (npm ci --ignore-scripts: no install scripts run). It uses your Google Chrome; no browser is downloaded. No admin rights are needed.",
+  "image_title": "Pictures on this computer",
+  "image_about": "Draws the pictures of image steps on this computer with stable-diffusion.cpp and the Z-Image Turbo model: free, and nothing leaves the computer. A picture takes about a minute on a Mac with Apple silicon, much longer on a processor only.",
+  "image_install_title": "Install pictures on this computer?",
+  "image_install_what": "stable-diffusion.cpp ({version}) and the Z-Image Turbo model: the picture model, its text encoder (Qwen3 4B) and the VAE.",
+  "image_install_source": "Source: the release archive on GitHub (leejet/stable-diffusion.cpp) and the model files on Hugging Face (Apache 2.0, no account); every SHA-256 checksum is verified. No admin rights are needed.",
+  "image_low_memory": "Needs 12 GB of memory",
   "browser_no_node": "Node.js missing",
   "browser_no_chrome": "Google Chrome missing",
   "browser_signin_title": "Sign in to sites",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "X opens with the post filled in; read it and press Post yourself.",
   "node_simple_ai_agent": "Opens the sites you name in Mehteran's Chrome and does the task there: reads, or (after an approval) types and sends. Every action goes to the log.",
   "node_simple_share_x": "Gives a link that opens X with the post filled in; you read it and press Post yourself.",
-  "node_simple_image_generate": "Creates one picture from your description: an image with OpenAI or Gemini (a key from Setup), or a diagram that the step's model draws. The texts of the connected steps are added to the description.",
+  "node_simple_image_generate": "Creates one picture from your description: with OpenAI or Gemini (a key from Setup), on this computer, or as a diagram that the step's model draws. The texts of the connected steps are added to the description.",
   "port_url": "Link",
   "schedule_on": "Run on a schedule instead of now",
   "schedule_save": "Save the schedule",
@@ -1604,6 +1610,11 @@
   "image_bad_answer": "{name} did not return an image.",
   "image_no_svg": "The model did not draw an SVG image. Try again or choose another model.",
   "image_needs_model": "A diagram is drawn by the step's model: choose a model for this step.",
-  "image_calling": "Asking {name} for the image…"
+  "image_calling": "Asking {name} for the image…",
+  "image_model_downloading": "Downloading the model file {name} ({size} MB)...",
+  "image_ready": "Pictures on this computer are ready ({model}).",
+  "image_local_missing": "Pictures on this computer need the tool 'Pictures on this computer': install it on the Setup tab.",
+  "image_local_failed": "The picture could not be drawn on this computer: {error}",
+  "image_drawing_here": "Drawing the picture on this computer…"
  }
 }

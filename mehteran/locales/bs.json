@@ -868,6 +868,12 @@
   "browser_install_title": "Instalirati preglednik za korake agenta?",
   "browser_install_what": "Playwright MCP {version} (Microsoft), s tačnim verzijama paketa i kontrolnim sumama iz lock datoteke aplikacije Mehteran.",
   "browser_install_source": "Izvor: npm registar (npm ci --ignore-scripts: ne izvršavaju se skripte instalacije). Koristi vaš Google Chrome; nijedan preglednik se ne preuzima. Administratorska prava nisu potrebna.",
+  "image_title": "Slike na ovom računaru",
+  "image_about": "Crta slike koraka slike na ovom računaru pomoću stable-diffusion.cpp i modela Z-Image Turbo: besplatno, i ništa ne napušta računar. Jedna slika traje oko minutu na Macu s Apple čipom, a mnogo duže samo s procesorom.",
+  "image_install_title": "Instalirati slike na ovom računaru?",
+  "image_install_what": "stable-diffusion.cpp ({version}) i model Z-Image Turbo: model slike, njegov enkoder teksta (Qwen3 4B) i VAE.",
+  "image_install_source": "Izvor: arhiva izdanja na GitHubu (leejet/stable-diffusion.cpp) i datoteke modela na Hugging Faceu (Apache 2.0, bez računa); svaki SHA-256 kontrolni zbir se provjerava. Administratorska prava nisu potrebna.",
+  "image_low_memory": "Potrebno je 12 GB memorije",
   "browser_no_node": "Node.js nedostaje",
   "browser_no_chrome": "Google Chrome nedostaje",
   "browser_signin_title": "Prijava na stranice",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "X se otvara s popunjenom objavom; pročitajte je i sami pritisnite Objavi.",
   "node_simple_ai_agent": "Otvara navedene stranice u Chromeu aplikacije Mehteran i tamo obavlja zadatak: čita ili (nakon odobrenja) upisuje i šalje. Svaka radnja se bilježi u dnevnik.",
   "node_simple_share_x": "Daje link koji otvara X s popunjenom objavom; vi je čitate i sami pritiskate Objavi.",
-  "node_simple_image_generate": "Pravi jednu sliku iz vašeg opisa: sliku pomoću OpenAI ili Gemini (ključ u Postavljanju) ili dijagram koji crta model koraka. Tekstovi povezanih koraka dodaju se opisu.",
+  "node_simple_image_generate": "Pravi jednu sliku iz vašeg opisa: pomoću OpenAI ili Gemini (ključ u Postavljanju), na ovom računaru ili kao dijagram koji crta model koraka. Tekstovi povezanih koraka dodaju se opisu.",
   "port_url": "Link",
   "schedule_on": "Pokreni po rasporedu umjesto odmah",
   "schedule_save": "Spremi raspored",
@@ -1603,6 +1609,11 @@
   "image_bad_answer": "{name} nije vratio sliku.",
   "image_no_svg": "Model nije nacrtao SVG sliku. Pokušajte ponovo ili odaberite drugi model.",
   "image_needs_model": "Dijagram crta model koraka: odaberite model za ovaj korak.",
-  "image_calling": "Slika se traži od {name}…"
+  "image_calling": "Slika se traži od {name}…",
+  "image_model_downloading": "Preuzima se datoteka modela {name} ({size} MB)...",
+  "image_ready": "Slike na ovom računaru su spremne ({model}).",
+  "image_local_missing": "Za slike na ovom računaru potreban je alat „Slike na ovom računaru“: instalirajte ga na kartici Postavljanje.",
+  "image_local_failed": "Slika se nije mogla nacrtati na ovom računaru: {error}",
+  "image_drawing_here": "Slika se crta na ovom računaru…"
  }
 }

@@ -5,6 +5,7 @@ Sources:
 - gemini: Google's Gemini image models ("Nano Banana", POST /v1beta/interactions), with the Gemini key saved there.
 - diagram: the step's own model (a command-line tool such as Claude Code, or a local model) writes an SVG drawing: a
   diagram, a chart, a scheme. The drawing is cleaned (svg_clean) before it is saved: only shapes, text and styles stay.
+- local: stable-diffusion.cpp draws the picture on this computer (imagegen.py), installed on the Setup tab.
 The keys are kept with the video keys (video_media.py). A cloud source is refused when the run accepts only models on
 this computer (nodes.py).
 """

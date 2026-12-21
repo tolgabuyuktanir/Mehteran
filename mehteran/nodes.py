@@ -1587,6 +1587,13 @@ register(NodeType("video.check", {
 
 # --- image.generate: one picture from a description (mehteran/images.py) ---------------------------------------
 
+def _image_description(ctx: Ctx) -> str:
+    """The description as the person wrote it, then the connected texts (a scene, a slide) as plain text."""
+    template = str(ctx.config.get("prompt") or "")
+    return render(ctx, "prompt") + ("" if names_data(ctx, template) else "".join(
+        f"\n\n{text}" for _, _, text in upstream_texts(ctx)))
+
+
 def _image(ctx: Ctx) -> dict:
     from . import images
     source = ctx.config.get("source") or "openai"
@@ -1595,7 +1602,12 @@ def _image(ctx: Ctx) -> dict:
         raise NodeError(t("ai_input_empty"))
     ctx.node_dir.mkdir(parents=True, exist_ok=True)
     try:
-        if source == "diagram":
+        if source == "local":  # drawn on this computer: allowed also when only local models may run
+            from . import imagegen
+            if ctx.progress:
+                ctx.progress(t("image_drawing_here"))
+            data, ext = imagegen.generate(_image_description(ctx), shape, ctx.abort), "png"
+        elif source == "diagram":
             if not ctx.provider:
                 raise NodeError(t("image_needs_model"))
             prompt = DATA_PREAMBLE + images.diagram_prompt(instruction(ctx), shape)
@@ -1605,16 +1617,13 @@ def _image(ctx: Ctx) -> dict:
             if ctx.provider_cfg.get("privacy") == "local":
                 raise NodeError(t("privacy_refused", name=images.CLOUD[source]))
             from . import video_media
-            template = str(ctx.config.get("prompt") or "")
-            # The description as the person wrote it, then the connected texts (a scene, a slide) as plain text.
-            description = render(ctx, "prompt") + ("" if names_data(ctx, template) else "".join(
-                f"\n\n{text}" for _, _, text in upstream_texts(ctx)))
             if ctx.progress:
                 ctx.progress(t("image_calling", name=images.CLOUD[source]))
-            data, ext = images.cloud(source, description, shape, ctx.abort, video_media.credentials(ctx.run_dir.parent.parent))
+            data, ext = images.cloud(source, _image_description(ctx), shape, ctx.abort,
+                                     video_media.credentials(ctx.run_dir.parent.parent))
     except InterruptedError:
         raise Aborted() from None
-    except ValueError as err:  # ImageError, and a failed call to the service (video_media._post)
+    except (ValueError, RuntimeError) as err:  # ImageError, a failed call to the service, ToolError of imagegen
         raise NodeError(str(err)) from err
     path = ctx.node_dir / f"image.{ext}"
     path.write_bytes(data)
@@ -1625,13 +1634,16 @@ register(NodeType("image.generate", {
     "source": Field("choice", default="openai", label=_l("Kaynak", "Source"), basic=True, options=(
         ("openai", _l("OpenAI (GPT Image)", "OpenAI (GPT Image)")),
         ("gemini", _l("Google Gemini (Nano Banana)", "Google Gemini (Nano Banana)")),
-        ("diagram", _l("Diyagram: adımın modeli SVG çizer", "Diagram: the step's model draws an SVG"))),
+        ("diagram", _l("Diyagram: adımın modeli SVG çizer", "Diagram: the step's model draws an SVG")),
+        ("local", _l("Bu bilgisayarda (Z-Image Turbo)", "On this computer (Z-Image Turbo)"))),
         help=_l("OpenAI ve Gemini için anahtar Kurulum → Resim ve video servisleri bölümünde saklanır; bu kaynaklar "
                 "bulut servisidir ve yalnızca bu bilgisayardaki modellere izin veren çalıştırmalarda kullanılamaz. "
-                "Diyagramı adımın modeli çizer: şema, grafik, akış çizelgesi için.",
+                "Diyagramı adımın modeli çizer: şema, grafik, akış çizelgesi için. 'Bu bilgisayarda' ücretsizdir ve "
+                "hiçbir şey dışarı gitmez; Kurulum sekmesindeki 'Bu bilgisayarda resim' aracını ister.",
                 "OpenAI and Gemini use the key saved in Setup → Image and video services; they are cloud services and "
                 "a run that accepts only models on this computer refuses them. A diagram is drawn by the step's model: "
-                "for schemes, charts and flow charts.")),
+                "for schemes, charts and flow charts. 'On this computer' costs nothing and sends nothing out; it needs "
+                "the tool 'Pictures on this computer' of the Setup tab.")),
     "prompt": Field("template", True, label=_l("Resmin tarifi", "Description of the picture"), widget="area", basic=True,
                     help=_l("Ne çizilecek: konu, düzen, renkler, üslup. Bağlı adımların metni tarifin sonuna eklenir.",
                             "What to draw: the subject, the layout, the colours, the style. The texts of the connected "
@@ -1646,7 +1658,7 @@ register(NodeType("image.generate", {
                       basic=True, help=_l("Yalnızca diyagram kaynağı için.", "For the diagram source only."))},
     lambda c: {"image": "file"}, _image, default_retries=1, default_timeout=600,
     label=_l("Resim oluştur", "Create an image"),
-    description=_l("Bir tariften tek bir resim oluşturur: OpenAI ya da Gemini ile bir görsel (PNG) veya adımın modeliyle "
-                   "bir diyagram (SVG).",
-                   "Creates one picture from a description: an image (PNG) with OpenAI or Gemini, or a diagram (SVG) "
-                   "drawn by the step's model.")))
+    description=_l("Bir tariften tek bir resim oluşturur: OpenAI, Gemini ya da bu bilgisayarda bir görsel (PNG) veya "
+                   "adımın modeliyle bir diyagram (SVG).",
+                   "Creates one picture from a description: an image (PNG) with OpenAI, Gemini or on this computer, or a "
+                   "diagram (SVG) drawn by the step's model.")))

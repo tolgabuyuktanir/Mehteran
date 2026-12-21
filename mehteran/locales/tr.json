@@ -868,6 +868,12 @@
   "browser_install_title": "Ajan adımları için tarayıcı kurulsun mu?",
   "browser_install_what": "Playwright MCP {version} (Microsoft), Mehteran'ın kilit dosyasındaki tam paket sürümleri ve bütünlük sağlamalarıyla.",
   "browser_install_source": "Kaynak: npm kayıt deposu (npm ci --ignore-scripts: kurulum betikleri çalışmaz). Sizin Google Chrome'unuzu kullanır; tarayıcı indirilmez. Yönetici hakkı gerekmez.",
+  "image_title": "Bu bilgisayarda resim",
+  "image_about": "Resim adımlarının görsellerini bu bilgisayarda stable-diffusion.cpp ve Z-Image Turbo modeliyle çizer: ücretsizdir ve hiçbir şey bilgisayardan çıkmaz. Apple işlemcili bir Mac'te bir resim yaklaşık bir dakika sürer; yalnızca işlemciyle çok daha uzun sürer.",
+  "image_install_title": "Bu bilgisayarda resim kurulsun mu?",
+  "image_install_what": "stable-diffusion.cpp ({version}) ve Z-Image Turbo modeli: resim modeli, metin kodlayıcısı (Qwen3 4B) ve VAE.",
+  "image_install_source": "Kaynak: GitHub'daki sürüm arşivi (leejet/stable-diffusion.cpp) ve Hugging Face'teki model dosyaları (Apache 2.0, hesap gerekmez); her SHA-256 sağlama toplamı doğrulanır. Yönetici yetkisi gerekmez.",
+  "image_low_memory": "12 GB bellek gerekir",
   "browser_no_node": "Node.js yok",
   "browser_no_chrome": "Google Chrome yok",
   "browser_signin_title": "Sitelerde oturum açın",
@@ -879,7 +885,7 @@
   "share_on_x_hint": "X, paylaşım metni doldurulmuş olarak açılır; okuyun ve 'Gönder'e kendiniz basın.",
   "node_simple_ai_agent": "Adını verdiğiniz siteleri Mehteran'ın Chrome'unda açar ve görevi orada yapar: okur ya da (onaydan sonra) yazar ve gönderir. Her eylem günlüğe yazılır.",
   "node_simple_share_x": "X'i paylaşım metni doldurulmuş olarak açan bir bağlantı verir; okuyup 'Gönder'e kendiniz basarsınız.",
-  "node_simple_image_generate": "Tarifinizden tek bir resim oluşturur: OpenAI ya da Gemini ile bir görsel (anahtar Kurulum'da) veya adımın modelinin çizdiği bir diyagram. Bağlı adımların metinleri tarife eklenir.",
+  "node_simple_image_generate": "Tarifinizden tek bir resim oluşturur: OpenAI ya da Gemini ile (anahtar Kurulum'da), bu bilgisayarda ya da adımın modelinin çizdiği bir diyagram olarak. Bağlı adımların metinleri tarife eklenir.",
   "port_url": "Bağlantı",
   "schedule_on": "Şimdi değil, zamanlayarak çalıştır",
   "schedule_save": "Zamanlamayı kaydet",
@@ -1604,6 +1610,11 @@
   "image_bad_answer": "{name} bir resim döndürmedi.",
   "image_no_svg": "Model bir SVG resmi çizmedi. Yeniden deneyin ya da başka bir model seçin.",
   "image_needs_model": "Diyagramı adımın modeli çizer: bu adım için bir model seçin.",
-  "image_calling": "Resim {name} servisinden isteniyor…"
+  "image_calling": "Resim {name} servisinden isteniyor…",
+  "image_model_downloading": "{name} model dosyası indiriliyor ({size} MB)...",
+  "image_ready": "Bu bilgisayarda resim hazır ({model}).",
+  "image_local_missing": "Bu bilgisayarda resim için 'Bu bilgisayarda resim' aracı gerekir: Kurulum sekmesinden kurun.",
+  "image_local_failed": "Resim bu bilgisayarda çizilemedi: {error}",
+  "image_drawing_here": "Resim bu bilgisayarda çiziliyor…"
  }
 }

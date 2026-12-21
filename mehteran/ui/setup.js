@@ -296,7 +296,7 @@ async function loadLocal() {
   fill($("#local-tools"),
     h("p", {class: "muted local-head"}, S("local_intro")),  // the fold's summary is the title
     h("div", {class: "local-grid"}, state.pdfTool ? pdfToolCard(state.pdfTool) : h("div", {id: "pdf-tool", hidden: true}),
-      ocrCard(ocr), ...["typst", "pandoc", "speech", "qpdf", "browser"].map((id) => localToolCard(data.tools.find((x) => x.id === id)))));
+      ocrCard(ocr), ...["typst", "pandoc", "speech", "qpdf", "browser", "image"].map((id) => localToolCard(data.tools.find((x) => x.id === id)))));
   fill($("#local-models"), ollamaCard(ollama, models, pull));
   // An install job: the whole section again (its log grows). A download: only its progress line, so that the
   // buttons stay in place (a click on Cancel is not lost to a redraw); the section again when it ends.
@@ -550,6 +550,7 @@ const TOOL_TEXT = {
   speech: {title: null, about: "speech_about", ask: "speech_install_title", what: "speech_install_what", source: "speech_install_source"},
   qpdf: {title: "qpdf", about: "qpdf_about", ask: "qpdf_install_title", what: "qpdf_install_what", source: "qpdf_install_source"},
   browser: {title: null, about: "browser_about", ask: "browser_install_title", what: "browser_install_what", source: "browser_install_source"},
+  image: {title: null, about: "image_about", ask: "image_install_title", what: "image_install_what", source: "image_install_source"},
 };
 
 // Asks with the version, the source and the size, then starts the install (also from the Chat tab). Falsy: not started.
@@ -575,6 +576,7 @@ function localToolCard(tool) {
   if (tool.id === "speech" && tool.path && !tool.ffmpeg) extra.push(h("span", {class: "badge warn"}, S("speech_no_ffmpeg")));
   if (tool.id === "browser" && !tool.node) extra.push(h("span", {class: "badge warn"}, S("browser_no_node")));
   if (tool.id === "browser" && !tool.chrome) extra.push(h("span", {class: "badge warn"}, S("browser_no_chrome")));
+  if (tool.id === "image" && tool.low_memory) extra.push(h("span", {class: "badge warn"}, S("image_low_memory")));
   return h("article", {class: "card tool local-tool", "data-id": tool.id},
     h("div", {class: "tool-head"}, h("h3", {}, text.title || S(tool.id + "_title")), h("span", {class: "muted small"}, tool.version || "")),
     h("div", {class: "badges"}, need(false),
