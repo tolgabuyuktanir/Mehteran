@@ -13,7 +13,7 @@ def upload_matches(path: Path, ext: str) -> bool:
         "ogg": (b"OggS",), "opus": (b"OggS",), "flac": (b"fLaC",),
         "webm": (b"\x1a\x45\xdf\xa3",), "mkv": (b"\x1a\x45\xdf\xa3",),
     }
-    archive_member = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml",
+    archive_member = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml", "pptx": "ppt/presentation.xml",
                       "epub": "META-INF/container.xml", "odt": "content.xml"}
     if ext in archive_member:
         try:

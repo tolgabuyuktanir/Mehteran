@@ -264,7 +264,11 @@ Rules of the workflow file (YAML):
 - Every step that calls a model has provider: "{{inputs.model}}", or "{{inputs.<id>}}" of the provider input of its role.
 - Do not tell the model which language to answer in: the "language" input does that.
 - End with one document.export step (config.formats, e.g. [md, docx]) connected from the step with the final text,
-  and list that final text under outputs: {id, from: <node id>.text, label}.
+  and list that final text under outputs: {id, from: <node id>.text, label}. When the person wants a result of an
+  earlier step too (for example the table of a first step and the report at the end), add a document.export step
+  for it as well, with its own filename. Formats: md, docx, html, pdf, epub, eml (an e-mail draft), json and csv (of a
+  table), xlsx (Excel: one sheet per Markdown table) and pptx (PowerPoint: one slide per heading; lines that start
+  with "> " are the speaker notes). Choose the formats the person asks for; else [md, docx].
 - Use the fewest steps that do the job well (usually 3 to 6). Use ai.map only for long documents that must be
   processed part by part, a condition only when two different paths are really needed, an approval only when a
   person must check a text before the next step. Use ai.refine in place of ai.cli when the person asks that a text

@@ -39,7 +39,7 @@ ID_RE = re.compile(rf"{ID}\Z")  # \Z, not $: "$" also matches before a final new
 PROVIDER_RE = re.compile(r"^(?:auto:(?:strong|fast|local)|[A-Za-z0-9_][A-Za-z0-9_-]{0,39}"
                          rf"(/(?:[A-Za-z0-9._:][A-Za-z0-9._:-]{{0,80}}|{OLLAMA_NAME}))?(@[a-z]{{1,10}})?)\Z")  # auto, auto:strong, auto:fast, auto:local: chosen when a run starts
 # pdf: Typst; epub: Pandoc (Setup tab). eml: an e-mail draft (never sent); json, csv: when the text is JSON or a table.
-FORMATS = ("md", "docx", "html", "pdf", "epub", "eml", "json", "csv")
+FORMATS = ("md", "docx", "html", "pdf", "epub", "eml", "json", "csv", "xlsx", "pptx")
 MAP_LIMIT = 200  # the most parts a loop (ai.map) may have
 
 
@@ -223,6 +223,9 @@ def _read_one(path: Path, ocr_mode: str, ocr_languages: str, abort: threading.Ev
         return text
     if ext in tables.SPREADSHEETS:
         return tables.read(path)
+    if ext == "pptx":
+        from . import office
+        return office.read_pptx(path)
     return "\n\n".join(documents.read_blocks(path))
 
 
@@ -240,7 +243,7 @@ def _read_repaired(path: Path, error: Exception, *args) -> str:
 
 def read_file(path: Path, limit: int | None = None, ocr_mode: str = "never", ocr_languages: str = "",
               abort: threading.Event | None = None, speech: tuple[str, str] = ("auto", "auto")) -> str:
-    """The text of one document (PDF, Word, EPUB, OpenDocument, RTF, Markdown, text), table (CSV, TSV, Excel), image
+    """The text of one document (PDF, Word, PowerPoint, EPUB, OpenDocument, RTF, Markdown, text), table (CSV, TSV, Excel), image
     (OCR) or audio/video recording (speech to text), cut to limit. speech: (model, language) of whisper.cpp."""
     from .common.core import UserError
 
@@ -844,6 +847,8 @@ def export_document(markdown: str, formats: list[str], title: str, lang: str, fo
     if "pdf" in formats and typst.binary()[0] is None:
         raise NodeError(t("typst_missing"))
     data = {fmt: structured(markdown, fmt) for fmt in ("json", "csv") if fmt in formats}  # NodeError: no JSON/table
+    if "xlsx" in formats:
+        data["xlsx"] = workbook(markdown, lang)
     folder.mkdir(parents=True, exist_ok=True)
     out = {}
     plain = figure.as_text(markdown)  # Word, PDF, EPUB and e-mail show a figure as its description
@@ -852,6 +857,8 @@ def export_document(markdown: str, formats: list[str], title: str, lang: str, fo
             path = folder / f"{name}.{fmt}"
             if fmt == "md":
                 path.write_text(markdown, encoding="utf-8", newline="\n")
+            elif fmt == "xlsx":
+                path.write_bytes(data[fmt])
             elif fmt in data:
                 path.write_text(data[fmt], encoding="utf-8", newline="" if fmt == "csv" else "\n")
             elif fmt == "eml":
@@ -862,6 +869,9 @@ def export_document(markdown: str, formats: list[str], title: str, lang: str, fo
                 path.write_bytes(tables.to_docx(plain, title, lang))
             elif fmt == "pdf":
                 path.write_bytes(typst.to_pdf(plain, title, lang, abort))
+            elif fmt == "pptx":
+                from . import office
+                path.write_bytes(office.to_pptx(plain, title, lang))
             else:
                 path.write_text(tables.to_html(markdown, title, lang), encoding="utf-8", newline="\n")
             out[fmt] = path
@@ -892,6 +902,33 @@ def _table_rows(markdown: str) -> list[list[str]] | None:
     return next(iter(found.values()))["rows"] if found else None
 
 
+def workbook(markdown: str, lang: str) -> bytes:
+    """The text as an Excel workbook: a sheet per Markdown table, else the rows of JSON that is a list. NodeError when
+    the text has neither."""
+    from . import office
+    found = office.sheets(markdown)
+    if not found:
+        try:
+            rows = _json_rows(parse_json_answer(markdown))
+        except ValueError:
+            rows = None
+        found = [("", rows)] if rows else []
+    if not found:
+        raise NodeError(t("export_needs_data", format="Excel"))
+    return office.to_xlsx(found, lang)
+
+
+def _json_rows(value) -> list[list[str]] | None:
+    """A JSON list of objects (or of lists) as rows, the first one its header; else None."""
+    if isinstance(value, list) and value:
+        if all(isinstance(item, dict) for item in value):
+            header = list(dict.fromkeys(key for item in value for key in item))
+            return [header] + [[_cell_text(item.get(key, "")) for key in header] for item in value]
+        if all(isinstance(item, list) for item in value):
+            return [[_cell_text(cell) for cell in item] for item in value]
+    return None
+
+
 def structured(markdown: str, fmt: str) -> str:
     """The text as a .json or .csv file. json: the text when it is JSON (also inside a ```json fence), else the first
     Markdown table as a list of objects. csv: the first Markdown table, or JSON that is a list of objects (or of lists).
@@ -910,12 +947,8 @@ def structured(markdown: str, fmt: str) -> str:
         if value is None:
             raise NodeError(t("export_needs_data", format="JSON"))
         return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
-    if rows is None and isinstance(value, list) and value:
-        if all(isinstance(item, dict) for item in value):
-            header = list(dict.fromkeys(key for item in value for key in item))
-            rows = [header] + [[_cell_text(item.get(key, "")) for key in header] for item in value]
-        elif all(isinstance(item, list) for item in value):
-            rows = [[_cell_text(cell) for cell in item] for item in value]
+    if rows is None:
+        rows = _json_rows(value)
     if not rows:
         raise NodeError(t("export_needs_data", format="CSV"))
     buffer = io.StringIO()
@@ -1383,8 +1416,10 @@ register(NodeType("document.export", {"source": Field("template", label=_l("Kayn
                                       "title": Field("template", label=_l("Başlık", "Title")),
                                       "lang": Field("template", label=_l("Dil", "Language")),
                                       "formats": Field("formats", default=["md"], label=_l("Biçimler", "Formats"), basic=True,
-                                                       help=_l("PDF için Typst, EPUB için Pandoc gerekir (Kurulum sekmesi).",
-                                                               "PDF needs Typst, EPUB needs Pandoc (the Setup tab).")),
+                                                       help=_l("PDF için Typst, EPUB için Pandoc gerekir (Kurulum sekmesi). Excel "
+                                                               "metnin tablolarını, PowerPoint başlıkları slayt yapar.",
+                                                               "PDF needs Typst, EPUB needs Pandoc (the Setup tab). Excel takes the "
+                                                               "tables of the text; PowerPoint makes a slide of each heading.")),
                                       "filename": Field("id", label=_l("Dosya adı", "File name")),
                                       "converter": Field("choice", default="auto", label=_l("Word dönüştürücü", "Word converter"), options=(
                                           ("auto", _l("kendiliğinden: formül varsa ve kuruluysa Pandoc",
@@ -1396,9 +1431,10 @@ register(NodeType("document.export", {"source": Field("template", label=_l("Kayn
                   lambda c: {f: "file" for f in (c.get("formats") if isinstance(c.get("formats"), list) else ["md"])
                              if isinstance(f, str) and f in FORMATS},
                   _export, default_timeout=300, joins=True, label=_l("Belge olarak kaydet", "Export document"),
-                  description=_l("Markdown metni .md, Word, HTML, PDF ve EPUB dosyası olarak kaydeder; Markdown tabloları "
-                                 "gerçek tablo olur.",
-                                 "Saves Markdown text as .md, Word, HTML, PDF and EPUB files; Markdown tables become real tables.")))
+                  description=_l("Markdown metni .md, Word, HTML, PDF, EPUB, Excel ve PowerPoint dosyası olarak kaydeder; "
+                                 "Markdown tabloları gerçek tablo olur.",
+                                 "Saves Markdown text as .md, Word, HTML, PDF, EPUB, Excel and PowerPoint files; Markdown "
+                                 "tables become real tables.")))
 register(NodeType("condition", {
     "question": Field("template", label=_l("Soru", "Question"), widget="area", basic=True,
                       help=_l("Evet ya da hayır diye cevaplanacak bir soru, örneğin 'Bu talep acil mi?'. Bağlı metin modele "

@@ -11,7 +11,7 @@ description:
   en: >-
     Give a contract, an official letter or a policy: it explains in plain words what it asks of you, what you pay
     and what to watch for. This is not legal, financial or medical advice.
-version: "1.1"
+version: "1.2"
 category: documents
 tier: core
 
@@ -22,7 +22,7 @@ inputs:
     description:
       tr: "Örnek: kira kontratı ya da sigorta poliçesi; fotoğrafı da olur."
       en: "For example a lease or an insurance policy; a photo works too."
-    formats: [pdf, docx, epub, md, txt, odt, rtf, png, jpg, jpeg]
+    formats: [pdf, docx, pptx, epub, md, txt, odt, rtf, png, jpg, jpeg]
   - id: reader
     type: text
     required: false
