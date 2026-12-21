@@ -355,7 +355,7 @@ class EditorRouteTests(ServerCase):
         self.assertEqual(info["node_types"]["ai.cli"]["config"]["provider"]["widget"], "provider")
         self.assertEqual(info["node_types"]["document.export"]["outputs"], {"md": "file"})
         self.assertFalse(info["node_types"]["approval"]["takes_retries"])
-        self.assertEqual(info["formats"], ["md", "docx", "html", "pdf", "epub", "eml", "json", "csv"])
+        self.assertEqual(info["formats"], ["md", "docx", "html", "pdf", "epub", "eml", "json", "csv", "xlsx", "pptx"])
         self.assertTrue(info["node_types"]["ai.cli"]["description"]["tr"])
 
 

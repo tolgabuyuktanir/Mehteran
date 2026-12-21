@@ -7,11 +7,11 @@ name:
 description:
   tr: >-
     Uzun bir belge (rapor, tez, kitap bölümü) verin; süreye ve dinleyiciye göre slayt slayt bir sunum taslağı
-    alın: başlıklar, maddeler ve konuşmacı notları.
+    alın: başlıklar, maddeler ve konuşmacı notları, ayrıca bir PowerPoint dosyası.
   en: >-
     Give a long document (a report, a thesis, a book chapter); get a slide-by-slide outline for your time and
-    audience: titles, bullets and speaker notes.
-version: "1.1"
+    audience: titles, bullets and speaker notes, also as a PowerPoint file.
+version: "1.2"
 category: documents
 tier: core
 
@@ -94,20 +94,17 @@ nodes:
 
         Rules:
         - Use only what the material in this message says. Do not invent names, numbers, dates or quotations. Keep numbers exactly. Give each slide one message, as a statement title ("Costs fell by 12%" rather than "Costs"). Merge or drop minor sections to fit the time; say what you dropped.
-        - Each slide: title, 3 to 5 short bullets, speaker notes (two or three sentences), and a visual suggestion.
+        - Each slide: title, 3 to 5 short bullets, then the speaker notes (two or three sentences) and a visual suggestion, each on a line that starts with "> " (they become the speaker notes of the PowerPoint file).
         - End with a closing slide that states the take-away and the next step.
 
-        Format: Markdown. Put an empty line before and after every heading and every list. Use "- " for list items. Start directly with these headings (translated), then "### Slide N: <title>" for each slide:
+        Format: Markdown. Put an empty line before and after every heading and every list. Use "- " for list items. Start directly with this (translate the labels), then "## Slide N: <title>" for each slide:
 
-        # Presentation outline
+        # <a short title of the talk>
 
-        ## Storyline
-        (three sentences)
+        > Storyline: <three sentences>
+        > Left out: <what you dropped, or "nothing">
 
-        ## Slides
-
-        ## What was left out
-        (a list, or "None.")
+        The lines that start with "> " are notes for the speaker, not text of a slide.
 
         Final check before you answer:
         1. Language: write in the language with the code "{{inputs.language}}", as set above. Translate every heading and every fixed phrase from this message. Keep in the original language only what the instructions above say to keep.
@@ -120,7 +117,7 @@ nodes:
       source: "{{nodes.deck.text}}"
       title: "Presentation outline"
       lang: "{{inputs.language}}"
-      formats: [md, docx, html]
+      formats: [md, docx, html, pptx]
       filename: slide-outline
 
 connections:
@@ -132,3 +129,4 @@ outputs:
   - {id: report_md, from: export.md, label: {tr: "Taslak (Markdown)", en: "Outline (Markdown)"}}
   - {id: report_docx, from: export.docx, label: {tr: "Taslak (Word)", en: "Outline (Word)"}}
   - {id: report_html, from: export.html, label: {tr: "Taslak (HTML)", en: "Outline (HTML)"}}
+  - {id: report_pptx, from: export.pptx, label: {tr: "Sunum (PowerPoint)", en: "Presentation (PowerPoint)"}}

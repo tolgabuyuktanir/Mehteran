@@ -11,7 +11,7 @@ description:
   en: >-
     Give a document and get its summary: four short versions, or chapter by chapter for a book or a thesis. Check the
     result before you use it.
-version: "1.1"
+version: "1.2"
 category: documents
 tier: core
 
@@ -20,7 +20,7 @@ inputs:
     type: file
     label: {tr: Belge, en: Document}
     description: {tr: "PDF, Word, EPUB, Markdown veya düz metin.", en: "PDF, Word, EPUB, Markdown or plain text."}
-    formats: [pdf, docx, epub, md, txt]
+    formats: [pdf, docx, pptx, epub, md, txt]
   - id: mode
     type: choice
     label: {tr: Özet biçimi, en: Summary form}

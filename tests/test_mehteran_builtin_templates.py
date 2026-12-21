@@ -18,6 +18,7 @@ from mehteran import nodes, paths, schema, templates, urlfetch  # noqa: E402
 
 CATEGORIES = {"research", "documents", "legal", "business", "data", "writing", "education", "web", "exams", "developers"}
 EXPORT_FORMATS = {"md", "docx", "html"}  # the main result; another export may add a PDF or an e-mail draft
+OFFICE_FORMATS = {"xlsx", "pptx"}  # the main result of a table or a talk may add Excel or PowerPoint
 EXTRA_FORMATS = {"pdf", "eml", "md"}
 SAMPLE_FEED = (b'<?xml version="1.0"?><rss version="2.0"><channel><title>Sample feed</title><item><title>A model'
                b' was released</title><link>https://example.com/a</link><pubDate>Fri, 14 Nov 2025 09:30:00 +0000'
@@ -72,9 +73,9 @@ class BuiltinTemplateTests(HomeCase):
                 if template_id == "topic-video-series":
                     self.assertEqual(wf.data["outputs"][0]["from"], "render.zip")
                 else:
-                    self.assertIn(EXPORT_FORMATS, exports)
+                    self.assertTrue(any(EXPORT_FORMATS <= formats for formats in exports), exports)
                 for formats in exports:
-                    self.assertTrue(formats == EXPORT_FORMATS or formats <= EXTRA_FORMATS, formats)
+                    self.assertTrue(EXPORT_FORMATS <= formats <= EXPORT_FORMATS | OFFICE_FORMATS or formats <= EXTRA_FORMATS, formats)
 
     def test_start_here_group_is_small_and_general(self):
         core = [i for i in builtin_ids() if self.load(i).data.get("tier") == "core"]

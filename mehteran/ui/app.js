@@ -1528,7 +1528,7 @@ function runResults(run) {
 
 // The results of a run: the first text shown on the page once the run has ended, the other results to read, and one
 // download per file the workflow saved ("Save as a document" steps: Word, Markdown, …).
-const FORMAT_NAMES = {md: "Markdown", docx: "Word", html: "HTML", pdf: "PDF", epub: "EPUB", json: "JSON", csv: "CSV", txt: "Text"};
+const FORMAT_NAMES = {md: "Markdown", docx: "Word", html: "HTML", pdf: "PDF", epub: "EPUB", json: "JSON", csv: "CSV", txt: "Text", xlsx: "Excel", pptx: "PowerPoint"};
 
 function resultsBox(run, runId, outputs) {
   const name = (o) => L(o.label) || o.id;
@@ -1664,7 +1664,7 @@ function versionBar() {
   const pick = (version) => h("button", {type: "button", class: "tab" + (r.version === version ? " active" : ""), "aria-pressed": String(r.version === version),
     onclick: () => { r.version = version; drawReader(); }}, S(version === "edited" ? "version_edited" : "version_original"));
   const names = {md: "Markdown (.md)", docx: "Word (.docx)", html: "HTML (.html)", pdf: "PDF (.pdf)", epub: "EPUB (.epub)",
-    eml: S("format_eml"), json: "JSON (.json)", csv: "CSV (.csv)"};
+    eml: S("format_eml"), json: "JSON (.json)", csv: "CSV (.csv)", xlsx: "Excel (.xlsx)", pptx: "PowerPoint (.pptx)"};
   const format = h("select", {"aria-label": S("export_format")}, ((INFO && INFO.formats) || Object.keys(names)).map((f) => h("option", {value: f}, names[f] || f)));
   format.value = recall("mehteran.exportFormat") || "docx";
   if (!format.value) format.value = "md";

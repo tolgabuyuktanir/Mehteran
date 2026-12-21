@@ -7,11 +7,11 @@ name:
 description:
   tr: >-
     Fiş, fatura ya da hesap özetlerini (PDF, fotoğraf, Excel) verin; kategori toplamları ve şüpheli kalemlerle
-    bir gider tablosu alın. Fotoğraflardan okunan sayıları mutlaka kontrol edin.
+    bir gider tablosu alın (Excel dosyası olarak da). Fotoğraflardan okunan sayıları mutlaka kontrol edin.
   en: >-
     Give receipts, invoices or statements (PDF, photos, Excel); get an expense table with totals by category and
-    unusual items marked. Always check numbers read from photos.
-version: "1.2"
+    unusual items marked (also as an Excel file). Always check numbers read from photos.
+version: "1.3"
 category: business
 tier: core
 
@@ -158,7 +158,7 @@ nodes:
       source: "{{nodes.report.text}}"
       title: "Expense report"
       lang: "{{inputs.language}}"
-      formats: [md, docx, html]
+      formats: [md, docx, html, xlsx]
       filename: expense-report
 
 connections:
@@ -173,3 +173,4 @@ outputs:
   - {id: report_md, from: export.md, label: {tr: "Rapor (Markdown)", en: "Report (Markdown)"}}
   - {id: report_docx, from: export.docx, label: {tr: "Rapor (Word)", en: "Report (Word)"}}
   - {id: report_html, from: export.html, label: {tr: "Rapor (HTML)", en: "Report (HTML)"}}
+  - {id: report_xlsx, from: export.xlsx, label: {tr: "Gider tablosu (Excel)", en: "Expense table (Excel)"}}

@@ -11,7 +11,7 @@ description:
   en: >-
     Makes two exam forms (A and B) on the same topics from your lecture notes, with answer keys. A teacher should
     check them before they go to students.
-version: "1.1"
+version: "1.2"
 category: education
 
 inputs:
@@ -19,7 +19,7 @@ inputs:
     type: file
     label: {tr: "Ders notları", en: "Lecture notes"}
     description: {tr: "PDF, Word, EPUB ya da düz metin.", en: "PDF, Word, EPUB or plain text."}
-    formats: [pdf, docx, epub, md, txt]
+    formats: [pdf, docx, pptx, epub, md, txt]
   - id: level
     type: text
     required: false

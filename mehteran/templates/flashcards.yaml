@@ -11,7 +11,7 @@ description:
   en: >-
     Makes flashcards from your notes or a document, ready to import into Anki. Every card is checked against the
     source.
-version: "1.1"
+version: "1.2"
 category: education
 tier: core
 
@@ -32,7 +32,7 @@ inputs:
     description:
       tr: "İsteğe bağlı. Yapıştırmak yerine dosya yükleyebilirsiniz."
       en: "Optional. A file instead of pasted text."
-    formats: [pdf, docx, epub, md, txt]
+    formats: [pdf, docx, pptx, epub, md, txt]
   - id: count
     type: choice
     label: {tr: "Kart sayısı", en: "Number of cards"}
