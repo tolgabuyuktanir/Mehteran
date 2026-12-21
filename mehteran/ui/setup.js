@@ -635,6 +635,7 @@ async function loadVideoSettings() {
 function drawVideoSettings(settings, notice = "") {
   const fields = [
     ["openai_key", "video_openai_key"],
+    ["gemini_key", "video_gemini_key"],
     ["elevenlabs_key", "video_elevenlabs_key"],
     ["voice_id", "video_voice_id"],
   ];

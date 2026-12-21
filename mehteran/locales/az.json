@@ -1,8 +1,9 @@
 {
  "ui": {
-  "video_settings_title": "Video xidmətləri",
-  "video_settings_help": "Sosial media videosu iş axını üçün OpenAI Images və ElevenLabs-i quraşdırın. Yeni dəyərlər bu kompüterdə saxlanılır. Cari ayarları saxlamaq üçün sahələri boş buraxın. Səsləndirmə dili üçün həmin dilin ana dilli səsindən istifadə edin.",
+  "video_settings_title": "Şəkil və video xidmətləri",
+  "video_settings_help": "Şəkil addımı (OpenAI, Gemini) və sosial media video axını (OpenAI Images, ElevenLabs) üçün açarlar. Yeni dəyərlər bu kompüterdə saxlanılır. Mövcud ayarı saxlamaq üçün sahəni boş buraxın. Səsləndirmə dili üçün həmin dilin daşıyıcısı olan səs seçin.",
   "video_openai_key": "OpenAI API açarı",
+  "video_gemini_key": "Google Gemini API açarı",
   "video_elevenlabs_key": "ElevenLabs API açarı",
   "video_voice_id": "ElevenLabs səs ID-si (könüllü)",
   "video_paste_key": "Yeni açar yapışdırın",
@@ -878,6 +879,7 @@
   "share_on_x_hint": "X paylaşım mətni doldurulmuş şəkildə açılır; mətni oxuyun və Paylaş düyməsini özünüz basın.",
   "node_simple_ai_agent": "Göstərdiyiniz saytları Mehteran-ın Chrome-unda açır və tapşırığı orada yerinə yetirir: oxuyur və ya (təsdiqdən sonra) yazıb göndərir. Hər əməl jurnala yazılır.",
   "node_simple_share_x": "X-i paylaşım mətni doldurulmuş şəkildə açan keçid verir; mətni oxuyur və Paylaş düyməsini özünüz basırsınız.",
+  "node_simple_image_generate": "Təsvirinizdən bir şəkil yaradır: OpenAI və ya Gemini ilə şəkil (açar Quraşdırmada) və ya addımın modelinin çəkdiyi diaqram. Bağlı addımların mətnləri təsvirə əlavə olunur.",
   "port_url": "Keçid",
   "schedule_on": "İndi yox, cədvəl üzrə icra et",
   "schedule_save": "Cədvəli saxla",
@@ -1596,6 +1598,11 @@
   "memory_empty": "Yadda saxlanılacaq məlumatı yazın.",
   "memory_too_many": "Yaddaşda ən çox {limit} məlumat saxlanılır. Artıq lazım olmayan birini silin.",
   "memory_not_found": "Bu məlumat artıq yaddaşda yoxdur.",
-  "chat_folder_missing": "Bu söhbətin qovluğu tapılmadı: {folder}"
+  "chat_folder_missing": "Bu söhbətin qovluğu tapılmadı: {folder}",
+  "image_needs_key": "{name} API açarı tələb edir: onu Quraşdırma → Şəkil və video xidmətləri bölməsinə əlavə edin.",
+  "image_bad_answer": "{name} şəkil qaytarmadı.",
+  "image_no_svg": "Model SVG şəkli çəkmədi. Yenidən cəhd edin və ya başqa model seçin.",
+  "image_needs_model": "Diaqramı addımın modeli çəkir: bu addım üçün model seçin.",
+  "image_calling": "Şəkil {name} xidmətindən istənilir…"
  }
 }

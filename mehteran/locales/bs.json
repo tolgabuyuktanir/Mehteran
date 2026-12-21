@@ -1,8 +1,9 @@
 {
  "ui": {
-  "video_settings_title": "Video usluge",
-  "video_settings_help": "Postavite OpenAI Images i ElevenLabs za radni tok društvenih video zapisa. Nove vrijednosti se spremaju na ovom računaru. Ostavite polja prazna da zadržite trenutne postavke. Za jezik naracije koristite glas izvornog govornika.",
+  "video_settings_title": "Usluge za slike i video",
+  "video_settings_help": "Ključevi za korak slike (OpenAI, Gemini) i tok rada videa za društvene mreže (OpenAI Images, ElevenLabs). Nove vrijednosti čuvaju se na ovom računaru. Ostavite polje prazno da zadržite trenutnu postavku. Za jezik naracije odaberite glas izvornog govornika.",
   "video_openai_key": "OpenAI API ključ",
+  "video_gemini_key": "Google Gemini API ključ",
   "video_elevenlabs_key": "ElevenLabs API ključ",
   "video_voice_id": "ElevenLabs ID glasa (neobavezno)",
   "video_paste_key": "Zalijepite novi ključ",
@@ -878,6 +879,7 @@
   "share_on_x_hint": "X se otvara s popunjenom objavom; pročitajte je i sami pritisnite Objavi.",
   "node_simple_ai_agent": "Otvara navedene stranice u Chromeu aplikacije Mehteran i tamo obavlja zadatak: čita ili (nakon odobrenja) upisuje i šalje. Svaka radnja se bilježi u dnevnik.",
   "node_simple_share_x": "Daje link koji otvara X s popunjenom objavom; vi je čitate i sami pritiskate Objavi.",
+  "node_simple_image_generate": "Pravi jednu sliku iz vašeg opisa: sliku pomoću OpenAI ili Gemini (ključ u Postavljanju) ili dijagram koji crta model koraka. Tekstovi povezanih koraka dodaju se opisu.",
   "port_url": "Link",
   "schedule_on": "Pokreni po rasporedu umjesto odmah",
   "schedule_save": "Spremi raspored",
@@ -1596,6 +1598,11 @@
   "memory_empty": "Napišite činjenicu koju treba zapamtiti.",
   "memory_too_many": "Memorija može sadržavati najviše {limit} činjenica. Izbrišite neku koja vam više ne treba.",
   "memory_not_found": "Ova činjenica više nije u memoriji.",
-  "chat_folder_missing": "Folder ovog razgovora nije pronađen: {folder}"
+  "chat_folder_missing": "Folder ovog razgovora nije pronađen: {folder}",
+  "image_needs_key": "{name} traži API ključ: dodajte ga u Postavljanje → Usluge za slike i video.",
+  "image_bad_answer": "{name} nije vratio sliku.",
+  "image_no_svg": "Model nije nacrtao SVG sliku. Pokušajte ponovo ili odaberite drugi model.",
+  "image_needs_model": "Dijagram crta model koraka: odaberite model za ovaj korak.",
+  "image_calling": "Slika se traži od {name}…"
  }
 }

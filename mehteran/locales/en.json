@@ -1,8 +1,9 @@
 {
  "ui": {
-  "video_settings_title": "Video services",
-  "video_settings_help": "Set up OpenAI Images and ElevenLabs for the social video workflow. New values are saved on this computer. Leave fields blank to keep their current settings. Use a native voice for the narration language.",
+  "video_settings_title": "Image and video services",
+  "video_settings_help": "Keys for the image step (OpenAI, Gemini) and the social video workflow (OpenAI Images, ElevenLabs). New values are saved on this computer. Leave fields blank to keep their current settings. Use a native voice for the narration language.",
   "video_openai_key": "OpenAI API key",
+  "video_gemini_key": "Google Gemini API key",
   "video_elevenlabs_key": "ElevenLabs API key",
   "video_voice_id": "ElevenLabs voice ID (optional)",
   "video_paste_key": "Paste a new key",
@@ -878,6 +879,7 @@
   "share_on_x_hint": "X opens with the post filled in; read it and press Post yourself.",
   "node_simple_ai_agent": "Opens the sites you name in Mehteran's Chrome and does the task there: reads, or (after an approval) types and sends. Every action goes to the log.",
   "node_simple_share_x": "Gives a link that opens X with the post filled in; you read it and press Post yourself.",
+  "node_simple_image_generate": "Creates one picture from your description: an image with OpenAI or Gemini (a key from Setup), or a diagram that the step's model draws. The texts of the connected steps are added to the description.",
   "port_url": "Link",
   "schedule_on": "Run on a schedule instead of now",
   "schedule_save": "Save the schedule",
@@ -1597,6 +1599,11 @@
   "memory_empty": "Write the fact to remember.",
   "memory_too_many": "The memory holds at most {limit} facts. Delete one that you no longer need.",
   "memory_not_found": "This fact is no longer in the memory.",
-  "chat_folder_missing": "The folder of this conversation was not found: {folder}"
+  "chat_folder_missing": "The folder of this conversation was not found: {folder}",
+  "image_needs_key": "{name} needs an API key: add it in Setup → Image and video services.",
+  "image_bad_answer": "{name} did not return an image.",
+  "image_no_svg": "The model did not draw an SVG image. Try again or choose another model.",
+  "image_needs_model": "A diagram is drawn by the step's model: choose a model for this step.",
+  "image_calling": "Asking {name} for the image…"
  }
 }

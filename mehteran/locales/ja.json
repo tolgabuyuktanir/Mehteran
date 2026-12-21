@@ -1,8 +1,9 @@
 {
  "ui": {
-  "video_settings_title": "動画サービス",
-  "video_settings_help": "ソーシャル動画ワークフロー用に OpenAI Images と ElevenLabs を設定します。新しい値はこのコンピューターに保存されます。空欄のままにすると現在の設定が維持されます。ナレーションの言語に合ったネイティブの音声を使ってください。",
+  "video_settings_title": "画像と動画のサービス",
+  "video_settings_help": "画像ステップ（OpenAI、Gemini）とSNS動画ワークフロー（OpenAI Images、ElevenLabs）のキーです。新しい値はこのコンピューターに保存されます。現在の設定を残すには欄を空のままにしてください。ナレーションの言語にはネイティブの声を選んでください。",
   "video_openai_key": "OpenAI API キー",
+  "video_gemini_key": "Google Gemini の API キー",
   "video_elevenlabs_key": "ElevenLabs API キー",
   "video_voice_id": "ElevenLabs 音声 ID（任意）",
   "video_paste_key": "新しいキーを貼り付け",
@@ -878,6 +879,7 @@
   "share_on_x_hint": "投稿内容が入力された状態で X が開きます。内容を確認し、ご自身で「ポスト」を押してください。",
   "node_simple_ai_agent": "指定したサイトを Mehteran の Chrome で開き、そこで作業を行います。読み取り、または（承認後に）入力と送信を行います。すべての操作がログに記録されます。",
   "node_simple_share_x": "投稿内容が入力された状態で X が開くリンクを作成します。内容を確認し、ご自身で「ポスト」を押してください。",
+  "node_simple_image_generate": "説明から画像を1枚作ります。OpenAI または Gemini による画像（キーはセットアップで設定）か、ステップのモデルが描く図です。接続したステップのテキストが説明に加わります。",
   "port_url": "リンク",
   "schedule_on": "今すぐではなくスケジュールで実行",
   "schedule_save": "スケジュールを保存",
@@ -1596,6 +1598,11 @@
   "memory_empty": "覚えておく事実を書いてください。",
   "memory_too_many": "メモリに保存できる事実は最大 {limit} 件です。不要になった事実を削除してください。",
   "memory_not_found": "この事実はもうメモリにありません。",
-  "chat_folder_missing": "この会話のフォルダーが見つかりません: {folder}"
+  "chat_folder_missing": "この会話のフォルダーが見つかりません: {folder}",
+  "image_needs_key": "{name} には API キーが必要です。セットアップ → 画像と動画のサービスで追加してください。",
+  "image_bad_answer": "{name} は画像を返しませんでした。",
+  "image_no_svg": "モデルが SVG 画像を描きませんでした。もう一度試すか、別のモデルを選んでください。",
+  "image_needs_model": "図はステップのモデルが描きます。このステップのモデルを選んでください。",
+  "image_calling": "{name} に画像を依頼しています…"
  }
 }

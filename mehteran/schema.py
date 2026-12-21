@@ -396,6 +396,8 @@ def _nodes(value, add) -> dict[str, dict]:
             elif spec.kind == "formats" and not (isinstance(item, list) and item and all(f in FORMATS for f in item)
                                                  and len(set(item)) == len(item)):
                 add(where, "bad_formats", formats=", ".join(FORMATS))
+        if node["type"] == "image.generate" and config.get("source") == "diagram" and not config.get("provider"):
+            add(f"{here}.config.provider", "missing")  # a diagram is drawn by the step's model
     return nodes
 
 

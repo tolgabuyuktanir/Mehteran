@@ -1513,6 +1513,7 @@ function runForm(tpl, source, id, priorRun) {
 // The rich reader uses #reader-tools and #reader-body; on close the dialog is the plain reader again (#reader-text),
 // as the guide (live.js) uses it.
 const isMarkdown = (rel) => /\.md$/i.test(rel || "");
+const isImage = (rel) => /\.(png|jpg|webp|svg)$/i.test(rel || "");  // the picture of an image step
 const isEditable = (rel) => /^nodes\/[a-z][a-z0-9_-]*\/[A-Za-z0-9][A-Za-z0-9_-]*\.md$/.test(rel || "");
 const filePath = (rel) => rel.split("/").map(encodeURIComponent).join("/");
 const reader = {view: recall("mehteran.readerView") === "plain" ? "plain" : "formatted", seq: 0};
@@ -1541,13 +1542,17 @@ function resultsBox(run, runId, outputs) {
     h("div", {class: "row results-head"}, h("h3", {}, S("results")),
       shown ? h("button", {type: "button", class: "btn small", onclick: () => openCompare(run, texts[0].id)}, "⇄ " + S("compare_action")) : null),
     h("div", {class: "row result-files"},
-      outputs.filter((o) => o !== shown).map((o) => isMarkdown(o.path)
+      outputs.filter((o) => o !== shown && !isImage(o.path)).map((o) => isMarkdown(o.path)
         ? h("span", {class: "result-item"},
           h("button", {type: "button", class: "btn", title: S("read"), onclick: () => openReader(runId, o.path, name(o))}, name(o)),
           h("a", {class: "btn", href: fileUrl(runId, o.path, true), title: S("download"), "aria-label": `${S("download")}: ${name(o)}`}, "↓"))
         : h("a", {class: "btn", href: fileUrl(runId, o.path, true)}, "↓ " + name(o))),
       saved.filter((f) => !outputs.some((o) => o !== shown && o.path === f.path)).map((f) => h("a", {class: "btn small", href: fileUrl(runId, f.path, true), title: f.path.split("/").pop()}, "↓ " + (FORMAT_NAMES[f.port] || f.port))),
       shown && !saved.some((f) => f.path === shown.path) ? h("a", {class: "btn small", href: fileUrl(runId, shown.path, true)}, "↓ " + name(shown)) : null),
+    h("div", {class: "result-images"}, outputs.filter((o) => isImage(o.path)).map((o) => h("figure", {class: "result-image"},
+      h("a", {href: fileUrl(runId, o.path, false), target: "_blank", rel: "noopener"}, h("img", {src: fileUrl(runId, o.path, false), alt: name(o), loading: "lazy"})),
+      h("figcaption", {class: "row"}, h("span", {class: "small"}, name(o)),
+        h("a", {class: "btn small", href: fileUrl(runId, o.path, true), "aria-label": `${S("download")}: ${name(o)}`}, "↓"))))),
     shown ? resultPreview(runId, shown, name(shown)) : null);
 }
 

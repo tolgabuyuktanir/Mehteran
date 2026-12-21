@@ -1232,6 +1232,11 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 /* --- a run's first text result, on the page --- */
 .result-files { gap: 8px; flex-wrap: wrap; }
 .result-files:empty { display: none; }
+.result-images { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.result-images:empty { display: none; }
+.result-image { margin: 0; max-width: min(100%, 640px); }
+.result-image img { display: block; max-width: 100%; max-height: 480px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.result-image figcaption { justify-content: space-between; gap: 8px; margin-top: 6px; }
 .result-preview { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
 .result-preview-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .result-preview .reader-pane { max-height: 60vh; overflow: auto; padding: 4px 2px; }

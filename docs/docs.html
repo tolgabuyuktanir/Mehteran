@@ -165,7 +165,7 @@
       <li><b>AI tools of the workflows</b>: the settings of the automatic model choice, in four parts. <b>Model order</b> lists the models in the order that <code>auto</code> tries them, with the current automatic choice below; <b>Fast, strong and local-only choices</b> shows the other automatic choices. <b>Settings per tool</b> has, for each tool, <b>At once</b> (the calls it may make at the same time) and <b>Allow an API key (billed)</b>. <b>Scheduled and batch runs</b> has the permission for subscriptions (see <a href="#terms">Subscriptions and the providers' terms</a>). <b>Local server (OpenAI-compatible)</b> is folded again.</li>
       <li><b>Run in the background</b>: Mehteran starts by itself when you sign in to the computer, so that scheduled runs start on time.</li>
       <li><b>Local tools</b>: the optional tools of this computer (see <a href="#local">Local models and tools</a>). The PDF reader comes first and is marked <b>Required</b>.</li>
-      <li><b>Video services</b>: the API keys of the <a href="#video">Social video series</a> template.</li>
+      <li><b>Image and video services</b>: the API keys of the image step (OpenAI, Gemini) and of the <a href="#video">Social video series</a> template.</li>
     </ul>
     <div class="table-wrap"><table>
       <thead><tr><th>Tool</th><th>Billing shown</th><th>Text goes to</th></tr></thead>
@@ -395,7 +395,7 @@ outputs:
     <h2>Social video series</h2>
     <p>The <b>Social video series</b> template makes one narrated video per topic, with captions burned in, for Instagram, YouTube, TikTok or WhatsApp. Choose <b>Reels / Shorts / Status</b> for about 20 seconds or <b>Standard video</b> for about 40 seconds.</p>
     <ol>
-      <li>On the <b>Setup</b> tab, open <b>Video services</b> at the bottom of the page. Paste your OpenAI API key (scene images) and your ElevenLabs API key (narration). Optional: enter an ElevenLabs voice ID, for example a native narrator for the narration language.</li>
+      <li>On the <b>Setup</b> tab, open <b>Image and video services</b> at the bottom of the page. Paste your OpenAI API key (scene images) and your ElevenLabs API key (narration). Optional: enter an ElevenLabs voice ID, for example a native narrator for the narration language.</li>
       <li>Install FFmpeg and Pango on this computer. The first step of the workflow checks them before any model call.</li>
       <li>Write up to 8 topics, one per line, and start the run.</li>
       <li>Approve the script. Then listen to the first sentence and approve the voice. Only then are all the videos rendered.</li>
@@ -631,7 +631,7 @@ outputs:
       <li><b>İş akışlarının yapay zekâ araçları</b>: otomatik model seçiminin ayarları, dört bölümde. <b>Model sırası</b>, <code>auto</code> seçiminin modelleri hangi sırayla denediğini ve altında şu anki otomatik seçimi gösterir; <b>Hızlı, güçlü ve yalnızca yerel seçimler</b> öteki otomatik seçimleri gösterir. <b>Araç başına ayarlar</b> her araç için <b>Aynı anda</b> (aynı anda yapabileceği çağrı sayısı) ve <b>API anahtarına izin ver (ücretli)</b> seçeneğini içerir. <b>Zamanlanmış ve toplu çalıştırmalar</b> aboneliklere verilen izni içerir (bkz. <a href="#tr-kosullar">Abonelikler ve sağlayıcı koşulları</a>). <b>Yerel sunucu (OpenAI uyumlu)</b> ayrıca katlanmıştır.</li>
       <li><b>Arka planda çalıştır</b>: Mehteran bilgisayarda oturum açınca kendiliğinden başlar; zamanlanmış çalıştırmalar böylece vaktinde başlar.</li>
       <li><b>Yerel araçlar</b>: bu bilgisayarın isteğe bağlı araçları (bkz. <a href="#tr-yerel">Yerel modeller ve araçlar</a>). PDF okuyucu ilk sıradadır ve <b>Gerekli</b> olarak işaretlidir.</li>
-      <li><b>Video servisleri</b>: <a href="#tr-video">Sosyal medya video serisi</a> şablonunun API anahtarları.</li>
+      <li><b>Resim ve video servisleri</b>: resim adımının (OpenAI, Gemini) ve <a href="#tr-video">Sosyal medya video serisi</a> şablonunun API anahtarları.</li>
     </ul>
     <div class="table-wrap"><table>
       <thead><tr><th>Araç</th><th>Gösterilen ücretlendirme</th><th>Metin nereye gider</th></tr></thead>
@@ -861,7 +861,7 @@ outputs:
     <h2>Sosyal medya video serisi</h2>
     <p><b>Sosyal medya video serisi</b> şablonu her konu için Instagram, YouTube, TikTok ya da WhatsApp'a uygun, seslendirmeli ve altyazılı bir video üretir. Yaklaşık 20 saniye için <b>Reels / Shorts / Durum</b>, yaklaşık 40 saniye için <b>Standart video</b> seçin.</p>
     <ol>
-      <li><b>Kurulum</b> sekmesinin en altındaki <b>Video servisleri</b> bölümünü açın. OpenAI API anahtarınızı (sahne görselleri) ve ElevenLabs API anahtarınızı (seslendirme) yapıştırın. İsterseniz bir ElevenLabs ses kimliği girin; örneğin seslendirme dilinin anadili konuşanı olan bir anlatıcı.</li>
+      <li><b>Kurulum</b> sekmesinin en altındaki <b>Resim ve video servisleri</b> bölümünü açın. OpenAI API anahtarınızı (sahne görselleri) ve ElevenLabs API anahtarınızı (seslendirme) yapıştırın. İsterseniz bir ElevenLabs ses kimliği girin; örneğin seslendirme dilinin anadili konuşanı olan bir anlatıcı.</li>
       <li>Bu bilgisayara FFmpeg ve Pango kurun. İş akışının ilk adımı, model çağrılmadan önce bunları kontrol eder.</li>
       <li>Satır başına bir konu olmak üzere en fazla 8 konu yazın ve çalıştırmayı başlatın.</li>
       <li>Senaryoyu onaylayın. Sonra ilk cümleyi dinleyip sesi onaylayın. Bütün videolar ancak bundan sonra üretilir.</li>

@@ -274,6 +274,9 @@ Rules of the workflow file (YAML):
   person must check a text before the next step. Use ai.refine in place of ai.cli when the person asks that a text
   is checked and corrected; set review_provider ("{{inputs.<id>}}" of a second provider input) only when the person
   asks that another model checks, else leave it out.
+- Use image.generate only when the person asks for a picture, an illustration or a diagram. Its source: diagram
+  (with provider, the step's model draws an SVG) for a scheme, a chart or a flow chart; openai or gemini (a paid cloud
+  service with a key from Setup, no provider) for a photo-like picture. List its image output under outputs.
 - ai.cli, ai.map and ai.refine receive text. Use document.extract to read a supplied file. If the task requires browsing
   named sites, use ai.agent with its sites and mode settings. Use read mode for research. For an explicitly
   requested site change, connect an approval before the agent in act mode.

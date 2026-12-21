@@ -19,7 +19,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 SETTINGS_FILE = "video-media.json"
-FIELDS = {"openai_key": "OPENAI_API_KEY", "elevenlabs_key": "ELEVENLABS_API_KEY",
+FIELDS = {"openai_key": "OPENAI_API_KEY", "gemini_key": "GEMINI_API_KEY", "elevenlabs_key": "ELEVENLABS_API_KEY",
           "voice_id": "MEHTERAN_VIDEO_VOICE_ID"}
 
 
@@ -86,7 +86,7 @@ def check(config):
     missing = [provider for key, provider in (("openai_key", "OpenAI"), ("elevenlabs_key", "ElevenLabs"))
                if not config.get(key)]
     if missing:
-        raise ValueError("Add API keys in Setup → Video services: " + ", ".join(missing))
+        raise ValueError("Add API keys in Setup → Image and video services: " + ", ".join(missing))
     voice_id(config)
 
 

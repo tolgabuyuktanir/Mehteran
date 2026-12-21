@@ -1,8 +1,9 @@
 {
  "ui": {
-  "video_settings_title": "Videodienste",
-  "video_settings_help": "Richten Sie OpenAI Images und ElevenLabs für den Social-Video-Workflow ein. Neue Werte werden auf diesem Computer gespeichert. Lassen Sie Felder leer, um die aktuellen Einstellungen beizubehalten. Verwenden Sie für die Sprache der Vertonung eine muttersprachliche Stimme.",
+  "video_settings_title": "Bild- und Videodienste",
+  "video_settings_help": "Schlüssel für den Bildschritt (OpenAI, Gemini) und den Social-Video-Workflow (OpenAI Images, ElevenLabs). Neue Werte werden auf diesem Computer gespeichert. Lassen Sie Felder leer, um die aktuellen Einstellungen beizubehalten. Verwenden Sie für die Sprache der Vertonung eine muttersprachliche Stimme.",
   "video_openai_key": "OpenAI-API-Schlüssel",
+  "video_gemini_key": "Google-Gemini-API-Schlüssel",
   "video_elevenlabs_key": "ElevenLabs-API-Schlüssel",
   "video_voice_id": "ElevenLabs-Stimmen-ID (optional)",
   "video_paste_key": "Neuen Schlüssel einfügen",
@@ -878,6 +879,7 @@
   "share_on_x_hint": "X öffnet sich mit ausgefülltem Beitrag; lesen Sie ihn und klicken Sie selbst auf „Posten“.",
   "node_simple_ai_agent": "Öffnet die genannten Websites in Chrome von Mehteran und erledigt dort die Aufgabe: liest oder (nach einer Genehmigung) tippt und sendet. Jede Aktion wird protokolliert.",
   "node_simple_share_x": "Liefert einen Link, der X mit ausgefülltem Beitrag öffnet; Sie lesen ihn und klicken selbst auf „Posten“.",
+  "node_simple_image_generate": "Erstellt ein Bild aus Ihrer Beschreibung: ein Bild mit OpenAI oder Gemini (Schlüssel aus der Einrichtung) oder ein Diagramm, das das Modell des Schritts zeichnet. Die Texte der verbundenen Schritte werden der Beschreibung angefügt.",
   "port_url": "Link",
   "schedule_on": "Nach Zeitplan statt sofort ausführen",
   "schedule_save": "Zeitplan speichern",
@@ -1596,6 +1598,11 @@
   "memory_empty": "Schreiben Sie den Fakt, der gemerkt werden soll.",
   "memory_too_many": "Das Gedächtnis fasst höchstens {limit} Fakten. Löschen Sie einen, den Sie nicht mehr brauchen.",
   "memory_not_found": "Dieser Fakt ist nicht mehr im Gedächtnis.",
-  "chat_folder_missing": "Der Ordner dieser Unterhaltung wurde nicht gefunden: {folder}"
+  "chat_folder_missing": "Der Ordner dieser Unterhaltung wurde nicht gefunden: {folder}",
+  "image_needs_key": "{name} braucht einen API-Schlüssel: Fügen Sie ihn unter Einrichtung → Bild- und Videodienste hinzu.",
+  "image_bad_answer": "{name} hat kein Bild zurückgegeben.",
+  "image_no_svg": "Das Modell hat kein SVG-Bild gezeichnet. Versuchen Sie es erneut oder wählen Sie ein anderes Modell.",
+  "image_needs_model": "Ein Diagramm zeichnet das Modell des Schritts: Wählen Sie für diesen Schritt ein Modell.",
+  "image_calling": "Das Bild wird bei {name} angefragt…"
  }
 }

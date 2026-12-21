@@ -1,8 +1,9 @@
 {
  "ui": {
-  "video_settings_title": "Perkhidmatan video",
-  "video_settings_help": "Sediakan OpenAI Images dan ElevenLabs untuk aliran kerja video sosial. Nilai baharu disimpan pada komputer ini. Biarkan medan kosong untuk mengekalkan tetapan semasa. Gunakan suara asli untuk bahasa naratif.",
+  "video_settings_title": "Perkhidmatan imej dan video",
+  "video_settings_help": "Kunci untuk langkah imej (OpenAI, Gemini) dan aliran kerja video media sosial (OpenAI Images, ElevenLabs). Nilai baharu disimpan pada komputer ini. Biarkan medan kosong untuk mengekalkan tetapan semasa. Gunakan suara penutur asli bagi bahasa naratif.",
   "video_openai_key": "Kunci API OpenAI",
+  "video_gemini_key": "Kunci API Google Gemini",
   "video_elevenlabs_key": "Kunci API ElevenLabs",
   "video_voice_id": "ID suara ElevenLabs (pilihan)",
   "video_paste_key": "Tampal kunci baharu",
@@ -878,6 +879,7 @@
   "share_on_x_hint": "X dibuka dengan siaran yang telah diisi; baca dan tekan Siar sendiri.",
   "node_simple_ai_agent": "Membuka laman yang anda namakan dalam Chrome milik Mehteran dan melakukan tugas di sana: membaca, atau (selepas kelulusan) menaip dan menghantar. Setiap tindakan masuk ke dalam log.",
   "node_simple_share_x": "Memberi pautan yang membuka X dengan siaran yang telah diisi; anda membacanya dan menekan Siar sendiri.",
+  "node_simple_image_generate": "Mencipta satu imej daripada penerangan anda: imej dengan OpenAI atau Gemini (kunci dalam Persediaan) atau gambar rajah yang dilukis oleh model langkah ini. Teks langkah yang disambungkan ditambah pada penerangan.",
   "port_url": "Pautan",
   "schedule_on": "Jalankan mengikut jadual, bukan sekarang",
   "schedule_save": "Simpan jadual",
@@ -1596,6 +1598,11 @@
   "memory_empty": "Tulis fakta yang perlu diingat.",
   "memory_too_many": "Memori menyimpan paling banyak {limit} fakta. Padam satu yang anda tidak perlukan lagi.",
   "memory_not_found": "Fakta ini tidak lagi ada dalam memori.",
-  "chat_folder_missing": "Folder perbualan ini tidak ditemui: {folder}"
+  "chat_folder_missing": "Folder perbualan ini tidak ditemui: {folder}",
+  "image_needs_key": "{name} memerlukan kunci API: tambahkannya dalam Persediaan → Perkhidmatan imej dan video.",
+  "image_bad_answer": "{name} tidak memulangkan imej.",
+  "image_no_svg": "Model tidak melukis imej SVG. Cuba lagi atau pilih model lain.",
+  "image_needs_model": "Gambar rajah dilukis oleh model langkah ini: pilih model untuk langkah ini.",
+  "image_calling": "Meminta imej daripada {name}…"
  }
 }

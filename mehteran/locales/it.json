@@ -1,8 +1,9 @@
 {
  "ui": {
-  "video_settings_title": "Servizi video",
-  "video_settings_help": "Configura OpenAI Images ed ElevenLabs per il workflow dei video social. I nuovi valori vengono salvati su questo computer. Lascia vuoti i campi per mantenere le impostazioni attuali. Usa una voce madrelingua per la lingua della narrazione.",
+  "video_settings_title": "Servizi di immagini e video",
+  "video_settings_help": "Chiavi per il passo immagine (OpenAI, Gemini) e per il flusso di video social (OpenAI Images, ElevenLabs). I nuovi valori vengono salvati su questo computer. Lascia vuoto un campo per mantenere l’impostazione attuale. Usa una voce madrelingua per la lingua della narrazione.",
   "video_openai_key": "Chiave API OpenAI",
+  "video_gemini_key": "Chiave API di Google Gemini",
   "video_elevenlabs_key": "Chiave API ElevenLabs",
   "video_voice_id": "ID voce ElevenLabs (facoltativo)",
   "video_paste_key": "Incolla una nuova chiave",
@@ -878,6 +879,7 @@
   "share_on_x_hint": "X si apre con il post già compilato; leggilo e premi Pubblica tu stesso.",
   "node_simple_ai_agent": "Apre i siti indicati nel Chrome di Mehteran e svolge lì il compito: legge oppure (dopo un’approvazione) scrive e invia. Ogni azione viene registrata nel log.",
   "node_simple_share_x": "Fornisce un link che apre X con il post già compilato; lo leggi e premi Pubblica tu stesso.",
+  "node_simple_image_generate": "Crea un’immagine dalla tua descrizione: un’immagine con OpenAI o Gemini (chiave in Installazione) o un diagramma disegnato dal modello del passo. I testi dei passi collegati vengono aggiunti alla descrizione.",
   "port_url": "Link",
   "schedule_on": "Esegui con una pianificazione invece che adesso",
   "schedule_save": "Salva la pianificazione",
@@ -1596,6 +1598,11 @@
   "memory_empty": "Scrivi l’informazione da ricordare.",
   "memory_too_many": "La memoria contiene al massimo {limit} informazioni. Eliminane una che non ti serve più.",
   "memory_not_found": "Questa informazione non è più nella memoria.",
-  "chat_folder_missing": "La cartella di questa conversazione non è stata trovata: {folder}"
+  "chat_folder_missing": "La cartella di questa conversazione non è stata trovata: {folder}",
+  "image_needs_key": "{name} richiede una chiave API: aggiungila in Installazione → Servizi di immagini e video.",
+  "image_bad_answer": "{name} non ha restituito alcuna immagine.",
+  "image_no_svg": "Il modello non ha disegnato un’immagine SVG. Riprova o scegli un altro modello.",
+  "image_needs_model": "Il diagramma è disegnato dal modello del passo: scegli un modello per questo passo.",
+  "image_calling": "Richiesta dell’immagine a {name}…"
  }
 }
