@@ -2,6 +2,7 @@
 the turn. The asking tool is a script that starts the MCP server of its --mcp-config and asks, as Claude Code does."""
 
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -96,9 +97,16 @@ class ServedTests(HomeCase):
         self.items = []
         return asks.Served(self.tmp / "asks", MODELS, timeout, "en", self.items, threading.RLock(), call)
 
-    def put(self, number, value):
+    def request(self, number, value):
+        # Written whole, then renamed, as the ask server does (providers/ask_server.py): a file written in place can
+        # be read before all of it is there, and the question then gets an error on a slow computer.
         path = self.tmp / "asks" / f"{number}.request.json"
-        path.write_text(value if isinstance(value, str) else json.dumps(value), encoding="utf-8")
+        temporary = path.with_name(path.name + ".tmp")
+        temporary.write_text(value if isinstance(value, str) else json.dumps(value), encoding="utf-8")
+        os.replace(temporary, path)
+
+    def put(self, number, value):
+        self.request(number, value)
         reply = self.tmp / "asks" / f"{number}.reply.json"
         self.wait_for(reply.exists)
         return json.loads(reply.read_text(encoding="utf-8"))
@@ -132,7 +140,7 @@ class ServedTests(HomeCase):
             abort.wait(20)
             raise nodes.Aborted()
         with self.served(wait):
-            (self.tmp / "asks" / "1.request.json").write_text(json.dumps({"model": "fake", "question": "?"}), encoding="utf-8")
+            self.request(1, {"model": "fake", "question": "?"})
             self.assertTrue(started.wait(10))
         self.assertEqual(self.items[0]["status"], "stopped")
 
