@@ -557,11 +557,17 @@ def _shape_text(shape) -> list[str]:
 
 def read_pptx(path: Path) -> str:
     """The text of a deck: "## <n>. <title>" per slide, its text, its tables and its notes (as a quote)."""
-    from .common.documents import _parse_xml, _zip_read
+    from .common.core import UserError
+    from .common.documents import ZIP_MEMBER_LIMIT, _parse_xml, _zip_read
+    from .i18n import t
     with zipfile.ZipFile(path) as z:
         names = set(z.namelist())
+        read = [0]
 
         def xml(name):
+            read[0] += z.getinfo(name).file_size  # a part listed many times must not multiply the work
+            if read[0] > ZIP_MEMBER_LIMIT:
+                raise UserError(t("zip_member_too_large", name=name))
             return _parse_xml(_zip_read(z, name))
 
         def rels(name):
@@ -573,7 +579,7 @@ def read_pptx(path: Path) -> str:
         main = rels("ppt/presentation.xml")
         order = [main.get(s.get(f"{{{REL}}}id"), ("", ""))[1] for s in xml("ppt/presentation.xml").iter(P + "sldId")]
         blocks = []
-        for n, name in enumerate([o for o in order if o in names][:MAX_SLIDES], 1):
+        for n, name in enumerate([o for o in dict.fromkeys(order) if o in names][:MAX_SLIDES], 1):
             slide, title, body = xml(name), "", []
             for shape in slide.iter():
                 if shape.tag == P + "sp":

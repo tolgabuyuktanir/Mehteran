@@ -148,6 +148,17 @@ class DeckTests(unittest.TestCase):
         self.assertGreater(len(long), 1)  # 30 points do not fit on one slide
         self.assertIn("Point 30:", text)
 
+    def test_a_slide_listed_many_times_is_read_once(self):
+        found = parts(self.deck("## Plan\n\n- First\n\n> A note\n").read_bytes())
+        found["ppt/presentation.xml"] = re.sub(rb"(<p:sldId [^>]*/>)+", lambda m: m.group(0) * 500, found["ppt/presentation.xml"])
+        path = self.tmp / "repeated.pptx"
+        with zipfile.ZipFile(path, "w") as z:
+            for name, data in found.items():
+                z.writestr(name, data)
+        text = office.read_pptx(path)
+        self.assertEqual(text.count("## "), 2, text)  # the cover and the slide, once each
+        self.assertEqual(text.count("> A note"), 1)
+
     def test_right_to_left_text(self):
         slide = parts(self.deck("## الخلاصة\n\n- ارتفعت التكاليف\n", "ar").read_bytes())["ppt/slides/slide2.xml"].decode()
         self.assertIn('rtl="1"', slide)
