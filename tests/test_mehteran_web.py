@@ -68,9 +68,9 @@ class WebTests(HomeCase):
         from mehteran import video_media
 
         url = "/api/video-settings"
-        updates = {"openai_key": "fixture-openai-key", "elevenlabs_key": "fixture-eleven-key",
+        updates = {"openai_key": "fixture-openai-key", "gemini_key": "fixture-gemini-key", "elevenlabs_key": "fixture-eleven-key",
                    "voice_id": "FixtureVoiceId01"}
-        with mock.patch.dict(os.environ, {"OPENAI_API_KEY": "fixture-environment-key",
+        with mock.patch.dict(os.environ, {"OPENAI_API_KEY": "fixture-environment-key", "GEMINI_API_KEY": "",
                                           "ELEVENLABS_API_KEY": "", "MEHTERAN_VIDEO_VOICE_ID": ""}):
             self.assertEqual(self.json("GET", url, token=False)[0], 403)
             self.assertEqual(self.json("PUT", url, updates, token=False)[0], 403)
@@ -80,6 +80,7 @@ class WebTests(HomeCase):
             self.assertEqual(response["voice_id"], updates["voice_id"])
             self.assertNotIn(updates["openai_key"], json.dumps(response))
             self.assertNotIn(updates["elevenlabs_key"], json.dumps(self.json("GET", url)[1]))
+            self.assertNotIn(updates["gemini_key"], json.dumps(self.json("GET", url)[1]))
             self.assertEqual(video_media.credentials(self.home), updates)
             file = self.home / "configurations" / video_media.SETTINGS_FILE
             if sys.platform != "win32":

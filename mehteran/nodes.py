@@ -1583,3 +1583,70 @@ register(NodeType("video.check", {
     label=_l("Video araçlarını kontrol et", "Check video tools"),
     description=_l("Konuları ve yerel video araçlarını model çağrısından önce kontrol eder.",
                    "Checks topics and local video tools before model calls.")))
+
+
+# --- image.generate: one picture from a description (mehteran/images.py) ---------------------------------------
+
+def _image(ctx: Ctx) -> dict:
+    from . import images
+    source = ctx.config.get("source") or "openai"
+    shape = ctx.config.get("shape") or "square"
+    if has_empty_input(ctx, str(ctx.config.get("prompt") or "")):
+        raise NodeError(t("ai_input_empty"))
+    ctx.node_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        if source == "diagram":
+            if not ctx.provider:
+                raise NodeError(t("image_needs_model"))
+            prompt = DATA_PREAMBLE + images.diagram_prompt(instruction(ctx), shape)
+            (ctx.node_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
+            data, ext = images.svg_clean(ask_model(ctx, ctx.node_dir / "prompt.txt", f"attempt-{ctx.attempt}")), "svg"
+        else:
+            if ctx.provider_cfg.get("privacy") == "local":
+                raise NodeError(t("privacy_refused", name=images.CLOUD[source]))
+            from . import video_media
+            template = str(ctx.config.get("prompt") or "")
+            # The description as the person wrote it, then the connected texts (a scene, a slide) as plain text.
+            description = render(ctx, "prompt") + ("" if names_data(ctx, template) else "".join(
+                f"\n\n{text}" for _, _, text in upstream_texts(ctx)))
+            if ctx.progress:
+                ctx.progress(t("image_calling", name=images.CLOUD[source]))
+            data, ext = images.cloud(source, description, shape, ctx.abort, video_media.credentials(ctx.run_dir.parent.parent))
+    except InterruptedError:
+        raise Aborted() from None
+    except ValueError as err:  # ImageError, and a failed call to the service (video_media._post)
+        raise NodeError(str(err)) from err
+    path = ctx.node_dir / f"image.{ext}"
+    path.write_bytes(data)
+    return {"image": path}
+
+
+register(NodeType("image.generate", {
+    "source": Field("choice", default="openai", label=_l("Kaynak", "Source"), basic=True, options=(
+        ("openai", _l("OpenAI (GPT Image)", "OpenAI (GPT Image)")),
+        ("gemini", _l("Google Gemini (Nano Banana)", "Google Gemini (Nano Banana)")),
+        ("diagram", _l("Diyagram: adımın modeli SVG çizer", "Diagram: the step's model draws an SVG"))),
+        help=_l("OpenAI ve Gemini için anahtar Kurulum → Resim ve video servisleri bölümünde saklanır; bu kaynaklar "
+                "bulut servisidir ve yalnızca bu bilgisayardaki modellere izin veren çalıştırmalarda kullanılamaz. "
+                "Diyagramı adımın modeli çizer: şema, grafik, akış çizelgesi için.",
+                "OpenAI and Gemini use the key saved in Setup → Image and video services; they are cloud services and "
+                "a run that accepts only models on this computer refuses them. A diagram is drawn by the step's model: "
+                "for schemes, charts and flow charts.")),
+    "prompt": Field("template", True, label=_l("Resmin tarifi", "Description of the picture"), widget="area", basic=True,
+                    help=_l("Ne çizilecek: konu, düzen, renkler, üslup. Bağlı adımların metni tarifin sonuna eklenir.",
+                            "What to draw: the subject, the layout, the colours, the style. The texts of the connected "
+                            "steps are added after the description.")),
+    "shape": Field("choice", default="square", label=_l("Biçim", "Shape"), basic=True, options=(
+        ("square", _l("Kare (1:1)", "Square (1:1)")),
+        ("landscape", _l("Yatay (3:2)", "Landscape (3:2)")),
+        ("portrait", _l("Dikey (2:3)", "Portrait (2:3)")),
+        ("wide", _l("Geniş, slayt (16:9)", "Wide, a slide (16:9)")),
+        ("tall", _l("Uzun, telefon (9:16)", "Tall, a phone (9:16)")))),
+    "provider": Field("template", label=_l("Diyagramı çizen model", "Model that draws the diagram"), widget="provider",
+                      basic=True, help=_l("Yalnızca diyagram kaynağı için.", "For the diagram source only."))},
+    lambda c: {"image": "file"}, _image, default_retries=1, default_timeout=600,
+    label=_l("Resim oluştur", "Create an image"),
+    description=_l("Bir tariften tek bir resim oluşturur: OpenAI ya da Gemini ile bir görsel (PNG) veya adımın modeliyle "
+                   "bir diyagram (SVG).",
+                   "Creates one picture from a description: an image (PNG) with OpenAI or Gemini, or a diagram (SVG) "
+                   "drawn by the step's model.")))

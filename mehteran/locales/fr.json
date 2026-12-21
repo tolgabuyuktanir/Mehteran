@@ -1,8 +1,9 @@
 {
  "ui": {
-  "video_settings_title": "Services vidéo",
-  "video_settings_help": "Configurez OpenAI Images et ElevenLabs pour le flux de travail de vidéos pour les réseaux sociaux. Les nouvelles valeurs sont enregistrées sur cet ordinateur. Laissez les champs vides pour conserver les réglages actuels. Utilisez une voix native pour la langue de la narration.",
+  "video_settings_title": "Services d’image et de vidéo",
+  "video_settings_help": "Clés de l’étape d’image (OpenAI, Gemini) et du flux de vidéos pour les réseaux sociaux (OpenAI Images, ElevenLabs). Les nouvelles valeurs sont enregistrées sur cet ordinateur. Laissez un champ vide pour garder son réglage actuel. Choisissez une voix native de la langue de narration.",
   "video_openai_key": "Clé API OpenAI",
+  "video_gemini_key": "Clé API Google Gemini",
   "video_elevenlabs_key": "Clé API ElevenLabs",
   "video_voice_id": "ID de voix ElevenLabs (facultatif)",
   "video_paste_key": "Collez une nouvelle clé",
@@ -878,6 +879,7 @@
   "share_on_x_hint": "X s’ouvre avec la publication remplie ; relisez-la et cliquez vous-même sur Publier.",
   "node_simple_ai_agent": "Ouvre les sites que vous indiquez dans le Chrome de Mehteran et y effectue la tâche : lit ou (après une approbation) saisit et envoie. Chaque action est inscrite au journal.",
   "node_simple_share_x": "Fournit un lien qui ouvre X avec la publication remplie ; vous la relisez et cliquez vous-même sur Publier.",
+  "node_simple_image_generate": "Crée une image à partir de votre description : une image avec OpenAI ou Gemini (clé dans Installation) ou un diagramme dessiné par le modèle de l’étape. Les textes des étapes reliées sont ajoutés à la description.",
   "port_url": "Lien",
   "schedule_on": "Exécuter selon une planification au lieu de maintenant",
   "schedule_save": "Enregistrer la planification",
@@ -1596,6 +1598,11 @@
   "memory_empty": "Écrivez l’information à retenir.",
   "memory_too_many": "La mémoire contient {limit} informations au maximum. Supprimez-en une dont vous n’avez plus besoin.",
   "memory_not_found": "Cette information n’est plus dans la mémoire.",
-  "chat_folder_missing": "Le dossier de cette conversation est introuvable : {folder}"
+  "chat_folder_missing": "Le dossier de cette conversation est introuvable : {folder}",
+  "image_needs_key": "{name} a besoin d’une clé API : ajoutez-la dans Installation → Services d’image et de vidéo.",
+  "image_bad_answer": "{name} n’a renvoyé aucune image.",
+  "image_no_svg": "Le modèle n’a pas dessiné d’image SVG. Réessayez ou choisissez un autre modèle.",
+  "image_needs_model": "Un diagramme est dessiné par le modèle de l’étape : choisissez un modèle pour cette étape.",
+  "image_calling": "Demande de l’image à {name}…"
  }
 }

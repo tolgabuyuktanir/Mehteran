@@ -1,8 +1,9 @@
 {
  "ui": {
-  "video_settings_title": "Serviços de vídeo",
-  "video_settings_help": "Configure o OpenAI Images e o ElevenLabs para o fluxo de trabalho de vídeos para redes sociais. Os novos valores são guardados neste computador. Deixe os campos em branco para manter as definições atuais. Use uma voz nativa para o idioma da narração.",
+  "video_settings_title": "Serviços de imagem e vídeo",
+  "video_settings_help": "Chaves da etapa de imagem (OpenAI, Gemini) e do fluxo de vídeos para redes sociais (OpenAI Images, ElevenLabs). Os novos valores são guardados neste computador. Deixe um campo vazio para manter a configuração atual. Use uma voz nativa do idioma da narração.",
   "video_openai_key": "Chave de API da OpenAI",
+  "video_gemini_key": "Chave de API do Google Gemini",
   "video_elevenlabs_key": "Chave de API da ElevenLabs",
   "video_voice_id": "ID de voz da ElevenLabs (opcional)",
   "video_paste_key": "Cole uma nova chave",
@@ -878,6 +879,7 @@
   "share_on_x_hint": "O X abre com a publicação preenchida; leia-a e prima Publicar você mesmo.",
   "node_simple_ai_agent": "Abre os sites que indicar no Chrome do Mehteran e faz lá a tarefa: lê ou (após uma aprovação) escreve e envia. Cada ação fica no registo.",
   "node_simple_share_x": "Dá uma ligação que abre o X com a publicação preenchida; você lê-a e prime Publicar.",
+  "node_simple_image_generate": "Cria uma imagem a partir da sua descrição: uma imagem com OpenAI ou Gemini (chave em Instalação) ou um diagrama desenhado pelo modelo da etapa. Os textos das etapas ligadas são adicionados à descrição.",
   "port_url": "Ligação",
   "schedule_on": "Executar segundo um agendamento em vez de agora",
   "schedule_save": "Guardar o agendamento",
@@ -1596,6 +1598,11 @@
   "memory_empty": "Escreva o facto a memorizar.",
   "memory_too_many": "A memória guarda no máximo {limit} factos. Elimine um de que já não precise.",
   "memory_not_found": "Este facto já não está na memória.",
-  "chat_folder_missing": "A pasta desta conversa não foi encontrada: {folder}"
+  "chat_folder_missing": "A pasta desta conversa não foi encontrada: {folder}",
+  "image_needs_key": "{name} precisa de uma chave de API: adicione-a em Instalação → Serviços de imagem e vídeo.",
+  "image_bad_answer": "{name} não devolveu nenhuma imagem.",
+  "image_no_svg": "O modelo não desenhou uma imagem SVG. Tente de novo ou escolha outro modelo.",
+  "image_needs_model": "O diagrama é desenhado pelo modelo da etapa: escolha um modelo para esta etapa.",
+  "image_calling": "Pedindo a imagem a {name}…"
  }
 }

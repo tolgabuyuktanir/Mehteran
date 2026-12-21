@@ -1,8 +1,9 @@
 {
  "ui": {
-  "video_settings_title": "Shërbimet e videos",
-  "video_settings_help": "Konfiguroni OpenAI Images dhe ElevenLabs për rrjedhën e punës së videos sociale. Vlerat e reja ruhen në këtë kompjuter. Lini fushat bosh për të mbajtur cilësimet aktuale. Përdorni një zë amtar për gjuhën e rrëfimit.",
+  "video_settings_title": "Shërbimet e figurave dhe videove",
+  "video_settings_help": "Çelësat për hapin e figurës (OpenAI, Gemini) dhe për rrjedhën e videove për rrjetet sociale (OpenAI Images, ElevenLabs). Vlerat e reja ruhen në këtë kompjuter. Lëreni fushën bosh për të mbajtur cilësimin aktual. Zgjidhni një zë amtare për gjuhën e rrëfimit.",
   "video_openai_key": "Çelësi OpenAI API",
+  "video_gemini_key": "Çelësi API i Google Gemini",
   "video_elevenlabs_key": "Çelësi ElevenLabs API",
   "video_voice_id": "ID e zërit ElevenLabs (opsionale)",
   "video_paste_key": "Ngjitni një çelës të ri",
@@ -878,6 +879,7 @@
   "share_on_x_hint": "X hapet me postimin të plotësuar; lexojeni dhe shtypni vetë Post.",
   "node_simple_ai_agent": "Hap faqet që emërtoni në Chrome të Mehteran dhe e kryen detyrën aty: lexon ose (pas një miratimi) shkruan dhe dërgon. Çdo veprim regjistrohet në ditar.",
   "node_simple_share_x": "Jep një lidhje që hap X me postimin të plotësuar; ju e lexoni dhe shtypni vetë Post.",
+  "node_simple_image_generate": "Krijon një figurë nga përshkrimi juaj: një figurë me OpenAI ose Gemini (çelësi te Instalimi) ose një diagram që e vizaton modeli i hapit. Tekstet e hapave të lidhur shtohen te përshkrimi.",
   "port_url": "Lidhja",
   "schedule_on": "Ekzekuto sipas orarit në vend të tani",
   "schedule_save": "Ruaj orarin",
@@ -1596,6 +1598,11 @@
   "memory_empty": "Shkruani faktin që duhet mbajtur mend.",
   "memory_too_many": "Kujtesa mban më së shumti {limit} fakte. Fshini një që nuk ju duhet më.",
   "memory_not_found": "Ky fakt nuk është më në kujtesë.",
-  "chat_folder_missing": "Dosja e kësaj bisede nuk u gjet: {folder}"
+  "chat_folder_missing": "Dosja e kësaj bisede nuk u gjet: {folder}",
+  "image_needs_key": "{name} kërkon një çelës API: shtojeni te Instalimi → Shërbimet e figurave dhe videove.",
+  "image_bad_answer": "{name} nuk ktheu asnjë figurë.",
+  "image_no_svg": "Modeli nuk vizatoi një figurë SVG. Provoni përsëri ose zgjidhni një model tjetër.",
+  "image_needs_model": "Diagramin e vizaton modeli i hapit: zgjidhni një model për këtë hap.",
+  "image_calling": "Figura po kërkohet nga {name}…"
  }
 }

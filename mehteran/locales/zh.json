@@ -1,8 +1,9 @@
 {
  "ui": {
-  "video_settings_title": "视频服务",
-  "video_settings_help": "为社交视频工作流设置 OpenAI Images 和 ElevenLabs。新填写的值保存在这台电脑上。字段留空则保留当前设置。请使用旁白语言的母语声音。",
+  "video_settings_title": "图像和视频服务",
+  "video_settings_help": "图像步骤（OpenAI、Gemini）和社交视频工作流（OpenAI Images、ElevenLabs）的密钥。新值保存在这台电脑上。字段留空则保留当前设置。请为旁白语言选择母语者的声音。",
   "video_openai_key": "OpenAI API 密钥",
+  "video_gemini_key": "Google Gemini API 密钥",
   "video_elevenlabs_key": "ElevenLabs API 密钥",
   "video_voice_id": "ElevenLabs 声音 ID（可选）",
   "video_paste_key": "粘贴新密钥",
@@ -878,6 +879,7 @@
   "share_on_x_hint": "X 会打开并填入帖子内容；请先阅读，然后自行点击“发布”。",
   "node_simple_ai_agent": "在 Mehteran 的 Chrome 中打开您指定的网站并在那里完成任务：阅读，或（经批准后）输入并发送。每个操作都会记入日志。",
   "node_simple_share_x": "生成一个链接，打开 X 并填入帖子内容；由您阅读后自行点击“发布”。",
+  "node_simple_image_generate": "根据你的描述生成一张图片：用 OpenAI 或 Gemini 生成图像（密钥在“安装设置”中），或由此步骤的模型绘制图表。相连步骤的文本会附加到描述中。",
   "port_url": "链接",
   "schedule_on": "按计划运行，而不是立即运行",
   "schedule_save": "保存计划",
@@ -1596,6 +1598,11 @@
   "memory_empty": "请写下要记住的事实。",
   "memory_too_many": "记忆最多保存 {limit} 条事实。请删除一条不再需要的事实。",
   "memory_not_found": "这条事实已不在记忆中。",
-  "chat_folder_missing": "未找到此对话的文件夹：{folder}"
+  "chat_folder_missing": "未找到此对话的文件夹：{folder}",
+  "image_needs_key": "{name} 需要 API 密钥：请在“安装设置 → 图像和视频服务”中添加。",
+  "image_bad_answer": "{name} 没有返回图像。",
+  "image_no_svg": "模型没有绘制 SVG 图像。请重试或选择其他模型。",
+  "image_needs_model": "图表由此步骤的模型绘制：请为此步骤选择一个模型。",
+  "image_calling": "正在向 {name} 请求图像…"
  }
 }

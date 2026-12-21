@@ -68,6 +68,9 @@ UPLOAD_RE = re.compile(r"[0-9a-f]{32}\Z")
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 TEXT_FILES = {".md", ".txt", ".yaml", ".json"}
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml"}
+IMAGE_MAGIC = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff", "image/webp": b"RIFF",
+               "image/svg+xml": b"<?xml"}
 EDIT_LIMIT = 1024 * 1024  # bytes of an edited result (UTF-8); the JSON request around it stays under JSON_LIMIT
 EDITABLE_RE = re.compile(r"nodes/([a-z][a-z0-9_-]{0,63})/([A-Za-z0-9][A-Za-z0-9_-]{0,99})\.md")  # a step's Markdown output
 
@@ -1555,7 +1558,13 @@ def make_handler(app: App, port: int):
                 return self.send(200, path.read_bytes(), "audio/wav")
             if path.suffix.lower() in TEXT_FILES and not download:
                 return self.send(200, path.read_bytes(), "text/plain")
-            return self.send(200, path.read_bytes(), "application/octet-stream",
+            data = path.read_bytes()
+            # A picture of an image step is shown on the run page: a raster image only when its bytes are one, and a
+            # drawing (cleaned by images.svg_clean) with a sandbox, so it can never run anything here.
+            kind = IMAGE_TYPES.get(path.suffix.lower())
+            if kind and not download and data.startswith(IMAGE_MAGIC[kind]):
+                return self.send(200, data, kind, {"Content-Security-Policy": "sandbox"} if kind == "image/svg+xml" else None)
+            return self.send(200, data, "application/octet-stream",
                              {"Content-Disposition": f"attachment; filename*=UTF-8''{name}"})
 
         def send_chat_file(self, conv_id: str, message_id: int, name: str):

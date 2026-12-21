@@ -197,7 +197,8 @@ class NodeTypeBasicTests(HomeCase):
                                  "condition": ["question", "provider"], "ai.map": ["provider", "prompt"],
                                  "ai.refine": ["provider", "prompt", "criteria", "review_provider"],
                                  "ai.agent": ["provider", "prompt", "sites", "mode"], "share.x": ["text"],
-                                 "expense.validate": [], "video.series": [], "video.preview": [], "video.check": []})
+                                 "expense.validate": [], "video.series": [], "video.preview": [], "video.check": [],
+                                 "image.generate": ["source", "prompt", "shape", "provider"]})
         self.assertEqual(types["condition"]["initial_config"], {"operator": "ai"})
         self.assertEqual(next(f for f in types["ai.cli"]["config"] if f["name"] == "prompt")["label"]["tr"], "Talimat")
 
