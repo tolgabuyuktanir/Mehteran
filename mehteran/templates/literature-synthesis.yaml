@@ -75,6 +75,9 @@ nodes:
   - id: synthesis
     type: ai.cli
     label: {tr: Sentezi yaz, en: Write the synthesis}
+    description:
+      tr: "Üç makaleyi özetler ve araştırma sorunuz etrafında birleştirir."
+      en: "Summarises three papers and brings them together around your question."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -146,6 +149,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: Atıfları denetle, en: Check the citations}
+    description:
+      tr: "Kaynak gösterilen her ifadeyi makalelerle karşılaştırır."
+      en: "Checks every statement with a source against the papers."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

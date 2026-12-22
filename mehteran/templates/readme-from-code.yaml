@@ -60,6 +60,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "README'yi yaz", en: "Write the README"}
+    description:
+      tr: "Koddan projenin README dosyasını yazar."
+      en: "Writes the project's README from the code."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -96,6 +99,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: "README'yi denetle", en: "Check the README"}
+    description:
+      tr: "README'yi kodla karşılaştırır ve düzeltir."
+      en: "Compares the README with the code and corrects it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

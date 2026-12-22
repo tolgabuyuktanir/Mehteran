@@ -60,6 +60,9 @@ nodes:
   - id: eligibility
     type: ai.cli
     label: {tr: Koşulları denetle, en: Check the requirements}
+    description:
+      tr: "Önerinin çağrıdaki resmî koşulları karşılayıp karşılamadığına bakar."
+      en: "Checks the proposal against every formal requirement of the call."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -123,6 +126,9 @@ nodes:
   - id: panel
     type: ai.cli
     label: {tr: Öneriyi puanla, en: Score the proposal}
+    description:
+      tr: "Öneriyi, kurulun yapacağı gibi çağrının ölçütlerine göre puanlar."
+      en: "Scores the proposal on the call's criteria, as the panel would."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -180,6 +186,9 @@ nodes:
   - id: fixes
     type: ai.cli
     label: {tr: Düzeltmeleri yaz, en: List the fixes}
+    description:
+      tr: "İki incelemeden, başvurudan önce yapılacaklar listesini çıkarır."
+      en: "Turns both reviews into a list of things to do before you submit."
     retries: 2
     config:
       provider: "{{inputs.model}}"

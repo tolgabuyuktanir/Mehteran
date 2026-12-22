@@ -66,6 +66,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Mektubu yaz", en: "Write the letter"}
+    description:
+      tr: "Velilere gönderilecek mektubu yazar."
+      en: "Writes the letter to the parents."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -107,6 +110,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Mektubu denetle", en: "Check the letter"}
+    description:
+      tr: "Mektubu amaç ve bilgilerle karşılaştırır, düzeltir."
+      en: "Compares the letter with the purpose and the facts, and corrects it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

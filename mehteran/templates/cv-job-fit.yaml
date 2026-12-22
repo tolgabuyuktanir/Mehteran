@@ -60,6 +60,9 @@ nodes:
   - id: requirements
     type: ai.cli
     label: {tr: Şartları listele, en: List the requirements}
+    description:
+      tr: "İlanın adaydan istediklerini listeler."
+      en: "Lists what the posting asks of a candidate."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -105,6 +108,9 @@ nodes:
   - id: match
     type: ai.cli
     label: {tr: Kanıtları eşleştir, en: Match the evidence}
+    description:
+      tr: "Her şart için özgeçmişinizde kanıt arar."
+      en: "Looks for evidence in your CV for each requirement."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -157,6 +163,9 @@ nodes:
   - id: advice
     type: ai.cli
     label: {tr: Önerileri yaz, en: Write the advice}
+    description:
+      tr: "Ne kadar uygun olduğunuzu ve neyi iyileştireceğinizi yazar."
+      en: "Writes how well you fit and what to improve."
     retries: 2
     config:
       provider: "{{inputs.model}}"

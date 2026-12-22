@@ -59,6 +59,9 @@ nodes:
   - id: checklist
     type: ai.cli
     label: {tr: Standart başlıkları denetle, en: Check the standard topics}
+    description:
+      tr: "Gizlilik sözleşmesinin her standart konuda ne dediğini listeler."
+      en: "Lists what the agreement says on each standard topic."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -112,6 +115,9 @@ nodes:
   - id: unusual
     type: ai.cli
     label: {tr: Olağan dışı hükümleri bul, en: Find unusual clauses}
+    description:
+      tr: "Tek taraflı, çok geniş ya da gözden kaçabilecek maddeleri bulur."
+      en: "Finds the clauses that are one-sided, very broad or easy to miss."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -165,6 +171,9 @@ nodes:
   - id: summary
     type: ai.cli
     label: {tr: Değerlendirmeyi yaz, en: Write the verdict}
+    description:
+      tr: "İmzalama kararınız için değerlendirme yazar."
+      en: "Writes an assessment for your decision to sign."
     retries: 2
     config:
       provider: "{{inputs.model}}"

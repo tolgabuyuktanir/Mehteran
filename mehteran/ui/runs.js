@@ -43,6 +43,23 @@ async function showSavedRunForm(id) {
   }
 }
 
+// A failed run says at its top which step stopped it, why, and what to do next.
+function failNotice(run, failed, openSwitch) {
+  return h("section", {class: "notice bad fail-notice"}, failed.map(({id}) => {
+    const node = run.nodes[id], provider = stoppedModel(run, id);  // live.js
+    const canSwitch = node.status === "failed" && provider && INFO.providers?.length;
+    const help = node.status === "rejected" ? "" : node.error_help === "signin" ? S("fail_help_signin", {resume: S("resume"), setup: S("tab_setup")})
+      : node.error_help === "timeout" ? S(canSwitch ? "fail_help_timeout_model" : "fail_help_timeout")
+      : S(canSwitch ? "fail_help_model" : "fail_help_resume", {resume: S("resume")});
+    return h("div", {class: "fail-row"}, h("h3", {}, S("fail_step", {step: L(run.node_info[id].label) || id})),
+      h("p", {class: "fail-why"}, node.error_summary || node.error || ""),
+      help ? h("p", {class: "fail-help"}, help) : null,
+      h("div", {class: "row"},
+        node.error_help === "signin" ? h("button", {type: "button", class: "btn small", onclick: () => go("setup")}, S("go_setup")) : null,
+        canSwitch ? h("button", {type: "button", class: "btn small", onclick: () => openSwitch(id)}, S("switch_model")) : null));
+  }));
+}
+
 // The workflow runs. A run that goes on has a stop button: it can be resumed later.
 // history.js draws it: a search field, a group per workflow (a batch as one row).
 function renderRunList(runs, selected) {
@@ -50,7 +67,7 @@ function renderRunList(runs, selected) {
 }
 
 async function showRun(runId, keep) {
-  if (!keep) { state.selectedNode = null; state.runCanvas = null; fill($("#run"), skeleton("run")); }
+  if (!keep) { state.selectedNode = null; state.failShown = false; state.runCanvas = null; fill($("#run"), skeleton("run")); }
   let run;
   try { run = await api("GET", `/api/runs/${runId}`); }
   catch (err) { if (state.hash === "runs/" + runId) fill($("#run"), problemsBox(err)); return; }
@@ -63,6 +80,19 @@ async function showRun(runId, keep) {
     if (r) { if (message) toast(message); refresh(); }
   };
   const pick = (id) => { state.selectedNode = state.selectedNode === id ? null : id; refresh(); };
+
+  // The step that stopped the run is chosen once, so its details are open; after that the choice is the user's.
+  const failed = run.status === "failed" ? run.graph.nodes.filter((g) => ["failed", "rejected"].includes(run.nodes[g.id].status)) : [];
+  if (failed.length && !state.failShown && !state.selectedNode) state.selectedNode = failed[0].id;
+  state.failShown = failed.length > 0;
+  const openSwitch = async (id) => {
+    state.selectedNode = id;
+    state.switchOpen = `${runId}:${id}`;
+    await loadUsage();
+    if (state.hash !== "runs/" + runId) return;
+    await refresh();
+    $("#node-panel .switch-pick select")?.focus();
+  };
 
   // The canvas is kept between refreshes, so that pan and zoom stay where the user put them.
   const view = graphView(run.graph, statuses);
@@ -121,7 +151,7 @@ async function showRun(runId, keep) {
           run.template ? h("code", {}, run.template) : null),
         runNotes(run)),  // history.js: the run's name and note, where its results were saved
       actions.length ? h("div", {class: "row run-actions"}, actions) : null),
-    run.error ? h("div", {class: "notice bad"}, h("b", {}, S("error")), " ", run.error) : null,
+    failed.length ? failNotice(run, failed, openSwitch) : run.error ? h("div", {class: "notice bad"}, h("b", {}, S("error")), " ", run.error) : null,
     live ? overall : null,
     waiting.length ? h("section", {class: "quota-notice"}, h("h3", {}, S("status_waiting_quota")),
       waiting.map(({id}) => {
@@ -129,14 +159,7 @@ async function showRun(runId, keep) {
         return h("div", {class: "quota-row"}, h("div", {}, h("b", {}, L(run.node_info[id].label) || id),
           provider ? h("span", {class: "small"}, " · ", provider) : null,
           h("p", {}, node.quota_until ? S("quota_waiting", {time: fmtTime(node.quota_until)}) : node.error)),
-          provider && INFO.providers?.length ? h("button", {type: "button", class: "btn small", onclick: async () => {
-            state.selectedNode = id;
-            state.switchOpen = `${runId}:${id}`;
-            await loadUsage();
-            if (state.hash !== "runs/" + runId) return;
-            await refresh();
-            $("#node-panel .switch-pick select")?.focus();
-          }}, S("switch_model")) : null);
+          provider && INFO.providers?.length ? h("button", {type: "button", class: "btn small", onclick: () => openSwitch(id)}, S("switch_model")) : null);
       })) : null,
     (run.shares || []).map((s) => h("section", {class: "card box share-box"}, h("h3", {}, L(s.label) || S("share_on_x")),
       h("p", {class: "share-text"}, s.text),

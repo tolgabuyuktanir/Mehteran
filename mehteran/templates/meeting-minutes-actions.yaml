@@ -48,6 +48,9 @@ nodes:
   - id: extract_actions
     type: ai.cli
     label: {tr: Kararları ve aksiyonları çıkar, en: List decisions and actions}
+    description:
+      tr: "Notlardan kararları, görevleri, açık konuları ve riskleri çıkarır."
+      en: "Finds the decisions, tasks, open points and risks in the notes."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -116,6 +119,9 @@ nodes:
   - id: minutes
     type: ai.cli
     label: {tr: Tutanağı yaz, en: Write the minutes}
+    description:
+      tr: "Onayladığınız listeden resmî toplantı tutanağını yazar."
+      en: "Writes formal minutes from the list you approved."
     retries: 2
     config:
       provider: "{{inputs.model}}"

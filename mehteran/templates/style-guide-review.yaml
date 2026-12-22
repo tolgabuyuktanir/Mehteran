@@ -59,6 +59,9 @@ nodes:
   - id: rules
     type: ai.cli
     label: {tr: Kuralları listele, en: List the rules}
+    description:
+      tr: "Yazım kılavuzunu denetlenebilir kurallar listesine çevirir."
+      en: "Turns the style guide into a list of rules that can be checked."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -104,6 +107,9 @@ nodes:
   - id: compliance
     type: ai.cli
     label: {tr: Kılavuza uyumu denetle, en: Check against the guide}
+    description:
+      tr: "Metnin kurallara uymadığı yerleri listeler."
+      en: "Lists every place where the text breaks a rule."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -155,6 +161,9 @@ nodes:
   - id: editorial
     type: ai.cli
     label: {tr: Yapıyı ve açıklığı değerlendir, en: Assess structure and clarity}
+    description:
+      tr: "Metnin yapısını ve okur için açıklığını değerlendirir."
+      en: "Assesses the structure of the text and how clear it is for its readers."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -214,6 +223,9 @@ nodes:
   - id: summary
     type: ai.cli
     label: {tr: Düzeltmeleri sırala, en: Rank the fixes}
+    description:
+      tr: "Düzeltmeleri yazar için önem sırasına koyar."
+      en: "Puts the corrections in order of importance for the author."
     retries: 2
     config:
       provider: "{{inputs.model}}"

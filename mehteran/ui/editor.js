@@ -876,6 +876,8 @@ const Editor = (() => {
   // the texts connected to it), the model as today, a choice, formats.
   function simpleField(n, spec, w) {
     const key = spec.name;
+    // What the step does, above its instruction. A changed instruction takes it away: it may be wrong now.
+    const about = key === instructionKey(n) && L(n.description) ? h("p", {class: "small step-about"}, L(n.description)) : null;
     if (spec.kind === "template" && spec.widget === "provider") return modelPicker(n, key, w, L(spec.label) || S("model"));
     if (n.type === "document.extract" && key === "file") return fileInputPicker(n, key, w, L(spec.label) || key);
     if (spec.kind === "template" || spec.kind === "localized") {
@@ -883,10 +885,12 @@ const Editor = (() => {
         : key === "prompt" ? S("instruction") : key === "question" ? S("condition_question") : L(spec.label) || key;
       const hint = L(spec.help) || (key === "prompt" ? S("instruction_hint") : "");
       if (spec.kind === "localized") return localizedPair(n.config, key, w, label, {area: true, rows: 3, wide: true, only: "main"});
-      return field(label, textControl(() => n.config[key], (v) => setOrDelete(n.config, key, v), w,
-        {area: key !== "lang", rows: key === "prompt" ? 10 : 4, template: true, spell: key !== "lang"}), w,
+      return [about, field(label, textControl(() => n.config[key], (v) => {
+        setOrDelete(n.config, key, v);
+        if (about) { delete n.description; about.remove(); }
+      }, w, {area: key !== "lang", rows: key === "prompt" ? 10 : 4, template: true, spell: key !== "lang"}), w,
         {wide: true, after: [hint ? h("span", {class: "small muted fld-help"}, hint) : null,
-          spec.item_fields ? itemChips(n, key, w, spec.item_fields) : null]});
+          spec.item_fields ? itemChips(n, key, w, spec.item_fields) : null]})];
     }
     return configField(n, spec, w);
   }

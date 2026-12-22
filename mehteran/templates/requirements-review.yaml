@@ -47,6 +47,9 @@ nodes:
   - id: quality
     type: ai.cli
     label: {tr: Maddeleri denetle, en: Check each requirement}
+    description:
+      tr: "Her gereksinimin açık ve sınanabilir yazılıp yazılmadığına bakar."
+      en: "Checks how well each single requirement is written."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -103,6 +106,9 @@ nodes:
   - id: completeness
     type: ai.cli
     label: {tr: Eksikleri ve çelişkileri bul, en: Find gaps and conflicts}
+    description:
+      tr: "Belgenin bütününde eksik ve çelişen gereksinimleri bulur."
+      en: "Finds the missing and conflicting requirements in the whole document."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -163,6 +169,9 @@ nodes:
   - id: synthesis
     type: ai.cli
     label: {tr: Soruları ve öncelikleri yaz, en: Write questions and priorities}
+    description:
+      tr: "Önce neyin düzeltileceğini ve kime ne sorulacağını yazar."
+      en: "Writes what to fix first and what to ask the stakeholders."
     retries: 2
     config:
       provider: "{{inputs.model}}"

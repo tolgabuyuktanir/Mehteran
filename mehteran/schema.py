@@ -11,7 +11,7 @@ A problem is (where, message key, values); the message is rendered in the reques
     category: research
     inputs:  [{id, type: file|text|choice|provider|language, label, description, required, default, formats, multiple, options,
                multiline}]
-    nodes:   [{id, type, label, config: {...}, retries, timeout}]
+    nodes:   [{id, type, label, description, config: {...}, retries, timeout}]   # description: what the step does
     connections: [{from: node.output (or node), to: node}]
     outputs: [{id, from: node.output, label}]
     layout:  {<node id>: {x, y}}      # optional: where the editor draws each node; the engine ignores it
@@ -47,7 +47,7 @@ TOP_ORDER = ("schema_version", "id", "based_on", "author", "name", "description"
 # privacy: "local": every model call of a run stays on this computer (engine.start refuses any other provider)
 INPUT_ORDER = ("id", "type", "label", "description", "required", "default", "formats", "multiple", "options",
                "multiline")
-NODE_ORDER = ("id", "type", "label", "retries", "timeout", "fallback_provider", "config")
+NODE_ORDER = ("id", "type", "label", "description", "retries", "timeout", "fallback_provider", "config")
 TOP_KEYS, INPUT_KEYS, NODE_KEYS = set(TOP_ORDER), set(INPUT_ORDER), set(NODE_ORDER)
 CONNECTION_KEYS = {"from", "to"}
 OUTPUT_KEYS = {"id", "from", "label"}
@@ -362,6 +362,7 @@ def _nodes(value, add) -> dict[str, dict]:
             add(f"{here}.type", "unknown_node_type", type=node.get("type"), types=", ".join(sorted(REGISTRY)))
             continue
         _localized(node.get("label"), f"{here}.label", add)
+        _localized(node.get("description"), f"{here}.description", add)
         for key, top in (("retries", 10), ("timeout", 86_400)):
             if key not in node:
                 continue

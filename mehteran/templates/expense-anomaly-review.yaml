@@ -55,6 +55,9 @@ nodes:
   - id: anomalies
     type: ai.cli
     label: {tr: Tutarsızlıkları bul, en: Find the anomalies}
+    description:
+      tr: "Fatura ya da masraf satırlarında dikkat isteyenleri bulur."
+      en: "Finds the invoice or expense lines that need a closer look."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -126,6 +129,9 @@ nodes:
   - id: recheck
     type: ai.cli
     label: {tr: Bulguları denetle, en: Check the findings}
+    description:
+      tr: "Her bulguyu verinin kendisiyle karşılaştırır."
+      en: "Checks each finding against the data itself."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -182,6 +188,9 @@ nodes:
   - id: summary
     type: ai.cli
     label: {tr: Kontrol notunu yaz, en: Write the review note}
+    description:
+      tr: "Kontrolü yapacak kişiye kısa bir not yazar."
+      en: "Writes a short note for the person who will do the check."
     retries: 2
     config:
       provider: "{{inputs.model}}"

@@ -362,13 +362,20 @@ def slug(text: str) -> str:
     return re.sub(r"^[^a-z]+", "", out).strip("-")[:56].strip("-") or "workflow"
 
 
+def _instruction(node: dict):
+    """What the step asks its model: an AI step's prompt, a condition's question."""
+    config = node.get("config") if isinstance(node.get("config"), dict) else {}
+    return config.get("prompt"), config.get("question")
+
+
 def normalize(data, taken: set[str], provider: str, previous: dict | None = None):
     """Forces the style of a draft on the parsed answer, where its form allows (anything else is left for the check):
     no layout or based_on, a free id, every model step on a model input of the run form (its own choice when it names
     one, else the main one), no model input that nothing uses, a "language" input.
     previous (the parsed workflow that was changed): a change instead. Every step keeps the model it has (a workflow
     may check one model's answer with another); only a new model step without one gets the first model input. The
-    layout of the steps that are still there and based_on come from previous; the language input is not touched."""
+    layout of the steps that are still there and based_on come from previous; the language input is not touched. A
+    step's description goes when its instruction changed and the description did not: it may be wrong now."""
     if not isinstance(data, dict):
         return data
     data = copy.deepcopy(data)
@@ -382,6 +389,12 @@ def normalize(data, taken: set[str], provider: str, previous: dict | None = None
         layout = previous.get("layout") if isinstance(previous.get("layout"), dict) else {}
         if layout := {k: v for k, v in layout.items() if k in kept}:
             data["layout"] = layout
+        before = {node.get("id"): node for node in previous.get("nodes") or [] if isinstance(node, dict)}
+        for node in steps:
+            old = before.get(node.get("id")) if isinstance(node, dict) else None
+            if old and "description" in node and node["description"] == old.get("description") \
+                    and _instruction(node) != _instruction(old):
+                del node["description"]
     data.setdefault("schema_version", schema.SCHEMA_VERSION)
     name = i18n.localized(data.get("name")) if isinstance(data.get("name"), (str, dict)) else ""
     base = data["id"] if isinstance(data.get("id"), str) and nodes.ID_RE.match(data["id"]) else slug(name)

@@ -49,6 +49,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Raporu yaz", en: "Write the report"}
+    description:
+      tr: "Notlarınızdan haftalık raporu yazar."
+      en: "Writes the weekly report from your notes."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -93,6 +96,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Raporu denetle", en: "Check the report"}
+    description:
+      tr: "Raporu notlarla karşılaştırır ve düzeltir."
+      en: "Compares the report with the notes and corrects it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

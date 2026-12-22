@@ -79,6 +79,9 @@ nodes:
   - id: profile
     type: ai.cli
     label: {tr: "Örnekleri incele", en: "Study the examples"}
+    description:
+      tr: "Örnek soruların biçimini ve zorluğunu inceler; yeni sorular buna göre yazılır."
+      en: "Studies the style and level of the sample questions, so that new ones can follow it."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -121,6 +124,9 @@ nodes:
   - id: items
     type: ai.cli
     label: {tr: "Yeni soruları yaz", en: "Write new questions"}
+    description:
+      tr: "Örneklerin biçiminde yeni ve özgün sorular yazar."
+      en: "Writes new, original questions in the style of the samples."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -154,6 +160,9 @@ nodes:
   - id: key
     type: ai.cli
     label: {tr: "Cevap anahtarını yaz", en: "Write the answer key"}
+    description:
+      tr: "Her sorunun cevabını açıklamasıyla yazar."
+      en: "Writes the answer of every question with an explanation."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -179,6 +188,9 @@ nodes:
   - id: novelty
     type: ai.cli
     label: {tr: "Özgünlüğü denetle", en: "Check originality"}
+    description:
+      tr: "Yeni soruların örneklere fazla benzeyip benzemediğine bakar."
+      en: "Checks that the new questions are not copies of the samples."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -221,6 +233,9 @@ nodes:
   - id: solve
     type: ai.map
     label: {tr: "Soruları ayrıca çöz", en: "Solve each question"}
+    description:
+      tr: "Her soruyu anahtarı görmeden çözer."
+      en: "Solves each question without seeing the key."
     retries: 2
     config:
       source: "{{nodes.items.text}}"
@@ -245,6 +260,9 @@ nodes:
   - id: compare
     type: ai.cli
     label: {tr: "Anahtarı denetle", en: "Check the answer key"}
+    description:
+      tr: "Anahtarı bu çözümlerle karşılaştırır ve sorunlu soruları bulur."
+      en: "Compares the key with these solutions and finds the questions with a problem."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -306,6 +324,9 @@ nodes:
   - id: fix
     type: ai.cli
     label: {tr: "Sorunları düzelt", en: "Fix the problems"}
+    description:
+      tr: "Sorunlu soruları düzeltir, değiştirir ya da çıkarır."
+      en: "Fixes, replaces or drops the questions with a problem."
     retries: 2
     config:
       provider: "{{inputs.model}}"

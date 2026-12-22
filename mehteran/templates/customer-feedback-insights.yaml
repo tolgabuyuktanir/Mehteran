@@ -63,6 +63,9 @@ nodes:
   - id: analyse
     type: ai.cli
     label: {tr: "Yorumları analiz et", en: "Analyse the reviews"}
+    description:
+      tr: "Yorumlardaki ana temaları ve sorunları bulur."
+      en: "Finds the main themes and problems in the reviews."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -112,6 +115,9 @@ nodes:
   - id: verify
     type: ai.cli
     label: {tr: "Sayıları ve alıntıları denetle", en: "Check counts and quotations"}
+    description:
+      tr: "Sayıları ve alıntıları yorumlarla karşılaştırır, son raporu yazar."
+      en: "Checks the counts and quotations against the reviews and writes the final report."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

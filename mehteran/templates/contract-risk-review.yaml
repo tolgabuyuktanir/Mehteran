@@ -62,6 +62,9 @@ nodes:
   - id: terms
     type: ai.cli
     label: {tr: Hükümleri çıkar, en: List the terms}
+    description:
+      tr: "Kimin neyi, ne zaman, ne kadara yapacağını sözleşmeden çıkarır."
+      en: "Lists from the contract who must do what, when and for how much."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -115,6 +118,9 @@ nodes:
   - id: risks
     type: ai.cli
     label: {tr: Riskleri bul, en: Find the risks}
+    description:
+      tr: "Seçtiğiniz taraf için riskli maddeleri ve eksik korumaları bulur."
+      en: "Finds the clauses that are risky for your side, and the missing protections."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -172,6 +178,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: İncelemeyi denetle, en: Check the review}
+    description:
+      tr: "Bulunan riskleri sözleşme metniyle karşılaştırır."
+      en: "Checks the risks that were found against the contract text."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -225,6 +234,9 @@ nodes:
   - id: summary
     type: ai.cli
     label: {tr: Özeti ve önerileri yaz, en: Write the summary and advice}
+    description:
+      tr: "İmza kararınız için özet ve pazarlık önerileri yazar."
+      en: "Writes a summary for your decision to sign, with points to negotiate."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

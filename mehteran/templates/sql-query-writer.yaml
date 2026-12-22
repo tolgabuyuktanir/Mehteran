@@ -71,6 +71,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Sorguyu yaz", en: "Write the query"}
+    description:
+      tr: "Sorunuzu cevaplayan bir SQL sorgusu yazar."
+      en: "Writes an SQL query that answers your question."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -126,6 +129,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: "Sorguyu denetle", en: "Check the query"}
+    description:
+      tr: "Sorguyu veritabanı şemasıyla karşılaştırır ve düzeltir."
+      en: "Compares the query with the database schema and corrects it."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

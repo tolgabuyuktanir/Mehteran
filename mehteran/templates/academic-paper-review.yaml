@@ -57,6 +57,9 @@ nodes:
   - id: methodology
     type: ai.cli
     label: {tr: Yöntemi incele, en: Review the methodology}
+    description:
+      tr: "Makalenin yöntemini değerlendirir, zayıf noktalarını gösterir."
+      en: "Assesses the paper's methodology and shows its weak points."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -119,6 +122,9 @@ nodes:
   - id: citations
     type: ai.cli
     label: {tr: Kaynakları incele, en: Review the references}
+    description:
+      tr: "Kaynakların ve atıfların doğru ve yeterli olup olmadığına bakar."
+      en: "Checks whether the references and citations are correct and sufficient."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -178,6 +184,9 @@ nodes:
   - id: clarity
     type: ai.cli
     label: {tr: Anlatımı incele, en: Review the clarity}
+    description:
+      tr: "Anlatımın açık olup olmadığını inceler, daha iyi cümleler önerir."
+      en: "Reviews how clearly the paper is written and suggests better sentences."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -229,6 +238,9 @@ nodes:
   - id: synthesis
     type: ai.cli
     label: {tr: Editör özetini yaz, en: Write the editor's summary}
+    description:
+      tr: "Üç incelemeyi birleştirip yazarlara gidecek raporun girişini yazar."
+      en: "Combines the three reviews into the opening of a report for the authors."
     retries: 2
     config:
       provider: "{{inputs.editor_model}}"

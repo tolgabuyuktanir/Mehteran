@@ -59,6 +59,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Açıklamayı yaz", en: "Write the description"}
+    description:
+      tr: "Kod değişikliği için pull request açıklaması yazar."
+      en: "Writes a pull request description for the change."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -96,6 +99,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: "Açıklamayı denetle", en: "Check the description"}
+    description:
+      tr: "Açıklamayı değişiklikle karşılaştırır ve düzeltir."
+      en: "Compares the description with the change and corrects it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

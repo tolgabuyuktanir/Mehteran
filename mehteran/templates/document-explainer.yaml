@@ -55,6 +55,9 @@ nodes:
   - id: explain
     type: ai.cli
     label: {tr: "Sade dille anlat", en: "Explain in plain words"}
+    description:
+      tr: "Belgeyi, konuyu bilmeyen birinin anlayacağı dille anlatır."
+      en: "Explains the document in words that a non-expert understands."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -102,6 +105,9 @@ nodes:
   - id: verify
     type: ai.cli
     label: {tr: "Anlatımı denetle", en: "Check the explanation"}
+    description:
+      tr: "Anlatımı belgeyle karşılaştırır ve yanlışlarını düzeltir."
+      en: "Compares the explanation with the document and corrects it."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

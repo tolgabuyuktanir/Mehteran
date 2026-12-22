@@ -58,6 +58,9 @@ nodes:
   - id: requirements
     type: ai.cli
     label: {tr: Şartları listele, en: List the requirements}
+    description:
+      tr: "Şartnamedeki bütün şartları tek tek listeler."
+      en: "Lists every requirement of the request for proposal."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -114,6 +117,9 @@ nodes:
   - id: matrix
     type: ai.cli
     label: {tr: Uyum matrisini çıkar, en: Build the matrix}
+    description:
+      tr: "Teklifinizin her şartı karşılayıp karşılamadığına bakar."
+      en: "Decides for each requirement whether your proposal meets it."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -186,6 +192,9 @@ nodes:
   - id: summary
     type: ai.cli
     label: {tr: Düzeltmeleri listele, en: List the fixes}
+    description:
+      tr: "Teslimden önce düzeltilecekleri listeler."
+      en: "Lists what to fix before you submit."
     retries: 2
     config:
       provider: "{{inputs.model}}"

@@ -94,6 +94,9 @@ nodes:
   - id: grade_a
     type: ai.cli
     label: {tr: "Essay'i puanla", en: "Score the essay"}
+    description:
+      tr: "Yazıyı rubriğe göre puanlar."
+      en: "Scores the essay against the rubric."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -144,6 +147,9 @@ nodes:
   - id: grade_b
     type: ai.cli
     label: {tr: "Ayrıca yeniden puanla", en: "Score it again separately"}
+    description:
+      tr: "Aynı yazıyı ilk puanı görmeden yeniden puanlar."
+      en: "Scores the same essay again without seeing the first score."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -193,6 +199,9 @@ nodes:
   - id: final
     type: ai.cli
     label: {tr: "Puanları birleştir", en: "Combine the scores"}
+    description:
+      tr: "İki puanı uzlaştırır ve öğretmene rapor yazar."
+      en: "Reconciles the two scores and writes a report for the teacher."
     retries: 2
     config:
       provider: "{{inputs.model}}"

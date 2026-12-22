@@ -395,6 +395,9 @@ dialog.drawer {
   background: var(--surface-2); color: var(--muted); }
 .step-item.has-instr .step-n { background: var(--ink); color: var(--surface); }
 .step-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.step-about { margin: 4px 0 0; line-height: 1.5; }
+.step-more { margin: 4px 0 0; }
+.step-more > summary { margin: 0; }
 .step-instr { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
 .step-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; }
 .step-text.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1270,6 +1273,12 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .run-head { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .run-head > .stack { min-width: 0; overflow-wrap: anywhere; }
 .quota-notice { border-inline-start: 4px solid var(--warn); border-radius: var(--radius); background: var(--warn-soft); color: var(--ink); padding: 14px 18px; }
+.notice.fail-notice { border-inline-start: 4px solid var(--bad); color: var(--ink); padding: 14px 18px; overflow-wrap: anywhere; }
+.fail-notice h3 { color: var(--bad); }
+.fail-notice p { margin: 6px 0 0; }
+.fail-notice .fail-why { font-size: 13px; color: var(--bad); }
+.fail-notice .row { margin-top: 10px; }
+.fail-row + .fail-row { margin-top: 14px; }
 .quota-notice h3 { color: var(--warn); }
 .quota-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; overflow-wrap: anywhere; }
 @media (max-width: 680px) {

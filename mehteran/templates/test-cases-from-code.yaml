@@ -64,6 +64,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Testleri yaz", en: "Write the tests"}
+    description:
+      tr: "Kodunuz için test durumları ve test kodu yazar."
+      en: "Writes test cases and test code for your code."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -117,6 +120,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: "Testleri denetle", en: "Check the tests"}
+    description:
+      tr: "Testleri kodla karşılaştırır ve düzeltir."
+      en: "Compares the tests with the code and corrects them."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

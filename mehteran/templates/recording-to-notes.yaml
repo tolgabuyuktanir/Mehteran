@@ -61,6 +61,9 @@ nodes:
   - id: notes
     type: ai.cli
     label: {tr: "Notları yaz", en: "Write the notes"}
+    description:
+      tr: "Kaydın yazıya dökülmüş hâlini düzenli notlara çevirir."
+      en: "Turns the transcript of the recording into clear notes."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -109,6 +112,9 @@ nodes:
   - id: verify
     type: ai.cli
     label: {tr: "Notları denetle", en: "Check the notes"}
+    description:
+      tr: "Notları kaydın metniyle karşılaştırır ve düzeltir."
+      en: "Compares the notes with the transcript and corrects them."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

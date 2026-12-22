@@ -60,6 +60,9 @@ nodes:
   - id: obligations
     type: ai.cli
     label: {tr: Yükümlülükleri listele, en: List the obligations}
+    description:
+      tr: "Mevzuattan, kapsamınıza giren yükümlülükleri listeler."
+      en: "Lists the obligations in the regulation that apply to your scope."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -111,6 +114,9 @@ nodes:
   - id: assess
     type: ai.cli
     label: {tr: Uyumu değerlendir, en: Assess compliance}
+    description:
+      tr: "Belgenizin her yükümlülüğü karşılayıp karşılamadığını değerlendirir."
+      en: "Assesses whether your document meets each obligation."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -181,6 +187,9 @@ nodes:
   - id: final
     type: ai.cli
     label: {tr: Kontrol listesini yaz, en: Write the checklist}
+    description:
+      tr: "Onayladığınız değerlendirmeden kontrol listesi raporunu yazar."
+      en: "Writes the checklist report from the assessment you approved."
     retries: 2
     config:
       provider: "{{inputs.model}}"

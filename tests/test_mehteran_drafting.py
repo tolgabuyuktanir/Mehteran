@@ -164,6 +164,16 @@ layout:
         self.assertEqual(model["layout"], {"write": {"x": 10, "y": 20}, "check": {"x": 300, "y": 20}})
         self.assertEqual(model["based_on"], "builtin:checked@2")
 
+    def test_a_changed_instruction_drops_the_description_that_did_not_change(self):
+        def flow(*steps):
+            return {"id": "x", "name": "X", "inputs": [], "nodes": [
+                {"id": f"s{i}", "type": "ai.cli", "description": about, "config": {"provider": "auto", "prompt": prompt}}
+                for i, (about, prompt) in enumerate(steps)]}
+        before = flow(("Writes.", "Write."), ("Checks.", "Check."), ("Sorts.", "Sort."))
+        after = flow(("Writes.", "Translate."), ("Checks.", "Check."), ("Orders by date.", "Sort by date."))
+        result = drafting.normalize(after, set(), "fake", before)
+        self.assertEqual([n.get("description") for n in result["nodes"]], [None, "Checks.", "Orders by date."])
+
     def test_the_yaml_is_found_in_an_answer(self):
         self.assertTrue(drafting.extract_yaml(GOOD).startswith("schema_version: 1\nid: weekly-report"))
         self.assertEqual(drafting.extract_yaml("Sure.\nschema_version: 1\nid: x\n"), "schema_version: 1\nid: x\n")

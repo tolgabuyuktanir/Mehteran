@@ -574,6 +574,7 @@ class Engine:
         run["nodes"] = self.store.nodes(run_id)
         for info in run["nodes"].values():
             info["error_summary"] = error_summary(info.get("error"), info.get("error_key"))
+            info["error_help"] = error_help(info.get("error"), info.get("error_key"))
         run["workflow_name"] = display_name(run["workflow_name"])
         if run["status"] == "running" and not self.is_active(run_id):
             # Nobody drives it. Either the driver ended normally between the read above and this check (it wrote
@@ -1158,6 +1159,18 @@ def error_summary(error: str | None, key: str | None = None) -> str:
     lines = [line.rstrip() for line in text.splitlines() if line.strip()]
     meaningful = [line for line in lines if not _FRAME.match(line)]
     return (meaningful or lines)[-1][:300]
+
+
+_SIGN_IN = re.compile(r"\b401\b|unauthori[sz]ed|not (logged|signed) in|/login\b|(log|sign) ?in again|please (log|sign) ?in|"
+                      r"authenticat|oauth|(invalid|expired|missing) (api key|token|credentials)", re.I)
+
+
+def error_help(error: str | None, key: str | None = None) -> str:
+    """What the run page advises for a failed step: "signin" (the tool's sign-in may be gone), "timeout", or "" (try
+    again, or another model)."""
+    if key:
+        return "timeout" if key == "node_timeout" else ""
+    return "signin" if _SIGN_IN.search(error or "") else ""
 
 
 def display_name(stored: str) -> str:

@@ -70,6 +70,9 @@ nodes:
   - id: summarise
     type: ai.cli
     label: {tr: Özetleri yaz, en: Write the summaries}
+    description:
+      tr: "Belgeyi dört uzunlukta özetler: bir cümle, bir paragraf, bir sayfa ve bölüm bölüm."
+      en: "Summarises the document at four lengths: one sentence, one paragraph, one page and by section."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -126,6 +129,9 @@ nodes:
   - id: verify
     type: ai.cli
     label: {tr: Özetleri denetle, en: Check the summaries}
+    description:
+      tr: "Özetlerdeki her ifadeyi belgeyle karşılaştırır."
+      en: "Checks every statement of the summaries against the document."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -184,6 +190,9 @@ nodes:
   - id: final
     type: ai.cli
     label: {tr: Özetleri düzelt, en: Correct the summaries}
+    description:
+      tr: "Denetimde bulunan yanlışları özetlerde düzeltir."
+      en: "Corrects the mistakes that the check found."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -234,6 +243,9 @@ nodes:
   - id: chapters
     type: ai.map
     label: {tr: Bölümleri özetle, en: Summarise each chapter}
+    description:
+      tr: "Uzun belgenin her bölümünü ayrı ayrı özetler."
+      en: "Summarises each chapter of a long document on its own."
     retries: 2
     config:
       source: "{{nodes.extract.text}}"
@@ -265,6 +277,9 @@ nodes:
   - id: overview
     type: ai.cli
     label: {tr: Genel özeti yaz, en: Write the overview}
+    description:
+      tr: "Bölüm özetlerinden bütün belgenin genel özetini yazar."
+      en: "Writes an overview of the whole document from the chapter summaries."
     retries: 2
     config:
       provider: "{{inputs.model}}"

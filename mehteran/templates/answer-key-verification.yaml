@@ -65,6 +65,9 @@ nodes:
   - id: prepare
     type: ai.cli
     label: {tr: "Soruları ayır", en: "Split the questions"}
+    description:
+      tr: "Sınavı tek tek sorulara ayırır; hiçbirini çözmez."
+      en: "Splits the exam into single questions; it solves none of them."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -86,6 +89,9 @@ nodes:
   - id: solve
     type: ai.map
     label: {tr: "Soruları çöz", en: "Solve the questions"}
+    description:
+      tr: "Her soruyu anahtara bakmadan çözer."
+      en: "Solves each question without seeing the key."
     retries: 2
     config:
       source: "{{nodes.prepare.text}}"
@@ -112,6 +118,9 @@ nodes:
   - id: compare
     type: ai.cli
     label: {tr: "Anahtarla karşılaştır", en: "Compare with the key"}
+    description:
+      tr: "Anahtarı bu çözümlerle soru soru karşılaştırır."
+      en: "Compares the key with these solutions, question by question."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -160,6 +169,9 @@ nodes:
   - id: adjudicate
     type: ai.cli
     label: {tr: "Uyuşmazlıkları incele", en: "Review the mismatches"}
+    description:
+      tr: "Anahtarla çözümün uyuşmadığı soruları yeniden inceler ve karar verir."
+      en: "Looks again at the questions where the key and the solution differ, and decides."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

@@ -77,6 +77,15 @@ class BuiltinTemplateTests(HomeCase):
                 for formats in exports:
                     self.assertTrue(EXPORT_FORMATS <= formats <= EXPORT_FORMATS | OFFICE_FORMATS or formats <= EXTRA_FORMATS, formats)
 
+    def test_each_step_with_an_instruction_says_what_it_does(self):
+        # The instructions are in English; the page shows this sentence above them.
+        for template_id in builtin_ids():
+            for node_id, node in self.load(template_id).nodes.items():
+                if node["config"].get("prompt") or node["config"].get("question"):
+                    with self.subTest(template=template_id, node=node_id):
+                        self.assertTrue(localized_ok(node.get("description")), "description needs tr and en")
+                        self.assertLessEqual(max(map(len, node["description"].values())), 120)
+
     def test_start_here_group_is_small_and_general(self):
         core = [i for i in builtin_ids() if self.load(i).data.get("tier") == "core"]
         self.assertTrue(15 <= len(core) <= 25, len(core))

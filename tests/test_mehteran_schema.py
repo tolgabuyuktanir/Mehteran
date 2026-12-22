@@ -50,6 +50,16 @@ class SchemaTests(HomeCase):
         for invalid in ("{}", "{tr: 12}", "{other: reader}"):
             self.assertTrue(problems(text.replace("{tr: okur, en: reader}", invalid)))
 
+    def test_a_step_may_say_what_it_does(self):
+        def described(value):
+            return VALID.replace("type: ai.cli,", f"type: ai.cli, description: {value},", 1)
+        for value in ("Writes a text.", "{tr: Metin yazar., en: Writes a text.}"):
+            wf = schema.parse(described(value))
+            self.assertIn("description: ", schema.dump(wf.data))
+            self.assertEqual(list(schema.canonical(wf.data)["nodes"][0])[:3], ["id", "type", "description"])
+        for value in ("{}", "12", "{de: Text}"):
+            self.assertRejected(described(value), "nodes.a.description")
+
     def test_unknown_keys_are_rejected_at_every_level(self):
         self.assertRejected(VALID + "colour: red\n", "colour: unknown key")
         self.assertRejected(VALID.replace("type: ai.cli,", "type: ai.cli, speed: 3,", 1), "nodes.a.speed: unknown key")

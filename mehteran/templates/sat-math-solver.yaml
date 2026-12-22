@@ -54,6 +54,9 @@ nodes:
   - id: solve_a
     type: ai.cli
     label: {tr: "Soruyu çöz", en: "Solve the question"}
+    description:
+      tr: "Soruyu adım adım çözer."
+      en: "Solves the question step by step."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -90,6 +93,9 @@ nodes:
   - id: solve_b
     type: ai.cli
     label: {tr: "İkinci kez çöz", en: "Solve it a second time"}
+    description:
+      tr: "Aynı soruyu ilk çözümü görmeden bir kez daha çözer."
+      en: "Solves the same question again without seeing the first solution."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -126,6 +132,9 @@ nodes:
   - id: compare
     type: ai.cli
     label: {tr: "Cevapları karşılaştır", en: "Compare the answers"}
+    description:
+      tr: "İki çözümün aynı cevaba varıp varmadığına bakar."
+      en: "Checks whether the two solutions reach the same answer."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -182,6 +191,9 @@ nodes:
   - id: reconcile
     type: ai.cli
     label: {tr: "Yeniden çözüp karar ver", en: "Solve again and decide"}
+    description:
+      tr: "Cevaplar farklıysa hangisinin doğru olduğuna karar verir."
+      en: "Decides which answer is right when they differ."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -247,6 +259,9 @@ nodes:
   - id: agreed
     type: ai.cli
     label: {tr: "Temiz çözümü yaz", en: "Write the clean solution"}
+    description:
+      tr: "Cevaplar aynıysa öğrenci için temiz bir çözüm yazar."
+      en: "Writes a clean solution for the student when they agree."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

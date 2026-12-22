@@ -58,6 +58,9 @@ nodes:
   - id: accuracy
     type: ai.cli
     label: {tr: Anlamı denetle, en: Check the meaning}
+    description:
+      tr: "Çeviriyi kaynakla karşılaştırır ve anlam hatalarını bulur."
+      en: "Compares the translation with the source and finds errors of meaning."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -121,6 +124,9 @@ nodes:
   - id: fluency
     type: ai.cli
     label: {tr: Akıcılığı denetle, en: Check the fluency}
+    description:
+      tr: "Çevirinin kendi dilinde doğal okunup okunmadığına bakar."
+      en: "Checks whether the translation reads naturally in its own language."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -178,6 +184,9 @@ nodes:
   - id: synthesis
     type: ai.cli
     label: {tr: Bulguları birleştir, en: Combine the findings}
+    description:
+      tr: "İki incelemeyi tek bir kalite raporunda birleştirir."
+      en: "Combines the two reviews into one quality report."
     retries: 2
     config:
       provider: "{{inputs.model}}"

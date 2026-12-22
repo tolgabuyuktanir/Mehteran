@@ -43,6 +43,9 @@ nodes:
   - id: assess
     type: ai.cli
     label: {tr: Aciliyeti değerlendir, en: Judge the urgency}
+    description:
+      tr: "Müşteri mesajının acil olup olmadığına karar verir."
+      en: "Decides whether the customer's message is urgent."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -71,6 +74,9 @@ nodes:
   - id: escalate
     type: ai.cli
     label: {tr: Acil notu yaz, en: Write the urgent note}
+    description:
+      tr: "Acil mesaj için yöneticiye not ve müşteriye ilk cevabı yazar."
+      en: "Writes a note for a manager and a first answer for an urgent message."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -105,6 +111,9 @@ nodes:
   - id: reply
     type: ai.cli
     label: {tr: Standart cevap yaz, en: Write a standard reply}
+    description:
+      tr: "Acil olmayan mesaja nazik ve açık bir cevap yazar."
+      en: "Drafts a friendly, clear reply to a message that is not urgent."
     retries: 2
     config:
       provider: "{{inputs.model}}"

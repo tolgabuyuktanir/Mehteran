@@ -127,6 +127,9 @@ nodes:
   - id: profile
     type: ai.cli
     label: {tr: "Örnek soruları incele", en: "Study the example questions"}
+    description:
+      tr: "Örnek soruların biçimini ve zorluğunu inceler; yeni sorular buna göre yazılır."
+      en: "Studies the style and level of the sample questions, so that new ones can follow it."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -177,6 +180,9 @@ nodes:
   - id: frq
     type: ai.cli
     label: {tr: "Soruyu ve rubriği yaz", en: "Write the question and rubric"}
+    description:
+      tr: "Özgün bir açık uçlu soru, puanlama rehberi ve örnek cevap yazar."
+      en: "Writes an original free-response question, a scoring guide and a sample response."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -235,6 +241,9 @@ nodes:
   - id: check_frq
     type: ai.cli
     label: {tr: "Soruyu denetle", en: "Check the question"}
+    description:
+      tr: "Soruyu ikinci bir öğretmen gözüyle denetler."
+      en: "Checks the question as a second teacher would."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -311,6 +320,9 @@ nodes:
   - id: mcqs
     type: ai.map
     label: {tr: "Bölüm sorularını yaz", en: "Write the section questions"}
+    description:
+      tr: "Ders notlarının her bölümünden çoktan seçmeli sorular yazar."
+      en: "Writes multiple-choice questions from each section of the notes."
     retries: 2
     config:
       source: "{{nodes.extract.text}}"
@@ -352,6 +364,9 @@ nodes:
   - id: final_mcq
     type: ai.cli
     label: {tr: "Soruları denetle", en: "Check the questions"}
+    description:
+      tr: "Soruları notlara göre çözer, yanlışları düzeltir ve son seti yazar."
+      en: "Answers the questions from the notes, fixes what is wrong and writes the final set."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

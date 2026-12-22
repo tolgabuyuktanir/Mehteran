@@ -63,6 +63,9 @@ nodes:
   - id: research
     type: ai.agent
     label: {tr: "Sitelerde araştır", en: "Research on the sites"}
+    description:
+      tr: "İzin verdiğiniz sitelerde konuyu araştırır."
+      en: "Researches the topic on the sites you allow."
     config:
       provider: auto
       sites: "{{inputs.sites}}"
@@ -94,6 +97,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Paylaşımı yaz", en: "Write the post"}
+    description:
+      tr: "Araştırma notlarından X için bir paylaşım yazar."
+      en: "Writes a post for X from the research notes."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -123,6 +129,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Paylaşımı denetle", en: "Check the post"}
+    description:
+      tr: "Paylaşımı notlarla karşılaştırır ve düzeltir."
+      en: "Compares the post with the notes and corrects it."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -177,6 +186,9 @@ nodes:
   - id: final
     type: ai.cli
     label: {tr: "Yorumunuzu uygula", en: "Apply your comment"}
+    description:
+      tr: "Onaylarken yazdığınız yorumu paylaşıma uygular."
+      en: "Applies the comment you wrote when you approved the post."
     retries: 2
     config:
       provider: "{{inputs.model}}"

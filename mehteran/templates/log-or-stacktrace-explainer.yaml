@@ -59,6 +59,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Açıklamayı yaz", en: "Write the explanation"}
+    description:
+      tr: "Hata kaydının ne anlattığını açıklar."
+      en: "Explains what the log or stack trace says."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -96,6 +99,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: "Açıklamayı denetle", en: "Check the explanation"}
+    description:
+      tr: "Açıklamayı kayıtla karşılaştırır ve düzeltir."
+      en: "Compares the explanation with the log and corrects it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

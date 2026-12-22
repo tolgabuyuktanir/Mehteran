@@ -68,6 +68,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Kartları yaz", en: "Write the cards"}
+    description:
+      tr: "Notlarınızdan soru-cevap kartları yazar."
+      en: "Makes question and answer cards from your notes."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -107,6 +110,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: "Kartları denetle", en: "Check the cards"}
+    description:
+      tr: "Kartları notlarla karşılaştırır ve düzeltir."
+      en: "Compares the cards with the notes and corrects them."
     retries: 2
     config:
       provider: "{{inputs.model}}"

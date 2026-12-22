@@ -54,6 +54,9 @@ nodes:
   - id: analyse
     type: ai.cli
     label: {tr: Tabloyu incele, en: Analyse the table}
+    description:
+      tr: "Tablonun ne anlattığını inceler ve sorunuzu cevaplar."
+      en: "Studies what the table shows and answers your question."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -96,6 +99,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: Analizi denetle, en: Check the analysis}
+    description:
+      tr: "Analizdeki sayıları tabloyla karşılaştırır ve düzeltir."
+      en: "Compares the numbers of the analysis with the table and corrects them."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

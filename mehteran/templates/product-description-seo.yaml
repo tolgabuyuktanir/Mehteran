@@ -75,6 +75,9 @@ nodes:
   - id: write
     type: ai.cli
     label: {tr: "Açıklamaları yaz", en: "Write the descriptions"}
+    description:
+      tr: "Mağaza ya da pazar yeri için ürün metinleri yazar."
+      en: "Writes product copy for a shop or a marketplace."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -113,6 +116,9 @@ nodes:
   - id: verify
     type: ai.cli
     label: {tr: "Metni denetle", en: "Check the text"}
+    description:
+      tr: "Metni ürün bilgileriyle karşılaştırır ve düzeltir."
+      en: "Compares the copy with the product information and corrects it."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

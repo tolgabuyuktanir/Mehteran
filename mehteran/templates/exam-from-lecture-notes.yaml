@@ -87,6 +87,9 @@ nodes:
   - id: profile
     type: ai.cli
     label: {tr: "Örnekleri incele", en: "Study the examples"}
+    description:
+      tr: "Örnek soruların biçimini ve zorluğunu inceler; yeni sorular buna göre yazılır."
+      en: "Studies the style and level of the sample questions, so that new ones can follow it."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -135,6 +138,9 @@ nodes:
   - id: form_a
     type: ai.cli
     label: {tr: "Form A'yı yaz", en: "Write Form A"}
+    description:
+      tr: "Ders notlarından sınavın A formunu yazar."
+      en: "Writes Form A of the exam from the lecture notes."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -185,6 +191,9 @@ nodes:
   - id: form_b
     type: ai.cli
     label: {tr: "Form B'yi yaz", en: "Write Form B"}
+    description:
+      tr: "A formuna denk, farklı sorulu bir B formu yazar."
+      en: "Writes Form B: an equal form with other questions."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -240,6 +249,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Formları denetle", en: "Check the forms"}
+    description:
+      tr: "İki formu denetler, düzeltir ve cevap anahtarlarıyla verir."
+      en: "Checks and fixes both forms and gives them with their keys."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

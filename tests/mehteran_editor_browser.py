@@ -137,7 +137,7 @@ with TemporaryDirectory() as tmp:
                     page.locator("#ed-redo").click()
                     page.get_by_text("Title step").first.wait_for()
                     page.locator("#ed-save").click()
-                    page.wait_for_function("!document.querySelector('#ed-save').disabled")
+                    page.locator("#ed-save:not([disabled])").wait_for()
                     for _ in range(50):
                         if "Title step" in file.read_text(encoding="utf-8"):
                             break
