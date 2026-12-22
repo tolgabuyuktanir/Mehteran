@@ -157,6 +157,6 @@ connections:
   - {from: check.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: Belge (Markdown), en: Document (Markdown)}}
-  - {id: report_docx, from: export.docx, label: {tr: Belge (Word), en: Document (Word)}}
-  - {id: report_html, from: export.html, label: {tr: Belge (HTML), en: Document (HTML)}}
+  - {id: report_md, from: export.md, label: {tr: Çalışma kâğıdı ve cevap anahtarı (Markdown), en: Worksheet and answer key (Markdown)}}
+  - {id: report_docx, from: export.docx, label: {tr: Çalışma kâğıdı ve cevap anahtarı (Word), en: Worksheet and answer key (Word)}}
+  - {id: report_html, from: export.html, label: {tr: Çalışma kâğıdı ve cevap anahtarı (HTML), en: Worksheet and answer key (HTML)}}

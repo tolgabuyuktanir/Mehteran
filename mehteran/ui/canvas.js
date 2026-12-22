@@ -4,7 +4,8 @@
 //
 // view = {nodes: [{id, type, title, sub, glyph, ports: [port], x, y, problem, status}],
 //         edges: [{from, port, to, index}]}       port "" = the connection takes the whole node (no port)
-// opts = {editable, onSelect(sel), onMove(id, x, y, final), onConnect(from, port, to), labels: {status, port, ...}, minFit}
+// opts = {editable, onSelect(sel), onMove(id, x, y, final), onConnect(from, port, to), labels: {status, port, ...}, minFit,
+//         top: the height that something covers at the top of the canvas}
 // sel  = {kind: "node", id} | {kind: "edge", index} | null
 "use strict";
 
@@ -77,14 +78,32 @@ class GraphCanvas {
       }
       return [...hit].map((k) => others[k]);
     };
+    // Of the heights ys for the horizontal part of a → (ox, y) → (ix, y) → b: the one with the fewest crossed boxes, then
+    // the lowest cost.
+    const lane = (ys, ox, ix, cost) => {
+      const crosses = (yc) => {
+        let n = 0;
+        for (const r of others) {
+          const pad = 6;
+          const box = {x0: r.x - pad, x1: r.x + r.w + pad, y0: r.y - pad, y1: r.y + r.h + pad};
+          const hSeg = (x0, x1, y) => y > box.y0 && y < box.y1 && Math.max(Math.min(x0, x1), box.x0) < Math.min(Math.max(x0, x1), box.x1);
+          const vSeg = (x, y0, y1) => x > box.x0 && x < box.x1 && Math.max(Math.min(y0, y1), box.y0) < Math.min(Math.max(y0, y1), box.y1);
+          if (hSeg(a.x, ox, a.y) || vSeg(ox, a.y, yc) || hSeg(ox, ix, yc) || vSeg(ix, yc, b.y) || hSeg(ix, b.x, b.y)) n++;
+        }
+        return n;
+      };
+      return [...new Set(ys)].map((y) => ({y, n: crosses(y), cost: cost(y)})).sort((p, q) => p.n - q.n || p.cost - q.cost)[0].y;
+    };
     if (b.x < a.x + 24) {
       // Backwards (or nearly): out to the right, along a channel, into the input from the left. The channel runs
       // between the two boxes when one is above the other, else under both.
+      // When that channel crosses a box (a flow in several rows), the free one nearest to it.
       const [ra, rb] = skip.map((id) => this.rect(this.byId(id)));
-      const yc = rb.y > ra.y + ra.h + 16 ? (ra.y + ra.h + rb.y) / 2 : ra.y > rb.y + rb.h + 16 ? (rb.y + rb.h + ra.y) / 2
+      const own = rb.y > ra.y + ra.h + 16 ? (ra.y + ra.h + rb.y) / 2 : ra.y > rb.y + rb.h + 16 ? (rb.y + rb.h + ra.y) / 2
         : Math.max(ra.y + ra.h, rb.y + rb.h) + 34;
-      const r = Math.min(24, Math.abs(yc - a.y) / 2, Math.abs(yc - b.y) / 2);
       const ox = a.x + 26, ix = b.x - 26;
+      const yc = lane([own, ...others.flatMap((r) => [r.y - 20, r.y + r.h + 20])], ox, ix, (y) => Math.abs(y - own));
+      const r = Math.min(24, Math.abs(yc - a.y) / 2, Math.abs(yc - b.y) / 2);
       return `M${a.x},${a.y} L${ox - r},${a.y} Q${ox},${a.y} ${ox},${a.y + Math.sign(yc - a.y) * r} L${ox},${yc - Math.sign(yc - a.y) * r} ` +
         `Q${ox},${yc} ${ox - r},${yc} L${ix + r},${yc} Q${ix},${yc} ${ix},${yc + Math.sign(b.y - yc) * r} ` +
         `L${ix},${b.y - Math.sign(b.y - yc) * r} Q${ix},${b.y} ${ix + r},${b.y} L${b.x},${b.y}`;
@@ -99,22 +118,8 @@ class GraphCanvas {
     // then the shortest.
     const ox = a.x + 18, ix = b.x - 18;
     const span = others.filter((r) => r.x < ix && r.x + r.w > ox);
-    const lanes = new Set([a.y, b.y]);
-    for (const r of span) { lanes.add(r.y - 20); lanes.add(r.y + r.h + 20); }
-    const crosses = (yc) => {
-      let n = 0;
-      for (const r of others) {
-        const pad = 6;
-        const box = {x0: r.x - pad, x1: r.x + r.w + pad, y0: r.y - pad, y1: r.y + r.h + pad};
-        const hSeg = (x0, x1, y) => y > box.y0 && y < box.y1 && Math.max(x0, box.x0) < Math.min(x1, box.x1);
-        const vSeg = (x, y0, y1) => x > box.x0 && x < box.x1 && Math.max(Math.min(y0, y1), box.y0) < Math.min(Math.max(y0, y1), box.y1);
-        if (hSeg(a.x, ox, a.y) || vSeg(ox, a.y, yc) || hSeg(ox, ix, yc) || vSeg(ix, yc, b.y) || hSeg(ix, b.x, b.y)) n++;
-      }
-      return n;
-    };
-    const best = [...lanes].map((yc) => ({yc, n: crosses(yc), cost: Math.abs(yc - a.y) + Math.abs(yc - b.y)}))
-      .sort((p, q) => p.n - q.n || p.cost - q.cost)[0];
-    const yc = best.yc;
+    const lanes = [a.y, b.y, ...span.flatMap((r) => [r.y - 20, r.y + r.h + 20])];
+    const yc = lane(lanes, ox, ix, (y) => Math.abs(y - a.y) + Math.abs(y - b.y));
     const corner = (x, y0, y1) => Math.min(16, Math.abs(y1 - y0) / 2);
     const r1 = corner(ox, a.y, yc), r2 = corner(ix, yc, b.y);
     const s1 = Math.sign(yc - a.y), s2 = Math.sign(b.y - yc);
@@ -257,10 +262,11 @@ class GraphCanvas {
     const x1 = Math.max(...rects.map((q) => q.x + q.w)), y1 = Math.max(...rects.map((q) => q.y + q.h)) + 40;
     // Never smaller than MIN_FIT: the text must stay readable. A flow that does not fit then starts at its first
     // column (and at the top), and the rest is a pan away.
-    const k = Math.min(1.1, Math.max(this.opts.minFit || MIN_FIT, Math.min((r.width - 48) / (x1 - x0), (r.height - 48) / (y1 - y0))));
-    const fitsX = (x1 - x0) * k <= r.width - 48, fitsY = (y1 - y0) * k <= r.height - 24;
+    const top = this.opts.top || 0, room = r.height - top;
+    const k = Math.min(1.1, Math.max(this.opts.minFit || MIN_FIT, Math.min((r.width - 48) / (x1 - x0), (room - 48) / (y1 - y0))));
+    const fitsX = (x1 - x0) * k <= r.width - 48, fitsY = (y1 - y0) * k <= room - 24;
     this.t = {k, x: fitsX ? (r.width - (x1 - x0) * k) / 2 - x0 * k : 24 - x0 * k,
-              y: fitsY ? (r.height - (y1 - y0 - 40) * k) / 2 - y0 * k : 24 - y0 * k};
+              y: top + (fitsY ? (room - (y1 - y0 - 40) * k) / 2 : 24) - y0 * k};
     this.apply();
   }
 
@@ -367,6 +373,30 @@ class GraphCanvas {
   }
 }
 
+// A long flow is much wider than the canvas and not high: in one line it is either cut off or too small to read. Its
+// columns then go in rows, one under the other as lines of a text: as many in a row as give the largest drawing in a
+// canvas of a usual size (ROOM). A flow that is readable in one row stays in one.
+const COL_W = NODE_W + 96, ROW_GAP = 72, ROOM = {w: 780, h: 630};
+function rowsOf(heights) {
+  const cut = (per) => {
+    const rows = [];
+    let y = 0;
+    for (let start = 0; start < heights.length; start += per) {
+      const end = Math.min(start + per, heights.length), h = Math.max(0, ...heights.slice(start, end));
+      rows.push({start, end, y, h});
+      y += h + ROW_GAP;
+    }
+    return {rows, scale: Math.min(1, ROOM.w / (per * COL_W - 96), ROOM.h / (y - ROW_GAP))};
+  };
+  let best = cut(Math.max(1, heights.length));
+  if (best.scale >= MIN_FIT) return best.rows;
+  for (let per = heights.length - 1; per > 1; per--) {
+    const next = cut(per);
+    if (next.scale > best.scale) best = next;
+  }
+  return best.rows;
+}
+
 // The automatic layered layout: a column per step of the longest path from a start node; inside a column the
 // boxes follow the average height of the boxes they come from (fewer crossings). keep: the places of boxes that stay
 // where they are; a new box goes below the ones that are in its way.
@@ -387,16 +417,17 @@ function autoLayout(nodes, edges, keep) {
   for (const n of nodes) (columns[layer[n.id]] = columns[layer[n.id]] || []).push(n);
   const pos = {};
   const heights = columns.map((col) => col.reduce((s, n) => s + nodeHeight(n.ports) + 36, -36));
-  const tallest = Math.max(0, ...heights);
+  const rows = rowsOf(heights);
   columns.forEach((col, c) => {
     if (!col) return;
     col.sort((a, b) => {
       const avg = (n) => { const u = [...ups[n.id]].filter((x) => pos[x]); return u.length ? u.reduce((s, x) => s + pos[x].y, 0) / u.length : 0; };
       return avg(a) - avg(b);
     });
-    let y = (tallest - heights[c]) / 2;
+    const row = rows.find((r) => c < r.end);
+    let y = row.y + (row.h - heights[c]) / 2;
     for (const n of col) {
-      pos[n.id] = keep && keep[n.id] ? keep[n.id] : {x: c * (NODE_W + 96), y: Math.round(y)};
+      pos[n.id] = keep && keep[n.id] ? keep[n.id] : {x: (c - row.start) * COL_W, y: Math.round(y)};
       if (keep && !keep[n.id]) {
         const at = pos[n.id], placed = nodes.filter((m) => m !== n && (keep[m.id] || pos[m.id]));
         const inTheWay = (m) => {

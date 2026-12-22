@@ -91,7 +91,7 @@ textarea.code { width: 100%; min-height: 420px; font: 13px/1.6 var(--mono); resi
 .prompt-editor .row.prompt-head > .row { justify-content: flex-end; }
 .prompt-editor details summary { font-weight: 600; }
 .prompt-editor form.row input { flex: 0 1 240px; }
-.small-canvas.gcanvas { height: 300px; }
+.small-canvas.gcanvas { height: 440px; }
 
 /* the canvas: a world of boxes that moves and scales; the background grid follows the zoom */
 .canvas-wrap { position: relative; }
@@ -294,12 +294,12 @@ main:has(> .banner:not([hidden])) #workflow-page > .subnav { position: static; m
    "kös ripple" in the corner, the rings of a tile rosette and of the band's drum. No shadow, no lift. */
 .tpl-card {
   --cat: var(--muted); --ripple: 48px;
-  position: relative; overflow: hidden; display: flex; flex-direction: column; min-width: 0; background: var(--surface);
+  position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--surface);
   border: 1px solid var(--line); border-radius: 6px; transition: border-color .15s;
 }
 .tpl-card::after {
   content: ""; position: absolute; inset-block-start: 0; inset-inline-end: 0; width: var(--ripple); height: var(--ripple);
-  pointer-events: none; opacity: .22; transition: opacity .15s;
+  pointer-events: none; opacity: .22; transition: opacity .15s; border-start-end-radius: 5px;
   background: radial-gradient(circle at 100% 0, transparent 0 16px, var(--cat) 16px 17.2px, transparent 17.2px 24.8px,
     var(--cat) 24.8px 26px, transparent 26px 33.6px, var(--cat) 33.6px 34.8px, transparent 34.8px);
 }
@@ -323,6 +323,9 @@ main:has(> .banner:not([hidden])) #workflow-page > .subnav { position: static; m
   flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 10px; border: 0; background: none; color: var(--ink);
   font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius) var(--radius) 0 0;
 }
+/* what a run gives, at the bottom of the card whatever the text above */
+.tpl-result { margin-top: auto; padding-top: 4px; color: var(--ink); }
+.tpl-needs { color: var(--muted); }
 .tpl-badges { display: flex; gap: 6px; flex-wrap: wrap; }
 .tpl-badges .badge { font-size: 11px; }
 .tpl-name { font: 600 17px/1.3 var(--serif); }
@@ -347,7 +350,7 @@ dialog.drawer {
 .drawer-sec { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
 .drawer-sec h3 { font-size: 16px; }
 .drawer-sec summary { font-weight: 600; margin: 0; }
-.drawer .small-canvas.gcanvas { height: 280px; }
+.drawer .small-canvas.gcanvas { height: 400px; }
 .drawer textarea.code { min-height: 320px; }
 
 /* A workflow's page. Run: one column, the inputs, "Options" folded, then "Start" with one line of what the run
@@ -377,7 +380,7 @@ dialog.drawer {
 /* the star and "⋯" beside the sections; the share box below the bar */
 .wf-actions { margin-inline-start: auto; gap: 6px; }
 .wf-more { position: relative; }
-.wf-more > summary { list-style: none; cursor: pointer; min-width: 34px; justify-content: center; font-weight: 700; }
+.wf-more > summary { margin: 0; list-style: none; cursor: pointer; min-width: 34px; justify-content: center; font-weight: 700; }
 .wf-more > summary::-webkit-details-marker { display: none; }
 .wf-more .menu { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 20; min-width: 230px; padding: 6px;
   display: flex; flex-direction: column; box-shadow: 0 10px 30px rgb(var(--shadow-color) / .14); }
@@ -438,7 +441,7 @@ dialog.drawer {
 .run-aside { position: sticky; top: calc(var(--top-h, 73px) + 16px); max-height: calc(100vh - var(--top-h, 73px) - 32px); overflow-y: auto; min-width: 0; }
 .run-aside #node-panel { display: flex; flex-direction: column; gap: 10px; }
 .run-aside .approval .btn { align-self: flex-start; }
-.run-graph .gcanvas { height: clamp(300px, 44vh, 540px); }
+.run-graph .gcanvas { height: clamp(300px, 62vh, 640px); }
 .book-detail > .logbox { margin-top: 0; }
 
 /* the editor: toolbar, then palette | canvas | inspector */
@@ -890,42 +893,7 @@ main { min-height: calc(100vh - var(--top-h, 73px)); }
 #local-models:empty { min-height: 480px; }
 #onboarding:empty { min-height: 76px; }
 
-/* the first-start welcome: a few choices above the library, built like its cards (app.js: drawWelcome) */
-.welcome-panel { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px 20px; margin-bottom: 22px; }
-.welcome-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.welcome-head h3 { font-size: 24px; }
-.welcome-head p { margin-top: 4px; }
-.welcome-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 14px; }
-.welcome-lead { grid-row: span 2; --ripple: 84px; }
-.welcome-lead::after { background: radial-gradient(circle at 100% 0, transparent 0 28px, var(--cat) 28px 30.1px, transparent 30.1px 43.4px,
-    var(--cat) 43.4px 45.5px, transparent 45.5px 58.8px, var(--cat) 58.8px 60.9px, transparent 60.9px); }
-.welcome-card:not(.welcome-lead)::after { display: none; }
-.welcome-card:not(.welcome-lead) .tpl-head { padding-inline-end: 0; }
-.welcome-lead .tpl-head { padding-inline-end: 62px; }
-.welcome-lead .tpl-icon { width: 48px; height: 48px; }
-.welcome-lead .tpl-icon svg { width: 26px; height: 26px; }
-.welcome-lead .tpl-name { font-size: 21px; }
-/* the tall card: its content in the middle, a larger text and full-size buttons, so the height reads as intended */
-.welcome-lead .welcome-main { flex: 1; justify-content: center; gap: 12px; padding: 22px 24px; }
-.welcome-lead .tpl-desc { font-size: 15.5px; line-height: 1.55; }
-.welcome-lead .welcome-tools { padding-inline: 24px; }
-.welcome-lead .tpl-foot { padding: 12px 24px 16px; justify-content: flex-start; }
-.welcome-lead .tpl-foot .row { flex-wrap: wrap; }
-.welcome-lead .tpl-foot .btn { font-size: 14.5px; padding: 8px 14px; }
-@media (max-width: 900px) { .welcome-lead .welcome-main { padding: 16px; } .welcome-lead .tpl-foot, .welcome-lead .welcome-tools { padding-inline: 16px; } }
-.welcome-tools.ok { border-top: 0; padding-block: 0 10px; flex: 0 0 auto; }
-@media (max-width: 900px) { .welcome-grid { grid-template-columns: minmax(0, 1fr); } .welcome-lead { grid-row: auto; } }
-.welcome-main { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; }
-.welcome-card .tpl-desc { display: block; overflow: visible; }
-.welcome-tools { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 16px; border-top: 1px solid var(--line); }
-.welcome-tools p { margin: 0; }
-.welcome-tool { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.welcome-tool-name { font-weight: 600; font-size: 13.5px; }
-.welcome-tool .badge { font-size: 11px; }
-.welcome-setup { color: var(--link); text-align: start; font-size: 13px; }
-.welcome-card .tpl-foot { padding-inline: 16px 12px; margin-top: auto; }  /* the footers line up whatever the text above */
 .lib-tools { scroll-margin-top: calc(var(--top-h, 73px) + 12px); }
-@media (max-width: 600px) { .welcome-panel { padding: 14px 12px 16px; } .welcome-head h3 { font-size: 21px; } }
 
 /* the run window's estimate: the model calls of the run, between the inputs and the buttons (app.js: runEstimate) */
 .run-estimate { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px 18px; border-top: 1px solid var(--line); background: var(--surface-2); max-height: 34vh; overflow: auto; }
@@ -1183,12 +1151,25 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .describe-box { padding: 16px 18px; margin: 4px 0 22px; display: block; border: 1px solid var(--edge); }
 .describe-box-form { display: flex; flex-direction: column; gap: 10px; }
 .describe-box-head h3 { margin: 0; font-size: 18px; }
+.describe-box-head h2 { margin: 0; font-size: 24px; }
 .describe-box-head p { margin: 2px 0 0; }
 .describe-row { display: flex; gap: 10px; align-items: stretch; }
 .describe-row textarea { flex: 1 1 auto; min-width: 0; resize: vertical; min-height: 46px; }
 .describe-row .btn { flex: 0 0 auto; align-self: stretch; padding-inline: 18px; }
 .describe-foot { display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
-.describe-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.describe-foot .linkish, .describe-chips .linkish { color: var(--link); min-height: 24px; font-size: 13.5px; }
+.describe-chips .linkish { color: var(--muted); }
+.describe-foot .row { gap: 4px 16px; }
+.describe-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+/* the ready workflows that fit the text in the box */
+.describe-hints { display: flex; flex-direction: column; gap: 6px; }
+.describe-hints:empty, .describe-chips:empty { display: none; }
+.describe-hints p { margin: 0; }
+.describe-hint { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+  color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.describe-hint:hover { border-color: var(--link); }
+.describe-hint > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.describe-hint .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .describe-chips .chip { font-family: inherit; font-size: 13px; border: 1px solid var(--edge); background: var(--surface); padding: 4px 10px;
   border-radius: 999px; cursor: pointer; color: var(--ink); }
 .describe-chips .chip:hover { border-color: var(--ink); }

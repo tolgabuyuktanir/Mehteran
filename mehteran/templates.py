@@ -171,9 +171,30 @@ def summary(source: str, template_id: str, home: Path) -> dict:
     out["calls"] = sum({"ai.cli": 1, "ai.refine": 2}.get(n["type"], 0) for n in wf.nodes.values())  # refine: write, check
     out["loops"] = sum(1 for n in wf.nodes.values() if n["type"] == "ai.map")
     out["branches"] = any(n["type"] == "condition" for n in wf.nodes.values())
+    out["results"] = _results(wf)
     if source == BUILTIN:
         out["aliases"] = sorted(old for old, new in ALIASES.items() if new == template_id)
     return out
+
+
+def _results(wf) -> dict:
+    """What a run gives, for the library cards: the names of the workflow's results, each once and without the file format
+    ("Report (Word)" and "Report (HTML)" are one "Report"), and the formats of the documents it saves."""
+    labels, formats = [], []
+    saves = {node_id: (node.get("config") or {}).get("formats") or [] for node_id, node in wf.nodes.items()
+             if node["type"] == "document.export"}
+    for item in wf.data.get("outputs") or []:
+        node_id, _, port = item["from"].partition(".")
+        label = item.get("label")
+        if node_id in saves:
+            formats.append(port)
+            strip = lambda text: re.sub(r"\s*\([^()]*\)$", "", text)  # noqa: E731
+            label = {lang: strip(text) for lang, text in label.items()} if isinstance(label, dict) else strip(label or "")
+        if label and label not in labels:
+            labels.append(label)
+    if not wf.outputs:  # the run page then shows every saved document
+        formats = [f for found in saves.values() for f in found]
+    return {"labels": labels, "formats": list(dict.fromkeys(formats))}
 
 
 def listing(home: Path) -> list[dict]:

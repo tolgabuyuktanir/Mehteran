@@ -154,6 +154,6 @@ connections:
   - {from: review.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: "Açıklama (Markdown)", en: "Description (Markdown)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Açıklama (Word)", en: "Description (Word)"}}
-  - {id: report_html, from: export.html, label: {tr: "Açıklama (HTML)", en: "Description (HTML)"}}
+  - {id: report_md, from: export.md, label: {tr: "Pull request açıklaması (Markdown)", en: "Pull request description (Markdown)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Pull request açıklaması (Word)", en: "Pull request description (Word)"}}
+  - {id: report_html, from: export.html, label: {tr: "Pull request açıklaması (HTML)", en: "Pull request description (HTML)"}}

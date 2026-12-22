@@ -132,7 +132,7 @@ connections:
   - {from: deck.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: "Taslak (Markdown)", en: "Outline (Markdown)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Taslak (Word)", en: "Outline (Word)"}}
-  - {id: report_html, from: export.html, label: {tr: "Taslak (HTML)", en: "Outline (HTML)"}}
+  - {id: report_md, from: export.md, label: {tr: "Sunum taslağı (Markdown)", en: "Slide outline (Markdown)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Sunum taslağı (Word)", en: "Slide outline (Word)"}}
+  - {id: report_html, from: export.html, label: {tr: "Sunum taslağı (HTML)", en: "Slide outline (HTML)"}}
   - {id: report_pptx, from: export.pptx, label: {tr: "Sunum (PowerPoint)", en: "Presentation (PowerPoint)"}}

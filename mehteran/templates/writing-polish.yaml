@@ -474,6 +474,6 @@ connections:
   - {from: report.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: Sonuç (Markdown), en: Result (Markdown)}}
-  - {id: report_docx, from: export.docx, label: {tr: Sonuç (Word), en: Result (Word)}}
-  - {id: report_html, from: export.html, label: {tr: Sonuç (HTML), en: Result (HTML)}}
+  - {id: report_md, from: export.md, label: {tr: Düzeltmeler ya da yeni özet (Markdown), en: Corrections or a new abstract (Markdown)}}
+  - {id: report_docx, from: export.docx, label: {tr: Düzeltmeler ya da yeni özet (Word), en: Corrections or a new abstract (Word)}}
+  - {id: report_html, from: export.html, label: {tr: Düzeltmeler ya da yeni özet (HTML), en: Corrections or a new abstract (HTML)}}

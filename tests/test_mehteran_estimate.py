@@ -169,7 +169,6 @@ class WelcomeTests(WebCase):
                 self.assertIn(template_id, known)
             if choice["action"] == "category":
                 self.assertEqual({known[x]["category"] for x in choice["templates"]}, {choice["category"]})
-            self.assertEqual(choice["providers"], ["claude"], choice["id"])  # the templates' default model
         # Every template named in the choices is in the library (a renamed template would drop out silently).
         named = [x for _, target in web.WELCOME_CHOICES for x in (target.get("templates") or [target.get("template")]) if x]
         self.assertEqual([x for x in named if x not in known], [])

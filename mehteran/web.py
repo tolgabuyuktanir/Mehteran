@@ -914,21 +914,10 @@ class App:
             item["tool"], item["tool_name"] = by_provider.get(item["provider"], (None, None))
         return out
 
-    def _default_providers(self, template_id: str) -> list[str]:
-        """The providers a built-in template calls with its default models."""
-        from . import estimate
-        try:
-            wf = schema.parse(templates.read("builtin", template_id, self.home))
-        except (templates.TemplateError, schema.WorkflowError):
-            return []
-        found = estimate.estimate(wf, {}, self.engine.provider_cfg, resolve=self._auto_now)["models"]
-        return list(dict.fromkeys(item["provider"] for item in found if item["provider"] and item["configured"]))
-
     def welcome(self, m, body) -> dict:
-        """The panel "What would you like to do?" at the top of the library: shown until the user closes it ("Do not
-        show again"), also after the first runs, so the easy start stays where people found it. Kept in
-        <data>/configurations/library.json ("welcome_closed": "dismissed"), so it holds for every browser and port.
-        Each choice names the providers it needs; the page adds their state from GET /api/tools."""
+        """The choices under "What would you like to do?" at the top of the library: shown until the user closes them
+        ("Do not show again"), also after the first runs, so the easy start stays where people found it. Kept in
+        <data>/configurations/library.json ("welcome_closed": "dismissed"), so it holds for every browser and port."""
         closed = self._read_conf("library.json").get("welcome_closed") == "dismissed"
         if closed:
             return {"show": False}
@@ -941,8 +930,7 @@ class App:
             if not ids:
                 continue  # a choice whose templates are not in this library is left out
             choices.append({"id": name, "action": "run" if "template" in target else "category" if "category" in target else "templates",
-                            "category": target.get("category"), "templates": ids,
-                            "providers": list(dict.fromkeys(p for x in ids for p in self._default_providers(x)))})
+                            "category": target.get("category"), "templates": ids})
         return {"show": True, "choices": choices}
 
     def welcome_close(self, m, body) -> dict:

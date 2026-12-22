@@ -256,6 +256,6 @@ connections:
   - {from: approve.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: "Rapor (Markdown)", en: "Report (Markdown)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Rapor (Word)", en: "Report (Word)"}}
-  - {id: report_html, from: export.html, label: {tr: "Rapor (HTML)", en: "Report (HTML)"}}
+  - {id: report_md, from: export.md, label: {tr: "Anahtar denetim raporu (Markdown)", en: "Key check report (Markdown)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Anahtar denetim raporu (Word)", en: "Key check report (Word)"}}
+  - {id: report_html, from: export.html, label: {tr: "Anahtar denetim raporu (HTML)", en: "Key check report (HTML)"}}

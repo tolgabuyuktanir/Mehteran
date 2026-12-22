@@ -323,6 +323,6 @@ connections:
   - {from: report.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: Rapor (Markdown), en: Report (Markdown)}}
-  - {id: report_docx, from: export.docx, label: {tr: Rapor (Word), en: Report (Word)}}
-  - {id: report_html, from: export.html, label: {tr: Rapor (HTML), en: Report (HTML)}}
+  - {id: report_md, from: export.md, label: {tr: Riskli hükümler raporu (Markdown), en: Risky clauses report (Markdown)}}
+  - {id: report_docx, from: export.docx, label: {tr: Riskli hükümler raporu (Word), en: Risky clauses report (Word)}}
+  - {id: report_html, from: export.html, label: {tr: Riskli hükümler raporu (HTML), en: Risky clauses report (HTML)}}

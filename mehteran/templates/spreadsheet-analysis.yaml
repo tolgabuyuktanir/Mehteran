@@ -162,6 +162,6 @@ connections:
   - {from: report.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: Rapor (Markdown), en: Report (Markdown)}}
-  - {id: report_docx, from: export.docx, label: {tr: Rapor (Word), en: Report (Word)}}
-  - {id: report_html, from: export.html, label: {tr: Rapor (HTML), en: Report (HTML)}}
+  - {id: report_md, from: export.md, label: {tr: Tablo analizi (Markdown), en: Table analysis (Markdown)}}
+  - {id: report_docx, from: export.docx, label: {tr: Tablo analizi (Word), en: Table analysis (Word)}}
+  - {id: report_html, from: export.html, label: {tr: Tablo analizi (HTML), en: Table analysis (HTML)}}

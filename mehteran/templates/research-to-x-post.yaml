@@ -254,6 +254,6 @@ connections:
 
 outputs:
   - {id: post, from: share.text, label: {tr: "Paylaşım metni", en: "Post text"}}
-  - {id: report_html, from: export.html, label: {tr: "Rapor (HTML)", en: "Report (HTML)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Rapor (Word)", en: "Report (Word)"}}
-  - {id: report_md, from: export.md, label: {tr: "Rapor (Markdown)", en: "Report (Markdown)"}}
+  - {id: report_html, from: export.html, label: {tr: "Araştırma raporu (HTML)", en: "Research report (HTML)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Araştırma raporu (Word)", en: "Research report (Word)"}}
+  - {id: report_md, from: export.md, label: {tr: "Araştırma raporu (Markdown)", en: "Research report (Markdown)"}}
