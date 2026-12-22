@@ -67,6 +67,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Planı yaz", en: "Write the plan"}
+    description:
+      tr: "Konu, sınıf ve süreye göre ders planı yazar."
+      en: "Writes a lesson plan for the topic, the grade and the time."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -118,6 +121,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Planı denetle", en: "Check the plan"}
+    description:
+      tr: "Planın süreye ve hedeflere uyup uymadığına bakar ve düzeltir."
+      en: "Checks that the plan fits the time and the objectives, and corrects it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

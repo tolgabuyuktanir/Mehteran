@@ -77,6 +77,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Yanıtı yaz", en: "Write the reply"}
+    description:
+      tr: "E-postaya seçtiğiniz dilde bir yanıt taslağı yazar."
+      en: "Drafts a reply to the e-mail in the language you chose."
     retries: 2
     config:
       provider: "{{inputs.model}}"

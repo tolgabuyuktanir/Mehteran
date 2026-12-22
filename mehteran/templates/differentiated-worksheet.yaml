@@ -59,6 +59,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Çalışma kâğıdını yaz", en: "Write the worksheet"}
+    description:
+      tr: "Üç düzeyde çalışma kâğıdı ve cevap anahtarı yazar."
+      en: "Writes a worksheet at three levels with an answer key."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -103,6 +106,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Cevapları denetle", en: "Check the answers"}
+    description:
+      tr: "Her soruyu kendisi çözer; kâğıdı ve anahtarı düzeltir."
+      en: "Solves every question itself and corrects the worksheet and the key."
     retries: 2
     config:
       provider: "{{inputs.model}}"

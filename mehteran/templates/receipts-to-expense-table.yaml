@@ -64,6 +64,9 @@ nodes:
   - id: rows
     type: ai.map
     label: {tr: "Kalemleri çıkar", en: "List the items"}
+    description:
+      tr: "Her dosyadaki masraf kalemlerini tabloya döker."
+      en: "Puts the expense items of each file into a table."
     retries: 2
     config:
       source: "{{nodes.receipts.text}}"
@@ -99,6 +102,9 @@ nodes:
   - id: summary
     type: ai.cli
     label: {tr: "Toplamları hesapla", en: "Add up the totals"}
+    description:
+      tr: "Kalemleri denetler, toplamları ve özeti yazar."
+      en: "Checks the items and writes the totals and a summary."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

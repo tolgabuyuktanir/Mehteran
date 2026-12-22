@@ -66,6 +66,9 @@ nodes:
   - id: coder_a
     type: ai.cli
     label: {tr: Temaları bul, en: Find the themes}
+    description:
+      tr: "Açık uçlu cevaplardaki temaları bulur."
+      en: "Finds the themes in the free-text answers."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -123,6 +126,9 @@ nodes:
   - id: coder_b
     type: ai.cli
     label: {tr: Temaları yeniden bul, en: Find the themes again}
+    description:
+      tr: "Aynı cevaplardaki temaları ilk sonucu görmeden yeniden bulur."
+      en: "Finds the themes again without seeing the first result."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -180,6 +186,9 @@ nodes:
   - id: reconcile
     type: ai.cli
     label: {tr: Temaları birleştir, en: Combine the themes}
+    description:
+      tr: "İki sonucu karşılaştırır ve son temaları yazar."
+      en: "Compares the two results and writes the final themes."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

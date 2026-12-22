@@ -86,6 +86,9 @@ nodes:
   - id: screen
     type: ai.map
     label: {tr: "Haberleri ele", en: "Screen the news"}
+    description:
+      tr: "Her haber kaynağından ekonomi haberlerini seçer."
+      en: "Chooses the items about the economy from each feed."
     retries: 2
     config:
       source: "{{nodes.extract.text}}"
@@ -124,6 +127,9 @@ nodes:
   - id: write
     type: ai.cli
     label: {tr: "Bülteni yaz", en: "Write the bulletin"}
+    description:
+      tr: "Seçilen haberlerden bülteni yazar."
+      en: "Writes the bulletin from the chosen items."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -187,6 +193,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Bülteni denetle", en: "Check the bulletin"}
+    description:
+      tr: "Bülteni haberlerle karşılaştırır ve yanlışlarını düzeltir."
+      en: "Compares the bulletin with the items and corrects its mistakes."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -225,6 +234,9 @@ nodes:
   - id: email
     type: ai.cli
     label: {tr: "E-postayı yaz", en: "Write the e-mail"}
+    description:
+      tr: "Bülteni bir dakikada okunacak kısa bir e-postaya çevirir."
+      en: "Turns the bulletin into a short e-mail that takes a minute to read."
     retries: 2
     config:
       provider: "{{inputs.model}}"

@@ -94,6 +94,9 @@ nodes:
   - id: score_a
     type: ai.cli
     label: {tr: "Cevapları puanla", en: "Score the answers"}
+    description:
+      tr: "Deneme sınavını cevap anahtarına göre puanlar."
+      en: "Scores the practice test."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -146,6 +149,9 @@ nodes:
   - id: score_b
     type: ai.cli
     label: {tr: "İkinci kez puanla", en: "Score a second time"}
+    description:
+      tr: "Aynı sınavı ilk puanı görmeden yeniden puanlar."
+      en: "Scores the same test again without seeing the first score."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -198,6 +204,9 @@ nodes:
   - id: final
     type: ai.cli
     label: {tr: "Puanı ve planı yaz", en: "Write the score and plan"}
+    description:
+      tr: "İki puanı uzlaştırır, öğrenciye rapor ve çalışma planı yazar."
+      en: "Reconciles the two scores and writes the student's report and study plan."
     retries: 2
     config:
       provider: "{{inputs.model}}"

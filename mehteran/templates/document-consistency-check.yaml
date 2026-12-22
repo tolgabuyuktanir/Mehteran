@@ -47,6 +47,9 @@ nodes:
   - id: facts
     type: ai.cli
     label: {tr: Sayıları denetle, en: Check the figures}
+    description:
+      tr: "Belgedeki sayıların ve bilgilerin birbiriyle çelişip çelişmediğine bakar."
+      en: "Checks whether the figures and facts of the document agree with each other."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -104,6 +107,9 @@ nodes:
   - id: logic
     type: ai.cli
     label: {tr: İfadeleri denetle, en: Check the statements}
+    description:
+      tr: "İfadelerin, terimlerin ve bölüm göndermelerinin tutarlılığına bakar."
+      en: "Checks whether statements, terms and cross-references agree."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -161,6 +167,9 @@ nodes:
   - id: editor
     type: ai.cli
     label: {tr: Bulguları sırala, en: Rank the findings}
+    description:
+      tr: "Bulunan tutarsızlıkları yazar için tek listede toplar."
+      en: "Puts all the inconsistencies into one list for the author."
     retries: 2
     config:
       provider: "{{inputs.model}}"

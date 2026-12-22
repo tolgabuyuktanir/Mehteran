@@ -49,6 +49,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Yanıtları yaz", en: "Write the replies"}
+    description:
+      tr: "Her müşteri yorumuna bir yanıt yazar."
+      en: "Writes a reply to each customer review."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -93,6 +96,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Yanıtları denetle", en: "Check the replies"}
+    description:
+      tr: "Yanıtları yorumlarla karşılaştırır ve düzeltir."
+      en: "Compares the replies with the reviews and corrects them."
     retries: 2
     config:
       provider: "{{inputs.model}}"

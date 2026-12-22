@@ -63,6 +63,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Planı yaz", en: "Write the plan"}
+    description:
+      tr: "Derslerinize ve tarihlerinize göre bir haftalık çalışma planı yazar."
+      en: "Writes a one-week study plan from your subjects and dates."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -105,6 +108,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: "Planı denetle", en: "Check the plan"}
+    description:
+      tr: "Planı verdiğiniz bilgilerle karşılaştırır ve düzeltir."
+      en: "Compares the plan with your details and corrects it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

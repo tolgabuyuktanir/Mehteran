@@ -49,6 +49,9 @@ nodes:
   - id: performance
     type: ai.cli
     label: {tr: Performansı incele, en: Review the performance}
+    description:
+      tr: "Şirketin gelir ve kârlılık performansını inceler."
+      en: "Reviews the company's operating performance."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -107,6 +110,9 @@ nodes:
   - id: position
     type: ai.cli
     label: {tr: Finansal durumu incele, en: Review the financial position}
+    description:
+      tr: "Bilançoyu ve nakit akışını inceler."
+      en: "Reviews the balance sheet and the cash flow."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -166,6 +172,9 @@ nodes:
   - id: narrative
     type: ai.cli
     label: {tr: Yönetimin anlatımını incele, en: Review the management story}
+    description:
+      tr: "Yönetimin anlattıklarını rakamlarla karşılaştırır."
+      en: "Tests what the management says against the figures."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -224,6 +233,9 @@ nodes:
   - id: synthesis
     type: ai.cli
     label: {tr: Ana bulguları yaz, en: Write the key findings}
+    description:
+      tr: "Üç incelemeyi birleştirip ana bulguları yazar."
+      en: "Combines the three reviews into the main findings."
     retries: 2
     config:
       provider: "{{inputs.model}}"

@@ -13,7 +13,7 @@ import test_mehteran_local as local  # noqa: E402
 from mehteran_support import HomeCase, ai, workflow  # noqa: E402
 
 from mehteran import engine as engine_module, ollama  # noqa: E402
-from mehteran.engine import Engine, error_summary  # noqa: E402
+from mehteran.engine import Engine, error_help, error_summary  # noqa: E402
 from mehteran.ollama import OllamaError  # noqa: E402
 
 EXPORT = "  - {id: save, type: document.export, config: {formats: [md]}}\n"
@@ -162,6 +162,15 @@ class ErrorSummaryTests(unittest.TestCase):
         self.assertEqual(error_summary(None), "")
         self.assertEqual(error_summary("a\nb", key="some_key"), "a\nb")
 
+    def test_the_advice_for_a_failed_step(self):
+        for text in ("Not logged in · Please run /login", "API Error: 401 Unauthorized", "OAuth token has expired",
+                     "Invalid API key"):
+            self.assertEqual(error_help(text), "signin", text)
+        for text in ("exit code 1, empty answer", "HTTP 500", "line 4012 is too long", None):
+            self.assertEqual(error_help(text), "", text)
+        self.assertEqual(error_help("60 saniyede bitmedi", "node_timeout"), "timeout")
+        self.assertEqual(error_help("Not signed in: rejected by the user", "rejected_with_comment"), "")
+
     def test_a_failed_step_carries_the_summary_and_the_full_text(self):
         case = HomeCase()
         case.setUp()
@@ -171,6 +180,7 @@ class ErrorSummaryTests(unittest.TestCase):
             engine.wait(run_id, 30)
             node = engine.get(run_id)["nodes"]["a"]
             self.assertEqual(node["error_summary"], node["error"].splitlines()[-1])
+            self.assertEqual(node["error_help"], "")
         finally:
             case.doCleanups()
 

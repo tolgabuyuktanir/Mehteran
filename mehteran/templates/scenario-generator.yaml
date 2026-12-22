@@ -97,6 +97,9 @@ nodes:
   - id: profile
     type: ai.cli
     label: {tr: "Örnekleri incele", en: "Study the examples"}
+    description:
+      tr: "Örneklerin biçimini ve zorluğunu inceler; yeni senaryolar buna göre yazılır."
+      en: "Studies the style and level of the samples, so that new scenarios can follow it."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -139,6 +142,9 @@ nodes:
   - id: scenarios
     type: ai.cli
     label: {tr: "Senaryoları yaz", en: "Write the scenarios"}
+    description:
+      tr: "Öğrenci görevleriyle birlikte yeni senaryolar yazar."
+      en: "Writes new scenarios with tasks for the student."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -175,6 +181,9 @@ nodes:
   - id: rubric
     type: ai.cli
     label: {tr: "Puanlama ölçütlerini yaz", en: "Write the rubric"}
+    description:
+      tr: "İyi bir cevabın ne içereceğini ve puanlama ölçütlerini yazar."
+      en: "Writes what a good answer contains and a scoring rubric."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -200,6 +209,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Senaryoları denetle", en: "Check the scenarios"}
+    description:
+      tr: "Senaryoların çözülebilir ve özgün olduğunu denetler, düzeltir."
+      en: "Checks that the scenarios can be solved and are new, and corrects them."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

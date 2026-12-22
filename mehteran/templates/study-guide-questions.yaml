@@ -86,6 +86,9 @@ nodes:
   - id: profile
     type: ai.cli
     label: {tr: "Örnekleri incele", en: "Study the examples"}
+    description:
+      tr: "Örnek soruların biçimini ve zorluğunu inceler; yeni sorular buna göre yazılır."
+      en: "Studies the style and level of the sample questions, so that new ones can follow it."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -134,6 +137,9 @@ nodes:
   - id: notes
     type: ai.cli
     label: {tr: Çalışma notlarını yaz, en: Write the study notes}
+    description:
+      tr: "Ders malzemesinden düzenli çalışma notları yazar."
+      en: "Writes structured study notes from the course material."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -187,6 +193,9 @@ nodes:
   - id: questions
     type: ai.cli
     label: {tr: Soruları yaz, en: Write the questions}
+    description:
+      tr: "Ders malzemesinden sınav soruları yazar."
+      en: "Writes exam questions on the course material."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -250,6 +259,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Soruları denetle", en: "Check the questions"}
+    description:
+      tr: "Soruları denetler, düzeltir ve cevap anahtarıyla verir."
+      en: "Checks and fixes the questions and gives them with the key."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

@@ -88,6 +88,9 @@ nodes:
   - id: search
     type: ai.agent
     label: {tr: "Konaklama ara", en: "Search for stays"}
+    description:
+      tr: "İzin verdiğiniz sitelerde konaklama arar; rezervasyon yapmaz."
+      en: "Searches the sites you allow for places to stay; it books nothing."
     config:
       provider: auto
       sites: "{{inputs.sites}}"
@@ -138,6 +141,9 @@ nodes:
   - id: compare
     type: ai.cli
     label: {tr: "Karşılaştırmayı yaz", en: "Write the comparison"}
+    description:
+      tr: "Bulunan yerleri yolculuğunuz için karşılaştırır."
+      en: "Compares the places for your trip."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -182,6 +188,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Karşılaştırmayı denetle", en: "Check the comparison"}
+    description:
+      tr: "Karşılaştırmayı arama notlarına göre düzeltir."
+      en: "Checks the comparison against the search notes and corrects it."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

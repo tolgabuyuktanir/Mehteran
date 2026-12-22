@@ -72,6 +72,9 @@ nodes:
   - id: rewrite
     type: ai.cli
     label: {tr: Sade dille yaz, en: Write it plainly}
+    description:
+      tr: "Metni, ilk okuyuşta anlaşılacak sade bir dille yazar."
+      en: "Rewrites the text so that readers understand it the first time."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -132,6 +135,9 @@ nodes:
   - id: fidelity
     type: ai.cli
     label: {tr: Anlamı denetle, en: Check the meaning}
+    description:
+      tr: "Sade metnin aslıyla aynı şeyi söyleyip söylemediğine bakar."
+      en: "Checks whether the plain text says the same as the original."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -196,6 +202,9 @@ nodes:
   - id: final
     type: ai.cli
     label: {tr: Metni düzelt, en: Correct the text}
+    description:
+      tr: "Bulunan anlam kaymalarını düzeltir."
+      en: "Corrects the changes of meaning that were found."
     retries: 2
     config:
       provider: "{{inputs.model}}"

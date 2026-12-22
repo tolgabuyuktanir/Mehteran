@@ -74,6 +74,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Mektubu yaz", en: "Write the letter"}
+    description:
+      tr: "Anlattıklarınızdan dilekçeyi ya da resmî mektubu yazar."
+      en: "Writes the formal letter or petition from what you tell it."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -108,6 +111,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: "Mektubu denetle", en: "Check the letter"}
+    description:
+      tr: "Mektubu göndermeden önce gözden geçirir ve son hâlini verir."
+      en: "Reviews the letter before you send it and gives the final text."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

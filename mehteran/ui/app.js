@@ -245,6 +245,11 @@ function current(parts) {
   return parts;
 }
 
+// Where each screen was scrolled to, by its address: "back" returns there. With a new address the browser scrolls by
+// itself before route() runs: that is not the old screen's place.
+const places = {};
+addEventListener("scroll", () => { if (location.hash === "#" + state.hash) places[state.hash] = scrollY; }, {passive: true});
+
 async function route() {
   let parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   // #runs/new/<source>/<id> of earlier versions: the Run section of the workflow's page
@@ -260,6 +265,10 @@ async function route() {
     return;
   }
   state.hash = hash;
+  // A screen that is opened starts at its top; back and forward (their entries are marked) return to its old place.
+  // After a reload no place is known: the browser's own stays.
+  const place = history.state && history.state.seen ? places[hash] : 0;
+  history.replaceState({seen: true}, "");
   const tab = parts[0];
   state.tab = tab;
   remember("mehteran.tab", tab);
@@ -282,10 +291,11 @@ async function route() {
   if (!(tab === "workflows" && parts[1] === "import")) closeDrawer();  // the drawer: the import, the Chat tab's memory
   if (hash !== "workflows/new" && $("#new-dialog").open) $("#new-dialog").close();  // its name is asked only there
   try {
-    if (tab === "setup") { loadLocal(); loadProviders(); loadBackground(); await loadTools(); }
-    else if (tab === "runs") await showRuns(parts.slice(1));
-    else if (tab === "chat") await showChat(parts.slice(1));
-    else await showWorkflows(parts.slice(1));
+    if (tab === "setup") { loadLocal(); loadProviders(); loadBackground(); }
+    const shown = tab === "setup" ? loadTools() : tab === "runs" ? showRuns(parts.slice(1))
+      : tab === "chat" ? showChat(parts.slice(1)) : showWorkflows(parts.slice(1));
+    if (place !== undefined) scrollTo(0, place);  // at once, with what it showed last: later the user may have moved
+    await shown;
   } catch (err) {
     toast(err.message, true);
   }
@@ -664,7 +674,7 @@ const WF_TAB_LABEL = {run: "run", steps: "wf_steps", runs: "tab_runs"};
 async function showWorkflowPage(source, id, tab) {
   if (!WF_TABS.includes(tab)) {
     tab = tab === "about" ? "steps" : "run";
-    history.replaceState(null, "", `#workflows/${source}/${id}/${tab}`);
+    history.replaceState(history.state, "", `#workflows/${source}/${id}/${tab}`);
     state.hash = `workflows/${source}/${id}/${tab}`;
   }
   const item = state.templates.find((t) => t.source === source && t.id === id) || {source, id};
@@ -740,7 +750,8 @@ function stepsSection(tpl, source, id) {
       source === "user" ? yamlEditor(tpl.yaml, id) : h("pre", {class: "code"}, tpl.yaml))];
 }
 
-// The steps of a workflow in plain words, numbered. An AI step shows its instruction (three lines, then "more");
+// The steps of a workflow in plain words, numbered. An AI step shows what it does (its description) with the instruction
+// folded under it, or, without a description, its instruction (three lines, then "more");
 // on the user's own workflow it can be edited in place and saved (PUT /api/templates/user/<id>/model).
 const instructionKey = (n) => (!n || typeof n.config !== "object" || !n.config ? null : typeof n.config.prompt === "string" ? "prompt"
   : n.type === "condition" && n.config.operator === "ai" && typeof n.config.question === "string" ? "question" : null);
@@ -755,17 +766,18 @@ async function saveWorkflowModel(id, model) {
 function stepsList(tpl, source, id, marks) {
   const steps = (Array.isArray(tpl.model && tpl.model.nodes) ? tpl.model.nodes : []).filter((n) => n && typeof n === "object");
   const editable = source === "user" && !marks;
-  const instruction = (n, key) => {
+  // about: the element with the step's description. A changed instruction takes it away: it may be wrong now.
+  const instruction = (n, key, about) => {
     const box = h("div", {class: "step-instr"});
     const show = () => {
       const text = String(n.config[key] || "");
-      const p = h("p", {class: "step-text clamp"}, text || S("instruction_empty"));
+      const p = h("p", {class: "step-text" + (about ? "" : " clamp")}, text || S("instruction_empty"));
       const more = h("button", {type: "button", class: "linkish small", hidden: true, "aria-expanded": "false", onclick: () => {
         const open = p.classList.toggle("clamp") === false;
         more.textContent = S(open ? "show_less" : "show_more");
         more.setAttribute("aria-expanded", String(open));
       }}, S("show_more"));
-      requestAnimationFrame(() => { more.hidden = p.scrollHeight <= p.clientHeight + 2; });
+      if (!about) requestAnimationFrame(() => { more.hidden = p.scrollHeight <= p.clientHeight + 2; });
       fill(box, p, h("div", {class: "row step-acts"}, more,
         editable ? h("button", {type: "button", class: "linkish small", onclick: edit}, S("edit_instruction")) : null));
     };
@@ -775,10 +787,11 @@ function stepsList(tpl, source, id, marks) {
       const result = h("div", {"aria-live": "polite"});
       const save = async (e) => {
         if (area.value === String(n.config[key] || "")) return show();
-        const before = n.config[key];
+        const before = n.config[key], description = n.description;
         n.config[key] = area.value;
-        if (await act(e.currentTarget, () => saveWorkflowModel(id, tpl.model))) { toast(S("saved")); show(); }
-        else n.config[key] = before;
+        delete n.description;
+        if (await act(e.currentTarget, () => saveWorkflowModel(id, tpl.model))) { toast(S("saved")); if (about) about.remove(); show(); }
+        else { n.config[key] = before; if (description) n.description = description; }
       };
       fill(box, area, h("div", {class: "row"}, h("button", {type: "button", class: "btn small primary", onclick: save}, S("save")),
         h("button", {type: "button", class: "btn small", onclick: show}, S("cancel_action"))), result);
@@ -789,12 +802,15 @@ function stepsList(tpl, source, id, marks) {
   };
   return h("ol", {class: "steps-list"}, steps.map((n, i) => {
     const key = instructionKey(n);
+    const about = L(n.description) ? h("p", {class: "step-about"}, L(n.description)) : null;
     return h("li", {class: "step-item" + (key ? " has-instr" : "")},
       h("span", {class: "step-n", "aria-hidden": "true"}, String(i + 1)),
       h("div", {class: "step-main"},
         h("div", {class: "step-head"}, h("b", {}, L(n.label) || n.id), h("span", {class: "small muted"}, (GLYPH[n.type] ? GLYPH[n.type] + " " : "") + typeLabel(n.type)),
           marks && marks[n.id] ? h("span", {class: "badge " + (marks[n.id] === "new" ? "good" : "warn")}, S("change_mark_" + marks[n.id])) : null),
-        key ? instruction(n, key) : null));
+        about,
+        !key ? null : about ? h("details", {class: "step-more", open: Boolean(marks && marks[n.id])},
+          h("summary", {class: "small"}, S("instruction_to_model")), instruction(n, key, about)) : instruction(n, key)));
   }));
 }
 

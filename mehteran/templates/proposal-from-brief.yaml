@@ -60,6 +60,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Teklifi yaz", en: "Write the proposal"}
+    description:
+      tr: "Müşterinin isteğinden bir teklif yazar."
+      en: "Writes a proposal from the client's brief."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -116,6 +119,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Teklifi denetle", en: "Check the proposal"}
+    description:
+      tr: "Teklifi müşterinin isteğiyle karşılaştırır ve düzeltir."
+      en: "Compares the proposal with the brief and corrects it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

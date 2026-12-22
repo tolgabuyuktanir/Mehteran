@@ -66,6 +66,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Değişiklik günlüğünü yaz", en: "Write the changelog"}
+    description:
+      tr: "Git kayıtlarından değişiklik günlüğünü yazar."
+      en: "Writes the changelog from the git log."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -105,6 +108,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: "Değişiklik günlüğünü denetle", en: "Check the changelog"}
+    description:
+      tr: "Günlüğü git kayıtlarıyla karşılaştırır ve düzeltir."
+      en: "Compares the changelog with the git log and corrects it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

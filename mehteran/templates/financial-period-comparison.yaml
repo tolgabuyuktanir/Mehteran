@@ -74,6 +74,9 @@ nodes:
   - id: compare
     type: ai.cli
     label: {tr: Dönemleri karşılaştır, en: Compare the periods}
+    description:
+      tr: "İki dönemin rakamları arasındaki önemli değişiklikleri bulur."
+      en: "Finds the changes that matter between the figures of the two periods."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -141,6 +144,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: Rakamları denetle, en: Check the figures}
+    description:
+      tr: "Her rakamı ve hesabı raporlarla karşılaştırır."
+      en: "Checks every figure and calculation against the reports."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -202,6 +208,9 @@ nodes:
   - id: summary
     type: ai.cli
     label: {tr: Özeti yaz, en: Write the summary}
+    description:
+      tr: "Değişiklikleri kısaca özetler."
+      en: "Sums up the changes for a busy reader."
     retries: 2
     config:
       provider: "{{inputs.model}}"

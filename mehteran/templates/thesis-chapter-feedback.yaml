@@ -47,6 +47,9 @@ nodes:
   - id: argument
     type: ai.cli
     label: {tr: Argümanı ve yapıyı incele, en: Review argument and structure}
+    description:
+      tr: "Bölümün argümanını ve yapısını inceler."
+      en: "Reviews the argument and the structure of the chapter."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -104,6 +107,9 @@ nodes:
   - id: evidence
     type: ai.cli
     label: {tr: "Kanıtı ve yöntemi incele", en: "Review evidence and method"}
+    description:
+      tr: "Kanıtları, kaynak kullanımını ve yöntemi inceler."
+      en: "Reviews the evidence, the use of sources and the method."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -162,6 +168,9 @@ nodes:
   - id: writing
     type: ai.cli
     label: {tr: Akademik yazımı incele, en: Review the writing}
+    description:
+      tr: "Akademik yazım dilini inceler."
+      en: "Reviews the academic writing."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -213,6 +222,9 @@ nodes:
   - id: plan
     type: ai.cli
     label: {tr: Düzeltme planını yaz, en: Write the revision plan}
+    description:
+      tr: "Üç incelemeyi öğrencinin uygulayabileceği bir düzeltme planına çevirir."
+      en: "Turns the three reviews into a plan that the student can act on."
     retries: 2
     config:
       provider: "{{inputs.model}}"

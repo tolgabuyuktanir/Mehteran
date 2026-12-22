@@ -60,6 +60,9 @@ nodes:
   - id: triage
     type: ai.cli
     label: {tr: Yorumları ayıkla, en: Sort the comments}
+    description:
+      tr: "Hakem yorumlarını maddelere ayırır ve makalede karşılanıp karşılanmadığına bakar."
+      en: "Splits the reviewers' comments into points and checks whether the paper addresses them."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -111,6 +114,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: Mektubu yaz, en: Write the letter}
+    description:
+      tr: "Hakemlere cevap mektubunu yazar."
+      en: "Writes the response letter to the reviewers."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -181,6 +187,9 @@ nodes:
   - id: final
     type: ai.cli
     label: {tr: Notlarınızı ekle, en: Add your notes}
+    description:
+      tr: "Notlarınızı mektuba işler ve son hâlini verir."
+      en: "Works your notes into the letter and gives the final text."
     retries: 2
     config:
       provider: "{{inputs.model}}"

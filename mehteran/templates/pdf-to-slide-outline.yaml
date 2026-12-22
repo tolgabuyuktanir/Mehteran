@@ -55,6 +55,9 @@ nodes:
   - id: sections
     type: ai.map
     label: {tr: "Ana noktaları çıkar", en: "Pick the key points"}
+    description:
+      tr: "Belgenin her bölümünden sunuma girecek ana noktaları çıkarır."
+      en: "Takes the main points for the slides from each section."
     retries: 2
     config:
       source: "{{nodes.extract.text}}"
@@ -77,6 +80,9 @@ nodes:
   - id: deck
     type: ai.cli
     label: {tr: "Slaytları yaz", en: "Write the slides"}
+    description:
+      tr: "Bu noktalardan slayt slayt bir sunum taslağı yazar."
+      en: "Writes a slide-by-slide outline from these points."
     retries: 2
     config:
       provider: "{{inputs.model}}"

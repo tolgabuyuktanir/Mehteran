@@ -40,6 +40,9 @@ nodes:
   - id: critique
     type: ai.cli
     label: {tr: Yöntemi eleştir, en: Critique the method}
+    description:
+      tr: "Araştırma sorularınızı ve hipotezlerinizi eleştirir."
+      en: "Critiques your research questions and hypotheses."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -95,6 +98,9 @@ nodes:
   - id: alternatives
     type: ai.cli
     label: {tr: Alternatif açıklamaları bul, en: Find other explanations}
+    description:
+      tr: "Beklenen sonucu başka nelerin açıklayabileceğini düşünür."
+      en: "Thinks about what else could explain the results you expect."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -142,6 +148,9 @@ nodes:
   - id: revise
     type: ai.cli
     label: {tr: Soruları düzelt, en: Revise the questions}
+    description:
+      tr: "Eleştirilere göre soruların düzeltilmiş hâllerini önerir."
+      en: "Proposes better versions of the questions, based on the reviews."
     retries: 2
     config:
       provider: "{{inputs.model}}"

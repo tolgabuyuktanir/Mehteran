@@ -72,6 +72,9 @@ nodes:
   - id: brief
     type: ai.cli
     label: {tr: Yazım planını çıkar, en: Write the plan}
+    description:
+      tr: "Metni uyarlamadan önce onaylayacağınız kısa bir plan yazar."
+      en: "Writes a short plan for you to check before the text is adapted."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -137,6 +140,9 @@ nodes:
   - id: adapt
     type: ai.cli
     label: {tr: Metni uyarla, en: Adapt the text}
+    description:
+      tr: "Metni onayladığınız plana göre yeni okurlar için yazar."
+      en: "Writes the text for the new readers, following the plan you approved."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -184,6 +190,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: Uyarlamayı denetle, en: Check the adaptation}
+    description:
+      tr: "Yeni metni planla ve aslıyla karşılaştırır."
+      en: "Checks the new text against the plan and the original."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

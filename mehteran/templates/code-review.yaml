@@ -67,6 +67,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Kodu incele", en: "Review the code"}
+    description:
+      tr: "Kodu okur ve gerçek sorunları listeler."
+      en: "Reads the code and lists the real problems."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -106,6 +109,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: "Bulguları denetle", en: "Check the findings"}
+    description:
+      tr: "Bulguları kodla karşılaştırır; yanlış olanları düzeltir ya da çıkarır."
+      en: "Compares the findings with the code; corrects or removes the wrong ones."
     retries: 2
     config:
       provider: "{{inputs.model}}"

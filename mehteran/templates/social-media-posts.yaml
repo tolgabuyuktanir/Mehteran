@@ -72,6 +72,9 @@ nodes:
   - id: posts
     type: ai.cli
     label: {tr: "Paylaşımları yaz", en: "Write the posts"}
+    description:
+      tr: "Verdiğiniz içerikten paylaşım metinleri yazar."
+      en: "Writes posts from the material you give."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -118,6 +121,9 @@ nodes:
   - id: verify
     type: ai.cli
     label: {tr: "Paylaşımları denetle", en: "Check the posts"}
+    description:
+      tr: "Paylaşımları kaynakla karşılaştırır ve düzeltir."
+      en: "Compares the posts with their source and corrects them."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

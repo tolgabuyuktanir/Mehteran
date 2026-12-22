@@ -73,6 +73,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Özgeçmişi ve ön yazıyı yaz", en: "Write the CV and letter"}
+    description:
+      tr: "Özgeçmişinizi ilana göre uyarlar ve bir ön yazı yazar."
+      en: "Adapts your CV to the posting and writes a cover letter."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -120,6 +123,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "İddiaları denetle", en: "Check the claims"}
+    description:
+      tr: "Yazılan her iddianın özgeçmişinizde olup olmadığını denetler."
+      en: "Checks that every claim is supported by your CV."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

@@ -46,6 +46,9 @@ nodes:
   - id: script
     type: ai.cli
     label: {tr: "Konu konu senaryo yaz", en: "Write a script for each topic"}
+    description:
+      tr: "Her konu için kısa bir eğitim videosu senaryosu yazar."
+      en: "Writes a short educational video script for each topic."
     config:
       provider: "{{inputs.model}}"
       prompt: |
@@ -67,6 +70,9 @@ nodes:
   - id: storyboard
     type: ai.cli
     label: {tr: "Sahne çizimlerini tasarla", en: "Design the scene illustrations"}
+    description:
+      tr: "Onaylanan senaryoyu sahnelere ve çizim tariflerine böler."
+      en: "Turns the approved script into scenes with a description of each picture."
     config:
       provider: "{{inputs.model}}"
       output: json

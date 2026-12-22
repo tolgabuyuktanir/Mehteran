@@ -49,6 +49,9 @@ nodes:
   - id: market
     type: ai.cli
     label: {tr: Pazarı incele, en: Review the market}
+    description:
+      tr: "İş planının pazarla ilgili bölümlerini inceler."
+      en: "Reviews what the plan says about the market."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -106,6 +109,9 @@ nodes:
   - id: financials
     type: ai.cli
     label: {tr: Finansalları incele, en: Review the financials}
+    description:
+      tr: "Plandaki finansal rakamları ve varsayımları inceler."
+      en: "Reviews the plan's financial figures and assumptions."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -165,6 +171,9 @@ nodes:
   - id: execution
     type: ai.cli
     label: {tr: Uygulamayı incele, en: Review the execution}
+    description:
+      tr: "Planın nasıl uygulanacağını inceler."
+      en: "Reviews how the plan will be carried out."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -221,6 +230,9 @@ nodes:
   - id: memo
     type: ai.cli
     label: {tr: Değerlendirmeyi yaz, en: Write the assessment}
+    description:
+      tr: "Üç incelemeyi birleştirip bir yatırımcı gözüyle değerlendirme yazar."
+      en: "Combines the three reviews into a memo, as a demanding funder would see it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

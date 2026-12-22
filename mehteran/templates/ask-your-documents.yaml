@@ -49,6 +49,9 @@ nodes:
   - id: find
     type: ai.map
     label: {tr: "İlgili bölümleri bul", en: "Find the relevant passages"}
+    description:
+      tr: "Her belgede sorunuzla ilgili bölümleri bulur."
+      en: "Finds the passages in each document that bear on your question."
     retries: 2
     config:
       source: "{{nodes.documents.text}}"
@@ -75,6 +78,9 @@ nodes:
   - id: answer
     type: ai.cli
     label: {tr: "Cevabı yaz", en: "Write the answer"}
+    description:
+      tr: "Sorunuzu yalnızca bulunan bölümlere dayanarak cevaplar."
+      en: "Answers your question from the found passages only."
     retries: 2
     config:
       provider: "{{inputs.model}}"

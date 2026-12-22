@@ -68,6 +68,9 @@ nodes:
   - id: completeness
     type: ai.cli
     label: {tr: Eksikleri bul, en: Find the gaps}
+    description:
+      tr: "Belgelendirmede eksik kalan bilgileri bulur."
+      en: "Finds what the documentation leaves out."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -121,6 +124,9 @@ nodes:
   - id: consistency
     type: ai.cli
     label: {tr: Tutarlılığı denetle, en: Check the consistency}
+    description:
+      tr: "Belgelendirmenin örnek satırlarla ve kendi içinde tutarlı olup olmadığına bakar."
+      en: "Checks whether the documentation agrees with the sample rows and with itself."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -179,6 +185,9 @@ nodes:
   - id: synthesis
     type: ai.cli
     label: {tr: İyileştirmeleri sırala, en: List the improvements}
+    description:
+      tr: "İki incelemeyi önem sırasına konmuş bir iyileştirme listesine çevirir."
+      en: "Turns the two reviews into an ordered list of improvements."
     retries: 2
     config:
       provider: "{{inputs.model}}"

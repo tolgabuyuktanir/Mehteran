@@ -67,6 +67,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "İlanı yaz", en: "Write the posting"}
+    description:
+      tr: "Verdiğiniz bilgilerden iş ilanını yazar."
+      en: "Writes the job posting from the details you give."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -122,6 +125,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "İlanı denetle", en: "Check the posting"}
+    description:
+      tr: "İlanı verdiğiniz bilgilerle karşılaştırır ve düzeltir."
+      en: "Compares the posting with your details and corrects it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

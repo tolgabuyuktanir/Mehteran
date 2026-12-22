@@ -108,6 +108,9 @@ nodes:
   - id: profile
     type: ai.cli
     label: {tr: "Örnekleri incele", en: "Study the examples"}
+    description:
+      tr: "Örnek soruların biçimini ve zorluğunu inceler; yeni sorular buna göre yazılır."
+      en: "Studies the style and level of the sample questions, so that new ones can follow it."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -150,6 +153,9 @@ nodes:
   - id: items
     type: ai.cli
     label: {tr: "Soruları yaz", en: "Write the questions"}
+    description:
+      tr: "Seçtiğiniz sınav için özgün alıştırma soruları yazar."
+      en: "Writes original practice questions for the exam you chose."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -214,6 +220,9 @@ nodes:
   - id: key
     type: ai.cli
     label: {tr: "Cevap anahtarını yaz", en: "Write the answer key"}
+    description:
+      tr: "Her sorunun cevabını ve çözümünü yazar."
+      en: "Writes the answer and the solution of every question."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -242,6 +251,9 @@ nodes:
   - id: solve
     type: ai.map
     label: {tr: "Anahtarsız çöz", en: "Solve without the key"}
+    description:
+      tr: "Her soruyu anahtarı görmeden çözer ve sorunun sağlam olup olmadığına bakar."
+      en: "Solves each question without the key and tests whether the question is sound."
     retries: 2
     config:
       source: "{{nodes.items.text}}"
@@ -273,6 +285,9 @@ nodes:
   - id: compare
     type: ai.cli
     label: {tr: "Anahtarı denetle", en: "Check the key"}
+    description:
+      tr: "Anahtarı bu çözümlerle karşılaştırır ve sorunlu soruları işaretler."
+      en: "Compares the key with these solutions and flags the questions with a problem."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -323,6 +338,9 @@ nodes:
   - id: fix
     type: ai.cli
     label: {tr: "Sorunlu soruları düzelt", en: "Fix flagged questions"}
+    description:
+      tr: "İşaretlenen soruları düzeltir, değiştirir ya da çıkarır."
+      en: "Fixes, replaces or drops the flagged questions."
     retries: 2
     config:
       provider: "{{inputs.model}}"

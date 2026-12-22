@@ -73,6 +73,9 @@ nodes:
   - id: translate
     type: ai.map
     label: {tr: "Belgeyi çevir", en: "Translate the document"}
+    description:
+      tr: "Belgeyi parça parça, terim listenize uyarak çevirir."
+      en: "Translates the document part by part and follows your glossary."
     retries: 2
     config:
       source: "{{nodes.document.text}}"
@@ -110,6 +113,9 @@ nodes:
   - id: check
     type: ai.cli
     label: {tr: "Çeviriyi denetle", en: "Check the translation"}
+    description:
+      tr: "Çeviriyi kaynak metinle karşılaştırır."
+      en: "Checks the translation against the source text."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

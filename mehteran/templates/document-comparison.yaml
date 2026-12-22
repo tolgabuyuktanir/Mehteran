@@ -73,6 +73,9 @@ nodes:
   - id: compare
     type: ai.cli
     label: {tr: Farkları bul, en: Find the differences}
+    description:
+      tr: "İki belge arasındaki önemli farkları alıntılarla bulur."
+      en: "Finds the differences that matter between two documents, with quotations."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -133,6 +136,9 @@ nodes:
   - id: summary
     type: ai.cli
     label: {tr: Özeti yaz, en: Write the summary}
+    description:
+      tr: "Farkları, karar verecek kişi için kısaca özetler."
+      en: "Sums up the differences for the person who will decide."
     retries: 2
     config:
       provider: "{{inputs.writer_model}}"
@@ -183,6 +189,9 @@ nodes:
   - id: digests
     type: ai.map
     label: {tr: Belgeleri özetle, en: Summarise each document}
+    description:
+      tr: "Karşılaştırmaya hazırlık için her belgeyi aynı düzende özetler."
+      en: "Makes a digest of each document in the same form, ready to compare."
     retries: 2
     config:
       source: "{{nodes.extract.text}}"
@@ -219,6 +228,9 @@ nodes:
   - id: compare_set
     type: ai.cli
     label: {tr: Belgeleri karşılaştır, en: Compare the documents}
+    description:
+      tr: "Bütün belgeleri aynı ölçütlere göre karşılaştırır."
+      en: "Compares all the documents on the same criteria."
     retries: 2
     config:
       provider: "{{inputs.writer_model}}"

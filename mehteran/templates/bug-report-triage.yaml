@@ -59,6 +59,9 @@ nodes:
   - id: draft
     type: ai.cli
     label: {tr: "Bildirimleri sınıflandır", en: "Triage the reports"}
+    description:
+      tr: "Hata bildirimlerini tek tek sınıflandırır."
+      en: "Triages the bug reports one by one."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -96,6 +99,9 @@ nodes:
   - id: review
     type: ai.cli
     label: {tr: "Sınıflandırmayı denetle", en: "Check the triage"}
+    description:
+      tr: "Sınıflandırmayı bildirimlerle karşılaştırır ve düzeltir."
+      en: "Compares the triage with the reports and corrects it."
     retries: 2
     config:
       provider: "{{inputs.model}}"

@@ -75,6 +75,9 @@ nodes:
   - id: grade_a
     type: ai.map
     label: {tr: "Puanla, geri bildirim yaz", en: "Score and give feedback"}
+    description:
+      tr: "Cevabı rubriğe göre puanlar ve öğrenciye geri bildirim yazar."
+      en: "Scores the response against the rubric and writes feedback for the student."
     retries: 2
     config:
       source: "{{nodes.responses.text}}"
@@ -124,6 +127,9 @@ nodes:
   - id: grade_b
     type: ai.map
     label: {tr: "Bağımsız olarak yeniden puanla", en: "Score again independently"}
+    description:
+      tr: "Aynı cevabı ilk puanı görmeden yeniden puanlar."
+      en: "Scores the same response again without seeing the first score."
     retries: 2
     config:
       source: "{{nodes.responses.text}}"
@@ -169,6 +175,9 @@ nodes:
   - id: compare
     type: ai.cli
     label: {tr: "Puanları karşılaştır", en: "Compare the scores"}
+    description:
+      tr: "İki puanlamayı karşılaştırır ve farklı satırları bulur."
+      en: "Compares the two scorings and finds the rows that differ."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -219,6 +228,9 @@ nodes:
   - id: reconcile
     type: ai.cli
     label: {tr: "Farkları incele", en: "Review the differences"}
+    description:
+      tr: "Yalnızca puanı farklı çıkan satırları yeniden değerlendirir."
+      en: "Reassesses only the rows with different scores."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"

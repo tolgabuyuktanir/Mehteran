@@ -81,6 +81,9 @@ nodes:
   - id: proofread
     type: ai.cli
     label: {tr: Hataları bul, en: Find the errors}
+    description:
+      tr: "Metindeki hataları bulur ve düzeltme listesi yazar."
+      en: "Finds the errors in the text and lists the corrections."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -132,6 +135,9 @@ nodes:
   - id: verify
     type: ai.cli
     label: {tr: Düzeltmeleri denetle, en: Check the corrections}
+    description:
+      tr: "Listedeki her düzeltmeyi metinle karşılaştırır."
+      en: "Checks every correction on the list against the text."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -187,6 +193,9 @@ nodes:
   - id: final
     type: ai.cli
     label: {tr: Son listeyi yaz, en: Write the final list}
+    description:
+      tr: "Denetimden geçen düzeltmelerin son listesini yazar."
+      en: "Writes the final list of corrections after the check."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
@@ -233,6 +242,9 @@ nodes:
   - id: diagnose
     type: ai.cli
     label: {tr: Özeti incele, en: Review the abstract}
+    description:
+      tr: "Başlığın ve özetin makaleyi doğru yansıtıp yansıtmadığına bakar."
+      en: "Checks how well the title and the abstract reflect the paper."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -292,6 +304,9 @@ nodes:
   - id: rewrite
     type: ai.cli
     label: {tr: Yeni özet ve başlık yaz, en: Write new abstract and titles}
+    description:
+      tr: "Daha iyi başlık seçenekleri ve yeni bir özet yazar."
+      en: "Writes better title options and a new abstract."
     retries: 2
     config:
       provider: "{{inputs.model}}"
@@ -347,6 +362,9 @@ nodes:
   - id: fidelity
     type: ai.cli
     label: {tr: Yeni özeti denetle, en: Check the new abstract}
+    description:
+      tr: "Yeni özetin her iddiasını makaleyle karşılaştırır ve düzeltir."
+      en: "Checks every claim of the new abstract against the paper and corrects it."
     retries: 2
     config:
       provider: "{{inputs.review_model}}"
