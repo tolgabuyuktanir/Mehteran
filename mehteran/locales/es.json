@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "Servicios de imagen y vídeo",
-  "video_settings_help": "Claves del paso de imagen (OpenAI, Gemini) y del flujo de vídeos para redes sociales (OpenAI Images, ElevenLabs). Los valores nuevos se guardan en este ordenador. Deje un campo vacío para conservar su ajuste actual. Use una voz nativa del idioma de la narración.",
+  "video_settings_help": "Claves del paso de imagen (OpenAI, Gemini) y del flujo de vídeos para redes sociales (OpenAI Images, ElevenLabs). Los valores nuevos se guardan en este ordenador. Deje un campo vacío para conservar su ajuste actual. Use una voz nativa del idioma de la narración. El paso de vídeo también puede usar la clave de ElevenLabs.",
   "video_openai_key": "Clave de API de OpenAI: imágenes y escenas de vídeo",
   "video_gemini_key": "Clave de API de Google Gemini: imágenes",
   "video_elevenlabs_key": "Clave de API de ElevenLabs: narración de vídeo",
@@ -442,7 +442,7 @@
   "category_education": "Educación",
   "download_size_line": "Descarga: unos {size}",
   "poppler_first_line": "Primero se instalan micromamba, el instalador de conda-forge, y Poppler, el lector de PDF.",
-  "typst_about": "Crea archivos PDF en el paso Exportar documento (formato: pdf). Admite texto en turco y árabe.",
+  "typst_about": "Crea archivos PDF en el paso Exportar documento (formato: pdf). Admite texto en turco y árabe. También dibuja los fotogramas del paso de vídeo.",
   "typst_install_title": "¿Instalar Typst?",
   "typst_install_what": "Typst {version} y la fuente Amiri para escritura árabe (SIL Open Font License).",
   "typst_install_source": "Origen: los archivos oficiales de las versiones en GitHub (typst/typst, aliftype/amiri); se verifican sus sumas SHA-256. No se necesitan permisos de administrador.",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}, para el sistema de este equipo.",
   "pandoc_install_source": "Origen: el archivo oficial de la versión en GitHub (jgm/pandoc); se verifica su suma SHA-256. No se necesitan permisos de administrador.",
   "speech_title": "Voz a texto",
-  "speech_about": "Transcribe lo que se dice en archivos de audio y vídeo, en este equipo (paso Extraer el texto del documento: mp3, wav, m4a, ogg, mp4, webm...). No se envía nada a ningún sitio.",
+  "speech_about": "Transcribe lo que se dice en archivos de audio y vídeo, en este equipo (paso Extraer el texto del documento: mp3, wav, m4a, ogg, mp4, webm...). No se envía nada a ningún sitio. También incluye FFmpeg, que el paso de vídeo necesita.",
   "speech_install_title": "¿Instalar voz a texto?",
   "speech_install_what": "whisper.cpp {version}, ffmpeg {ffmpeg} (si el equipo no lo tiene) y el modelo de voz «base».",
   "speech_install_source": "Origen: paquetes de conda-forge (cada uno se verifica) y los modelos oficiales de whisper.cpp en Hugging Face (SHA-256 verificado), en la carpeta de la aplicación. No se necesitan permisos de administrador.",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "no configurado",
   "estimate_conditional": "Pasos posteriores a una condición: {count}. Un paso así solo se ejecuta cuando se toma su rama.",
   "estimate_no_cost": "Las herramientas no indican cuánto de un límite de uso consume una llamada, por lo que no se muestra un porcentaje por ejecución.",
+  "estimate_paid_service": "servicio de pago",
   "md_view": "Vista",
   "md_formatted": "Con formato",
   "md_plain": "Texto sin formato",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "Abre los sitios que indique en el Chrome de Mehteran y realiza allí la tarea: lee o (tras una aprobación) escribe y envía. Cada acción queda en el registro.",
   "node_simple_share_x": "Ofrece un enlace que abre X con la publicación rellenada; usted la lee y pulsa Publicar.",
   "node_simple_image_generate": "Crea una imagen a partir de su descripción: con OpenAI o Gemini (clave en Instalación), en este ordenador o como un diagrama que dibuja el modelo del paso. Los textos de los pasos conectados se añaden a la descripción.",
+  "port_video": "Vídeo",
+  "port_subtitles": "Subtítulos",
+  "node_simple_video_make": "Convierte las imágenes de los pasos de imagen conectados y una narración en un vídeo MP4: cada párrafo se lee sobre una imagen, con subtítulos. La voz es la de este ordenador, ElevenLabs (una clave de Instalación) o ninguna.",
   "port_url": "Enlace",
   "schedule_on": "Ejecutar según una programación en lugar de ahora",
   "schedule_save": "Guardar la programación",
@@ -1621,6 +1625,15 @@
   "image_local_missing": "Las imágenes en este ordenador necesitan la herramienta «Imágenes en este ordenador»: instálela en la pestaña Instalación.",
   "image_local_failed": "No se pudo dibujar la imagen en este ordenador: {error}",
   "image_drawing_here": "Dibujando la imagen en este ordenador…",
-  "pictures_need_typst": "Typst no está instalado, así que Word y PowerPoint muestran los diagramas y las figuras como su descripción. Instale Typst en la pestaña Instalación para dibujarlos."
+  "pictures_need_typst": "Typst no está instalado, así que Word y PowerPoint muestran los diagramas y las figuras como su descripción. Instale Typst en la pestaña Instalación para dibujarlos.",
+  "video_no_text": "El vídeo no tiene texto que narrar: escriba la narración o conecte un paso que la escriba.",
+  "video_limits": "Un vídeo puede tener como máximo {scenes} escenas y {chars} caracteres de narración, y como máximo {scene} caracteres por escena.",
+  "video_needs_typst": "El paso de vídeo necesita Typst para dibujar los fotogramas. Instale Typst en la pestaña Instalación.",
+  "video_needs_ffmpeg": "El paso de vídeo necesita FFmpeg. Instale FFmpeg en este ordenador, o instale Voz a texto en la pestaña Instalación: incluye FFmpeg.",
+  "video_no_local_voice": "Este ordenador no tiene una voz para el idioma «{lang}». Añada una voz del sistema o instale eSpeak NG, o elija otra voz.",
+  "video_failed": "No se pudo crear el vídeo: {error}",
+  "video_speaking": "Narrando la escena {n} de {count}…",
+  "video_drawing": "Dibujando {count} fotogramas…",
+  "video_encoding": "Creando el vídeo MP4…"
  }
 }

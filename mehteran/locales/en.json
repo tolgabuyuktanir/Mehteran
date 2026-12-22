@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "Image and video services",
-  "video_settings_help": "Keys for the image step (OpenAI, Gemini) and the social video workflow (OpenAI Images, ElevenLabs). New values are saved on this computer. Leave fields blank to keep their current settings. Use a native voice for the narration language.",
+  "video_settings_help": "Keys for the image step (OpenAI, Gemini) and the social video workflow (OpenAI Images, ElevenLabs). New values are saved on this computer. Leave fields blank to keep their current settings. Use a native voice for the narration language. The video step can use the ElevenLabs key too.",
   "video_openai_key": "OpenAI API key: pictures and video scenes",
   "video_gemini_key": "Google Gemini API key: pictures",
   "video_elevenlabs_key": "ElevenLabs API key: video narration",
@@ -442,7 +442,7 @@
   "category_education": "Education",
   "download_size_line": "Download: about {size}",
   "poppler_first_line": "First the conda-forge installer micromamba and the PDF reader Poppler are installed.",
-  "typst_about": "Makes PDF files in the Export document step (format: pdf). Supports Turkish and Arabic text.",
+  "typst_about": "Makes PDF files in the Export document step (format: pdf). Supports Turkish and Arabic text. Also draws the pictures of the video step.",
   "typst_install_title": "Install Typst?",
   "typst_install_what": "Typst {version} and the Amiri font for Arabic script (SIL Open Font License).",
   "typst_install_source": "Source: the official release archives on GitHub (typst/typst, aliftype/amiri); their SHA-256 checksums are verified. No admin rights are needed.",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}, for this computer's system.",
   "pandoc_install_source": "Source: the official release archive on GitHub (jgm/pandoc); its SHA-256 checksum is verified. No admin rights are needed.",
   "speech_title": "Speech to text",
-  "speech_about": "Writes down what is said in audio and video files, on this computer (the Extract document text step: mp3, wav, m4a, ogg, mp4, webm...). Nothing is sent anywhere.",
+  "speech_about": "Writes down what is said in audio and video files, on this computer (the Extract document text step: mp3, wav, m4a, ogg, mp4, webm...). Nothing is sent anywhere. It also brings FFmpeg, which the video step needs.",
   "speech_install_title": "Install speech to text?",
   "speech_install_what": "whisper.cpp {version}, ffmpeg {ffmpeg} (when the computer has none) and the 'base' speech model.",
   "speech_install_source": "Source: conda-forge packages (each one is checked) and the official whisper.cpp models on Hugging Face (SHA-256 verified), into the application's folder. No admin rights are needed.",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "not configured",
   "estimate_conditional": "Steps after a condition: {count}. Such a step runs only when its branch is taken.",
   "estimate_no_cost": "The tools do not tell how much of a usage limit one call takes, so no percentage per run is shown.",
+  "estimate_paid_service": "paid service",
   "md_view": "View",
   "md_formatted": "Formatted",
   "md_plain": "Plain text",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "Opens the sites you name in Mehteran's Chrome and does the task there: reads, or (after an approval) types and sends. Every action goes to the log.",
   "node_simple_share_x": "Gives a link that opens X with the post filled in; you read it and press Post yourself.",
   "node_simple_image_generate": "Creates one picture from your description: with OpenAI or Gemini (a key from Setup), on this computer, or as a diagram that the step's model draws. The texts of the connected steps are added to the description.",
+  "port_video": "Video",
+  "port_subtitles": "Subtitles",
+  "node_simple_video_make": "Turns the pictures of the connected image steps and a narration into an MP4 video: each paragraph is read over one picture, with subtitles. The voice is this computer's, ElevenLabs (a key from Setup) or none.",
   "port_url": "Link",
   "schedule_on": "Run on a schedule instead of now",
   "schedule_save": "Save the schedule",
@@ -1622,6 +1626,15 @@
   "image_local_missing": "Pictures on this computer need the tool 'Pictures on this computer': install it on the Setup tab.",
   "image_local_failed": "The picture could not be drawn on this computer: {error}",
   "image_drawing_here": "Drawing the picture on this computer…",
-  "pictures_need_typst": "Typst is not installed, so Word and PowerPoint show the diagrams and figures as their description. Install Typst in the Setup tab to draw them."
+  "pictures_need_typst": "Typst is not installed, so Word and PowerPoint show the diagrams and figures as their description. Install Typst in the Setup tab to draw them.",
+  "video_no_text": "The video has no text to narrate: write the narration, or connect a step that writes it.",
+  "video_limits": "A video may have at most {scenes} scenes and {chars} characters of narration, and at most {scene} characters in one scene.",
+  "video_needs_typst": "The video step needs Typst to draw the frames. Install Typst on the Setup tab.",
+  "video_needs_ffmpeg": "The video step needs FFmpeg. Install FFmpeg on this computer, or install Speech to text on the Setup tab: it brings FFmpeg.",
+  "video_no_local_voice": "This computer has no voice for the language '{lang}'. Add a system voice for it or install eSpeak NG, or choose another voice.",
+  "video_failed": "The video could not be made: {error}",
+  "video_speaking": "Narrating scene {n} of {count}…",
+  "video_drawing": "Drawing {count} frames…",
+  "video_encoding": "Making the MP4 video…"
  }
 }

@@ -188,7 +188,7 @@ const badge = (status) => h("span", {class: "badge " + (STATUS_TONE[status] || "
 const typeLabel = (type) => L(NODE_TYPES[type] && NODE_TYPES[type].label) || type;
 const GLYPH = {"document.extract": "¶", "ai.cli": "✦", "text.merge": "⊕", "approval": "✓", "document.export": "⇩",
   "condition": "◇", "ai.map": "↻", "ai.refine": "✎", "ai.agent": "◎", "share.x": "↗",
-  "image.generate": "▣"};
+  "image.generate": "▣", "video.make": "▶"};
 // The second line of a box: the type and the id; only the id when the title already is the type.
 const nodeSub = (n) => (L(n.label) && L(n.label) !== typeLabel(n.type) ? `${typeLabel(n.type)} · ${n.id}` : n.id);
 // A branch port of a condition is shown as Yes / No (the port names stay true / false in the file).
@@ -1026,7 +1026,10 @@ function estimateSteps(est) {
     h("summary", {}, S("sent_to_title"), refused ? h("span", {class: "badge bad"}, S("privacy_refused_count", {count: refused})) : null),
     h("ul", {class: "plain"}, est.steps.map((s) => h("li", {class: s.refused ? "bad-text" : ""},
       h("b", {}, L(s.label) || s.node), s.role === "review" ? ` (${S("refine_checker")})` : "", ": ", h("code", {}, s.model || "–"), " → ",
-      s.sent_to ? S(s.local ? "sent_to_local" : "sent_to", {vendor: s.sent_to}) : "–"))));
+      s.sent_to ? S(s.local ? "sent_to_local" : "sent_to", {vendor: s.sent_to}) : "–")),
+    // a cloud picture or voice: no model call, but it leaves this computer and the service bills it
+    est.services.map((s) => h("li", {class: s.refused ? "bad-text" : ""}, h("b", {}, L(s.label) || s.node), ": ",
+      S("sent_to", {vendor: s.sent_to}), " · ", S("estimate_paid_service")))));
 }
 
 // The run window's privacy choice: "only models on this computer" (a workflow with "privacy: local" always is).
@@ -1291,7 +1294,7 @@ function runEstimate(source, id, fields, priorRun) {
   const draw = (est) => {
     el.last = est;
     if (el.onDraw) el.onDraw(est);
-    if (!est.steps.length) return fill(el, h("p", {class: "small muted"}, S("estimate_none")));
+    if (!est.steps.length) return fill(el, h("p", {class: "small muted"}, S("estimate_none")), est.services.length ? estimateSteps(est) : null);
     fill(el, h("div", {class: "estimate-head"}, h("b", {}, S("estimate_title")),
       h("span", {class: "small"}, S("estimate_calls", {calls: count(est)}), " · ", S("estimate_max", {count: est.max_calls}))),
     batchEstimateLine(est, el.times),  // history.js: × the files of a batch
@@ -1515,17 +1518,21 @@ function runForm(tpl, source, id, priorRun) {
 // as the guide (live.js) uses it.
 const isMarkdown = (rel) => /\.md$/i.test(rel || "");
 const isImage = (rel) => /\.(png|jpg|webp|svg)$/i.test(rel || "");  // the picture of an image step
+const isVideo = (rel) => /\.mp4$/i.test(rel || "");  // the video of a video step
 const isEditable = (rel) => /^nodes\/[a-z][a-z0-9_-]*\/[A-Za-z0-9][A-Za-z0-9_-]*\.md$/.test(rel || "");
 const filePath = (rel) => rel.split("/").map(encodeURIComponent).join("/");
 const reader = {view: recall("mehteran.readerView") === "plain" ? "plain" : "formatted", seq: 0};
 
-// The workflow's results; a workflow that names none shows the files its steps saved (an export step's documents).
+// The workflow's results and the files of its video steps; a workflow that names none shows the files its steps saved
+// (an export step's documents).
 function runResults(run) {
-  if ((run.outputs || []).length) return run.outputs.filter((o) => o.path);
+  const named = (run.outputs || []).filter((o) => o.path), all = !(run.outputs || []).length;
   const upstream = new Set(run.graph.edges.map((edge) => edge.from));
-  return run.graph.nodes.flatMap((g) => Object.entries(run.nodes[g.id].outputs || {})
+  return named.concat(run.graph.nodes.filter((g) => all || run.node_info[g.id].type === "video.make")
+    .flatMap((g) => Object.entries(run.nodes[g.id].outputs || {})
+    .filter(([, path]) => !named.some((o) => o.path === path))
     .filter(([port, path]) => (run.node_info[g.id].ports || {})[port] === "file" || (!upstream.has(g.id) && isMarkdown(path)))
-    .map(([port, path]) => ({id: `${g.id}.${port}`, label: `${L(run.node_info[g.id].label) || g.id} · ${portLabel(run.node_info[g.id].type, port)}`, path})));
+    .map(([port, path]) => ({id: `${g.id}.${port}`, label: `${L(run.node_info[g.id].label) || g.id} · ${portLabel(run.node_info[g.id].type, port)}`, path}))));
 }
 
 // The results of a run: the first text shown on the page once the run has ended, the other results to read, and one
@@ -1543,14 +1550,15 @@ function resultsBox(run, runId, outputs) {
     h("div", {class: "row results-head"}, h("h3", {}, S("results")),
       shown ? h("button", {type: "button", class: "btn small", onclick: () => openCompare(run, texts[0].id)}, "⇄ " + S("compare_action")) : null),
     h("div", {class: "row result-files"},
-      outputs.filter((o) => o !== shown && !isImage(o.path)).map((o) => isMarkdown(o.path)
+      outputs.filter((o) => o !== shown && !isImage(o.path) && !isVideo(o.path)).map((o) => isMarkdown(o.path)
         ? h("span", {class: "result-item"},
           h("button", {type: "button", class: "btn", title: S("read"), onclick: () => openReader(runId, o.path, name(o))}, name(o)),
           h("a", {class: "btn", href: fileUrl(runId, o.path, true), title: S("download"), "aria-label": `${S("download")}: ${name(o)}`}, "↓"))
         : h("a", {class: "btn", href: fileUrl(runId, o.path, true)}, "↓ " + name(o))),
       saved.filter((f) => !outputs.some((o) => o !== shown && o.path === f.path)).map((f) => h("a", {class: "btn small", href: fileUrl(runId, f.path, true), title: f.path.split("/").pop()}, "↓ " + (FORMAT_NAMES[f.port] || f.port))),
       shown && !saved.some((f) => f.path === shown.path) ? h("a", {class: "btn small", href: fileUrl(runId, shown.path, true)}, "↓ " + name(shown)) : null),
-    h("div", {class: "result-images"}, outputs.filter((o) => isImage(o.path)).map((o) => resultImage(runId, o.path, name(o)))),
+    h("div", {class: "result-images"}, outputs.filter((o) => isImage(o.path)).map((o) => resultImage(runId, o.path, name(o))),
+      outputs.filter((o) => isVideo(o.path)).map((o) => resultVideo(runId, o.path, name(o)))),
     shown ? resultPreview(runId, shown, name(shown)) : null);
 }
 
@@ -1573,6 +1581,16 @@ function resultImage(runId, path, title) {
   return h("figure", {class: "result-image"},
     h("a", {href: fileUrl(runId, path, false), target: "_blank", rel: "noopener"}, img, h("span", {class: "visually-hidden"}, ` (${S("opens_new_tab")})`)),
     caption);
+}
+
+// The video of a video step, played here. Its subtitles are a track the player can show (video.vtt, written next to
+// the MP4); they are off at first, as the video usually has them drawn in.
+function resultVideo(runId, path, title) {
+  return h("figure", {class: "result-image result-video"},
+    h("video", {controls: true, preload: "metadata", src: fileUrl(runId, path, false), "aria-label": title},
+      h("track", {kind: "subtitles", label: S("port_subtitles"), srclang: LANG, src: fileUrl(runId, path.replace(/\.mp4$/i, ".vtt"), false)})),
+    h("figcaption", {}, h("div", {class: "row"}, h("span", {class: "small"}, title),
+      h("a", {class: "btn small", href: fileUrl(runId, path, true), "aria-label": `${S("download")}: ${title}`}, "↓"))));
 }
 
 // The first text result on the page, formatted; "Open in full" opens the reader (plain view, edit, export).

@@ -13,6 +13,14 @@ from .localtools import run
 from .speech import ffmpeg
 
 
+# macOS lists these next to the natural voices of a language: sound effects and robotic voices, used only when it has
+# no other one.
+ODD_VOICES = {"Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos", "Fred", "Good News", "Jester", "Junior",
+              "Kathy", "Organ", "Ralph", "Superstar", "Trinoids", "Whisper", "Wobble", "Zarvox",
+              "Eddy", "Flo", "Grandma", "Grandpa", "Reed", "Rocko", "Sandy", "Shelley"}
+REGIONS = {"en": "US", "zh": "CN"}  # the region of a language code without one
+
+
 def narration_voice(language):
     if not re.fullmatch(r"[a-z]{2,3}(?:-[A-Za-z]{2,4})?", language):
         raise ValueError("Invalid narration language.")
@@ -20,9 +28,12 @@ def narration_voice(language):
     voice = language
     if not speaker and shutil.which("say"):
         voices = subprocess.check_output(["say", "-v", "?"], text=True, timeout=10)
-        match = re.search(r"^(.+?)\s+" + re.escape(language.split("-")[0]) + r"_[A-Z]+\s+#", voices, re.M)
-        if match:
-            speaker, voice = shutil.which("say"), match[1].strip()
+        code, _, region = language.partition("-")
+        region = region.upper() or REGIONS.get(code, "")
+        found = re.findall(r"^(.+?)\s+" + re.escape(code) + r"_(\w+)\s+#", voices, re.M)
+        if found:  # a natural voice first, then the region asked for
+            name, _ = min(found, key=lambda v: (v[0].split(" (")[0].strip() in ODD_VOICES, v[1] != region))
+            speaker, voice = shutil.which("say"), name.strip()
     if not speaker:
         raise ValueError("Install eSpeak NG, or a macOS system voice for " + language)
     return speaker, voice

@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "Perkhidmatan imej dan video",
-  "video_settings_help": "Kunci untuk langkah imej (OpenAI, Gemini) dan aliran kerja video media sosial (OpenAI Images, ElevenLabs). Nilai baharu disimpan pada komputer ini. Biarkan medan kosong untuk mengekalkan tetapan semasa. Gunakan suara penutur asli bagi bahasa naratif.",
+  "video_settings_help": "Kunci untuk langkah imej (OpenAI, Gemini) dan aliran kerja video media sosial (OpenAI Images, ElevenLabs). Nilai baharu disimpan pada komputer ini. Biarkan medan kosong untuk mengekalkan tetapan semasa. Gunakan suara penutur asli bagi bahasa naratif. Langkah video juga boleh menggunakan kunci ElevenLabs.",
   "video_openai_key": "Kunci API OpenAI: gambar dan babak video",
   "video_gemini_key": "Kunci API Google Gemini: gambar",
   "video_elevenlabs_key": "Kunci API ElevenLabs: narasi video",
@@ -442,7 +442,7 @@
   "category_education": "Pendidikan",
   "download_size_line": "Muat turun: kira-kira {size}",
   "poppler_first_line": "Pertama, pemasang conda-forge micromamba dan pembaca PDF Poppler dipasang.",
-  "typst_about": "Menghasilkan fail PDF dalam langkah Eksport dokumen (format: pdf). Menyokong teks Turki dan Arab.",
+  "typst_about": "Menghasilkan fail PDF dalam langkah Eksport dokumen (format: pdf). Menyokong teks Turki dan Arab. Juga melukis bingkai untuk langkah video.",
   "typst_install_title": "Pasang Typst?",
   "typst_install_what": "Typst {version} dan fon Amiri untuk aksara Arab (SIL Open Font License).",
   "typst_install_source": "Sumber: arkib keluaran rasmi di GitHub (typst/typst, aliftype/amiri); checksum SHA-256 miliknya disahkan. Tiada hak pentadbir diperlukan.",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}, untuk sistem komputer ini.",
   "pandoc_install_source": "Sumber: arkib keluaran rasmi di GitHub (jgm/pandoc); checksum SHA-256 miliknya disahkan. Tiada hak pentadbir diperlukan.",
   "speech_title": "Pertuturan ke teks",
-  "speech_about": "Menuliskan apa yang dituturkan dalam fail audio dan video, pada komputer ini (langkah Ekstrak teks dokumen: mp3, wav, m4a, ogg, mp4, webm...). Tiada apa dihantar ke mana-mana.",
+  "speech_about": "Menuliskan apa yang dituturkan dalam fail audio dan video, pada komputer ini (langkah Ekstrak teks dokumen: mp3, wav, m4a, ogg, mp4, webm...). Tiada apa dihantar ke mana-mana. Turut membawa FFmpeg, yang diperlukan oleh langkah video.",
   "speech_install_title": "Pasang pertuturan ke teks?",
   "speech_install_what": "whisper.cpp {version}, ffmpeg {ffmpeg} (apabila komputer tidak mempunyainya) dan model pertuturan 'base'.",
   "speech_install_source": "Sumber: pakej conda-forge (setiap satu disemak) dan model whisper.cpp rasmi di Hugging Face (SHA-256 disahkan), ke dalam folder aplikasi. Tiada hak pentadbir diperlukan.",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "tidak dikonfigurasikan",
   "estimate_conditional": "Langkah selepas syarat: {count}. Langkah sebegini hanya berjalan apabila cabangnya dipilih.",
   "estimate_no_cost": "Alat tidak memberitahu berapa banyak had penggunaan yang diambil oleh satu panggilan, jadi tiada peratusan bagi setiap larian ditunjukkan.",
+  "estimate_paid_service": "perkhidmatan berbayar",
   "md_view": "Paparan",
   "md_formatted": "Berformat",
   "md_plain": "Teks biasa",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "Membuka laman yang anda namakan dalam Chrome milik Mehteran dan melakukan tugas di sana: membaca, atau (selepas kelulusan) menaip dan menghantar. Setiap tindakan masuk ke dalam log.",
   "node_simple_share_x": "Memberi pautan yang membuka X dengan siaran yang telah diisi; anda membacanya dan menekan Siar sendiri.",
   "node_simple_image_generate": "Mencipta satu imej daripada penerangan anda: dengan OpenAI atau Gemini (kunci dalam Persediaan), pada komputer ini, atau sebagai gambar rajah yang dilukis oleh model langkah ini. Teks langkah yang disambungkan ditambah pada penerangan.",
+  "port_video": "Video",
+  "port_subtitles": "Sari kata",
+  "node_simple_video_make": "Menukar imej langkah imej yang disambungkan dan satu naratif kepada video MP4: setiap perenggan dibacakan di atas satu imej, dengan sari kata. Suaranya suara komputer ini, ElevenLabs (kunci daripada Persediaan) atau tiada.",
   "port_url": "Pautan",
   "schedule_on": "Jalankan mengikut jadual, bukan sekarang",
   "schedule_save": "Simpan jadual",
@@ -1621,6 +1625,15 @@
   "image_local_missing": "Imej pada komputer ini memerlukan alat \"Imej pada komputer ini\": pasangnya dalam tab Persediaan.",
   "image_local_failed": "Imej tidak dapat dilukis pada komputer ini: {error}",
   "image_drawing_here": "Melukis imej pada komputer ini…",
-  "pictures_need_typst": "Typst belum dipasang, jadi Word dan PowerPoint memaparkan rajah dan gambar sebagai penerangannya. Pasang Typst dalam tab Persediaan supaya ia dilukis."
+  "pictures_need_typst": "Typst belum dipasang, jadi Word dan PowerPoint memaparkan rajah dan gambar sebagai penerangannya. Pasang Typst dalam tab Persediaan supaya ia dilukis.",
+  "video_no_text": "Video tiada teks untuk dibacakan: tulis naratif, atau sambungkan langkah yang menulisnya.",
+  "video_limits": "Video boleh mempunyai paling banyak {scenes} babak dan {chars} aksara naratif, dan paling banyak {scene} aksara bagi satu babak.",
+  "video_needs_typst": "Langkah video memerlukan Typst untuk melukis bingkai. Pasang Typst pada tab Persediaan.",
+  "video_needs_ffmpeg": "Langkah video memerlukan FFmpeg. Pasang FFmpeg pada komputer ini, atau pasang Pertuturan ke teks pada tab Persediaan: ia turut membawa FFmpeg.",
+  "video_no_local_voice": "Komputer ini tiada suara untuk bahasa '{lang}'. Tambah suara sistem atau pasang eSpeak NG, atau pilih suara lain.",
+  "video_failed": "Video tidak dapat dibuat: {error}",
+  "video_speaking": "Menarasikan babak {n} daripada {count}…",
+  "video_drawing": "Melukis {count} bingkai…",
+  "video_encoding": "Membuat video MP4…"
  }
 }

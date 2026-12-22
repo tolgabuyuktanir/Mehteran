@@ -65,12 +65,14 @@ STATIC_TYPES = {"index.html": "text/html", "app.js": "text/javascript", "style.c
                 "sample-tr.md": "text/markdown; charset=utf-8", "sample-en.md": "text/markdown; charset=utf-8"}
 FLAG_RE = re.compile(r"/flags/([a-z]{2}(?:-[a-z]{2})?)\.svg\Z")  # the flags of the language picker (ui/flags)
 UPLOAD_RE = re.compile(r"[0-9a-f]{32}\Z")
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; "
+       "connect-src 'self'; "
        "font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 TEXT_FILES = {".md", ".txt", ".yaml", ".json"}
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml"}
 IMAGE_MAGIC = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff", "image/webp": b"RIFF",
                "image/svg+xml": b"<?xml"}
+VIDEO_PART = 8 * 1024 * 1024  # bytes of one answer to a video player's Range request
 EDIT_LIMIT = 1024 * 1024  # bytes of an edited result (UTF-8); the JSON request around it stays under JSON_LIMIT
 EDITABLE_RE = re.compile(r"nodes/([a-z][a-z0-9_-]{0,63})/([A-Za-z0-9][A-Za-z0-9_-]{0,99})\.md")  # a step's Markdown output
 
@@ -237,6 +239,15 @@ class App:
     def video_settings_get(self, m, body) -> dict:
         from . import video_media
         return video_media.status(self.home)
+
+    def narration_voice(self, m, body) -> dict:
+        """{problem}: why this computer cannot speak the language m[1] ("" when it can): the video step's form asks."""
+        from .video import narration_voice
+        try:
+            narration_voice(m[1])
+        except (ValueError, OSError, subprocess.SubprocessError):
+            return {"problem": t("video_no_local_voice", lang=m[1])}
+        return {"problem": ""}
 
     def video_settings_put(self, m, body) -> dict:
         from . import video_media
@@ -1350,6 +1361,7 @@ ROUTES = [
     ("GET", r"/api/local-tools", App.local_tools),
     ("GET", r"/api/video-settings", App.video_settings_get),
     ("PUT", r"/api/video-settings", App.video_settings_put),
+    ("GET", r"/api/narration-voice/([a-z]{2,3}(?:-[A-Za-z]{2,4})?)", App.narration_voice),
     ("POST", r"/api/local-tools/(ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|browser|image)/install", App.local_install),
     ("POST", r"/api/local-tools/(ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|browser|image)/cancel", App.local_cancel),
     ("POST", r"/api/browser/signin", App.browser_signin),
@@ -1558,6 +1570,10 @@ def make_handler(app: App, port: int):
                 return self.send(200, path.read_bytes(), "audio/wav")
             if path.suffix.lower() in TEXT_FILES and not download:
                 return self.send(200, path.read_bytes(), "text/plain")
+            if path.suffix.lower() == ".mp4" and not download:
+                return self.send_video(path)
+            if path.suffix.lower() == ".vtt" and not download:  # the subtitles track of a video step's player
+                return self.send(200, path.read_bytes(), "text/vtt")
             data = path.read_bytes()
             # A picture of an image step is shown on the run page: a raster image only when its bytes are one, and a
             # drawing (cleaned by images.svg_clean) with a sandbox, so it can never run anything here.
@@ -1566,6 +1582,26 @@ def make_handler(app: App, port: int):
                 return self.send(200, data, kind, {"Content-Security-Policy": "sandbox"} if kind == "image/svg+xml" else None)
             return self.send(200, data, "application/octet-stream",
                              {"Content-Disposition": f"attachment; filename*=UTF-8''{name}"})
+
+        def send_video(self, path: Path):
+            """The MP4 of a video step, played on the run page. A player asks for it in parts (Range: bytes=a-b);
+            each answer is at most VIDEO_PART bytes. A file that is not an MP4 is only downloaded."""
+            size = path.stat().st_size
+            with path.open("rb") as stream:
+                if stream.read(8)[4:8] != b"ftyp":
+                    return self.send(200, path.read_bytes(), "application/octet-stream",
+                                     {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(path.name)}"})
+                asked = re.fullmatch(r"bytes=(\d{0,15})-(\d{0,15})", self.headers.get("Range") or "")
+                if not asked or not (asked[1] or asked[2]):
+                    stream.seek(0)
+                    return self.send(200, stream.read(), "video/mp4", {"Accept-Ranges": "bytes"})
+                start, end = (int(asked[1]), int(asked[2] or size - 1)) if asked[1] else (max(size - int(asked[2]), 0), size - 1)
+                end = min(end, size - 1, start + VIDEO_PART - 1)
+                if start > end:
+                    return self.send(416, b"", "text/plain", {"Content-Range": f"bytes */{size}"})
+                stream.seek(start)
+                body = stream.read(end - start + 1)
+            return self.send(206, body, "video/mp4", {"Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{size}"})
 
         def send_chat_file(self, conv_id: str, message_id: int, name: str):
             try:

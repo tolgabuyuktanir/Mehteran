@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "Bild- und Videodienste",
-  "video_settings_help": "Schlüssel für den Bildschritt (OpenAI, Gemini) und den Social-Video-Workflow (OpenAI Images, ElevenLabs). Neue Werte werden auf diesem Computer gespeichert. Lassen Sie Felder leer, um die aktuellen Einstellungen beizubehalten. Verwenden Sie für die Sprache der Vertonung eine muttersprachliche Stimme.",
+  "video_settings_help": "Schlüssel für den Bildschritt (OpenAI, Gemini) und den Social-Video-Workflow (OpenAI Images, ElevenLabs). Neue Werte werden auf diesem Computer gespeichert. Lassen Sie Felder leer, um die aktuellen Einstellungen beizubehalten. Verwenden Sie für die Sprache der Vertonung eine muttersprachliche Stimme. Auch der Videoschritt kann den ElevenLabs-Schlüssel verwenden.",
   "video_openai_key": "OpenAI-API-Schlüssel: Bilder und Videoszenen",
   "video_gemini_key": "Google-Gemini-API-Schlüssel: Bilder",
   "video_elevenlabs_key": "ElevenLabs-API-Schlüssel: Videosprecher",
@@ -442,7 +442,7 @@
   "category_education": "Bildung",
   "download_size_line": "Download: etwa {size}",
   "poppler_first_line": "Zuerst werden der conda-forge-Installer micromamba und der PDF-Leser Poppler installiert.",
-  "typst_about": "Erstellt PDF-Dateien im Schritt „Dokument exportieren“ (Format: pdf). Unterstützt türkischen und arabischen Text.",
+  "typst_about": "Erstellt PDF-Dateien im Schritt „Dokument exportieren“ (Format: pdf). Unterstützt türkischen und arabischen Text. Zeichnet auch die Bilder des Videoschritts.",
   "typst_install_title": "Typst installieren?",
   "typst_install_what": "Typst {version} und die Schrift Amiri für arabische Schrift (SIL Open Font License).",
   "typst_install_source": "Quelle: die offiziellen Release-Archive auf GitHub (typst/typst, aliftype/amiri); ihre SHA-256-Prüfsummen werden geprüft. Administratorrechte sind nicht nötig.",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}, für das System dieses Computers.",
   "pandoc_install_source": "Quelle: das offizielle Release-Archiv auf GitHub (jgm/pandoc); seine SHA-256-Prüfsumme wird geprüft. Administratorrechte sind nicht nötig.",
   "speech_title": "Spracherkennung",
-  "speech_about": "Verschriftet das Gesprochene in Audio- und Videodateien, auf diesem Computer (der Schritt „Dokumenttext extrahieren“: mp3, wav, m4a, ogg, mp4, webm...). Es wird nichts irgendwohin gesendet.",
+  "speech_about": "Verschriftet das Gesprochene in Audio- und Videodateien, auf diesem Computer (der Schritt „Dokumenttext extrahieren“: mp3, wav, m4a, ogg, mp4, webm...). Es wird nichts irgendwohin gesendet. Bringt auch FFmpeg mit, das der Videoschritt braucht.",
   "speech_install_title": "Spracherkennung installieren?",
   "speech_install_what": "whisper.cpp {version}, ffmpeg {ffmpeg} (wenn der Computer keines hat) und das Sprachmodell „base“.",
   "speech_install_source": "Quelle: conda-forge-Pakete (jedes wird geprüft) und die offiziellen whisper.cpp-Modelle auf Hugging Face (SHA-256 geprüft), in den Ordner der Anwendung. Administratorrechte sind nicht nötig.",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "nicht konfiguriert",
   "estimate_conditional": "Schritte nach einer Bedingung: {count}. Ein solcher Schritt läuft nur, wenn sein Zweig gewählt wird.",
   "estimate_no_cost": "Die Werkzeuge geben nicht an, wie viel des Nutzungslimits ein Aufruf verbraucht; daher wird kein Prozentwert pro Lauf angezeigt.",
+  "estimate_paid_service": "kostenpflichtiger Dienst",
   "md_view": "Ansicht",
   "md_formatted": "Formatiert",
   "md_plain": "Nur Text",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "Öffnet die genannten Websites in Chrome von Mehteran und erledigt dort die Aufgabe: liest oder (nach einer Genehmigung) tippt und sendet. Jede Aktion wird protokolliert.",
   "node_simple_share_x": "Liefert einen Link, der X mit ausgefülltem Beitrag öffnet; Sie lesen ihn und klicken selbst auf „Posten“.",
   "node_simple_image_generate": "Erstellt ein Bild aus Ihrer Beschreibung: mit OpenAI oder Gemini (Schlüssel aus der Einrichtung), auf diesem Computer oder als Diagramm, das das Modell des Schritts zeichnet. Die Texte der verbundenen Schritte werden der Beschreibung angefügt.",
+  "port_video": "Video",
+  "port_subtitles": "Untertitel",
+  "node_simple_video_make": "Macht aus den Bildern der verbundenen Bildschritte und einem Sprechertext ein MP4-Video: Jeder Absatz wird über einem Bild vorgelesen, mit Untertiteln. Die Stimme ist die dieses Computers, ElevenLabs (ein Schlüssel aus der Einrichtung) oder keine.",
   "port_url": "Link",
   "schedule_on": "Nach Zeitplan statt sofort ausführen",
   "schedule_save": "Zeitplan speichern",
@@ -1621,6 +1625,15 @@
   "image_local_missing": "Bilder auf diesem Computer brauchen das Werkzeug „Bilder auf diesem Computer“: Installieren Sie es im Tab Einrichtung.",
   "image_local_failed": "Das Bild konnte auf diesem Computer nicht gezeichnet werden: {error}",
   "image_drawing_here": "Das Bild wird auf diesem Computer gezeichnet…",
-  "pictures_need_typst": "Typst ist nicht installiert, daher zeigen Word und PowerPoint Diagramme und Abbildungen nur als ihre Beschreibung. Installieren Sie Typst im Tab „Einrichtung“, damit sie gezeichnet werden."
+  "pictures_need_typst": "Typst ist nicht installiert, daher zeigen Word und PowerPoint Diagramme und Abbildungen nur als ihre Beschreibung. Installieren Sie Typst im Tab „Einrichtung“, damit sie gezeichnet werden.",
+  "video_no_text": "Das Video hat keinen Text zum Vorlesen: Schreiben Sie den Sprechertext oder verbinden Sie einen Schritt, der ihn schreibt.",
+  "video_limits": "Ein Video darf höchstens {scenes} Szenen und {chars} Zeichen Sprechertext haben, eine Szene höchstens {scene} Zeichen.",
+  "video_needs_typst": "Der Videoschritt braucht Typst, um die Bilder zu zeichnen. Installieren Sie Typst auf dem Tab „Einrichtung“.",
+  "video_needs_ffmpeg": "Der Videoschritt braucht FFmpeg. Installieren Sie FFmpeg auf diesem Computer oder installieren Sie „Spracherkennung“ auf dem Tab „Einrichtung“: Sie bringt FFmpeg mit.",
+  "video_no_local_voice": "Dieser Computer hat keine Stimme für die Sprache „{lang}“. Fügen Sie eine Systemstimme hinzu, installieren Sie eSpeak NG oder wählen Sie eine andere Stimme.",
+  "video_failed": "Das Video konnte nicht erstellt werden: {error}",
+  "video_speaking": "Szene {n} von {count} wird vertont…",
+  "video_drawing": "{count} Bilder werden gezeichnet…",
+  "video_encoding": "Das MP4-Video wird erstellt…"
  }
 }

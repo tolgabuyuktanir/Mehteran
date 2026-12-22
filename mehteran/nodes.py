@@ -1689,3 +1689,69 @@ register(NodeType("image.generate", {
                    "adımın modeliyle bir diyagram (SVG).",
                    "Creates one picture from a description: an image (PNG) with OpenAI, Gemini or on this computer, or a "
                    "diagram (SVG) drawn by the step's model.")))
+
+
+# --- video.make: the pictures of the connected image steps and a narration become an MP4 (mehteran/movie.py) ------
+
+def _video_make(ctx: Ctx) -> dict:
+    from . import movie
+    voice = ctx.config.get("voice") or "local"
+    parts = [(ref, ctx.value(ref)) for ref, _ in (ctx.upstream(pictures=True) if ctx.upstream else [])]
+    pictures = [Path(value) for ref, value in parts if ref.endswith(".image") and value.strip()]
+    if str(ctx.config.get("script") or "").strip():
+        script = render(ctx, "script")
+    else:
+        script = "\n\n".join(value.strip() for ref, value in parts if not ref.endswith(".image") and value.strip())
+    # empty: the workflow's language input, as the steps that write the narration use it, else the run's language
+    lang = render(ctx, "lang").strip() or (ctx.value("inputs.language").strip() if "language" in ctx.input_types else "") \
+        or ctx.lang or "en"
+    if not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z]{2,4})?", lang):
+        raise NodeError(t("bad_language", value=lang))
+    speak_cloud, voice_id = None, ""
+    if voice == "elevenlabs":
+        if ctx.provider_cfg.get("privacy") == "local":
+            raise NodeError(t("privacy_refused", name="ElevenLabs"))
+        from . import video_media
+        config = video_media.credentials(ctx.run_dir.parent.parent)
+        if not config.get("elevenlabs_key"):
+            raise NodeError(t("image_needs_key", name="ElevenLabs"))
+        voice_id = config.get("voice_id") or video_media.DEFAULT_VOICE
+
+        def speak_cloud(line: str, mp3: Path) -> None:
+            video_media.speech(line, lang, mp3, ctx.abort, config)
+    try:
+        video, subtitles = movie.make(script, pictures, voice, lang, ctx.config.get("shape") or "wide",
+                                      ctx.config.get("subtitles", True), ctx.node_dir, ctx.abort, speak_cloud, ctx.progress, voice_id)
+    except InterruptedError:
+        raise Aborted() from None
+    except ValueError as err:  # VideoError, a failed call to ElevenLabs
+        raise NodeError(str(err)) from err
+    return {"video": video, "subtitles": subtitles}
+
+
+register(NodeType("video.make", {
+    "script": Field("template", label=_l("Anlatım metni", "Narration"), widget="area", basic=True,
+                    help=_l("Boş bırakılırsa bağlı adımların metni okunur. Paragraflar resimlere sırayla dağılır: "
+                            "her resme bir paragraf.",
+                            "When empty, the texts of the connected steps are read. The paragraphs are shared out over "
+                            "the pictures in order: one paragraph for each picture.")),
+    "voice": Field("choice", default="local", label=_l("Ses", "Voice"), basic=True, options=(
+        ("local", _l("Bu bilgisayarın sesi", "This computer's voice")),
+        ("elevenlabs", _l("ElevenLabs (bulut)", "ElevenLabs (cloud)")),
+        ("none", _l("Sessiz, yalnızca altyazı", "Silent, subtitles only")))),
+    "shape": Field("choice", default="wide", label=_l("Biçim", "Shape"), basic=True, options=(
+        ("wide", _l("Geniş (16:9)", "Wide (16:9)")),
+        ("tall", _l("Uzun, telefon (9:16)", "Tall, a phone (9:16)")),
+        ("square", _l("Kare (1:1)", "Square (1:1)")))),
+    "lang": Field("template", label=_l("Anlatım dili", "Narration language"), basic=True,
+                  help=_l("Dil kodu, örneğin tr ya da en. Boş bırakılırsa iş akışının dil girdisi, o da yoksa arayüzün dili.",
+                          "A language code, for example en or tr. When empty, the workflow's language input, or else the "
+                          "language of the interface.")),
+    "subtitles": Field("bool", default=True, label=_l("Altyazıyı videoya yaz", "Draw the subtitles into the video"),
+                       help=_l("Altyazılar her durumda ayrı bir .srt dosyası olarak da verilir.",
+                               "The subtitles are always given as a separate .srt file too."))},
+    lambda c: {"video": "file", "subtitles": "file"}, _video_make, default_timeout=1800,
+    label=_l("Video oluştur", "Create a video"),
+    description=_l("Bağlı resim adımlarının resimlerini ve bir anlatımı sesli, altyazılı bir MP4 videoya çevirir.",
+                   "Turns the pictures of the connected image steps and a narration into an MP4 video with a voice "
+                   "and subtitles.")))
