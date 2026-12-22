@@ -281,6 +281,10 @@ Rules of the workflow file (YAML):
   image step to its document.export step, in the order of the document: connections into an export step are put
   together in the order they are listed (for example the text, then the picture, then a second text). Word, PDF,
   PowerPoint, HTML and EPUB hold the picture.
+- Use video.make only when the person asks for a video. Connect its image steps to it in the order of the scenes,
+  then the step that writes the narration: one paragraph for each picture, in the same order. Its voice: local (free,
+  this computer's voice) unless the person names ElevenLabs, or none for a silent video. List its video output
+  under outputs.
 - ai.cli, ai.map and ai.refine receive text. Use document.extract to read a supplied file. If the task requires browsing
   named sites, use ai.agent with its sites and mode settings. Use read mode for research. For an explicitly
   requested site change, connect an approval before the agent in act mode.

@@ -103,7 +103,7 @@ class EstimateTests(HomeCase):
                           "nodes:\n  - {id: join, type: text.merge, config: {template: \"{{inputs.a}}\"}}\n")
         self.assertEqual(estimate.estimate(wf, {}, fake_cfg()),
                          {"steps": [], "models": [], "calls": 0, "loops": 0, "max_parts": 0, "conditional": 0, "max_calls": 0,
-                          "privacy": "", "refused": 0})
+                          "privacy": "", "refused": 0, "services": []})
 
     def test_every_builtin_template_has_an_estimate(self):
         for item in templates.listing(self.home):

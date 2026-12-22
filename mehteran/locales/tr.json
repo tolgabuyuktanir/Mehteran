@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "Resim ve video servisleri",
-  "video_settings_help": "Resim adımı (OpenAI, Gemini) ve sosyal medya video akışı (OpenAI Images, ElevenLabs) için anahtarlar. Yeni değerler bu bilgisayarda saklanır. Mevcut ayarı korumak için alanı boş bırakın. Seslendirme dilini ana dili olarak konuşan bir ses seçin.",
+  "video_settings_help": "Resim adımı (OpenAI, Gemini) ve sosyal medya video akışı (OpenAI Images, ElevenLabs) için anahtarlar. Yeni değerler bu bilgisayarda saklanır. Mevcut ayarı korumak için alanı boş bırakın. Seslendirme dilini ana dili olarak konuşan bir ses seçin. Video adımı da ElevenLabs anahtarını kullanabilir.",
   "video_openai_key": "OpenAI API anahtarı: resimler ve video sahneleri",
   "video_gemini_key": "Google Gemini API anahtarı: resimler",
   "video_elevenlabs_key": "ElevenLabs API anahtarı: video seslendirmesi",
@@ -442,7 +442,7 @@
   "category_education": "Eğitim",
   "download_size_line": "İndirilecek: yaklaşık {size}",
   "poppler_first_line": "Önce conda-forge kurucusu micromamba ve PDF okuyucu Poppler kurulur.",
-  "typst_about": "Belge olarak kaydet adımında PDF yapar (biçim: pdf). Türkçe ve Arapça yazıyı destekler.",
+  "typst_about": "Belge olarak kaydet adımında PDF yapar (biçim: pdf). Türkçe ve Arapça yazıyı destekler. Video adımının karelerini de çizer.",
   "typst_install_title": "Typst kurulsun mu?",
   "typst_install_what": "Typst {version} ve Arapça yazı için Amiri yazı tipi (SIL Open Font License).",
   "typst_install_source": "Kaynak: GitHub'daki resmî sürüm arşivleri (typst/typst, aliftype/amiri); SHA-256 sağlaması doğrulanır. Yönetici izni gerekmez.",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}, bu bilgisayarın işletim sistemi için.",
   "pandoc_install_source": "Kaynak: GitHub'daki resmî sürüm arşivi (jgm/pandoc); SHA-256 sağlaması doğrulanır. Yönetici izni gerekmez.",
   "speech_title": "Konuşmayı metne çevirme",
-  "speech_about": "Ses ve video dosyalarındaki konuşmayı bu bilgisayarda yazıya döker (Belge metni çıkar adımı: mp3, wav, m4a, ogg, mp4, webm...). Hiçbir şey dışarı gönderilmez.",
+  "speech_about": "Ses ve video dosyalarındaki konuşmayı bu bilgisayarda yazıya döker (Belge metni çıkar adımı: mp3, wav, m4a, ogg, mp4, webm...). Hiçbir şey dışarı gönderilmez. Video adımının istediği FFmpeg'i de getirir.",
   "speech_install_title": "Konuşmayı metne çevirme kurulsun mu?",
   "speech_install_what": "whisper.cpp {version}, ffmpeg {ffmpeg} (bilgisayarda yoksa) ve 'base' konuşma modeli.",
   "speech_install_source": "Kaynak: conda-forge paketleri (her paket doğrulanır) ve Hugging Face'teki resmî whisper.cpp modelleri (SHA-256 doğrulanır), uygulamanın klasörüne. Yönetici izni gerekmez.",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "tanımlı değil",
   "estimate_conditional": "Koşula bağlı adım: {count}. Böyle bir adım yalnızca kendi dalı seçilirse çalışır.",
   "estimate_no_cost": "Araçlar bir çağrının kullanım sınırından ne kadar harcadığını bildirmez; bu yüzden çalıştırma başına yüzde gösterilmez.",
+  "estimate_paid_service": "ücretli servis",
   "md_view": "Görünüm",
   "md_formatted": "Biçimli",
   "md_plain": "Düz metin",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "Adını verdiğiniz siteleri Mehteran'ın Chrome'unda açar ve görevi orada yapar: okur ya da (onaydan sonra) yazar ve gönderir. Her eylem günlüğe yazılır.",
   "node_simple_share_x": "X'i paylaşım metni doldurulmuş olarak açan bir bağlantı verir; okuyup 'Gönder'e kendiniz basarsınız.",
   "node_simple_image_generate": "Tarifinizden tek bir resim oluşturur: OpenAI ya da Gemini ile (anahtar Kurulum'da), bu bilgisayarda ya da adımın modelinin çizdiği bir diyagram olarak. Bağlı adımların metinleri tarife eklenir.",
+  "port_video": "Video",
+  "port_subtitles": "Altyazı",
+  "node_simple_video_make": "Bağlı resim adımlarının resimlerini ve bir anlatımı MP4 videoya çevirir: her paragraf bir resmin üzerinde okunur, altyazısıyla. Ses bu bilgisayarın sesi, ElevenLabs (anahtar Kurulum'da) ya da sessiz olabilir.",
   "port_url": "Bağlantı",
   "schedule_on": "Şimdi değil, zamanlayarak çalıştır",
   "schedule_save": "Zamanlamayı kaydet",
@@ -1622,6 +1626,15 @@
   "image_local_missing": "Bu bilgisayarda resim için 'Bu bilgisayarda resim' aracı gerekir: Kurulum sekmesinden kurun.",
   "image_local_failed": "Resim bu bilgisayarda çizilemedi: {error}",
   "image_drawing_here": "Resim bu bilgisayarda çiziliyor…",
-  "pictures_need_typst": "Typst kurulu değil; bu yüzden Word ve PowerPoint diyagramları ve şekilleri açıklamalarıyla gösterir. Çizilmeleri için Kurulum sekmesinden Typst'i kurun."
+  "pictures_need_typst": "Typst kurulu değil; bu yüzden Word ve PowerPoint diyagramları ve şekilleri açıklamalarıyla gösterir. Çizilmeleri için Kurulum sekmesinden Typst'i kurun.",
+  "video_no_text": "Videoda okunacak bir metin yok: anlatımı yazın ya da onu yazan bir adımı bağlayın.",
+  "video_limits": "Bir video en çok {scenes} sahne ve {chars} karakterlik anlatım, bir sahne de en çok {scene} karakter olabilir.",
+  "video_needs_typst": "Video adımı kareleri çizmek için Typst ister. Kurulum sekmesinden Typst'i kurun.",
+  "video_needs_ffmpeg": "Video adımı FFmpeg ister. FFmpeg'i bu bilgisayara kurun ya da Kurulum sekmesinden Konuşmayı metne çevirme'yi kurun: FFmpeg'i de getirir.",
+  "video_no_local_voice": "Bu bilgisayarda '{lang}' dili için bir ses yok. Bu dil için bir sistem sesi ekleyin ya da eSpeak NG'yi kurun veya başka bir ses seçin.",
+  "video_failed": "Video oluşturulamadı: {error}",
+  "video_speaking": "Sahne {n}/{count} seslendiriliyor…",
+  "video_drawing": "{count} kare çiziliyor…",
+  "video_encoding": "MP4 videosu hazırlanıyor…"
  }
 }

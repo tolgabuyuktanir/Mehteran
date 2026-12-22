@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "Serviços de imagem e vídeo",
-  "video_settings_help": "Chaves da etapa de imagem (OpenAI, Gemini) e do fluxo de vídeos para redes sociais (OpenAI Images, ElevenLabs). Os novos valores são guardados neste computador. Deixe um campo vazio para manter a configuração atual. Use uma voz nativa do idioma da narração.",
+  "video_settings_help": "Chaves da etapa de imagem (OpenAI, Gemini) e do fluxo de vídeos para redes sociais (OpenAI Images, ElevenLabs). Os novos valores são guardados neste computador. Deixe um campo vazio para manter a configuração atual. Use uma voz nativa do idioma da narração. O passo de vídeo também pode usar a chave da ElevenLabs.",
   "video_openai_key": "Chave de API da OpenAI: imagens e cenas de vídeo",
   "video_gemini_key": "Chave de API do Google Gemini: imagens",
   "video_elevenlabs_key": "Chave de API da ElevenLabs: narração de vídeo",
@@ -442,7 +442,7 @@
   "category_education": "Educação",
   "download_size_line": "Transferência: cerca de {size}",
   "poppler_first_line": "Primeiro são instalados o micromamba, o instalador do conda-forge, e o Poppler, o leitor de PDF.",
-  "typst_about": "Cria ficheiros PDF no passo Exportar documento (formato: pdf). Suporta texto em turco e árabe.",
+  "typst_about": "Cria ficheiros PDF no passo Exportar documento (formato: pdf). Suporta texto em turco e árabe. Também desenha os fotogramas do passo de vídeo.",
   "typst_install_title": "Instalar o Typst?",
   "typst_install_what": "Typst {version} e o tipo de letra Amiri para escrita árabe (SIL Open Font License).",
   "typst_install_source": "Origem: os arquivos oficiais das versões no GitHub (typst/typst, aliftype/amiri); as suas somas SHA-256 são verificadas. Não são precisos direitos de administrador.",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}, para o sistema deste computador.",
   "pandoc_install_source": "Origem: o arquivo oficial da versão no GitHub (jgm/pandoc); a sua soma SHA-256 é verificada. Não são precisos direitos de administrador.",
   "speech_title": "Voz para texto",
-  "speech_about": "Transcreve o que é dito em ficheiros de áudio e vídeo, neste computador (passo Extrair o texto do documento: mp3, wav, m4a, ogg, mp4, webm...). Nada é enviado para lado nenhum.",
+  "speech_about": "Transcreve o que é dito em ficheiros de áudio e vídeo, neste computador (passo Extrair o texto do documento: mp3, wav, m4a, ogg, mp4, webm...). Nada é enviado para lado nenhum. Também traz o FFmpeg, de que o passo de vídeo precisa.",
   "speech_install_title": "Instalar voz para texto?",
   "speech_install_what": "whisper.cpp {version}, ffmpeg {ffmpeg} (quando o computador não o tem) e o modelo de voz «base».",
   "speech_install_source": "Origem: pacotes do conda-forge (cada um é verificado) e os modelos oficiais do whisper.cpp no Hugging Face (SHA-256 verificado), para a pasta da aplicação. Não são precisos direitos de administrador.",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "não configurado",
   "estimate_conditional": "Passos após uma condição: {count}. Um passo destes só é executado quando o seu ramo é seguido.",
   "estimate_no_cost": "As ferramentas não indicam quanto de um limite de utilização uma chamada consome, por isso não é mostrada uma percentagem por execução.",
+  "estimate_paid_service": "serviço pago",
   "md_view": "Vista",
   "md_formatted": "Formatado",
   "md_plain": "Texto simples",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "Abre os sites que indicar no Chrome do Mehteran e faz lá a tarefa: lê ou (após uma aprovação) escreve e envia. Cada ação fica no registo.",
   "node_simple_share_x": "Dá uma ligação que abre o X com a publicação preenchida; você lê-a e prime Publicar.",
   "node_simple_image_generate": "Cria uma imagem a partir da sua descrição: com OpenAI ou Gemini (chave em Instalação), neste computador ou como um diagrama desenhado pelo modelo da etapa. Os textos das etapas ligadas são adicionados à descrição.",
+  "port_video": "Vídeo",
+  "port_subtitles": "Legendas",
+  "node_simple_video_make": "Transforma as imagens dos passos de imagem ligados e uma narração num vídeo MP4: cada parágrafo é lido sobre uma imagem, com legendas. A voz é a deste computador, a ElevenLabs (uma chave da Instalação) ou nenhuma.",
   "port_url": "Ligação",
   "schedule_on": "Executar segundo um agendamento em vez de agora",
   "schedule_save": "Guardar o agendamento",
@@ -1621,6 +1625,15 @@
   "image_local_missing": "As imagens neste computador precisam da ferramenta «Imagens neste computador»: instale-a no separador Instalação.",
   "image_local_failed": "Não foi possível desenhar a imagem neste computador: {error}",
   "image_drawing_here": "A desenhar a imagem neste computador…",
-  "pictures_need_typst": "O Typst não está instalado, por isso o Word e o PowerPoint mostram diagramas e figuras como a sua descrição. Instale o Typst na aba Instalação para desenhá-los."
+  "pictures_need_typst": "O Typst não está instalado, por isso o Word e o PowerPoint mostram diagramas e figuras como a sua descrição. Instale o Typst na aba Instalação para desenhá-los.",
+  "video_no_text": "O vídeo não tem texto para narrar: escreva a narração ou ligue um passo que a escreva.",
+  "video_limits": "Um vídeo pode ter no máximo {scenes} cenas e {chars} caracteres de narração, e no máximo {scene} caracteres por cena.",
+  "video_needs_typst": "O passo de vídeo precisa do Typst para desenhar os fotogramas. Instale o Typst no separador Instalação.",
+  "video_needs_ffmpeg": "O passo de vídeo precisa do FFmpeg. Instale o FFmpeg neste computador, ou instale Voz para texto no separador Instalação: traz o FFmpeg.",
+  "video_no_local_voice": "Este computador não tem uma voz para o idioma «{lang}». Adicione uma voz do sistema ou instale o eSpeak NG, ou escolha outra voz.",
+  "video_failed": "Não foi possível criar o vídeo: {error}",
+  "video_speaking": "A narrar a cena {n} de {count}…",
+  "video_drawing": "A desenhar {count} fotogramas…",
+  "video_encoding": "A criar o vídeo MP4…"
  }
 }

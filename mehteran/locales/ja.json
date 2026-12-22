@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "画像と動画のサービス",
-  "video_settings_help": "画像ステップ（OpenAI、Gemini）とSNS動画ワークフロー（OpenAI Images、ElevenLabs）のキーです。新しい値はこのコンピューターに保存されます。現在の設定を残すには欄を空のままにしてください。ナレーションの言語にはネイティブの声を選んでください。",
+  "video_settings_help": "画像ステップ（OpenAI、Gemini）とSNS動画ワークフロー（OpenAI Images、ElevenLabs）のキーです。新しい値はこのコンピューターに保存されます。現在の設定を残すには欄を空のままにしてください。ナレーションの言語にはネイティブの声を選んでください。動画ステップでも ElevenLabs のキーを使えます。",
   "video_openai_key": "OpenAI API キー：画像と動画のシーン",
   "video_gemini_key": "Google Gemini API キー：画像",
   "video_elevenlabs_key": "ElevenLabs API キー：動画のナレーション",
@@ -442,7 +442,7 @@
   "category_education": "教育",
   "download_size_line": "ダウンロード: 約 {size}",
   "poppler_first_line": "最初に、conda-forge のインストーラーである micromamba と、PDF リーダーの Poppler をインストールします。",
-  "typst_about": "「ドキュメントをエクスポート」ステップで PDF ファイルを作成します（形式: pdf）。トルコ語とアラビア語のテキストに対応しています。",
+  "typst_about": "「ドキュメントをエクスポート」ステップで PDF ファイルを作成します（形式: pdf）。トルコ語とアラビア語のテキストに対応しています。動画ステップのフレームも描きます。",
   "typst_install_title": "Typst をインストールしますか？",
   "typst_install_what": "Typst {version} と、アラビア文字用の Amiri フォント（SIL Open Font License）。",
   "typst_install_source": "入手元: GitHub の公式リリースアーカイブ（typst/typst、aliftype/amiri）。SHA-256 チェックサムを検証します。管理者権限は不要です。",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}、このコンピューターのシステム向け。",
   "pandoc_install_source": "入手元: GitHub の公式リリースアーカイブ（jgm/pandoc）。SHA-256 チェックサムを検証します。管理者権限は不要です。",
   "speech_title": "音声からテキストへ",
-  "speech_about": "音声ファイルや動画ファイルの話し言葉を、このコンピューター上で文字に起こします（「ドキュメントのテキストを抽出」ステップ: mp3、wav、m4a、ogg、mp4、webm など）。何も外部に送信されません。",
+  "speech_about": "音声ファイルや動画ファイルの話し言葉を、このコンピューター上で文字に起こします（「ドキュメントのテキストを抽出」ステップ: mp3、wav、m4a、ogg、mp4、webm など）。何も外部に送信されません。動画ステップに必要な FFmpeg も入ります。",
   "speech_install_title": "音声からテキストをインストールしますか？",
   "speech_install_what": "whisper.cpp {version}、ffmpeg {ffmpeg}（コンピューターにない場合）、および「base」音声モデル。",
   "speech_install_source": "入手元: conda-forge パッケージ（個別に検証）と Hugging Face の公式 whisper.cpp モデル（SHA-256 検証済み）を、アプリのフォルダーにインストールします。管理者権限は不要です。",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "未設定",
   "estimate_conditional": "条件付きのステップ：{count} 件。このようなステップは、そのブランチが選ばれたときだけ実行されます。",
   "estimate_no_cost": "ツールは 1 回の呼び出しが使用上限のどれだけに当たるかを教えてくれないため、実行ごとの割合は表示されません。",
+  "estimate_paid_service": "有料サービス",
   "md_view": "表示",
   "md_formatted": "整形済み",
   "md_plain": "プレーンテキスト",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "指定したサイトを Mehteran の Chrome で開き、そこで作業を行います。読み取り、または（承認後に）入力と送信を行います。すべての操作がログに記録されます。",
   "node_simple_share_x": "投稿内容が入力された状態で X が開くリンクを作成します。内容を確認し、ご自身で「ポスト」を押してください。",
   "node_simple_image_generate": "説明から画像を1枚作ります。OpenAI または Gemini（キーはセットアップで設定）、このコンピューター上、またはステップのモデルが描く図として作れます。接続したステップのテキストが説明に加わります。",
+  "port_video": "動画",
+  "port_subtitles": "字幕",
+  "node_simple_video_make": "つないだ画像ステップの画像とナレーションから MP4 動画を作ります。各段落は 1 枚の画像の上で字幕付きで読み上げられます。音声はこのコンピューターの音声、ElevenLabs（セットアップでキーを設定）、または音声なしです。",
   "port_url": "リンク",
   "schedule_on": "今すぐではなくスケジュールで実行",
   "schedule_save": "スケジュールを保存",
@@ -1621,6 +1625,15 @@
   "image_local_missing": "このコンピューターで画像を作るには「このコンピューターで画像」ツールが必要です。セットアップタブでインストールしてください。",
   "image_local_failed": "このコンピューターで画像を描けませんでした：{error}",
   "image_drawing_here": "このコンピューターで画像を描いています…",
-  "pictures_need_typst": "Typst がインストールされていないため、Word と PowerPoint では図とグラフが説明文として表示されます。描画するには［セットアップ］タブで Typst をインストールしてください。"
+  "pictures_need_typst": "Typst がインストールされていないため、Word と PowerPoint では図とグラフが説明文として表示されます。描画するには［セットアップ］タブで Typst をインストールしてください。",
+  "video_no_text": "動画に読み上げるテキストがありません。ナレーションを書くか、それを書くステップをつないでください。",
+  "video_limits": "動画は最大 {scenes} シーン、ナレーションは最大 {chars} 文字、1 シーンは最大 {scene} 文字です。",
+  "video_needs_typst": "動画ステップはフレームを描くために Typst が必要です。セットアップタブで Typst をインストールしてください。",
+  "video_needs_ffmpeg": "動画ステップには FFmpeg が必要です。このコンピューターに FFmpeg をインストールするか、セットアップタブで「音声からテキストへ」をインストールしてください（FFmpeg も入ります）。",
+  "video_no_local_voice": "このコンピューターには「{lang}」の音声がありません。システム音声を追加するか eSpeak NG をインストールするか、別の音声を選んでください。",
+  "video_failed": "動画を作成できませんでした: {error}",
+  "video_speaking": "シーン {n}/{count} を読み上げています…",
+  "video_drawing": "{count} 枚のフレームを描いています…",
+  "video_encoding": "MP4 動画を作成しています…"
  }
 }

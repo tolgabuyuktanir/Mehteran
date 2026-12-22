@@ -79,6 +79,8 @@ def _local_tools(wf: schema.Workflow) -> list[str]:
                 need.append("typst")
             if "epub" in chosen or ("docx" in chosen and config.get("converter") == "pandoc"):
                 need.append("pandoc")
+        if node["type"] == "video.make":
+            need.append("typst")
         if node["type"] == "document.extract" and config.get("ocr") == "always":
             need.append("ocr")
     if formats & IMAGES:

@@ -29,7 +29,7 @@ def _calls(node: dict) -> tuple[int, int, int] | None:
     config = node.get("config") or {}
     if node["type"] == "ai.cli":  # "output: json" and "must_match" ask once more for a wrong answer
         return 1, 2 if config.get("output") == "json" or str(config.get("must_match") or "").strip() else 1, 0
-    if node["type"] == "ai.agent":
+    if node["type"] == "ai.agent" or (node["type"] == "image.generate" and config.get("source") == "diagram"):
         return 1, 1, 0
     if node["type"] == "condition" and (config.get("operator") or "contains") == "ai":
         return 1, 2, 0
@@ -65,6 +65,20 @@ def _sent_to(model: str, cfg: dict, privacy: str) -> dict:
     return {"sent_to": where["vendor"], "local": where["local"], "refused": privacy == "local" and not where["local"]}
 
 
+def _services(wf: schema.Workflow, privacy: str) -> list[dict]:
+    """The steps that call a paid cloud service with a key of Setup, not a model: a cloud picture, an ElevenLabs voice."""
+    from .images import CLOUD
+    out = []
+    for node_id in wf.order:
+        node = wf.nodes[node_id]
+        config = node.get("config") or {}
+        service = CLOUD.get(config.get("source") or "openai") if node["type"] == "image.generate" else \
+            "ElevenLabs" if node["type"] == "video.make" and config.get("voice") == "elevenlabs" else None
+        if service:
+            out.append({"node": node_id, "label": node.get("label"), "sent_to": service, "refused": privacy == "local"})
+    return out
+
+
 def estimate(wf: schema.Workflow, values: dict, cfg: dict, resolve=None, privacy: str = "", every_step: str = "") -> dict:
     """The model calls of a run of wf with the given input values (a missing value: the input's default).
     Each step says where its prompt goes (sent_to, local); an `auto` model is shown as resolve(kind) chooses it.
@@ -73,7 +87,8 @@ def estimate(wf: schema.Workflow, values: dict, cfg: dict, resolve=None, privacy
 
     {steps: [{node, role, label, type, provider, model, retries, calls, per_part, max_parts, conditional, max_calls}],
      models: [{provider, model, configured, calls, loops, max_parts, max_calls}],
-     calls, loops, max_parts, conditional, max_calls}
+     calls, loops, max_parts, conditional, max_calls,
+     services: [{node, label, sent_to, refused}] (paid cloud services: they are no model calls)}
     provider: the tool's name in the configuration ("claude"); model: the full choice ("claude/opus@high")."""
     privacy = privacy or wf.data.get("privacy") or ""
     inputs = {}
@@ -121,10 +136,11 @@ def estimate(wf: schema.Workflow, values: dict, cfg: dict, resolve=None, privacy
             group["loops"] += 1 if parts else 0
             group["max_parts"] += parts
             group["max_calls"] += step["max_calls"]
-    return {"steps": steps, "models": list(models.values()),
+    services = _services(wf, privacy)
+    return {"steps": steps, "services": services, "models": list(models.values()),
             "calls": sum(s["calls"] for s in steps), "loops": sum(1 for s in steps if s["per_part"]),
             "max_parts": sum(s["max_parts"] for s in steps),
             "conditional": sum(1 for s in steps if s["conditional"] and not s["role"]),
             "max_calls": sum(s["max_calls"] for s in steps),
-            "privacy": privacy, "refused": sum(1 for s in steps if s["refused"]),
+            "privacy": privacy, "refused": sum(1 for s in steps + services if s["refused"]),
             **({"quota_max_hours": cfg.get("general", {}).get("quota_max_hours", 24)} if steps else {})}

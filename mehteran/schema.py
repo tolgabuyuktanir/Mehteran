@@ -612,25 +612,31 @@ def _layout(value, nodes: dict, add) -> None:
 def warnings(wf: Workflow) -> list[Problem]:
     """The warnings of a checked workflow, each with its place:
     - a step that needs a text but has no incoming connection and names no input of the run form (a reading step
-      and an image step need none: the image step's description is enough),
-    - a step whose result nobody uses: no connection leaves it and it is not a result of the workflow,
-    - a workflow that saves nothing: no export step and no result."""
+      and an image step need none: the image step's description is enough); a video step without a narration or a
+      connected text,
+    - a step whose result nobody uses: no connection leaves it and it is not a result of the workflow (a video always
+      is one),
+    - a workflow that saves nothing: no export step, no video step and no result."""
     out: list[Problem] = []
     sources = {source for c in wf.data.get("connections") or [] for source in [str(c["from"]).partition(".")[0]]}
     results = {source.partition(".")[0] for source in wf.outputs.values()}
     for node_id, node in wf.nodes.items():
         node_type = REGISTRY[node["type"]]
         config = node.get("config") or {}
-        if node["type"] not in ("document.extract", "image.generate") and not wf.upstream[node_id]:
+        if node["type"] == "video.make":  # its connections may bring pictures only
+            if not str(config.get("script") or "").strip() and not any(
+                    wf.ports(source).get(port or "text") == "text" for source, port in wf.incoming(node_id)):
+                out.append(Problem(f"nodes.{node_id}", "warn_step_no_input"))
+        elif node["type"] not in ("document.extract", "image.generate") and not wf.upstream[node_id]:
             named = [parsed for key, spec in node_type.config.items()
                      if spec.kind == "template" and spec.widget != "provider" and isinstance(config.get(key), str)
                      for ref in placeholders.references(config[key]) for parsed in [placeholders.parse(ref)]
                      if parsed and parsed[0] == "inputs"]
             if not named:
                 out.append(Problem(f"nodes.{node_id}", "warn_step_no_input"))
-        if node["type"] != "document.export" and node_id not in sources and node_id not in results:
+        if node["type"] not in ("document.export", "video.make") and node_id not in sources and node_id not in results:
             out.append(Problem(f"nodes.{node_id}", "warn_output_unused"))
-    if not wf.outputs and not any(node["type"] == "document.export" for node in wf.nodes.values()):
+    if not wf.outputs and not any(node["type"] in ("document.export", "video.make") for node in wf.nodes.values()):
         out.append(Problem("outputs", "warn_no_result"))
     return out
 

@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "Servizi di immagini e video",
-  "video_settings_help": "Chiavi per il passo immagine (OpenAI, Gemini) e per il flusso di video social (OpenAI Images, ElevenLabs). I nuovi valori vengono salvati su questo computer. Lascia vuoto un campo per mantenere l’impostazione attuale. Usa una voce madrelingua per la lingua della narrazione.",
+  "video_settings_help": "Chiavi per il passo immagine (OpenAI, Gemini) e per il flusso di video social (OpenAI Images, ElevenLabs). I nuovi valori vengono salvati su questo computer. Lascia vuoto un campo per mantenere l’impostazione attuale. Usa una voce madrelingua per la lingua della narrazione. Anche il passo video può usare la chiave ElevenLabs.",
   "video_openai_key": "Chiave API OpenAI: immagini e scene video",
   "video_gemini_key": "Chiave API Google Gemini: immagini",
   "video_elevenlabs_key": "Chiave API ElevenLabs: narrazione video",
@@ -442,7 +442,7 @@
   "category_education": "Istruzione",
   "download_size_line": "Download: circa {size}",
   "poppler_first_line": "Prima vengono installati il programma di installazione conda-forge micromamba e il lettore PDF Poppler.",
-  "typst_about": "Crea file PDF nel passaggio Esporta documento (formato: pdf). Supporta il testo turco e arabo.",
+  "typst_about": "Crea file PDF nel passaggio Esporta documento (formato: pdf). Supporta il testo turco e arabo. Disegna anche i fotogrammi del passo video.",
   "typst_install_title": "Installare Typst?",
   "typst_install_what": "Typst {version} e il carattere Amiri per la scrittura araba (SIL Open Font License).",
   "typst_install_source": "Fonte: gli archivi ufficiali delle release su GitHub (typst/typst, aliftype/amiri); i loro checksum SHA-256 vengono verificati. Non servono diritti di amministratore.",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}, per il sistema di questo computer.",
   "pandoc_install_source": "Fonte: l’archivio ufficiale della release su GitHub (jgm/pandoc); il suo checksum SHA-256 viene verificato. Non servono diritti di amministratore.",
   "speech_title": "Riconoscimento vocale",
-  "speech_about": "Trascrive ciò che si dice nei file audio e video, su questo computer (il passaggio Estrai il testo del documento: mp3, wav, m4a, ogg, mp4, webm...). Non viene inviato nulla altrove.",
+  "speech_about": "Trascrive ciò che si dice nei file audio e video, su questo computer (il passaggio Estrai il testo del documento: mp3, wav, m4a, ogg, mp4, webm...). Non viene inviato nulla altrove. Porta con sé anche FFmpeg, richiesto dal passo video.",
   "speech_install_title": "Installare il riconoscimento vocale?",
   "speech_install_what": "whisper.cpp {version}, ffmpeg {ffmpeg} (se il computer non lo ha) e il modello vocale «base».",
   "speech_install_source": "Fonte: pacchetti conda-forge (ognuno verificato) e modelli ufficiali di whisper.cpp su Hugging Face (SHA-256 verificato), nella cartella dell’applicazione. Non servono diritti di amministratore.",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "non configurato",
   "estimate_conditional": "Passaggi dopo una condizione: {count}. Un passaggio di questo tipo viene eseguito solo se il suo ramo viene seguito.",
   "estimate_no_cost": "Gli strumenti non indicano quanta parte del limite di utilizzo consuma una chiamata, quindi non viene mostrata alcuna percentuale per esecuzione.",
+  "estimate_paid_service": "servizio a pagamento",
   "md_view": "Visualizza",
   "md_formatted": "Formattato",
   "md_plain": "Testo semplice",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "Apre i siti indicati nel Chrome di Mehteran e svolge lì il compito: legge oppure (dopo un’approvazione) scrive e invia. Ogni azione viene registrata nel log.",
   "node_simple_share_x": "Fornisce un link che apre X con il post già compilato; lo leggi e premi Pubblica tu stesso.",
   "node_simple_image_generate": "Crea un’immagine dalla tua descrizione: con OpenAI o Gemini (chiave in Installazione), su questo computer o come diagramma disegnato dal modello del passo. I testi dei passi collegati vengono aggiunti alla descrizione.",
+  "port_video": "Video",
+  "port_subtitles": "Sottotitoli",
+  "node_simple_video_make": "Trasforma le immagini dei passi immagine collegati e una narrazione in un video MP4: ogni paragrafo è letto su un’immagine, con i sottotitoli. La voce è quella di questo computer, ElevenLabs (una chiave da Installazione) o nessuna.",
   "port_url": "Link",
   "schedule_on": "Esegui con una pianificazione invece che adesso",
   "schedule_save": "Salva la pianificazione",
@@ -1621,6 +1625,15 @@
   "image_local_missing": "Le immagini su questo computer richiedono lo strumento «Immagini su questo computer»: installalo nella scheda Installazione.",
   "image_local_failed": "Non è stato possibile disegnare l’immagine su questo computer: {error}",
   "image_drawing_here": "Disegno dell’immagine su questo computer…",
-  "pictures_need_typst": "Typst non è installato, quindi Word e PowerPoint mostrano diagrammi e figure come descrizione. Installa Typst nella scheda Installazione per disegnarli."
+  "pictures_need_typst": "Typst non è installato, quindi Word e PowerPoint mostrano diagrammi e figure come descrizione. Installa Typst nella scheda Installazione per disegnarli.",
+  "video_no_text": "Il video non ha un testo da narrare: scrivi la narrazione o collega un passo che la scrive.",
+  "video_limits": "Un video può avere al massimo {scenes} scene e {chars} caratteri di narrazione, e al massimo {scene} caratteri per scena.",
+  "video_needs_typst": "Il passo video richiede Typst per disegnare i fotogrammi. Installa Typst nella scheda Installazione.",
+  "video_needs_ffmpeg": "Il passo video richiede FFmpeg. Installa FFmpeg su questo computer, oppure installa Riconoscimento vocale nella scheda Installazione: porta con sé FFmpeg.",
+  "video_no_local_voice": "Questo computer non ha una voce per la lingua «{lang}». Aggiungi una voce di sistema o installa eSpeak NG, oppure scegli un’altra voce.",
+  "video_failed": "Impossibile creare il video: {error}",
+  "video_speaking": "Narrazione della scena {n} di {count}…",
+  "video_drawing": "Disegno di {count} fotogrammi…",
+  "video_encoding": "Creazione del video MP4…"
  }
 }

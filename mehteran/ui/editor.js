@@ -22,7 +22,7 @@ const Editor = (() => {
     lastKey: "", lastTime: 0, canvas: null, modelsLoaded: false};
   const SHORT = {"document.extract": "extract", "ai.cli": "ai", "text.merge": "merge", "approval": "approval", "document.export": "export",
     "condition": "condition", "ai.map": "loop", "ai.refine": "refine", "ai.agent": "agent", "share.x": "share",
-    "image.generate": "image"};
+    "image.generate": "image", "video.make": "video"};
   const arr = (v) => (Array.isArray(v) ? v : []);
   const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
   const nodes = () => arr(ed.model && ed.model.nodes).filter((n) => obj(n) && typeof n.id === "string");
@@ -660,6 +660,7 @@ const Editor = (() => {
     const settings = h("div", {class: "node-settings simple"}, basic.map((spec) => [simpleField(n, spec, `${where}.config.${spec.name}`),
       (spec.name === "prompt" || spec.name === "question") && canTry(n) ? tryBox(n) : null]));
     if (n.type === "image.generate") imageForm(n, settings);
+    if (n.type === "video.make") videoForm(n, settings);
     return [head, h("p", {class: "simple-note"}, note), settings, advancedBox("node:" + n.id, more)];
   }
 
@@ -671,9 +672,7 @@ const Editor = (() => {
     const select = settings.querySelector('[data-where$=".config.source"] select');
     const model = settings.querySelector('[data-where$=".config.provider"]');
     if (!spec || !select) return;
-    const line = h("p", {class: "small warn-text image-setup", role: "status", id: select.id + "-setup"});
-    select.closest(".fld").querySelector(".field-problem").before(line);
-    select.setAttribute("aria-describedby", `${select.getAttribute("aria-describedby") || ""} ${line.id}`.trim());
+    const line = setupLine(select);
     let count = 0;
     const update = async () => {
       const source = n.config.source || spec.default;
@@ -696,6 +695,44 @@ const Editor = (() => {
       if (mine === count) line.textContent = text;
     };
     select.addEventListener("change", update);
+    update();
+  }
+
+  // The line under a step's choice that says what is missing on this computer; empty when nothing is.
+  function setupLine(select) {
+    const line = h("p", {class: "small warn-text image-setup", role: "status", id: select.id + "-setup"});
+    select.closest(".fld").querySelector(".field-problem").before(line);
+    select.setAttribute("aria-describedby", `${select.getAttribute("aria-describedby") || ""} ${line.id}`.trim());
+    return line;
+  }
+
+  // The video step says under its voice what a run would miss: Typst, FFmpeg, the ElevenLabs key, or a voice of
+  // this computer in the narration's language (not checked while the language comes from the run form).
+  function videoForm(n, settings) {
+    const select = settings.querySelector('[data-where$=".config.voice"] select');
+    const lang = settings.querySelector('[data-where$=".config.lang"] input');
+    if (!select) return;
+    const line = setupLine(select);
+    let count = 0;
+    const update = async () => {
+      const voice = n.config.voice || "local", mine = ++count, missing = [];
+      const code = String(n.config.lang || "").trim() || (arr(ed.model.inputs).some((i) => obj(i) && i.id === "language") ? "" : LANG);
+      try {
+        const tools = (await api("GET", "/api/local-tools")).tools, tool = (id) => tools.find((x) => x.id === id) || {};
+        if (!tool("typst").installed) missing.push(S("image_local_not_ready", {tool: "Typst", place: S("tab_setup")}));
+        if (!tool("speech").ffmpeg) missing.push(S("image_local_not_ready", {tool: `${S("speech_title")} (FFmpeg)`, place: S("tab_setup")}));
+        if (voice === "elevenlabs" && (await api("GET", "/api/video-settings")).sources.elevenlabs_key === "missing") {
+          missing.push(S("image_key_missing", {service: "ElevenLabs", place: `${S("tab_setup")} → ${S("video_settings_title")}`}));
+        }
+        if (voice === "local" && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(code)) {
+          const {problem} = await api("GET", `/api/narration-voice/${code}`);
+          if (problem) missing.push(problem);
+        }
+      } catch { return; }  // no line when the check fails: the run says what is missing
+      if (mine === count) line.textContent = missing.join(" ");
+    };
+    select.addEventListener("change", update);
+    if (lang) lang.addEventListener("change", update);
     update();
   }
 
@@ -847,7 +884,7 @@ const Editor = (() => {
       const hint = L(spec.help) || (key === "prompt" ? S("instruction_hint") : "");
       if (spec.kind === "localized") return localizedPair(n.config, key, w, label, {area: true, rows: 3, wide: true, only: "main"});
       return field(label, textControl(() => n.config[key], (v) => setOrDelete(n.config, key, v), w,
-        {area: true, rows: key === "prompt" ? 10 : 4, template: true, spell: true}), w,
+        {area: key !== "lang", rows: key === "prompt" ? 10 : 4, template: true, spell: key !== "lang"}), w,
         {wide: true, after: [hint ? h("span", {class: "small muted fld-help"}, hint) : null,
           spec.item_fields ? itemChips(n, key, w, spec.item_fields) : null]});
     }
@@ -1318,17 +1355,20 @@ const Editor = (() => {
     // the step added last) when that step gives a text and this one takes one, and it stands to the right of it.
     const from = type === "document.extract" ? null : ed.sel && ed.sel.kind === "node" ? nodeById(ed.sel.id) : at ? null : nodes()[nodes().length - 1];
     const port = from ? freeTextPort(from) : "";
+    // A video step also takes the picture of every image step there is, in their order.
+    const shots = from && type === "video.make" ? nodes().filter((n) => n.type === "image.generate") : [];
+    const links = [...shots.map((n) => ({node: n, port: "image"})), ...(port ? [{node: from, port}] : [])];
     m.nodes.push({id, type, label: JSON.parse(JSON.stringify(info.label)), config});
     if (!obj(m.layout)) m.layout = {};
-    const pos = at ? {x: at.x - NODE_W / 2, y: at.y - HEAD_H / 2} : port ? rightOf(from.id) : nodes().length > 1 ? freeSpot(ed.canvas.center()) : {x: 40, y: 80};
+    const pos = at ? {x: at.x - NODE_W / 2, y: at.y - HEAD_H / 2} : links.length ? rightOf(from.id) : nodes().length > 1 ? freeSpot(ed.canvas.center()) : {x: 40, y: 80};
     m.layout[id] = {x: Math.round(pos.x), y: Math.round(pos.y)};
-    if (port) {
+    if (links.length) {
       if (!Array.isArray(m.connections)) m.connections = [];
-      m.connections.push({from: `${from.id}.${port}`, to: id});
+      m.connections.push(...links.map((l) => ({from: `${l.node.id}.${l.port}`, to: id})));
     }
     ed.sel = {kind: "node", id};
     changed();  // one step of the history: the node, its inputs and its connection
-    toast(port ? S("node_added_connected", {name: L(info.label), from: titleOf(from)}) : S("node_added", {name: L(info.label)}));
+    toast(links.length ? S("node_added_connected", {name: L(info.label), from: links.map((l) => titleOf(l.node)).join(", ")}) : S("node_added", {name: L(info.label)}));
     if (!at) requestAnimationFrame(() => ed.canvas.fit());
   }
 

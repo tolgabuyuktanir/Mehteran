@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "图像和视频服务",
-  "video_settings_help": "图像步骤（OpenAI、Gemini）和社交视频工作流（OpenAI Images、ElevenLabs）的密钥。新值保存在这台电脑上。字段留空则保留当前设置。请为旁白语言选择母语者的声音。",
+  "video_settings_help": "图像步骤（OpenAI、Gemini）和社交视频工作流（OpenAI Images、ElevenLabs）的密钥。新值保存在这台电脑上。字段留空则保留当前设置。请为旁白语言选择母语者的声音。视频步骤也可以使用 ElevenLabs 密钥。",
   "video_openai_key": "OpenAI API 密钥：图片和视频场景",
   "video_gemini_key": "Google Gemini API 密钥：图片",
   "video_elevenlabs_key": "ElevenLabs API 密钥：视频旁白",
@@ -442,7 +442,7 @@
   "category_education": "教育",
   "download_size_line": "下载：约 {size}",
   "poppler_first_line": "首先安装 conda-forge 安装器 micromamba 和 PDF 阅读器 Poppler。",
-  "typst_about": "在“导出文档”步骤中生成 PDF 文件（格式：pdf）。支持土耳其语和阿拉伯语文本。",
+  "typst_about": "在“导出文档”步骤中生成 PDF 文件（格式：pdf）。支持土耳其语和阿拉伯语文本。也为视频步骤绘制画面。",
   "typst_install_title": "安装 Typst？",
   "typst_install_what": "Typst {version} 以及用于阿拉伯文字的 Amiri 字体（SIL Open Font License）。",
   "typst_install_source": "来源：GitHub 上的官方发布压缩包（typst/typst、aliftype/amiri）；已校验其 SHA-256 校验和。不需要管理员权限。",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}，适用于本机系统。",
   "pandoc_install_source": "来源：GitHub 上的官方发布压缩包（jgm/pandoc）；已校验其 SHA-256 校验和。不需要管理员权限。",
   "speech_title": "语音转文字",
-  "speech_about": "在本机把音频和视频文件中的说话内容转写成文字（“提取文档文本”步骤：mp3、wav、m4a、ogg、mp4、webm……）。不会向任何地方发送内容。",
+  "speech_about": "在本机把音频和视频文件中的说话内容转写成文字（“提取文档文本”步骤：mp3、wav、m4a、ogg、mp4、webm……）。不会向任何地方发送内容。还会带来视频步骤所需的 FFmpeg。",
   "speech_install_title": "安装语音转文字？",
   "speech_install_what": "whisper.cpp {version}、ffmpeg {ffmpeg}（本机没有时）以及“base”语音模型。",
   "speech_install_source": "来源：conda-forge 软件包（逐个校验）和 Hugging Face 上的官方 whisper.cpp 模型（已校验 SHA-256），安装到应用程序文件夹。不需要管理员权限。",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "未配置",
   "estimate_conditional": "条件之后的步骤：{count} 个。这类步骤只在其分支被选中时才运行。",
   "estimate_no_cost": "这些工具不会告知一次调用占用多少用量限额，因此不显示每次运行的百分比。",
+  "estimate_paid_service": "付费服务",
   "md_view": "查看",
   "md_formatted": "格式化",
   "md_plain": "纯文本",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "在 Mehteran 的 Chrome 中打开您指定的网站并在那里完成任务：阅读，或（经批准后）输入并发送。每个操作都会记入日志。",
   "node_simple_share_x": "生成一个链接，打开 X 并填入帖子内容；由您阅读后自行点击“发布”。",
   "node_simple_image_generate": "根据你的描述生成一张图片：用 OpenAI 或 Gemini（密钥在“安装设置”中）、在这台电脑上生成，或由此步骤的模型绘制成图表。相连步骤的文本会附加到描述中。",
+  "port_video": "视频",
+  "port_subtitles": "字幕",
+  "node_simple_video_make": "把所连接图像步骤的图片和一段旁白做成 MP4 视频：每个段落在一张图片上朗读，并带字幕。语音可以是这台电脑的语音、ElevenLabs（在“安装设置”中填写密钥）或无声。",
   "port_url": "链接",
   "schedule_on": "按计划运行，而不是立即运行",
   "schedule_save": "保存计划",
@@ -1621,6 +1625,15 @@
   "image_local_missing": "在这台电脑上生成图片需要“在这台电脑上生成图片”工具：请在“安装设置”标签页中安装。",
   "image_local_failed": "无法在这台电脑上绘制图片：{error}",
   "image_drawing_here": "正在这台电脑上绘制图片…",
-  "pictures_need_typst": "未安装 Typst，因此 Word 和 PowerPoint 只以描述文字显示图表和插图。请在“安装设置”标签页中安装 Typst 以绘制它们。"
+  "pictures_need_typst": "未安装 Typst，因此 Word 和 PowerPoint 只以描述文字显示图表和插图。请在“安装设置”标签页中安装 Typst 以绘制它们。",
+  "video_no_text": "视频没有可朗读的文本：请写下旁白，或连接一个写旁白的步骤。",
+  "video_limits": "一个视频最多 {scenes} 个场景、{chars} 个字符的旁白，每个场景最多 {scene} 个字符。",
+  "video_needs_typst": "视频步骤需要 Typst 来绘制画面。请在“安装设置”标签页安装 Typst。",
+  "video_needs_ffmpeg": "视频步骤需要 FFmpeg。请在这台电脑上安装 FFmpeg，或在“安装设置”标签页安装“语音转文字”：它会一并带来 FFmpeg。",
+  "video_no_local_voice": "这台电脑没有“{lang}”语言的语音。请添加该语言的系统语音或安装 eSpeak NG，或选择其他语音。",
+  "video_failed": "无法生成视频：{error}",
+  "video_speaking": "正在为第 {n}/{count} 个场景配音…",
+  "video_drawing": "正在绘制 {count} 个画面…",
+  "video_encoding": "正在生成 MP4 视频…"
  }
 }

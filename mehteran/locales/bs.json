@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "Usluge za slike i video",
-  "video_settings_help": "Ključevi za korak slike (OpenAI, Gemini) i tok rada videa za društvene mreže (OpenAI Images, ElevenLabs). Nove vrijednosti čuvaju se na ovom računaru. Ostavite polje prazno da zadržite trenutnu postavku. Za jezik naracije odaberite glas izvornog govornika.",
+  "video_settings_help": "Ključevi za korak slike (OpenAI, Gemini) i tok rada videa za društvene mreže (OpenAI Images, ElevenLabs). Nove vrijednosti čuvaju se na ovom računaru. Ostavite polje prazno da zadržite trenutnu postavku. Za jezik naracije odaberite glas izvornog govornika. I korak videa može koristiti ElevenLabs ključ.",
   "video_openai_key": "OpenAI API ključ: slike i video scene",
   "video_gemini_key": "Google Gemini API ključ: slike",
   "video_elevenlabs_key": "ElevenLabs API ključ: naracija videa",
@@ -442,7 +442,7 @@
   "category_education": "Obrazovanje",
   "download_size_line": "Preuzimanje: oko {size}",
   "poppler_first_line": "Prvo se instaliraju conda-forge instalater micromamba i čitač PDF-a Poppler.",
-  "typst_about": "Pravi PDF datoteke u koraku Izvoz dokumenta (format: pdf). Podržava turski i arapski tekst.",
+  "typst_about": "Pravi PDF datoteke u koraku Izvoz dokumenta (format: pdf). Podržava turski i arapski tekst. Crta i kadrove koraka videa.",
   "typst_install_title": "Instalirati Typst?",
   "typst_install_what": "Typst {version} i font Amiri za arapsko pismo (SIL Open Font License).",
   "typst_install_source": "Izvor: službene arhive izdanja na GitHubu (typst/typst, aliftype/amiri); provjeravaju se njihovi SHA-256 zbirovi. Nisu potrebna administratorska prava.",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}, za sistem ovog računara.",
   "pandoc_install_source": "Izvor: službena arhiva izdanja na GitHubu (jgm/pandoc); provjerava se njen SHA-256 zbir. Nisu potrebna administratorska prava.",
   "speech_title": "Govor u tekst",
-  "speech_about": "Zapisuje ono što se govori u audio i video datotekama, na ovom računaru (korak Izdvajanje teksta dokumenta: mp3, wav, m4a, ogg, mp4, webm...). Ništa se nikuda ne šalje.",
+  "speech_about": "Zapisuje ono što se govori u audio i video datotekama, na ovom računaru (korak Izdvajanje teksta dokumenta: mp3, wav, m4a, ogg, mp4, webm...). Ništa se nikuda ne šalje. Donosi i FFmpeg, koji je potreban koraku videa.",
   "speech_install_title": "Instalirati govor u tekst?",
   "speech_install_what": "whisper.cpp {version}, ffmpeg {ffmpeg} (kada ga računar nema) i govorni model „base“.",
   "speech_install_source": "Izvor: conda-forge paketi (svaki se provjerava) i službeni whisper.cpp modeli na Hugging Faceu (SHA-256 provjeren), u fasciklu aplikacije. Nisu potrebna administratorska prava.",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "nije konfigurisano",
   "estimate_conditional": "Koraka nakon uvjeta: {count}. Takav korak se izvršava samo ako se odabere njegova grana.",
   "estimate_no_cost": "Alati ne govore koliki dio ograničenja potrošnje troši jedan poziv, pa se postotak po pokretanju ne prikazuje.",
+  "estimate_paid_service": "plaćena usluga",
   "md_view": "Prikaz",
   "md_formatted": "Formatirano",
   "md_plain": "Običan tekst",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "Otvara navedene stranice u Chromeu aplikacije Mehteran i tamo obavlja zadatak: čita ili (nakon odobrenja) upisuje i šalje. Svaka radnja se bilježi u dnevnik.",
   "node_simple_share_x": "Daje link koji otvara X s popunjenom objavom; vi je čitate i sami pritiskate Objavi.",
   "node_simple_image_generate": "Pravi jednu sliku iz vašeg opisa: pomoću OpenAI ili Gemini (ključ u Postavljanju), na ovom računaru ili kao dijagram koji crta model koraka. Tekstovi povezanih koraka dodaju se opisu.",
+  "port_video": "Video",
+  "port_subtitles": "Titlovi",
+  "node_simple_video_make": "Pretvara slike povezanih koraka slike i naraciju u MP4 video: svaki pasus se čita preko jedne slike, s titlovima. Glas je glas ovog računara, ElevenLabs (ključ iz Postavljanja) ili nikakav.",
   "port_url": "Link",
   "schedule_on": "Pokreni po rasporedu umjesto odmah",
   "schedule_save": "Spremi raspored",
@@ -1621,6 +1625,15 @@
   "image_local_missing": "Za slike na ovom računaru potreban je alat „Slike na ovom računaru“: instalirajte ga na kartici Postavljanje.",
   "image_local_failed": "Slika se nije mogla nacrtati na ovom računaru: {error}",
   "image_drawing_here": "Slika se crta na ovom računaru…",
-  "pictures_need_typst": "Typst nije instaliran, pa Word i PowerPoint prikazuju dijagrame i slike kao njihov opis. Instalirajte Typst na kartici Postavljanje da bi se nacrtali."
+  "pictures_need_typst": "Typst nije instaliran, pa Word i PowerPoint prikazuju dijagrame i slike kao njihov opis. Instalirajte Typst na kartici Postavljanje da bi se nacrtali.",
+  "video_no_text": "Video nema teksta za čitanje: napišite naraciju ili povežite korak koji je piše.",
+  "video_limits": "Video može imati najviše {scenes} scena i {chars} znakova naracije, a jedna scena najviše {scene} znakova.",
+  "video_needs_typst": "Korak videa treba Typst za crtanje kadrova. Instalirajte Typst na kartici Postavljanje.",
+  "video_needs_ffmpeg": "Korak videa treba FFmpeg. Instalirajte FFmpeg na ovaj računar ili instalirajte Govor u tekst na kartici Postavljanje: donosi i FFmpeg.",
+  "video_no_local_voice": "Ovaj računar nema glas za jezik „{lang}“. Dodajte sistemski glas ili instalirajte eSpeak NG, ili odaberite drugi glas.",
+  "video_failed": "Video nije moguće napraviti: {error}",
+  "video_speaking": "Naracija scene {n} od {count}…",
+  "video_drawing": "Crta se {count} kadrova…",
+  "video_encoding": "Pravi se MP4 video…"
  }
 }

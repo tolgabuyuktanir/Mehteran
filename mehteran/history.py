@@ -324,8 +324,8 @@ def unique_target(folder: Path, name: str) -> Path:
 
 
 def results(engine, run: dict) -> list[tuple[str, str]]:
-    """(name for the folder, path in the run folder) of each result: the workflow's outputs, or else the files that
-    its steps saved (as the run page shows them)."""
+    """(name for the folder, path in the run folder) of each result: the workflow's outputs and the files of its video
+    steps, or else the files that its steps saved (as the run page shows them)."""
     wf = schema.parse(run["workflow_yaml"])
     out = []
     for item in wf.data.get("outputs") or []:
@@ -334,11 +334,12 @@ def results(engine, run: dict) -> list[tuple[str, str]]:
         if rel:
             suffix = Path(rel).suffix
             out.append((f"{item['id']}{suffix}" if Path(rel).name == f"{port}.md" else Path(rel).name, rel))
-    if out:
-        return out
+    named = bool(out)
     for node_id in wf.order:
+        if named and wf.nodes[node_id]["type"] != "video.make":
+            continue
         for port, rel in ((run["nodes"].get(node_id) or {}).get("outputs") or {}).items():
-            if wf.ports(node_id).get(port) == "file":
+            if wf.ports(node_id).get(port) == "file" and rel not in (r for _, r in out):
                 out.append((Path(rel).name, rel))
     return out
 

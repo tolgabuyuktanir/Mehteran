@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "Şəkil və video xidmətləri",
-  "video_settings_help": "Şəkil addımı (OpenAI, Gemini) və sosial media video axını (OpenAI Images, ElevenLabs) üçün açarlar. Yeni dəyərlər bu kompüterdə saxlanılır. Mövcud ayarı saxlamaq üçün sahəni boş buraxın. Səsləndirmə dili üçün həmin dilin daşıyıcısı olan səs seçin.",
+  "video_settings_help": "Şəkil addımı (OpenAI, Gemini) və sosial media video axını (OpenAI Images, ElevenLabs) üçün açarlar. Yeni dəyərlər bu kompüterdə saxlanılır. Mövcud ayarı saxlamaq üçün sahəni boş buraxın. Səsləndirmə dili üçün həmin dilin daşıyıcısı olan səs seçin. Video addımı da ElevenLabs açarından istifadə edə bilər.",
   "video_openai_key": "OpenAI API açarı: şəkillər və video səhnələri",
   "video_gemini_key": "Google Gemini API açarı: şəkillər",
   "video_elevenlabs_key": "ElevenLabs API açarı: video səsləndirməsi",
@@ -442,7 +442,7 @@
   "category_education": "Təhsil",
   "download_size_line": "Endirmə: təxminən {size}",
   "poppler_first_line": "Əvvəlcə conda-forge quraşdırıcısı micromamba və PDF oxuyucusu Poppler quraşdırılır.",
-  "typst_about": "«Sənədi ixrac et» addımında PDF faylları yaradır (format: pdf). Türk və ərəb mətnini dəstəkləyir.",
+  "typst_about": "«Sənədi ixrac et» addımında PDF faylları yaradır (format: pdf). Türk və ərəb mətnini dəstəkləyir. Video addımının kadrlarını da çəkir.",
   "typst_install_title": "Typst quraşdırılsın?",
   "typst_install_what": "Typst {version} və ərəb əlifbası üçün Amiri şrifti (SIL Open Font License).",
   "typst_install_source": "Mənbə: GitHub-dakı rəsmi buraxılış arxivləri (typst/typst, aliftype/amiri); onların SHA-256 yoxlama cəmləri yoxlanılır. Administrator hüququ lazım deyil.",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}, bu kompüterin sistemi üçün.",
   "pandoc_install_source": "Mənbə: GitHub-dakı rəsmi buraxılış arxivi (jgm/pandoc); onun SHA-256 yoxlama cəmi yoxlanılır. Administrator hüququ lazım deyil.",
   "speech_title": "Nitqdən mətnə",
-  "speech_about": "Səs və video fayllarında deyilənləri bu kompüterdə yazıya çevirir («Sənəd mətnini çıxar» addımı: mp3, wav, m4a, ogg, mp4, webm...). Heç nə heç yerə göndərilmir.",
+  "speech_about": "Səs və video fayllarında deyilənləri bu kompüterdə yazıya çevirir («Sənəd mətnini çıxar» addımı: mp3, wav, m4a, ogg, mp4, webm...). Heç nə heç yerə göndərilmir. Video addımına lazım olan FFmpeg-i də gətirir.",
   "speech_install_title": "Nitqdən mətnə quraşdırılsın?",
   "speech_install_what": "whisper.cpp {version}, ffmpeg {ffmpeg} (kompüterdə yoxdursa) və 'base' nitq modeli.",
   "speech_install_source": "Mənbə: conda-forge paketləri (hər biri yoxlanılır) və Hugging Face-dəki rəsmi whisper.cpp modelləri (SHA-256 yoxlanılır), tətbiqin qovluğuna. Administrator hüququ lazım deyil.",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "konfiqurasiya olunmayıb",
   "estimate_conditional": "Şərtdən sonrakı addımlar: {count}. Belə addım yalnız öz qolu seçildikdə işləyir.",
   "estimate_no_cost": "Alətlər bir çağırışın istifadə limitinin nə qədərini aldığını bildirmir, ona görə icra üzrə faiz göstərilmir.",
+  "estimate_paid_service": "ödənişli xidmət",
   "md_view": "Görünüş",
   "md_formatted": "Formatlı",
   "md_plain": "Sadə mətn",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "Göstərdiyiniz saytları Mehteran-ın Chrome-unda açır və tapşırığı orada yerinə yetirir: oxuyur və ya (təsdiqdən sonra) yazıb göndərir. Hər əməl jurnala yazılır.",
   "node_simple_share_x": "X-i paylaşım mətni doldurulmuş şəkildə açan keçid verir; mətni oxuyur və Paylaş düyməsini özünüz basırsınız.",
   "node_simple_image_generate": "Təsvirinizdən bir şəkil yaradır: OpenAI və ya Gemini ilə (açar Quraşdırmada), bu kompüterdə və ya addımın modelinin çəkdiyi diaqram kimi. Bağlı addımların mətnləri təsvirə əlavə olunur.",
+  "port_video": "Video",
+  "port_subtitles": "Altyazı",
+  "node_simple_video_make": "Birləşdirilmiş şəkil addımlarının şəkillərini və bir nəqli MP4 videoya çevirir: hər abzas bir şəklin üzərində altyazı ilə oxunur. Səs bu kompüterin səsi, ElevenLabs (açar Quraşdırmada) və ya səssiz ola bilər.",
   "port_url": "Keçid",
   "schedule_on": "İndi yox, cədvəl üzrə icra et",
   "schedule_save": "Cədvəli saxla",
@@ -1621,6 +1625,15 @@
   "image_local_missing": "Bu kompüterdə şəkillər üçün «Bu kompüterdə şəkillər» aləti lazımdır: onu Quraşdırma bölməsindən quraşdırın.",
   "image_local_failed": "Şəkil bu kompüterdə çəkilə bilmədi: {error}",
   "image_drawing_here": "Şəkil bu kompüterdə çəkilir…",
-  "pictures_need_typst": "Typst quraşdırılmayıb, buna görə Word və PowerPoint diaqram və fiqurları təsvirləri ilə göstərir. Onların çəkilməsi üçün Typst-i Quraşdırma bölməsindən quraşdırın."
+  "pictures_need_typst": "Typst quraşdırılmayıb, buna görə Word və PowerPoint diaqram və fiqurları təsvirləri ilə göstərir. Onların çəkilməsi üçün Typst-i Quraşdırma bölməsindən quraşdırın.",
+  "video_no_text": "Videoda oxunacaq mətn yoxdur: nəqli yazın və ya onu yazan addımı birləşdirin.",
+  "video_limits": "Videoda ən çox {scenes} səhnə və {chars} simvol nəql, bir səhnədə isə ən çox {scene} simvol ola bilər.",
+  "video_needs_typst": "Video addımı kadrları çəkmək üçün Typst tələb edir. Typst-i Quraşdırma bölməsində quraşdırın.",
+  "video_needs_ffmpeg": "Video addımı FFmpeg tələb edir. FFmpeg-i bu kompüterə quraşdırın və ya Quraşdırma bölməsində Nitqdən mətnə xidmətini quraşdırın: o, FFmpeg-i də gətirir.",
+  "video_no_local_voice": "Bu kompüterdə '{lang}' dili üçün səs yoxdur. Bu dil üçün sistem səsi əlavə edin və ya eSpeak NG quraşdırın, ya da başqa səs seçin.",
+  "video_failed": "Video yaradıla bilmədi: {error}",
+  "video_speaking": "Səhnə {n}/{count} səsləndirilir…",
+  "video_drawing": "{count} kadr çəkilir…",
+  "video_encoding": "MP4 videosu hazırlanır…"
  }
 }

@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "Shërbimet e figurave dhe videove",
-  "video_settings_help": "Çelësat për hapin e figurës (OpenAI, Gemini) dhe për rrjedhën e videove për rrjetet sociale (OpenAI Images, ElevenLabs). Vlerat e reja ruhen në këtë kompjuter. Lëreni fushën bosh për të mbajtur cilësimin aktual. Zgjidhni një zë amtare për gjuhën e rrëfimit.",
+  "video_settings_help": "Çelësat për hapin e figurës (OpenAI, Gemini) dhe për rrjedhën e videove për rrjetet sociale (OpenAI Images, ElevenLabs). Vlerat e reja ruhen në këtë kompjuter. Lëreni fushën bosh për të mbajtur cilësimin aktual. Zgjidhni një zë amtare për gjuhën e rrëfimit. Edhe hapi i videos mund ta përdorë çelësin ElevenLabs.",
   "video_openai_key": "Çelësi API i OpenAI: figura dhe skena video",
   "video_gemini_key": "Çelësi API i Google Gemini: figura",
   "video_elevenlabs_key": "Çelësi API i ElevenLabs: rrëfimi i videos",
@@ -442,7 +442,7 @@
   "category_education": "Arsim",
   "download_size_line": "Shkarkim: rreth {size}",
   "poppler_first_line": "Fillimisht instalohen micromamba, instaluesi i conda-forge, dhe lexuesi i PDF Poppler.",
-  "typst_about": "Krijon skedarë PDF në hapin Eksporto dokumentin (formati: pdf). Mbështet tekstin turqisht dhe arabisht.",
+  "typst_about": "Krijon skedarë PDF në hapin Eksporto dokumentin (formati: pdf). Mbështet tekstin turqisht dhe arabisht. Vizaton edhe kuadrot e hapit të videos.",
   "typst_install_title": "Të instalohet Typst?",
   "typst_install_what": "Typst {version} dhe fonti Amiri për shkrimin arab (SIL Open Font License).",
   "typst_install_source": "Burimi: arkivat zyrtare të botimeve në GitHub (typst/typst, aliftype/amiri); shumat e tyre SHA-256 verifikohen. Nuk nevojiten të drejta administratori.",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}, për sistemin e këtij kompjuteri.",
   "pandoc_install_source": "Burimi: arkivi zyrtar i botimit në GitHub (jgm/pandoc); shuma e tij SHA-256 verifikohet. Nuk nevojiten të drejta administratori.",
   "speech_title": "Zëri në tekst",
-  "speech_about": "Shkruan atë që thuhet në skedarët audio dhe video, në këtë kompjuter (hapi Nxirr tekstin e dokumentit: mp3, wav, m4a, ogg, mp4, webm...). Nuk dërgohet asgjë gjëkundi.",
+  "speech_about": "Shkruan atë që thuhet në skedarët audio dhe video, në këtë kompjuter (hapi Nxirr tekstin e dokumentit: mp3, wav, m4a, ogg, mp4, webm...). Nuk dërgohet asgjë gjëkundi. Sjell edhe FFmpeg, që i duhet hapit të videos.",
   "speech_install_title": "Të instalohet zëri në tekst?",
   "speech_install_what": "whisper.cpp {version}, ffmpeg {ffmpeg} (kur kompjuteri nuk e ka) dhe modeli i zërit «base».",
   "speech_install_source": "Burimi: paketat conda-forge (secila verifikohet) dhe modelet zyrtare të whisper.cpp në Hugging Face (SHA-256 e verifikuar), në dosjen e aplikacionit. Nuk nevojiten të drejta administratori.",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "nuk është konfiguruar",
   "estimate_conditional": "Hapa pas një kushti: {count}. Një hap i tillë ekzekutohet vetëm kur merret dega e tij.",
   "estimate_no_cost": "Mjetet nuk tregojnë sa nga kufiri i përdorimit shpenzon një thirrje, ndaj nuk shfaqet përqindje për çdo ekzekutim.",
+  "estimate_paid_service": "shërbim me pagesë",
   "md_view": "Pamja",
   "md_formatted": "E formatuar",
   "md_plain": "Tekst i thjeshtë",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "Hap faqet që emërtoni në Chrome të Mehteran dhe e kryen detyrën aty: lexon ose (pas një miratimi) shkruan dhe dërgon. Çdo veprim regjistrohet në ditar.",
   "node_simple_share_x": "Jep një lidhje që hap X me postimin të plotësuar; ju e lexoni dhe shtypni vetë Post.",
   "node_simple_image_generate": "Krijon një figurë nga përshkrimi juaj: me OpenAI ose Gemini (çelësi te Instalimi), në këtë kompjuter, ose si diagram që e vizaton modeli i hapit. Tekstet e hapave të lidhur shtohen te përshkrimi.",
+  "port_video": "Video",
+  "port_subtitles": "Titrat",
+  "node_simple_video_make": "Kthen figurat e hapave të figurave të lidhur dhe një rrëfim në një video MP4: çdo paragraf lexohet mbi një figurë, me titra. Zëri është i këtij kompjuteri, ElevenLabs (një çelës nga Instalimi) ose asnjë.",
   "port_url": "Lidhja",
   "schedule_on": "Ekzekuto sipas orarit në vend të tani",
   "schedule_save": "Ruaj orarin",
@@ -1621,6 +1625,15 @@
   "image_local_missing": "Figurat në këtë kompjuter kërkojnë mjetin «Figura në këtë kompjuter»: instalojeni te skeda Instalimi.",
   "image_local_failed": "Figura nuk u vizatua dot në këtë kompjuter: {error}",
   "image_drawing_here": "Figura po vizatohet në këtë kompjuter…",
-  "pictures_need_typst": "Typst nuk është instaluar, prandaj Word dhe PowerPoint i shfaqin diagramet dhe figurat si përshkrim. Instaloni Typst te skeda Instalimi që të vizatohen."
+  "pictures_need_typst": "Typst nuk është instaluar, prandaj Word dhe PowerPoint i shfaqin diagramet dhe figurat si përshkrim. Instaloni Typst te skeda Instalimi që të vizatohen.",
+  "video_no_text": "Videoja nuk ka tekst për t’u lexuar: shkruani rrëfimin ose lidhni një hap që e shkruan.",
+  "video_limits": "Një video mund të ketë së shumti {scenes} skena dhe {chars} shenja rrëfimi, dhe një skenë së shumti {scene} shenja.",
+  "video_needs_typst": "Hapi i videos kërkon Typst për të vizatuar kuadrot. Instaloni Typst në skedën Instalimi.",
+  "video_needs_ffmpeg": "Hapi i videos kërkon FFmpeg. Instaloni FFmpeg në këtë kompjuter, ose instaloni Zëri në tekst në skedën Instalimi: ai sjell edhe FFmpeg.",
+  "video_no_local_voice": "Ky kompjuter nuk ka zë për gjuhën '{lang}'. Shtoni një zë sistemi ose instaloni eSpeak NG, ose zgjidhni një zë tjetër.",
+  "video_failed": "Videoja nuk u krijua: {error}",
+  "video_speaking": "Po rrëfehet skena {n} nga {count}…",
+  "video_drawing": "Po vizatohen {count} kuadro…",
+  "video_encoding": "Po krijohet videoja MP4…"
  }
 }

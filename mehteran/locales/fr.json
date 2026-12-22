@@ -1,7 +1,7 @@
 {
  "ui": {
   "video_settings_title": "Services d’image et de vidéo",
-  "video_settings_help": "Clés de l’étape d’image (OpenAI, Gemini) et du flux de vidéos pour les réseaux sociaux (OpenAI Images, ElevenLabs). Les nouvelles valeurs sont enregistrées sur cet ordinateur. Laissez un champ vide pour garder son réglage actuel. Choisissez une voix native de la langue de narration.",
+  "video_settings_help": "Clés de l’étape d’image (OpenAI, Gemini) et du flux de vidéos pour les réseaux sociaux (OpenAI Images, ElevenLabs). Les nouvelles valeurs sont enregistrées sur cet ordinateur. Laissez un champ vide pour garder son réglage actuel. Choisissez une voix native de la langue de narration. L’étape vidéo peut aussi utiliser la clé ElevenLabs.",
   "video_openai_key": "Clé API OpenAI : images et scènes vidéo",
   "video_gemini_key": "Clé API Google Gemini : images",
   "video_elevenlabs_key": "Clé API ElevenLabs : narration vidéo",
@@ -442,7 +442,7 @@
   "category_education": "Éducation",
   "download_size_line": "Téléchargement : environ {size}",
   "poppler_first_line": "Sont d’abord installés micromamba, l’installateur de conda-forge, et Poppler, le lecteur de PDF.",
-  "typst_about": "Produit des fichiers PDF dans l’étape Exporter le document (format : pdf). Prend en charge le texte turc et arabe.",
+  "typst_about": "Produit des fichiers PDF dans l’étape Exporter le document (format : pdf). Prend en charge le texte turc et arabe. Dessine aussi les images de l’étape vidéo.",
   "typst_install_title": "Installer Typst ?",
   "typst_install_what": "Typst {version} et la police Amiri pour l’écriture arabe (SIL Open Font License).",
   "typst_install_source": "Source : les archives officielles des versions sur GitHub (typst/typst, aliftype/amiri) ; leurs sommes de contrôle SHA-256 sont vérifiées. Aucun droit d’administrateur n’est nécessaire.",
@@ -453,7 +453,7 @@
   "pandoc_install_what": "Pandoc {version}, pour le système de cet ordinateur.",
   "pandoc_install_source": "Source : l’archive officielle de la version sur GitHub (jgm/pandoc) ; sa somme de contrôle SHA-256 est vérifiée. Aucun droit d’administrateur n’est nécessaire.",
   "speech_title": "Reconnaissance vocale",
-  "speech_about": "Transcrit ce qui est dit dans les fichiers audio et vidéo, sur cet ordinateur (l’étape Extraire le texte du document : mp3, wav, m4a, ogg, mp4, webm...). Rien n’est envoyé ailleurs.",
+  "speech_about": "Transcrit ce qui est dit dans les fichiers audio et vidéo, sur cet ordinateur (l’étape Extraire le texte du document : mp3, wav, m4a, ogg, mp4, webm...). Rien n’est envoyé ailleurs. Apporte aussi FFmpeg, dont l’étape vidéo a besoin.",
   "speech_install_title": "Installer la reconnaissance vocale ?",
   "speech_install_what": "whisper.cpp {version}, ffmpeg {ffmpeg} (si l’ordinateur n’en a pas) et le modèle vocal « base ».",
   "speech_install_source": "Source : paquets conda-forge (chacun est vérifié) et modèles officiels de whisper.cpp sur Hugging Face (SHA-256 vérifié), dans le dossier de l’application. Aucun droit d’administrateur n’est nécessaire.",
@@ -611,6 +611,7 @@
   "estimate_not_configured": "non configuré",
   "estimate_conditional": "Étapes après une condition : {count}. Une telle étape ne s’exécute que si sa branche est prise.",
   "estimate_no_cost": "Les outils n’indiquent pas quelle part d’une limite d’utilisation un appel consomme ; aucun pourcentage par exécution n’est donc affiché.",
+  "estimate_paid_service": "service payant",
   "md_view": "Affichage",
   "md_formatted": "Mis en forme",
   "md_plain": "Texte brut",
@@ -886,6 +887,9 @@
   "node_simple_ai_agent": "Ouvre les sites que vous indiquez dans le Chrome de Mehteran et y effectue la tâche : lit ou (après une approbation) saisit et envoie. Chaque action est inscrite au journal.",
   "node_simple_share_x": "Fournit un lien qui ouvre X avec la publication remplie ; vous la relisez et cliquez vous-même sur Publier.",
   "node_simple_image_generate": "Crée une image à partir de votre description : avec OpenAI ou Gemini (clé dans Installation), sur cet ordinateur, ou sous forme de diagramme dessiné par le modèle de l’étape. Les textes des étapes reliées sont ajoutés à la description.",
+  "port_video": "Vidéo",
+  "port_subtitles": "Sous-titres",
+  "node_simple_video_make": "Fait des images des étapes d’image reliées et d’une narration une vidéo MP4 : chaque paragraphe est lu sur une image, avec des sous-titres. La voix est celle de cet ordinateur, ElevenLabs (une clé dans Installation) ou aucune.",
   "port_url": "Lien",
   "schedule_on": "Exécuter selon une planification au lieu de maintenant",
   "schedule_save": "Enregistrer la planification",
@@ -1621,6 +1625,15 @@
   "image_local_missing": "Les images sur cet ordinateur nécessitent l’outil « Images sur cet ordinateur » : installez-le dans l’onglet Installation.",
   "image_local_failed": "L’image n’a pas pu être dessinée sur cet ordinateur : {error}",
   "image_drawing_here": "Dessin de l’image sur cet ordinateur…",
-  "pictures_need_typst": "Typst n’est pas installé : Word et PowerPoint affichent donc les diagrammes et les figures sous forme de description. Installez Typst dans l’onglet Installation pour les dessiner."
+  "pictures_need_typst": "Typst n’est pas installé : Word et PowerPoint affichent donc les diagrammes et les figures sous forme de description. Installez Typst dans l’onglet Installation pour les dessiner.",
+  "video_no_text": "La vidéo n’a pas de texte à lire : écrivez la narration ou reliez une étape qui l’écrit.",
+  "video_limits": "Une vidéo peut avoir au plus {scenes} scènes et {chars} caractères de narration, et au plus {scene} caractères par scène.",
+  "video_needs_typst": "L’étape vidéo a besoin de Typst pour dessiner les images. Installez Typst dans l’onglet Installation.",
+  "video_needs_ffmpeg": "L’étape vidéo a besoin de FFmpeg. Installez FFmpeg sur cet ordinateur, ou installez Reconnaissance vocale dans l’onglet Installation : elle apporte FFmpeg.",
+  "video_no_local_voice": "Cet ordinateur n’a pas de voix pour la langue « {lang} ». Ajoutez une voix système ou installez eSpeak NG, ou choisissez une autre voix.",
+  "video_failed": "La vidéo n’a pas pu être créée : {error}",
+  "video_speaking": "Narration de la scène {n} sur {count}…",
+  "video_drawing": "Dessin de {count} images…",
+  "video_encoding": "Création de la vidéo MP4…"
  }
 }

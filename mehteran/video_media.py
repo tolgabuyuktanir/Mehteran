@@ -82,9 +82,9 @@ def voice_id(config):
     return voice
 
 
-def check(config):
+def check(config, keys=("openai_key", "elevenlabs_key")):
     missing = [provider for key, provider in (("openai_key", "OpenAI"), ("elevenlabs_key", "ElevenLabs"))
-               if not config.get(key)]
+               if key in keys and not config.get(key)]
     if missing:
         raise ValueError("Add API keys in Setup → Image and video services: " + ", ".join(missing))
     voice_id(config)
@@ -115,7 +115,7 @@ def _post(url, headers, payload, service, abort):
 
 
 def speech(line, language, destination, abort, config):
-    check(config)
+    check(config, ("elevenlabs_key",))
     data = _post(f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id(config)}?output_format=mp3_44100_128",
                  {"xi-api-key": config["elevenlabs_key"]},
                  {"text": line, "model_id": VOICE_MODEL, "language_code": language.split("-")[0]},
