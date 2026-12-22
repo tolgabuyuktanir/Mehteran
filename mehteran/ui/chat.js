@@ -620,15 +620,15 @@ function chatFollow() {
 const CHAT_INSTRUMENTS = {claude: "davul", gpt: "zurna", gemini: "boru", local: "kos"};
 
 // Who wrote a reply: the tool's tile in its colour with its instrument, its name and the model. lead: the model led
-// a team (the Mehterbaşı's mark after its name).
-function chatWho(model, extra, lead) {
+// a team (the Mehterbaşı's mark after its name). said: "<name> said", the line that opens a team member's answer.
+function chatWho(model, extra, lead, said) {
   const provider = chatProvider(model), tone = chatTone(provider);
   const label = provider ? provider.label || provider.name : S("chat_model_unknown");
   const rest = String(model || "").split("@")[0].split("/").slice(1).join("/");
   return h("div", {class: "chat-who " + tone},
     h("span", {class: "chat-tile", "aria-hidden": "true", title: label},
       CHAT_INSTRUMENTS[tone] ? icon(CHAT_INSTRUMENTS[tone]) : label.charAt(0).toLocaleUpperCase(LANG)),
-    h("span", {class: "chat-who-name"}, label), rest ? h("span", {class: "mono chat-who-model"}, rest) : null,
+    h("span", {class: "chat-who-name"}, said ? S("chat_team_said", {name: label}) : label), rest ? h("span", {class: "mono chat-who-model"}, rest) : null,
     provider && provider.local ? h("span", {class: "local-tag", title: S("local_hint")}, S("local")) : null,
     lead ? chatLeadTag() : null,
     extra ? h("span", {class: "small muted chat-who-time"}, extra) : null);
@@ -902,8 +902,8 @@ function chatPlan(m) {
 }
 
 // One task of a team: its state, its title, the model that does it (as over a reply), the tasks it waits for.
-// number: a task of a plan (its place instead of a state); results: the team ended. A finished task's result (or a
-// failed one's error) is under it, also while the other tasks still work.
+// number: a task of a plan (its place instead of a state); results: the team ended. A finished task's model line
+// becomes "<name> said", which opens its result, also while the other tasks still work; a failed one shows its error.
 function chatTask(task, titles, {number, results, full} = {}) {
   const st = number ? "planned" : chatTaskState(task, results);
   const after = (task.needs || []).map((id) => titles.get(id)).filter(Boolean);
@@ -919,14 +919,31 @@ function chatTask(task, titles, {number, results, full} = {}) {
     h("div", {class: "chat-task-main"},
       h("div", {class: "chat-task-head"}, h("span", {class: "chat-task-title", dir: "auto"}, task.title),
         label ? h("span", {class: "small chat-task-state"}, label, time ? [" · ", time] : null) : null),
-      h("div", {class: "chat-task-sub"}, chatWho(task.model),
+      h("div", {class: "chat-task-sub"}, md ? null : chatWho(task.model),
         after.length ? h("span", {class: "small muted chat-task-after", dir: "auto"}, S("chat_team_after", {tasks: after.join(", ")})) : null),
+      md ? h("details", {class: "chat-task-more chat-task-said", "data-part": "said"}, h("summary", {}, chatWho(task.model, null, false, true)), md) : null,
       number && task.instruction ? h("details", {class: "chat-task-more"}, h("summary", {}, S("chat_team_instruction")),
         h("p", {class: "small chat-task-text", dir: "auto"}, task.instruction)) : null,
-      full ? h("details", {class: "chat-task-more"}, h("summary", {}, S("chat_ask_question")),
+      full ? h("details", {class: "chat-task-more", "data-part": "question"}, h("summary", {}, S("chat_ask_question")),
         h("p", {class: "small chat-task-text", dir: "auto"}, full)) : null,
-      md ? h("details", {class: "chat-task-more"}, h("summary", {}, S("chat_team_result")), md) : null,
       (results || st === "failed") && task.error ? h("div", {class: "notice bad small chat-error"}, task.error) : null));
+}
+
+// The answers and questions of a task list that the user opened, and where the keyboard is in them: chatOpenAgain opens
+// them in the same list drawn again (a task's state changed, or the reply ended), with the fold around them.
+const chatParts = (el) => new Map([...el.querySelectorAll(".chat-task-more[data-part]")]
+  .map((d) => [d.dataset.part + [...d.closest(".chat-tasks").children].indexOf(d.closest(".chat-task")), d]));
+const chatOpenParts = (el) => [...chatParts(el)].map(([key, d]) => ({key, open: d.open, held: d.firstChild === document.activeElement}))
+  .filter((part) => part.open || part.held);
+function chatOpenAgain(el, kept) {
+  const parts = chatParts(el);
+  for (const {key, open, held} of kept) {
+    const part = parts.get(key), fold = part && part.closest(".chat-team-sum");
+    if (!part) continue;
+    part.open = open;
+    if (fold) fold.open = true;
+    if (held) part.firstChild.focus({preventScroll: true});
+  }
 }
 
 // The team's work, folded over its answer: "Team: 3 tasks · 4 model calls", open to each task. answered: the
@@ -1053,8 +1070,10 @@ async function chatPoll() {
 
 function chatApply(st) {
   const running = Boolean(st.running);
+  const kept = !running && chat.stream ? chatOpenParts(chat.stream.el) : [];
   if (!running && chat.stream) chatStreamEnd(st.messages || []);
   if ((st.messages || []).length) chatAppend(st.messages);
+  if (kept.length) chatOpenAgain(chat.col.lastElementChild, kept);
   if (running) chatStreamUpdate(st);
   if (running !== chat.running) chatSetRunning(running);
   chatFollow();
@@ -1090,11 +1109,12 @@ function chatStreamUpdate(st) {
   chatTeamUpdate(s, st);
   const asks = st.asks || [], asksKey = asks.map((a) => a.status).join("|");
   if (asksKey !== s.asksKey) {  // open while a question waits for its answer, then as the user left it
-    const box = s.asks.firstChild, open = box ? box.open : true;
+    const box = s.asks.firstChild, open = box ? box.open : true, kept = chatOpenParts(s.asks);
     s.asksKey = asksKey;
     s.asks.hidden = !asks.length;
     fill(s.asks, asks.length ? chatAsks(asks, false) : null);
     if (asks.length) s.asks.firstChild.open = open;
+    chatOpenAgain(s.asks, kept);
     const last = asks[asks.length - 1];
     if (last && last.status === "running") $("#chat-live").textContent = S("chat_ask_running", {model: last.model});
   }
@@ -1138,11 +1158,11 @@ function chatTeamUpdate(s, st) {
     s.step = st.phase;
     if (line) $("#chat-live").textContent = line;
   }
-  const opened = Boolean(s.team.querySelector("details[open]"));
+  const kept = chatOpenParts(s.team);
   s.team.hidden = !tasks.length;
   fill(s.team, !tasks.length ? null : st.phase === "answer" ? chatTeamSummary(st.team, true, false)
     : h("ol", {class: "chat-team-box chat-tasks"}, tasks.map((t) => chatTask(t, titles))));
-  if (opened && s.team.firstChild.tagName === "DETAILS") s.team.firstChild.open = true;
+  chatOpenAgain(s.team, kept);
 }
 
 // One frame of a streaming reply: a part of the text that waits is added (more when more waits, so it keeps up with

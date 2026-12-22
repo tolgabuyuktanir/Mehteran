@@ -1148,7 +1148,7 @@
   "chat_team_summary": "团队：{tasks} · {calls}",
   "chat_team_count_failed": "{count} 个失败",
   "chat_team_count_skipped": "{count} 个已跳过",
-  "chat_team_result": "结果",
+  "chat_team_said": "{name} 说",
   "chat_team_task_waiting": "等待中",
   "chat_team_task_running": "运行中",
   "chat_team_task_ok": "已完成",

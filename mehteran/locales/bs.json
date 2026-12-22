@@ -1148,7 +1148,7 @@
   "chat_team_summary": "Tim: {tasks} · {calls}",
   "chat_team_count_failed": "{count} neuspjelo",
   "chat_team_count_skipped": "{count} preskočeno",
-  "chat_team_result": "Rezultat",
+  "chat_team_said": "{name} kaže",
   "chat_team_task_waiting": "na čekanju",
   "chat_team_task_running": "u toku",
   "chat_team_task_ok": "završeno",

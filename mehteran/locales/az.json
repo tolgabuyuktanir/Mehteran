@@ -1148,7 +1148,7 @@
   "chat_team_summary": "Komanda: {tasks} · {calls}",
   "chat_team_count_failed": "{count} uğursuz",
   "chat_team_count_skipped": "{count} buraxıldı",
-  "chat_team_result": "Nəticə",
+  "chat_team_said": "{name} belə dedi",
   "chat_team_task_waiting": "gözləyir",
   "chat_team_task_running": "işləyir",
   "chat_team_task_ok": "tamamlandı",

@@ -1148,7 +1148,7 @@
   "chat_team_summary": "Ekipi: {tasks} · {calls}",
   "chat_team_count_failed": "{count} dështuan",
   "chat_team_count_skipped": "{count} u anashkaluan",
-  "chat_team_result": "Rezultati",
+  "chat_team_said": "{name} tha",
   "chat_team_task_waiting": "në pritje",
   "chat_team_task_running": "në ekzekutim",
   "chat_team_task_ok": "kryer",

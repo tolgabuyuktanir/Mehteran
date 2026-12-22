@@ -1148,7 +1148,7 @@
   "chat_team_summary": "Команда: {tasks} · {calls}",
   "chat_team_count_failed": "ошибок: {count}",
   "chat_team_count_skipped": "пропущено: {count}",
-  "chat_team_result": "Результат",
+  "chat_team_said": "{name} отвечает",
   "chat_team_task_waiting": "ожидает",
   "chat_team_task_running": "выполняется",
   "chat_team_task_ok": "готово",

@@ -1148,7 +1148,7 @@
   "chat_team_summary": "Team: {tasks} · {calls}",
   "chat_team_count_failed": "{count} fehlgeschlagen",
   "chat_team_count_skipped": "{count} übersprungen",
-  "chat_team_result": "Ergebnis",
+  "chat_team_said": "{name} sagt",
   "chat_team_task_waiting": "wartet",
   "chat_team_task_running": "läuft",
   "chat_team_task_ok": "erledigt",

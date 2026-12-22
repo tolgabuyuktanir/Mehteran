@@ -191,6 +191,15 @@ class TurnTests(HomeCase):
     def test_it_cannot_ask_itself(self):
         self.assertIn("ERROR", self.send("Q asker Hello", ask=True)["text"])
 
+    def test_an_answer_is_shown_while_the_reply_is_still_written(self):
+        self.chats.send(self.conv, "Q fake/small ANSWER=four_tries\nQ fake SLEEP=30", "asker", ask=True)
+        self.wait_for(lambda: len(self.chats.state(self.conv)["asks"]) == 2, 30)
+        first, second = self.chats.state(self.conv)["asks"]
+        self.assertEqual((first["status"], first["text"]), ("ok", "four tries"))
+        self.assertEqual((second["status"], second["text"]), ("running", ""))
+        self.chats.cancel(self.conv)
+        self.wait_for(lambda: not self.chats.busy(self.conv), 20)
+
     def test_a_failed_question_leaves_the_reply(self):
         reply = self.send(f"Q fake QUOTA=1:{self.tmp / 'q'}", ask=True)
         self.assertEqual((reply["status"], reply["asks"][0]["status"]), ("ok", "failed"))
