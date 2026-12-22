@@ -186,9 +186,6 @@ const STATUS_TONE = {succeeded: "good", failed: "bad", rejected: "bad", running:
 const capital = (text) => text.charAt(0).toLocaleUpperCase(LANG) + text.slice(1);
 const badge = (status) => h("span", {class: "badge " + (STATUS_TONE[status] || "")}, capital(S("status_" + status)));
 const typeLabel = (type) => L(NODE_TYPES[type] && NODE_TYPES[type].label) || type;
-const GLYPH = {"document.extract": "¶", "ai.cli": "✦", "text.merge": "⊕", "approval": "✓", "document.export": "⇩",
-  "condition": "◇", "ai.map": "↻", "ai.refine": "✎", "ai.agent": "◎", "share.x": "↗",
-  "image.generate": "▣", "video.make": "▶"};
 // The second line of a box: the type and the id; only the id when the title already is the type.
 const nodeSub = (n) => (L(n.label) && L(n.label) !== typeLabel(n.type) ? `${typeLabel(n.type)} · ${n.id}` : n.id);
 // A branch port of a condition is shown as Yes / No (the port names stay true / false in the file).
@@ -776,7 +773,7 @@ function stepsList(tpl, source, id, marks) {
     return h("li", {class: "step-item" + (key ? " has-instr" : "")},
       h("span", {class: "step-n", "aria-hidden": "true"}, String(i + 1)),
       h("div", {class: "step-main"},
-        h("div", {class: "step-head"}, h("b", {}, L(n.label) || n.id), h("span", {class: "small muted"}, (GLYPH[n.type] ? GLYPH[n.type] + " " : "") + typeLabel(n.type)),
+        h("div", {class: "step-head"}, playerTile(n.type), h("b", {}, L(n.label) || n.id), h("span", {class: "small muted"}, typeLabel(n.type)),
           marks && marks[n.id] ? h("span", {class: "badge " + (marks[n.id] === "new" ? "good" : "warn")}, S("change_mark_" + marks[n.id])) : null),
         about,
         !key ? null : about ? h("details", {class: "step-more", open: Boolean(marks && marks[n.id])},
@@ -821,7 +818,7 @@ async function workflowRuns(source, id) {
 function graphView(graph, statuses) {
   const ports = Object.fromEntries(graph.nodes.map((n) => [n.id, n.ports || []]));
   const nodes = graph.nodes.map((n) => ({id: n.id, type: n.type, title: L(n.label) || n.id, sub: nodeSub(n),
-    glyph: GLYPH[n.type], ports: ports[n.id], status: statuses ? statuses[n.id] || "pending" : "", x: 0, y: 0}));
+    ports: ports[n.id], status: statuses ? statuses[n.id] || "pending" : "", x: 0, y: 0}));
   const edges = graph.edges.map((e, index) => ({...e, index}));
   const auto = autoLayout(nodes, edges);
   for (const n of nodes) Object.assign(n, (graph.layout && graph.layout[n.id]) || auto[n.id]);

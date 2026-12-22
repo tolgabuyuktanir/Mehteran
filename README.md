@@ -58,15 +58,17 @@ A workflow is a few steps. You can read every step, and every AI instruction is 
 
 | | Step | What it does | Who does it |
 |:-:|---|---|---|
-| 📄 | **Read** | turns a PDF, Word file, web page, scan or recording into text | Mehteran, on this computer |
-| ✦ | **Ask** | sends that text with an instruction, and gets the answer | an AI model that you choose |
-| 🔁 | **Loop** | splits a long document into parts and asks about each part, in parallel | Mehteran and the model |
-| ✓ | **Check** | compares the answer with the source and lists what is wrong or missing | a second model (or the same one) |
-| ⑂ | **Branch** | takes one path or the other, by a rule or by asking a model | Mehteran or the model |
-| ✋ | **Approve** | waits until you accept the text | you |
-| ⬇ | **Save** | writes Word, PDF, HTML, Markdown, EPUB, an e-mail draft, JSON or CSV | Mehteran, on this computer |
+| <img src="docs/assets/band/sancaktar.svg" width="48" alt="Standard bearer"> | **Read** | turns a PDF, Word file, web page, scan or recording into text | Mehteran, on this computer |
+| <img src="docs/assets/band/zurnaci.svg" width="48" alt="Zurna player"> | **Ask** | sends that text with an instruction, and gets the answer | an AI model that you choose |
+| <img src="docs/assets/band/davulcu.svg" width="48" alt="Davul drummer"> | **Loop** | splits a long document into parts and asks about each part, in parallel | Mehteran and the model |
+| <img src="docs/assets/band/nakkareci.svg" width="48" alt="Nakkare drummer"> | **Check** | compares the answer with the source and lists what is wrong or missing | a second model (or the same one) |
+| <img src="docs/assets/band/cevgenci.svg" width="48" alt="Çevgen bearer"> | **Branch** | takes one path or the other, by a rule or by asking a model | Mehteran or the model |
+| <img src="docs/assets/band/mehterbasi.svg" width="48" alt="Mehterbaşı, the conductor"> | **Approve** | waits until you accept the text | you |
+| <img src="docs/assets/band/borucu.svg" width="48" alt="Boru trumpeter"> | **Save** | writes Word, PDF, HTML, Markdown, EPUB, an e-mail draft, JSON or CSV | Mehteran, on this computer |
 
 A step starts when the steps that it needs have finished. Steps that do not depend on each other run at the same time.
+
+**Mehteran is a band.** *Mehteran* are the musicians of the mehter, the Ottoman military band. Each kind of step has its player, and you see that player on the step in the editor, in the instructions and in a run. [Meet the whole band](docs/mehteran.md#the-band-a-player-for-each-kind-of-step).
 
 ### An example: Literature synthesis
 
@@ -336,6 +338,7 @@ The book translation app is no longer part of Mehteran. A computer that used it 
 
 ## What's new
 
+- **December 22, 2026:** the Mehteran band: each kind of step has its own player, from the standard bearer who brings the text to the Mehterbaşı who waits for your approval.
 - **December 15, 2026:** a model on this computer gets the JSON Schema as its answer format, in JSON steps and in a team's plan.
 - **December 15, 2026:** a condition no longer takes a branch silently when the AI step before it leaves out the line it reads.
 - **December 13, 2026:** team mode: the results of finished tasks show while the others work; "Answer now" stops waiting for a slow task; a stopped team can still give its answer from the results it has.

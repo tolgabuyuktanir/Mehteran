@@ -375,7 +375,7 @@ const Editor = (() => {
     const list = nodes().map((n) => {
       const where = problemsAt("nodes." + n.id).concat(problemsAt("layout." + n.id));
       const p = obj(layout[n.id]) || {x: 0, y: 0};
-      return {id: n.id, type: String(n.type || ""), title: titleOf(n), sub: nodeSub(n), glyph: GLYPH[n.type] || "?",
+      return {id: n.id, type: String(n.type || ""), title: titleOf(n), sub: nodeSub(n),
         ports: portsOf(n), x: Number(p.x) || 0, y: Number(p.y) || 0, problem: where.length ? where.map((q) => q.message).join(" ") : ""};
     });
     const edges = arr(ed.model.connections).map((c, index) => {
@@ -642,8 +642,8 @@ const Editor = (() => {
     const advanced = config.filter((spec) => !isBasic(n, spec));
     const note = UI["node_simple_" + n.type.replace(/\W/g, "_")] ? S("node_simple_" + n.type.replace(/\W/g, "_")) : info ? L(info.description) : S("unknown_type");
     const head = h("div", {class: "inspector-head simple-head", "data-where": where + ".label", "data-deep": "1"},
-      h("span", {class: "node-glyph", "aria-hidden": "true"}, GLYPH[n.type] || "?"),
-      h("div", {class: "grow"}, titleControl(n, where), h("p", {class: "muted small"}, typeLabel(n.type))),
+      playerTile(n.type),
+      h("div", {class: "grow"}, titleControl(n, where), h("p", {class: "muted small"}, [typeLabel(n.type), playerLine(n.type)].filter(Boolean).join(" · "))),
       h("button", {type: "button", class: "icon-btn danger", "data-edit": "1", onclick: deleteSelection, title: S("remove_node"), "aria-label": S("remove_node")}, "🗑"));
     const idInput = h("input", {type: "text", class: "mono", value: n.id, "data-key": where + ".id", spellcheck: "false"});
     idInput.addEventListener("change", () => rename("nodes", n.id, idInput.value.trim(), idInput));
@@ -1492,7 +1492,7 @@ const Editor = (() => {
       tabindex: ed.readOnly ? "-1" : "0", "aria-disabled": String(ed.readOnly), "data-type": type, title: S("palette_hint"),
       onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); addNode(type); } },
       onpointerdown: (e) => paletteDrag(e, {type})},
-    h("span", {class: "glyph", "aria-hidden": "true"}, GLYPH[type] || "?"),
+    playerTile(type),
     h("span", {}, h("b", {}, L(info.label)), h("span", {class: "small"}, L(info.description)))));
     // The steps only: a step's model is chosen in its panel (modelPicker).
     pal.replaceChildren(h("div", {class: "pal-head"}, h("h3", {class: "palette-title"}, S("palette_steps")), toggle),
