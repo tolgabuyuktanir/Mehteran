@@ -1148,7 +1148,7 @@
   "chat_team_summary": "Takım: {tasks} · {calls}",
   "chat_team_count_failed": "{count} başarısız",
   "chat_team_count_skipped": "{count} atlandı",
-  "chat_team_result": "Sonuç",
+  "chat_team_said": "{name} şöyle dedi",
   "chat_team_task_waiting": "bekliyor",
   "chat_team_task_running": "çalışıyor",
   "chat_team_task_ok": "bitti",

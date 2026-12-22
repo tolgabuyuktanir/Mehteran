@@ -1148,7 +1148,7 @@
   "chat_team_summary": "تیم: {tasks} · {calls}",
   "chat_team_count_failed": "{count} ناموفق",
   "chat_team_count_skipped": "{count} ردشده",
-  "chat_team_result": "نتیجه",
+  "chat_team_said": "{name} گفت",
   "chat_team_task_waiting": "در انتظار",
   "chat_team_task_running": "در حال اجرا",
   "chat_team_task_ok": "انجام شد",

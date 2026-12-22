@@ -1148,7 +1148,7 @@
   "chat_team_summary": "Tim: {tasks} · {calls}",
   "chat_team_count_failed": "{count} gagal",
   "chat_team_count_skipped": "{count} dilewati",
-  "chat_team_result": "Hasil",
+  "chat_team_said": "{name} berkata",
   "chat_team_task_waiting": "menunggu",
   "chat_team_task_running": "berjalan",
   "chat_team_task_ok": "selesai",

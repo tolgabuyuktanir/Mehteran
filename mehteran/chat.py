@@ -886,7 +886,7 @@ class Chats:
             out.update(text=text, offset=next_offset, activity=self._tools(turn), model=turn.model, started=turn.started,
                        phase=turn.phase)
             with self.lock:
-                out["asks"] = [{key: value for key, value in item.items() if key != "text"} for item in turn.asks]
+                out["asks"] = [dict(item) for item in turn.asks]  # an answer is shown as soon as it is there
             if turn.team:  # the tasks as they stand: their results come with the reply
                 with self.lock:
                     out["team"] = {"lead": turn.team["lead"], "note": turn.team["note"],

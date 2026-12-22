@@ -1148,7 +1148,7 @@
   "chat_team_summary": "チーム: {tasks} · {calls}",
   "chat_team_count_failed": "{count}件失敗",
   "chat_team_count_skipped": "{count}件スキップ",
-  "chat_team_result": "結果",
+  "chat_team_said": "{name} の回答",
   "chat_team_task_waiting": "待機中",
   "chat_team_task_running": "実行中",
   "chat_team_task_ok": "完了",

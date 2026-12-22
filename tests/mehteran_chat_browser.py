@@ -216,6 +216,34 @@ with TemporaryDirectory() as tmp:
             assert color != "rgba(0, 0, 0, 0)", color
             page.evaluate("document.querySelector('#confirm-dialog').close()")
 
+            # a team: a finished task is one line, "<name> said"; it opens on a click, and stays open while the other
+            # tasks go on and under the finished reply
+            plan = Path(tmp) / "plan.json"
+            plan.write_text(json.dumps({"mode": "team", "note": "Two views.", "tasks": [
+                {"id": "a", "title": "First view", "model": "fake/small", "instruction": "Look. ANSWER=four_tries", "needs": []},
+                {"id": "b", "title": "Second view", "model": "claude", "instruction": "Look. SLEEP=3", "needs": []},
+                {"id": "c", "title": "Check", "model": "fake", "instruction": "Check. SLEEP=3", "needs": ["b"]}]}), encoding="utf-8")
+            team = app.chats.create(title="Team")["id"]
+            app.chats.send(team, f"Compare. PLAN={plan}", "fake/large", team_mode=True)
+            page.goto(f"http://127.0.0.1:{port}/#chat/{team}")
+            page.locator(".chat-plan-start").click()
+            said = page.locator(".chat-msg.streaming .chat-task-said")
+            said.first.wait_for(timeout=20000)
+            assert said.count() == 1 and " said" in said.locator("summary").inner_text(), said.all_inner_texts()
+            assert not said.locator(".chat-md").is_visible()
+            said.locator("summary").click()
+            assert "four tries" in said.locator(".chat-md").inner_text()
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / "chat-team-said.png"))
+            said.nth(1).wait_for(timeout=20000)
+            assert said.first.locator(".chat-md").is_visible() and not said.nth(1).locator(".chat-md").is_visible()
+            assert page.evaluate("document.activeElement === document.querySelector('.chat-msg.streaming .chat-task-said > summary')")
+            ended = page.locator(".chat-msg.assistant:not(.streaming) .chat-task-said")
+            ended.first.wait_for(timeout=20000)
+            assert ended.count() == 3 and ended.first.locator(".chat-md").is_visible() and not ended.nth(1).locator(".chat-md").is_visible()
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / "chat-team-ended.png"))
+
             # a narrow screen: no row, group or bar is wider than the window
             page.set_viewport_size({"width": 375, "height": 760})
             page.goto(f"http://127.0.0.1:{port}/#chat/{narrow}")
