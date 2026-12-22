@@ -48,7 +48,7 @@ Claude, ChatGPT ya da Gemini'yi zaten kullanıyorsunuz. Ama her seferinde belgey
 
 <div align="center">
 
-<img src="docs/assets/readme/hero-tr.gif" width="880" alt="Mehteran'da bir literatür sentezi: üç makale ve bir araştırma sorusu; Claude yazar, Codex ikinci görüşü verir; makaleler paralel okunur; Codex her atfı denetler; rapor uyuşmaları, çelişkileri ve düzeltilen ya da sınırlanan 16 iddiayı listeler; Word, HTML ve Markdown olarak kaydedilir">
+<img src="docs/assets/readme/hero-tr.gif" width="880" alt="Mehteran'da bir literatür sentezi: üç makale ve bir araştırma sorusu; Claude yazar, Codex ikinci görüşü verir; makaleler paralel okunur; Codex her atfı denetler; rapor uyuşmaları, çelişkileri ve Codex'in itiraz ettiği 31 ifadeyi listeler; Word, HTML ve Markdown olarak kaydedilir">
 
 </div>
 
