@@ -48,7 +48,7 @@ You already use Claude, ChatGPT or Gemini. But each time, you paste the document
 
 <div align="center">
 
-<img src="docs/assets/readme/hero-en.gif" width="880" alt="A literature synthesis in Mehteran: three papers and a research question; Claude writes and Codex gives the second opinion; the papers are read in parallel; Codex checks every citation; the report lists agreements, contradictions and 18 claims corrected or qualified; it is saved as Word, HTML and Markdown">
+<img src="docs/assets/readme/hero-en.gif" width="880" alt="A literature synthesis in Mehteran: three papers and a research question; Claude writes and Codex gives the second opinion; the papers are read in parallel; Codex checks every citation; the report lists agreements, contradictions and 31 statements that Codex challenged; it is saved as Word, HTML and Markdown">
 
 </div>
 
