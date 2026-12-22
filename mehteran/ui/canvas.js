@@ -2,7 +2,7 @@
 // Used by the editor (editable) and by the run monitor (read-only, with node statuses). No framework: the boxes
 // are elements in a "world" layer that is moved and scaled with a CSS transform; the curves are one SVG in it.
 //
-// view = {nodes: [{id, type, title, sub, glyph, ports: [port], x, y, problem, status}],
+// view = {nodes: [{id, type, title, sub, ports: [port], x, y, problem, status}],
 //         edges: [{from, port, to, index}]}       port "" = the connection takes the whole node (no port)
 // opts = {editable, onSelect(sel), onMove(id, x, y, final), onConnect(from, port, to), labels: {status, port, ...}, minFit,
 //         top: the height that something covers at the top of the canvas}
@@ -159,9 +159,6 @@ class GraphCanvas {
       box.style.height = nodeHeight(n.ports) + "px";
       const head = document.createElement("div");
       head.className = "gnode-head";
-      const glyph = document.createElement("span");
-      glyph.className = "node-glyph";
-      glyph.textContent = n.glyph || "•";
       const titles = document.createElement("div");
       titles.className = "gnode-titles";
       const b = document.createElement("b");
@@ -170,7 +167,7 @@ class GraphCanvas {
       sub.className = "gnode-sub";
       sub.textContent = n.sub;
       titles.append(b, sub);
-      head.append(glyph, titles);
+      head.append(playerTile(n.type), titles);
       if (n.problem) {
         const warn = document.createElement("span");
         warn.className = "node-warn bad";

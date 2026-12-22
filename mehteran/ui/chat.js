@@ -634,8 +634,8 @@ function chatWho(model, extra, lead) {
     extra ? h("span", {class: "small muted chat-who-time"}, extra) : null);
 }
 
-// The Mehterbaşı's mark: the tuğ and the word, in the band's brass (on the picker and over its replies).
-const chatLeadTag = () => h("span", {class: "chat-lead-tag"}, icon("tug"), h("span", {}, S("chat_team_lead")));
+// The Mehterbaşı's mark: the player and the word, in the band's brass (on the picker and over its replies).
+const chatLeadTag = () => h("span", {class: "chat-lead-tag"}, musician("mehterbasi"), h("span", {}, S("chat_team_lead")));
 
 // "copy" for a text: an icon; the button shows a check, and a toast
 // says what was copied.
@@ -730,7 +730,7 @@ function chatReply(m, facts) {
     // a lead that answered alone, or whose plan failed, has no tasks: the header's mark and one line say it
     team && (team.tasks || []).length ? chatTeamSummary(team, team.status === "done" || Boolean(m.text), true) : null,
     (m.asks || []).length ? chatAsks(m.asks, true) : null,
-    team && team.status === "alone" ? h("p", {class: "small muted chat-team-alone"}, icon("tug"), S("chat_team_alone")) : null, body,
+    team && team.status === "alone" ? h("p", {class: "small muted chat-team-alone"}, musician("mehterbasi"), S("chat_team_alone")) : null, body,
     m.status === "stopped" ? h("p", {class: "small muted chat-stopped"}, "■ " + S("chat_stopped")) : null,
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
@@ -888,7 +888,7 @@ function chatPlan(m) {
   const team = m.team, tasks = team.tasks || [], proposed = team.status === "proposed";
   const titles = new Map(tasks.map((t) => [t.id, t.title]));
   return h("section", {class: "chat-team-box chat-plan" + (proposed ? " proposed" : " unused"), "data-for-id": m.id, "aria-label": S("chat_team_plan")},
-    h("div", {class: "chat-plan-head"}, icon("tug"), h("span", {}, S("chat_team_plan"))),
+    h("div", {class: "chat-plan-head"}, musician("mehterbasi"), h("span", {}, S("chat_team_plan"))),
     team.note ? h("p", {class: "chat-plan-note", dir: "auto"}, team.note) : null,
     h("ol", {class: "chat-tasks"}, tasks.map((t, i) => chatTask(t, titles, {number: i + 1}))),
     h("div", {class: "chat-plan-foot"},
@@ -1131,7 +1131,7 @@ function chatTeamUpdate(s, st) {
       const button = e.currentTarget;
       if (await act(button, () => api("POST", `/api/chat/${chat.id}/team`, {action: "now"}))) button.disabled = true;
     }}, S("chat_team_answer_now")) : null;
-  fill(s.phase, line ? [icon("tug"), h("span", {}, line),
+  fill(s.phase, line ? [musician("mehterbasi"), h("span", {}, line),
     st.phase !== "answer" ? h("span", {class: "chat-dots", "aria-hidden": "true"}, h("i"), h("i"), h("i")) : null, now] : null);
   s.body.hidden = st.phase === "plan" || st.phase === "tasks";  // its dots wait for the answer's text
   if (st.phase !== s.step) {

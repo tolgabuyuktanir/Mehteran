@@ -1,0 +1,80 @@
+// The mehter band: the picture of each step. Mehteran conducts, so every kind of work has its player, and the player's
+// own part in the band says what the step does (the zurna carries the melody, the cymbals bring two halves together).
+// Each player is one line in the hand of the mark (icon.svg), as if the pen never left the paper: robe, cap, face,
+// moustache and instrument in one stroke. The line takes the colour of the text (style.css .musician: cobalt).
+// Loaded before app.js, editor.js and canvas.js call it; it uses app.js's helpers (S, h) when its functions run.
+// ui/band.svg, ui/band-dark.svg and docs/assets/band/*.svg are drawn from this file: node scripts/band_svg.js
+"use strict";
+
+const BAND = (() => {
+  // x, y, x, y, ...; "!" after a point makes it a corner
+  const p = (...n) => { const out = []; for (let i = 0; i < n.length; i++) { if (n[i] === "!") out[out.length - 1][2] = 1; else out.push([n[i], n[++i]]); } return out; };
+  // a circle from an angle (degrees), so many turns (below 0: the other way); oval: a tilted one
+  const ring = (x, y, r, from, turns) => Array.from({length: Math.abs(turns) * 8 + 1}, (_, i) => {
+    const t = (from + turns * 45 * i) * Math.PI / 180;
+    return [x + r * Math.cos(t), y + r * Math.sin(t)];
+  });
+  const oval = (x, y, rx, ry, tilt, from, turns) => ring(0, 0, 1, from, turns).map(([a, b]) => {
+    const t = tilt * Math.PI / 180;
+    return [x + a * rx * Math.cos(t) - b * ry * Math.sin(t), y + a * rx * Math.sin(t) + b * ry * Math.cos(t)];
+  });
+  // what the players share, at the middle (c) of the head: neck, cheek, cap and band; chin and moustache; the left of the robe
+  const cap = (c) => p(c - 3.6, 35, c - 5.6, 30.6, c - 6.4, 24, c - 7.6, 19.6, "!", c - 5.8, 9, c - 3.6, 3.8, c + .4, 1.8, c + 4, 4, c + 5.8, 9, c + 7.6, 19.6, "!", c, 17.8, c - 7.6, 19.6, "!", c - 6.8, 15, "!", c, 13.2, c + 6.8, 15, "!", c + 7.4, 19, c + 6.4, 23.6);
+  const chin = (c) => p(c + 5.8, 29, c + 3.6, 33.2, c, 34.6, c - 3.6, 33.2, c - 5.8, 29, c - 9, 24.4, "!", c - 6.4, 28.4, c - 3, 28.8, c, 26, c + 3, 28.8, c + 6.4, 28.4, c + 9, 24.4, "!", c + 5.6, 30.6, c + 3.6, 35);
+  const robe = (c) => p(c - 14, 60, c - 11.5, 47, c - 8.5, 39);
+  const crescent = (x, y) => p(x, y, "!", x - 6, y - 3.6, x - 6.6, y - 9.5, "!", x - 3.6, y - 5, x, y - 3.8, x + 3.6, y - 5, x + 6.6, y - 9.5, "!", x + 6, y - 3.6, x, y, "!");
+  const blower = p(24.4, 25, 20.4, 25.4, 17, 28.6, 12.6, 26, "!", 16, 30.4, 21.4, 29.6, 25, 27, "!");  // the moustache of a player seen from the side
+  const hem = (x) => p(x, 61, "!", 32, 60.4, "!", 29.2, 50, "!", 32, 60.4, "!", 18, 61.2, 4, 60);
+  // The players on a 64x64 grid: the points that the pen passes, in its order.
+  return {
+    mehterbasi: [p(8, 60, 11.5, 48, 16, 39.4, 22.4, 35, 20.2, 30.6, 19.6, 23, 14, 20, 13, 13, 18, 8, 24.5, 7, "!", 24.6, 2.8, 31, .8, "!", 28.6, 4, 28, 7, "!", 35, 8.5, 39, 14, 36.5, 20, 26, 22.4, 15, 20.4, "!", 21, 13, 37.6, 11.4, "!", 38.6, 16, 35, 20.6, 32.4, 23.6),
+      chin(26), p(35.5, 39, 41, 47, 50.4, 40, "!"), crescent(50.4, 12), p(50.4, 61, "!", 43, 60.4, "!", 40.4, 51.5, "!", 26, 53.5, 10.6, 51.5, "!", 12, 47, "!", 26.4, 48.8, 39.4, 47, "!", 26.6, 48.8, "!", 26.6, 39, "!", 26.6, 60)],
+    zurnaci: [robe(18), cap(18), blower, p(45, 16.6, 50.4, 11.6, 52.4, 4, "!", 57.6, 11, 61, 19.6, "!", 54.4, 18.8, 47, 21, 27, 30.6, "!", 23.4, 33.6, 21.6, 35.4, 27, 39, 34.6, 43.4, 38, 34, 39.2, 22, 42.6, 21, 42.6, 26, 40, 38, 36, 48.8, 28.8, 47.4, "!", 32, 60, "!", 18, 61.2, 4, 60)],
+    borucu: [robe(18), cap(18), blower, p(47, 26, 54.4, 22.6, 58.6, 13, "!", 60.4, 28, 58.6, 42, "!", 54.4, 33, 47, 30.2, 42, 30.6, 43, 38, 37, 41.4, 31.4, 38, 32, 30.8, 26.4, 30.6, "!", 23.4, 33.6, 21.6, 35.4, 27, 39.4, 32, 49, 37.6, 43, 40.4, 45.4, 35, 54, 29.6, 50, "!", 32, 60, "!", 18, 61.2, 4, 60)],
+    davulcu: [p(31, 60, "!", 18, 61.2, 8, 60, "!"), robe(22), cap(22), chin(22), p(31, 39, 38, 40, 46, 30, "!", 52.4, 17, "!"), ring(54.6, 12.4, 4.8, 115, 1), p(52.4, 17, "!", 46, 30, "!", 47, 34, 43.4, 39.4, "!"), ring(36, 48.4, 12, -48, 1), ring(36, 48.4, 7.6, -48, 1)],
+    nakkareci: [p(20, 50.2, "!", 7, 35, "!", 9, 41, 23, 39.4), cap(32), chin(32), p(41, 39.4, 55, 41, 57, 35, "!", 44, 50.2, "!", 34.4, 50.2, "!", 37, 58.4, 44.4, 62, 52, 58.4, 54.4, 50.2, "!", 32, 50.8, 9.6, 50.2, "!", 12, 58.4, 19.6, 62, 27, 58.4, 29.6, 50.2, "!")],
+    zilci: [oval(9, 30, 4.6, 12.4, -14, 20, 1), p(13.6, 34, "!", 14, 45, 23, 39.4), cap(32), chin(32), p(41, 39.4, 50, 45, 50.4, 34, "!"), oval(55, 30, 4.6, 12.4, 14, 160, -1), p(50.4, 34, "!", 53, 47, 49, 51.6, 42.4, 48, "!", 46, 60, "!", 32, 61.4, 18, 60, "!", 21.6, 48, "!", 15, 51.6, 11, 47, 11.6, 42)],
+    koscu: [p(23, 39.4), cap(32), chin(32), p(41, 39, 50.4, 38, 51, 29, "!", 54, 17.4, "!"), ring(55.4, 12.6, 4.8, 110, 1), p(54, 17.4, "!", 51, 29, "!", 51.4, 43.4, "!", 60, 44.6, "!", 46, 48.4, 32, 49.2, 18, 48.4, 4, 44.6, "!", 8, 55, 18, 61, 32, 62.6, 46, 61, 56, 55, 60, 44.6, "!", 32, 42.4, 4, 44.6, "!", 12.6, 43.4, "!", 13, 29, "!", 10, 17.4, "!"), ring(8.6, 12.6, 4.8, 70, -1), p(10, 17.4, "!", 13, 29, "!", 13.6, 38, 23, 39.4)],
+    cevgenci: [robe(17), cap(17), chin(17), p(26, 39, 33, 48, 44.4, 43, "!"), crescent(44.4, 12), p(44.4, 19.6, "!", 37, 19, 32.4, 12, "!", 31.6, 21), ring(32, 24.6, 3, -80, 1), p(37, 23, 44.4, 24, 51.6, 23, 57, 21.4), ring(57.4, 24.4, 3.2, -100, 1), p(56.4, 12, "!", 51.6, 19, 44.4, 19.6, "!"), hem(44.4)],
+    sancaktar: [robe(18), cap(18), chin(18), p(27, 39, 32, 48, 38.6, 43, "!"), crescent(38.6, 11.4), p(46, 9.6, 53, 13.4, 61.4, 11.4, "!", 57, 20.4, 61.4, 30, "!", 53, 31.4, 46, 28.4, 38.6, 30.4, "!"), hem(38.6)],
+    tugcu: [robe(18), cap(18), chin(18), p(27, 39, 32, 51, 43.6, 49.6, "!", 43.6, 10, "!"), ring(43.6, 6, 4, 90, 1), p(43.6, 10, "!", 37, 13, 35.4, 24, 31.6, 39.4, "!", 37, 36, "!", 39.4, 42.4, "!", 43.6, 37, "!", 47.8, 42.4, "!", 50.2, 36, "!", 55.6, 39.4, "!", 51.8, 24, 50.2, 13, 43.6, 10, "!"), hem(43.6)],
+  };
+})();
+
+// One smooth line through the points (Catmull-Rom as Bézier curves), as an SVG path.
+function pen(parts) {
+  const q = [];
+  for (const at of parts.flat()) {  // a place named twice (the end of one part, the start of the next) is one point
+    const last = q[q.length - 1];
+    if (last && Math.hypot(at[0] - last[0], at[1] - last[1]) < .4) last[2] = last[2] || at[2]; else q.push([...at]);
+  }
+  const f = (n) => +n.toFixed(1);
+  // the handle of the point at, along from → to
+  const handle = (from, to, at, by) => { const l = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1; return at.slice(0, 2).map((v, k) => f(v + by * (to[k] - from[k]) / l)); };
+  let d = `M${f(q[0][0])} ${f(q[0][1])}`;
+  for (let i = 0; i < q.length - 1; i++) {
+    const b = q[i], c = q[i + 1], third = Math.hypot(c[0] - b[0], c[1] - b[1]) / 3;
+    d += `C${handle(b[2] || !i ? b : q[i - 1], c, b, third).join(" ")} ${handle(b, c[2] || !q[i + 2] ? c : q[i + 2], c, -third).join(" ")} ${f(c[0])} ${f(c[1])}`;
+  }
+  return d;
+}
+
+// The player of each kind of step.
+const PLAYERS = {"document.extract": "sancaktar", "ai.cli": "zurnaci", "ai.map": "davulcu", "ai.refine": "nakkareci",
+  "expense.validate": "nakkareci", "ai.agent": "tugcu", "text.merge": "zilci", "condition": "cevgenci",
+  "approval": "mehterbasi", "document.export": "borucu", "share.x": "borucu", "image.generate": "koscu",
+  "video.make": "koscu", "video.series": "koscu", "video.preview": "koscu", "video.check": "koscu"};
+
+function musician(name) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg"), line = document.createElementNS(ns, "path");
+  for (const [k, v] of Object.entries({viewBox: "0 0 64 64", class: "musician", "aria-hidden": "true", focusable: "false"})) svg.setAttribute(k, v);
+  line.setAttribute("d", pen(BAND[name]));
+  svg.appendChild(line);
+  return svg;
+}
+
+// The picture of a step: its player; a type this page does not know keeps a question mark.
+const playerTile = (type) => h("span", {class: "node-glyph" + (PLAYERS[type] ? " player" : ""), "aria-hidden": "true"},
+  PLAYERS[type] ? musician(PLAYERS[type]) : "?");
+const playerLine = (type) => (PLAYERS[type] ? S("player_" + PLAYERS[type]) : "");  // "Zurnacı: carries the melody"

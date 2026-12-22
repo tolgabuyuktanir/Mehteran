@@ -78,6 +78,27 @@ Her şey hazır olunca kutu "Kurulum tamamlandı", "Hesap: <ad> · Değiştir" v
 
 Nasıl çalışır: `mehteran/drafting.py`. Taslak isteminde düğüm türlerinin kayıt defterinden üretilen özeti (`nodes.REGISTRY`; `GET /api/node-types` ile aynı veri), kurallar, iki örnek dosya ve veri etiketleri arasında sizin anlatımınız bulunur. İki özellik de sunucunun işleridir (`POST /api/editor/draft`, `POST /api/editor/try`; durum ve canlı günlük `POST /api/editor/jobs/<id>`, durdurma `POST /api/editor/jobs/<id>/cancel`); model çağrısı, bir çalıştırmanın adımı gibi kendi sürecinde yapılır, bu yüzden "Durdur" aracı da sonlandırır. Uyarıları `schema.warnings()` üretir.
 
+### Mehter takımı: her adım türünün bir çalanı
+
+Mehteran, yapay zekâ araçlarınızı birlikte çalan bir mehter takımı gibi yönetir. Her adım türünün bir çalanı vardır. Çalan; düzenleyicide, Talimatlar sekmesinde ve çalıştırma sayfasında adımın üzerinde durur; seçili adımın paneli çalanın adını ve işini de yazar. O anda çalışan adımın çalanı hareket eder (sisteminizde hareketi azaltma açıksa etmez).
+
+| | Çalan | Adım | Neden |
+|:-:|---|---|---|
+| <img src="assets/band/sancaktar.svg" width="56" alt=""> | **Sancaktar** | Belge metni çıkar | Takımın önünde yürür: metin bu adımla gelir. |
+| <img src="assets/band/zurnaci.svg" width="56" alt=""> | **Zurnacı** | Yapay zekâ adımı | Ezgiyi zurna çalar: metni model yazar. |
+| <img src="assets/band/davulcu.svg" width="56" alt=""> | **Davulcu** | Her parça için yapay zekâ (döngü) | Aynı vuruş yeniden ve yeniden: her parça için aynı talimat. |
+| <img src="assets/band/nakkareci.svg" width="56" alt=""> | **Nakkareci** | Denetle ve düzelt; Masraf tablolarını doğrula | Nakkare bir çift küçük davuldur: biri yazar, öteki denetler. |
+| <img src="assets/band/zilci.svg" width="56" alt=""> | **Zilci** | Metinleri birleştir | İki zil tek ses çıkarır: birkaç metin tek metin olur. |
+| <img src="assets/band/cevgenci.svg" width="56" alt=""> | **Çevgenci** | Koşul | Çevgenin iki yanda birer kolu vardır: akış bir yola ya da ötekine gider. |
+| <img src="assets/band/mehterbasi.svg" width="56" alt=""> | **Mehterbaşı, şef** | İnsan onayı | Takım işareti bekler. Onayda işareti siz verirsiniz. |
+| <img src="assets/band/borucu.svg" width="56" alt=""> | **Borucu** | Belge olarak kaydet; X'te paylaş | Boru duyurur: sonuç iş akışından çıkar. |
+| <img src="assets/band/koscu.svg" width="56" alt=""> | **Köscü** | Resim oluştur; Video oluştur; video serisi adımları | Kös en büyük davuldur: resim, ses ve video. |
+| <img src="assets/band/tugcu.svg" width="56" alt=""> | **Tuğcu** | Tarayıcı ajanı | Takımdan önce gider: ajan web sitelerine çıkar. |
+
+Sohbet sekmesinde Mehterbaşı, takımı yöneten modeldir. Oradaki küçük çalgılar (davul, zurna, boru, kös) bir adım türünü değil, yanıtı yazan aracı gösterir.
+
+Her çalan, kalem kâğıttan hiç kalkmamış gibi, logonun kobalt mavisiyle tek bir çizgidir. Çalanlar `mehteran/ui/band.js` dosyasında çizilir: `BAND` kalemin geçtiği noktaları tutar, `PLAYERS` her adım türüne çalanını verir. Orada bir değişiklikten sonra `node scripts/band_svg.js` çalıştırın: boş sayfaların takımını ve bu tablonun resimlerini yeniden çizer.
+
 ### Bir çalıştırmanın sonuçları: okuma, karşılaştırma, düzenleme, dışa aktarma
 
 - **Okuma**: çalıştırma bitince ilk metin sonucu sonuçlar kutusunda biçimli olarak ve "Tamamını aç" (okuyucu) düğmesiyle gösterilir; üstünde iş akışının kaydettiği her dosya için bir indirme vardır ("↓ Word", "↓ Markdown", …). Diğer Markdown sonuçlarının her biri için bir düğme vardır (adı okuyucuyu açar, "↓" indirir); bir adımın çıktıları da aynı okuyucuda açılır. `.md` sonucu biçimli gösterilir: başlıklar, paragraflar, kalın, italik, üstü çizili, madde ve numaralı listeler, alıntılar, kod, GFM tabloları, bağlantılar, yatay çizgiler ve şekiller (aşağıda). "Biçimli / Düz metin" görünümü değiştirir; tarayıcı seçimi hatırlar. Paragraf içindeki satır sonu, dışa aktarılan belgelerdeki gibi korunur. Her blok kendi yönünü bulur (`dir="auto"`): arayüz dili ne olursa olsun Arapça bir paragraf sağdan sola, İngilizce bir paragraf soldan sağa okunur; liste, alıntı ve tablo, metnindeki ilk harfin yönünü alır. Bağlantı yalnızca `http` ya da `https` adresini yeni sekmede açar (`rel="noopener noreferrer"`); başka bir adresin yalnızca metni kalır. Sonuçtaki ham HTML metin olarak kalır. Gösterici `mehteran/ui/markdown.js` dosyasıdır: sayfayı yalnızca DOM çağrıları ve metin düğümleriyle kurar (HTML dizesi yok).

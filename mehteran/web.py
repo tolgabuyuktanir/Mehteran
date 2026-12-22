@@ -57,6 +57,7 @@ WELCOME_CHOICES = (
 JSON_LIMIT = 2 * 1024 * 1024
 STATIC = Path(__file__).resolve().parent / "ui"
 STATIC_TYPES = {"index.html": "text/html", "app.js": "text/javascript", "style.css": "text/css", "base.css": "text/css",
+                "band.js": "text/javascript", "band.svg": "image/svg+xml", "band-dark.svg": "image/svg+xml",
                 "canvas.js": "text/javascript", "editor.js": "text/javascript", "live.js": "text/javascript",
                 "icon.svg": "image/svg+xml", "langpicker.js": "text/javascript", "markdown.js": "text/javascript",
                 "history.js": "text/javascript", "runs.js": "text/javascript", "setup.js": "text/javascript",

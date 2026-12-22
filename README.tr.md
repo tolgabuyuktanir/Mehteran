@@ -58,15 +58,17 @@ Bir iş akışı birkaç adımdan oluşur. Her adımı okuyabilirsiniz; her yapa
 
 | | Adım | Ne yapar | Kim yapar |
 |:-:|---|---|---|
-| 📄 | **Oku** | PDF, Word dosyası, web sayfası, taranmış belge ya da ses kaydını metne çevirir | Mehteran, bu bilgisayarda |
-| ✦ | **Sor** | bu metni bir talimatla gönderir ve cevabı alır | seçtiğiniz bir yapay zekâ modeli |
-| 🔁 | **Döngü** | uzun bir belgeyi parçalara böler ve her parçayı paralel olarak sorar | Mehteran ve model |
-| ✓ | **Denetle** | cevabı kaynakla karşılaştırır, yanlış ya da eksik olanı listeler | ikinci bir model (ya da aynısı) |
-| ⑂ | **Dallan** | bir kurala göre ya da bir modele sorarak iki yoldan birini seçer | Mehteran ya da model |
-| ✋ | **Onayla** | siz metni kabul edene kadar bekler | siz |
-| ⬇ | **Kaydet** | Word, PDF, HTML, Markdown, EPUB, e-posta taslağı, JSON ya da CSV yazar | Mehteran, bu bilgisayarda |
+| <img src="docs/assets/band/sancaktar.svg" width="48" alt="Sancaktar"> | **Oku** | PDF, Word dosyası, web sayfası, taranmış belge ya da ses kaydını metne çevirir | Mehteran, bu bilgisayarda |
+| <img src="docs/assets/band/zurnaci.svg" width="48" alt="Zurnacı"> | **Sor** | bu metni bir talimatla gönderir ve cevabı alır | seçtiğiniz bir yapay zekâ modeli |
+| <img src="docs/assets/band/davulcu.svg" width="48" alt="Davulcu"> | **Döngü** | uzun bir belgeyi parçalara böler ve her parçayı paralel olarak sorar | Mehteran ve model |
+| <img src="docs/assets/band/nakkareci.svg" width="48" alt="Nakkareci"> | **Denetle** | cevabı kaynakla karşılaştırır, yanlış ya da eksik olanı listeler | ikinci bir model (ya da aynısı) |
+| <img src="docs/assets/band/cevgenci.svg" width="48" alt="Çevgenci"> | **Dallan** | bir kurala göre ya da bir modele sorarak iki yoldan birini seçer | Mehteran ya da model |
+| <img src="docs/assets/band/mehterbasi.svg" width="48" alt="Mehterbaşı"> | **Onayla** | siz metni kabul edene kadar bekler | siz |
+| <img src="docs/assets/band/borucu.svg" width="48" alt="Borucu"> | **Kaydet** | Word, PDF, HTML, Markdown, EPUB, e-posta taslağı, JSON ya da CSV yazar | Mehteran, bu bilgisayarda |
 
 Bir adım, ihtiyaç duyduğu adımlar bitince başlar. Birbirine bağlı olmayan adımlar aynı anda çalışır.
+
+**Mehteran bir takımdır.** *Mehteran*, Osmanlı'nın askerî bandosu mehterin çalgıcılarıdır. Her adım türünün bir çalanı vardır; onu düzenleyicide, talimatlarda ve çalıştırmada adımın üzerinde görürsünüz. [Bütün takımla tanışın](docs/mehteran.tr.md#mehter-takımı-her-adım-türünün-bir-çalanı).
 
 ### Bir örnek: Literatür sentezi
 
@@ -336,6 +338,7 @@ Kitap çevirisi uygulaması artık Mehteran'ın bir parçası değildir. Onu kul
 
 ## Yenilikler
 
+- **22 Aralık 2026:** mehter takımı: metni getiren sancaktardan onayınızı bekleyen Mehterbaşına kadar her adım türünün kendi çalanı var.
 - **15 Aralık 2026:** bu bilgisayardaki bir model, JSON adımlarında ve takım planında JSON şemasını cevap biçimi olarak alıyor.
 - **15 Aralık 2026:** önündeki yapay zekâ adımı okuduğu satırı yazmadığında bir koşul artık sessizce bir dal seçmiyor.
 - **13 Aralık 2026:** takım kipi: biten görevlerin sonuçları ötekiler çalışırken görünür; "Şimdi yanıtla" yavaş bir görevi beklemeyi bırakır; durdurulan bir takım elindeki sonuçlardan yanıtını yine verebilir.

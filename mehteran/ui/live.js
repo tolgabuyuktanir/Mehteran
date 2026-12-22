@@ -64,7 +64,7 @@ const ICONS = {
     "M8.2 14.3l1.3 5.6", "M15.8 14.3l-1.3 5.6", "M6.5 3.5l3.8 6", "M17.5 3.5l-3.8 6"],
   // a question to another model: two speech bubbles
   ask: ["M4 4.5h10.5v8H9l-3 2.6v-2.6H4Z", "M17 9h3v8h-2v2.6L15 17h-4.5v-1.7"],
-  // the team of a chat and its lead, the Mehterbaşı: a tuğ, the horsetail standard carried before the band
+  // the team of a chat (its lead, the Mehterbaşı, is a player: band.js): a tuğ, the horsetail standard carried before the band
   tug: ["M12 2v2.2", "M12 4.2a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2Z", "M12 7.4v14.1", "M12 7.6c-2.8 2.1-4.9 5.3-6 9.6",
     "M12 7.6c2.8 2.1 4.9 5.3 6 9.6", "M12 7.6c-1.3 2.5-2.2 5.7-2.7 9.4", "M12 7.6c1.3 2.5 2.2 5.7 2.7 9.4"],
 };
