@@ -246,4 +246,4 @@ connections:
 
 outputs:
   - {id: stays, from: check.text, label: {tr: "Konaklama seçenekleri", en: "Places to stay"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Rapor (Word)", en: "Report (Word)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Konaklama karşılaştırması (Word)", en: "Comparison of places (Word)"}}

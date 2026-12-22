@@ -153,6 +153,6 @@ connections:
   - {from: review.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: "Açıklama (Markdown)", en: "Explanation (Markdown)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Açıklama (Word)", en: "Explanation (Word)"}}
-  - {id: report_html, from: export.html, label: {tr: "Açıklama (HTML)", en: "Explanation (HTML)"}}
+  - {id: report_md, from: export.md, label: {tr: "Hatanın açıklaması (Markdown)", en: "Explanation of the error (Markdown)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Hatanın açıklaması (Word)", en: "Explanation of the error (Word)"}}
+  - {id: report_html, from: export.html, label: {tr: "Hatanın açıklaması (HTML)", en: "Explanation of the error (HTML)"}}

@@ -192,6 +192,6 @@ connections:
   - {from: report.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: "Belge (Markdown)", en: "Document (Markdown)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Belge (Word)", en: "Document (Word)"}}
-  - {id: report_html, from: export.html, label: {tr: "Belge (HTML)", en: "Document (HTML)"}}
+  - {id: report_md, from: export.md, label: {tr: "Özgeçmiş ve ön yazı (Markdown)", en: "CV and cover letter (Markdown)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Özgeçmiş ve ön yazı (Word)", en: "CV and cover letter (Word)"}}
+  - {id: report_html, from: export.html, label: {tr: "Özgeçmiş ve ön yazı (HTML)", en: "CV and cover letter (HTML)"}}

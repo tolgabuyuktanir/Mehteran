@@ -91,7 +91,7 @@ flowchart LR
 ## Tek uygulama, üç yol
 
 - **Hazır bir iş akışını çalıştırın.** 10 kategoride 78 şablon: bir sözleşmeyi anlatın, toplantı tutanağı yazın, üç makaleyi sentezleyin, sınav alıştırma seti hazırlayın, teklifleri karşılaştırın, ilan sitelerinde arayın. [Hızlı başlangıç ↓](#hızlı-başlangıç)
-- **Kendinizinkini kurun.** Neye ihtiyacınız olduğunu bir cümleyle yazın ("Anlat, oluşturayım"); kurulu yapay zekâ aracınız iş akışını kurar. Sonra **Değişikliği anlatın**: bir cümle yazın, kaydetmeden önce "Yeni" ve "Değişti" olarak işaretlenmiş yeni adımları görün. Ya da adımları bir tuvale çizin ve tek bir adımı tek başına deneyin.
+- **Kendinizinkini kurun.** Neye ihtiyacınız olduğunu bir cümleyle yazın. Uyan hazır iş akışları hemen görünür; yoksa kurulu yapay zekâ aracınız yenisini kurar. Sonra **Değişikliği anlatın**: bir cümle yazın, kaydetmeden önce "Yeni" ve "Değişti" olarak işaretlenmiş yeni adımları görün. Ya da adımları bir tuvale çizin ve tek bir adımı tek başına deneyin.
 - **Sizin yerinize çalışsın.** Bir iş akışını her dosya için ayrı, bir zamanlamayla, arka planda ya da komut satırından çalıştırın: `./mehter run <iş akışı> --input ad=değer`. [Komut satırı ↓](#komut-satırı)
 
 ## Neler sunar

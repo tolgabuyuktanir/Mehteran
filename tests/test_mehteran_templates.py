@@ -74,6 +74,23 @@ class TemplateTests(HomeCase):
         item = next(i for i in templates.listing(self.home) if i["id"] == "document-summary")
         self.assertEqual(item["aliases"], ["chapter-summaries", "multi-length-summary"])
 
+    def test_the_list_says_what_a_run_gives(self):
+        def results(outputs):
+            text = ("schema_version: 1\nid: own\nname: Own\ninputs:\n  - {id: a, type: text}\nnodes:\n"
+                    "  - {id: join, type: text.merge, config: {template: \"{{inputs.a}}\"}}\n"
+                    "  - {id: save, type: document.export, config: {source: \"{{nodes.join.text}}\", formats: [md, docx]}}\n"
+                    "connections:\n  - {from: join.text, to: save}\n" + outputs)
+            (self.home / "templates").mkdir(parents=True, exist_ok=True)
+            (self.home / "templates" / "own.yaml").write_text(text, encoding="utf-8")
+            item = templates.summary("user", "own", self.home)
+            self.assertTrue(item["valid"], item["problems"])
+            return item["results"]
+        self.assertEqual(results(""), {"labels": [], "formats": ["md", "docx"]})  # the run page shows every saved file
+        self.assertEqual(results("outputs:\n  - {id: w, from: save.docx, label: {tr: Not (Word), en: Note (Word)}}\n"
+                                 "  - {id: m, from: save.md, label: {tr: Not (Markdown), en: Note (Markdown)}}\n"
+                                 "  - {id: t, from: join.text, label: Text (short)}\n  - {id: n, from: join.text}\n"),
+                         {"labels": [{"tr": "Not", "en": "Note"}, "Text (short)"], "formats": ["docx", "md"]})
+
     def test_pasted_text_runs_without_the_optional_file(self):
         engine = self.engine()
         text = templates.read("builtin", "email-reply-draft", self.home)

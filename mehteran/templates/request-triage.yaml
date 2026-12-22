@@ -170,6 +170,6 @@ connections:
   - {from: report.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: Rapor (Markdown), en: Report (Markdown)}}
-  - {id: report_docx, from: export.docx, label: {tr: Rapor (Word), en: Report (Word)}}
-  - {id: report_html, from: export.html, label: {tr: Rapor (HTML), en: Report (HTML)}}
+  - {id: report_md, from: export.md, label: {tr: Öncelik ve cevap taslağı (Markdown), en: Priority and reply draft (Markdown)}}
+  - {id: report_docx, from: export.docx, label: {tr: Öncelik ve cevap taslağı (Word), en: Priority and reply draft (Word)}}
+  - {id: report_html, from: export.html, label: {tr: Öncelik ve cevap taslağı (HTML), en: Priority and reply draft (HTML)}}

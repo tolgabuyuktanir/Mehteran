@@ -189,3 +189,10 @@ connections:
   - {from: translate.text, to: export_translation}
   - {from: check.text, to: export_check}
 
+outputs:
+  - {id: translation_md, from: export_translation.md, label: {tr: "Çeviri (Markdown)", en: "Translation (Markdown)"}}
+  - {id: translation_docx, from: export_translation.docx, label: {tr: "Çeviri (Word)", en: "Translation (Word)"}}
+  - {id: translation_html, from: export_translation.html, label: {tr: "Çeviri (HTML)", en: "Translation (HTML)"}}
+  - {id: check_md, from: export_check.md, label: {tr: "Denetim raporu (Markdown)", en: "Check report (Markdown)"}}
+  - {id: check_docx, from: export_check.docx, label: {tr: "Denetim raporu (Word)", en: "Check report (Word)"}}
+  - {id: check_html, from: export_check.html, label: {tr: "Denetim raporu (HTML)", en: "Check report (HTML)"}}

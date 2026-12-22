@@ -269,6 +269,6 @@ connections:
   - {from: report.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: Rapor (Markdown), en: Report (Markdown)}}
-  - {id: report_docx, from: export.docx, label: {tr: Rapor (Word), en: Report (Word)}}
-  - {id: report_html, from: export.html, label: {tr: Rapor (HTML), en: Report (HTML)}}
+  - {id: report_md, from: export.md, label: {tr: Puanlama ve düzeltmeler (Markdown), en: Scoring and fixes (Markdown)}}
+  - {id: report_docx, from: export.docx, label: {tr: Puanlama ve düzeltmeler (Word), en: Scoring and fixes (Word)}}
+  - {id: report_html, from: export.html, label: {tr: Puanlama ve düzeltmeler (HTML), en: Scoring and fixes (HTML)}}

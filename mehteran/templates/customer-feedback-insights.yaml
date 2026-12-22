@@ -163,6 +163,6 @@ connections:
   - {from: verify.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: "Rapor (Markdown)", en: "Report (Markdown)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Rapor (Word)", en: "Report (Word)"}}
-  - {id: report_html, from: export.html, label: {tr: "Rapor (HTML)", en: "Report (HTML)"}}
+  - {id: report_md, from: export.md, label: {tr: "Temalar ve öneriler (Markdown)", en: "Themes and suggestions (Markdown)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Temalar ve öneriler (Word)", en: "Themes and suggestions (Word)"}}
+  - {id: report_html, from: export.html, label: {tr: "Temalar ve öneriler (HTML)", en: "Themes and suggestions (HTML)"}}

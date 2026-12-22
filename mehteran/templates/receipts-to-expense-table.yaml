@@ -176,7 +176,7 @@ connections:
   - {from: report.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: "Rapor (Markdown)", en: "Report (Markdown)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Rapor (Word)", en: "Report (Word)"}}
-  - {id: report_html, from: export.html, label: {tr: "Rapor (HTML)", en: "Report (HTML)"}}
+  - {id: report_md, from: export.md, label: {tr: "Harcama raporu (Markdown)", en: "Expense report (Markdown)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Harcama raporu (Word)", en: "Expense report (Word)"}}
+  - {id: report_html, from: export.html, label: {tr: "Harcama raporu (HTML)", en: "Expense report (HTML)"}}
   - {id: report_xlsx, from: export.xlsx, label: {tr: "Gider tablosu (Excel)", en: "Expense table (Excel)"}}

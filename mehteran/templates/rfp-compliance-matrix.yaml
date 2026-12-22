@@ -279,6 +279,6 @@ connections:
   - {from: report.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: Rapor (Markdown), en: Report (Markdown)}}
-  - {id: report_docx, from: export.docx, label: {tr: Rapor (Word), en: Report (Word)}}
-  - {id: report_html, from: export.html, label: {tr: Rapor (HTML), en: Report (HTML)}}
+  - {id: report_md, from: export.md, label: {tr: Uyum matrisi ve düzeltmeler (Markdown), en: Compliance matrix and fixes (Markdown)}}
+  - {id: report_docx, from: export.docx, label: {tr: Uyum matrisi ve düzeltmeler (Word), en: Compliance matrix and fixes (Word)}}
+  - {id: report_html, from: export.html, label: {tr: Uyum matrisi ve düzeltmeler (HTML), en: Compliance matrix and fixes (HTML)}}

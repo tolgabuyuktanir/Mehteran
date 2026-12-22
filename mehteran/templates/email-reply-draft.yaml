@@ -145,6 +145,6 @@ connections:
   - {from: draft.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: "Taslak (Markdown)", en: "Draft (Markdown)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Taslak (Word)", en: "Draft (Word)"}}
-  - {id: report_html, from: export.html, label: {tr: "Taslak (HTML)", en: "Draft (HTML)"}}
+  - {id: report_md, from: export.md, label: {tr: "Yanıt taslağı (Markdown)", en: "Reply draft (Markdown)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Yanıt taslağı (Word)", en: "Reply draft (Word)"}}
+  - {id: report_html, from: export.html, label: {tr: "Yanıt taslağı (HTML)", en: "Reply draft (HTML)"}}

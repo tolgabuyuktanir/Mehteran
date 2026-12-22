@@ -233,4 +233,4 @@ connections:
 
 outputs:
   - {id: listings, from: check.text, label: {tr: "İlanlar", en: "Listings"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Rapor (Word)", en: "Report (Word)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "İlan karşılaştırması (Word)", en: "Listing comparison (Word)"}}

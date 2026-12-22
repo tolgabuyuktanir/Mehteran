@@ -138,6 +138,6 @@ connections:
   - {from: answer.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: "Cevap (Markdown)", en: "Answer (Markdown)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Cevap (Word)", en: "Answer (Word)"}}
-  - {id: report_html, from: export.html, label: {tr: "Cevap (HTML)", en: "Answer (HTML)"}}
+  - {id: report_md, from: export.md, label: {tr: "Kaynaklı cevap (Markdown)", en: "Answer with sources (Markdown)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Kaynaklı cevap (Word)", en: "Answer with sources (Word)"}}
+  - {id: report_html, from: export.html, label: {tr: "Kaynaklı cevap (HTML)", en: "Answer with sources (HTML)"}}

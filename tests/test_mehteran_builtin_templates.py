@@ -86,6 +86,14 @@ class BuiltinTemplateTests(HomeCase):
                         self.assertTrue(localized_ok(node.get("description")), "description needs tr and en")
                         self.assertLessEqual(max(map(len, node["description"].values())), 120)
 
+    def test_each_card_says_what_a_run_gives(self):
+        vague = {"Report", "Document", "Result", "Review", "Draft"}
+        for item in templates.listing(self.home):
+            with self.subTest(template=item["id"]):
+                labels = item["results"]["labels"]
+                self.assertTrue(labels and all(localized_ok(label) for label in labels), labels)
+                self.assertFalse(vague & {label["en"] for label in labels}, labels)
+
     def test_start_here_group_is_small_and_general(self):
         core = [i for i in builtin_ids() if self.load(i).data.get("tier") == "core"]
         self.assertTrue(15 <= len(core) <= 25, len(core))

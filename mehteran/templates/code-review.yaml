@@ -166,6 +166,6 @@ connections:
   - {from: review.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: "İnceleme (Markdown)", en: "Review (Markdown)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "İnceleme (Word)", en: "Review (Word)"}}
-  - {id: report_html, from: export.html, label: {tr: "İnceleme (HTML)", en: "Review (HTML)"}}
+  - {id: report_md, from: export.md, label: {tr: "Sorunlar ve düzeltmeler (Markdown)", en: "Issues and fixes (Markdown)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Sorunlar ve düzeltmeler (Word)", en: "Issues and fixes (Word)"}}
+  - {id: report_html, from: export.html, label: {tr: "Sorunlar ve düzeltmeler (HTML)", en: "Issues and fixes (HTML)"}}

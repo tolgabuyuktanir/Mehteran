@@ -97,7 +97,7 @@ async function showRun(runId, keep) {
   // The canvas is kept between refreshes, so that pan and zoom stay where the user put them.
   const view = graphView(run.graph, statuses);
   if (!state.runCanvas || state.runCanvas.runId !== runId) {
-    state.runCanvas = new GraphCanvas({labels: {status: (s) => S("status_" + s), port: portLabel}, onSelect: (sel) => pick(sel && sel.kind === "node" ? sel.id : state.selectedNode)});
+    state.runCanvas = new GraphCanvas({labels: {status: (s) => S("status_" + s), port: portLabel}, onSelect: (sel) => pick(sel && sel.kind === "node" ? sel.id : state.selectedNode), minFit: 0.6});
     state.runCanvas.runId = runId;
     state.runCanvas.first = true;
   }

@@ -102,11 +102,11 @@ const Editor = (() => {
       Object.assign(ed, {source: "user", id: copyId, isNew: true, origin: {source, id, name: tpl.name}, storedYaml: null, draft: false});
       if (ed.mode === "yaml") ed.yamlBase = tpl.yaml.replace(/^id:.*$/m, `id: ${copyId}`);
     }
-    ensureLayout();
+    const laid = ensureLayout();
     ed.saved = JSON.stringify(ed.model);
     ed.history = [ed.saved];
     render();
-    check();
+    firstCheck(laid);
     loadModels();
   }
 
@@ -141,7 +141,7 @@ const Editor = (() => {
       fill($("#yaml-problems"), h("div", {class: "notice bad", role: "alert"}, h("b", {}, S("draft_invalid", {model: opts.draftBy || ""})),
         h("ul", {class: "failures"}, opts.problems.map((p) => h("li", {}, p)))));
     }
-    check();
+    firstCheck(true);
     loadModels();
   }
 
@@ -158,18 +158,36 @@ const Editor = (() => {
     if (ed.model && isEditorHash(state.hash)) { renderPalette(); renderInspector(); }
   }
 
-  // Positions for nodes that have none: the automatic layered layout (all of them when there is no layout).
+  // The first check of an opened workflow also tells the outputs of each step, and so the real height of its box: an
+  // automatic layout is made again with them, and the whole flow is shown, unless the user has changed something.
+  async function firstCheck(laid) {
+    const model = ed.model, before = JSON.stringify(model);
+    await check();
+    if (ed.model !== model || JSON.stringify(model) !== before || !nodes().length || !ed.canvas) return;
+    if (laid) {
+      ensureLayout(true);
+      const now = JSON.stringify(model);
+      if (ed.saved === before) ed.saved = now;
+      ed.history = [now];
+      renderCanvas();
+    }
+    requestAnimationFrame(() => ed.canvas.fit());
+  }
+
+  // Positions for nodes that have none: the automatic layered layout (all of them when there is no layout). Returns
+  // whether every position is an automatic one.
   function ensureLayout(force) {
     const m = ed.model;
     const list = nodes();
     const layout = obj(m.layout) || {};
     const valid = (p) => obj(p) && Number.isInteger(p.x) && Number.isInteger(p.y);
-    if (!force && list.every((n) => valid(layout[n.id]))) return;
+    if (!force && list.every((n) => valid(layout[n.id]))) return false;
     const view = list.map((n) => ({id: n.id, ports: portsOf(n)}));
     const edges = conns().map((c) => ({from: splitFrom(c.from)[0], to: c.to}));
     const keep = force ? null : Object.fromEntries(list.filter((n) => valid(layout[n.id])).map((n) => [n.id, layout[n.id]]));
     const pos = autoLayout(view, edges, keep && Object.keys(keep).length ? keep : null);
     m.layout = Object.fromEntries(list.map((n) => [n.id, {x: Math.round(pos[n.id].x), y: Math.round(pos[n.id].y)}]));
+    return !keep || !Object.keys(keep).length;
   }
 
   const dirty = () => Boolean(ed.model && !ed.readOnly && (ed.fresh || JSON.stringify(ed.model) !== ed.saved
@@ -273,7 +291,7 @@ const Editor = (() => {
       ed.canvas = new GraphCanvas({editable: !ed.readOnly, labels: {
         connect: (n, port) => S("port_title", {port: portLabel(n.type, port), node: n.title}), input: (n) => S("input_title", {node: n.title}),
         status: (s) => S("status_" + s), port: portLabel},
-        onSelect: (sel) => select(sel), onMove: moveNode, onConnect: connect});
+        onSelect: (sel) => select(sel), onMove: moveNode, onConnect: connect, top: 44});  // top: the canvas tools
       ed.canvas.first = true;
     }
     const toolbar = h("div", {class: "ed-toolbar"},
@@ -1800,15 +1818,13 @@ const Drafter = (() => {
     if (st.boxBusy) return;  // a build is going on in it
     const area = h("textarea", {id: "describe-box-text", rows: 2, maxlength: 4000, placeholder: S("describe_placeholder"), "aria-labelledby": "describe-box-title"});
     area.value = st.boxText || "";
-    area.addEventListener("input", () => { st.boxText = area.value; });
+    area.addEventListener("input", () => { st.boxText = area.value; clearTimeout(st.hintTimer); st.hintTimer = setTimeout(hints, 200); });
     const auto = h("p", {class: "small muted describe-auto"});
     const showAuto = () => {
       const chosen = autoChoice(provider());
       auto.textContent = chosen ? S("describe_auto_line", {name: (providerInfo(chosen.name.split("@")[0].split("/")[0]) || {}).label || chosen.name}) : "";
     };
     loadProviderStates().then(showAuto);
-    const chips = h("div", {class: "describe-chips"}, [1, 2, 3].map((k) => h("button", {type: "button", class: "chip",
-      onclick: () => { area.value = st.boxText = S("describe_example_" + k); area.focus(); }}, S("describe_chip_" + k))));
     const work = h("div", {class: "describe-work", "aria-live": "polite"});
     const start = async () => {
       const text = area.value.trim();
@@ -1833,10 +1849,27 @@ const Drafter = (() => {
       });
     };
     const form = h("form", {class: "describe-box-form", onsubmit: (e) => { e.preventDefault(); start(); }},
-      h("div", {class: "describe-box-head"}, h("h3", {id: "describe-box-title"}, "✦ " + S("describe_title")), h("p", {class: "small muted"}, S("describe_lib_intro"))),
-      h("div", {class: "describe-row"}, area, h("button", {type: "submit", class: "btn primary"}, S("describe_build"))),
-      h("div", {class: "describe-foot"}, chips, auto));
+      h("div", {class: "describe-box-head"}, h("h2", {id: "describe-box-title"}, S("welcome_title")), h("p", {class: "small muted"}, S("describe_lib_intro"))),
+      h("div", {class: "describe-row"}, area, h("button", {type: "submit", class: "btn primary"}, "✦ " + S("describe_build"))),
+      h("div", {id: "describe-hints", class: "describe-hints"}),
+      h("div", {id: "welcome-line", class: "describe-chips"}),
+      h("div", {class: "describe-foot"}, auto, h("div", {class: "row"},
+        h("button", {type: "button", class: "linkish small", onclick: () => go("workflows/new")}, S("new_workflow")),
+        h("button", {type: "button", class: "linkish small", onclick: () => go("workflows/import")}, S("import")))));
     fill(el, form, work);
+  }
+
+  // The ready workflows that fit what is written in the box (app.js: fittingWorkflows), before a new one is built.
+  function hints() {
+    const el = $("#describe-hints"), text = (st.boxText || "").trim();
+    if (!el) return;
+    $("#welcome-line").hidden = Boolean(text);  // the text is the choice
+    if (!wordsOf(text).length || !state.templates.length) return fill(el);
+    const found = fittingWorkflows(text);
+    fill(el, h("p", {class: "small muted", role: "status"}, S(found.length ? "home_ready" : "home_none", {count: found.length})),
+      found.map((item) => h("button", {type: "button", class: "describe-hint", onclick: () => go(`workflows/${item.source}/${item.id}/run`)},
+        iconTile(item.source === "user" ? "mine" : item.category || "other"),  // live.js
+        h("span", {}, h("b", {}, L(item.name) || item.id), h("span", {class: "small muted"}, L(item.description))))));
   }
 
   // "Change: …" on "Here is what I built": the model writes the workflow again from its file and the sentence; one
@@ -1926,5 +1959,5 @@ const Drafter = (() => {
   // A change of the workflow that is open in the editor, with its unsaved edits (the workflow panel).
   const revise = (body, el, onEnd) => inline({...body, provider: provider()}, el, onEnd);
 
-  return {open, box, change, changeBox, failure, revise, unusedNote};
+  return {open, box, hints, change, changeBox, failure, revise, unusedNote};
 })();

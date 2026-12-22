@@ -328,6 +328,6 @@ connections:
   - {from: report.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: "Rapor (Markdown)", en: "Report (Markdown)"}}
-  - {id: report_docx, from: export.docx, label: {tr: "Rapor (Word)", en: "Report (Word)"}}
-  - {id: report_html, from: export.html, label: {tr: "Rapor (HTML)", en: "Report (HTML)"}}
+  - {id: report_md, from: export.md, label: {tr: "Puan ve çalışma planı (Markdown)", en: "Score and study plan (Markdown)"}}
+  - {id: report_docx, from: export.docx, label: {tr: "Puan ve çalışma planı (Word)", en: "Score and study plan (Word)"}}
+  - {id: report_html, from: export.html, label: {tr: "Puan ve çalışma planı (HTML)", en: "Score and study plan (HTML)"}}

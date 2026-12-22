@@ -91,7 +91,7 @@ The three papers are read at the same time. Claude writes the synthesis with sou
 ## One app, three ways
 
 - **Run a ready workflow.** 78 templates in 10 categories: explain a contract, write meeting minutes, synthesize three papers, make an exam practice set, compare offers, search listing sites. [Quick start ↓](#quick-start)
-- **Build your own.** Write in a sentence what you need ("Describe it, I will build it"), and your installed AI tool builds the workflow. Then **Describe a change** in a sentence, and see the new steps, marked "New" and "Changed", before you save. Or draw the steps on a canvas, and test one step on its own.
+- **Build your own.** Write in a sentence what you need. Ready workflows that fit show at once; when none does, your installed AI tool builds a new one. Then **Describe a change** in a sentence, and see the new steps, marked "New" and "Changed", before you save. Or draw the steps on a canvas, and test one step on its own.
 - **Let it run for you.** Run a workflow once per file, on a schedule, in the background, or from the command line: `./mehter run <workflow> --input name=value`. [Command line ↓](#command-line)
 
 ## What you get

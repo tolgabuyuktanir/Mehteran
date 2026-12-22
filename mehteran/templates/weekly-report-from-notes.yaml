@@ -146,6 +146,6 @@ connections:
   - {from: check.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: Rapor (Markdown), en: Report (Markdown)}}
-  - {id: report_docx, from: export.docx, label: {tr: Rapor (Word), en: Report (Word)}}
-  - {id: report_html, from: export.html, label: {tr: Rapor (HTML), en: Report (HTML)}}
+  - {id: report_md, from: export.md, label: {tr: Haftalık rapor (Markdown), en: Weekly report (Markdown)}}
+  - {id: report_docx, from: export.docx, label: {tr: Haftalık rapor (Word), en: Weekly report (Word)}}
+  - {id: report_html, from: export.html, label: {tr: Haftalık rapor (HTML), en: Weekly report (HTML)}}

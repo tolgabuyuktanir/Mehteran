@@ -329,6 +329,6 @@ connections:
   - {from: report.text, to: export}
 
 outputs:
-  - {id: report_md, from: export.md, label: {tr: Rapor (Markdown), en: Report (Markdown)}}
-  - {id: report_docx, from: export.docx, label: {tr: Rapor (Word), en: Report (Word)}}
-  - {id: report_html, from: export.html, label: {tr: Rapor (HTML), en: Report (HTML)}}
+  - {id: report_md, from: export.md, label: {tr: Analiz ve uyarı işaretleri (Markdown), en: Analysis and warning signs (Markdown)}}
+  - {id: report_docx, from: export.docx, label: {tr: Analiz ve uyarı işaretleri (Word), en: Analysis and warning signs (Word)}}
+  - {id: report_html, from: export.html, label: {tr: Analiz ve uyarı işaretleri (HTML), en: Analysis and warning signs (HTML)}}

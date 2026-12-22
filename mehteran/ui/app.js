@@ -404,6 +404,36 @@ function templateMatches(item) {
   return q.split(/\s+/).every((word) => text.includes(word));
 }
 
+// The ready workflows that fit a sentence, the best first (at most three). No model is asked: the words of the sentence
+// are compared with each workflow's name and description, in Turkish and English. Words match by their beginning, so that
+// "sözleşmemdeki" finds "sözleşme"; a word that few workflows have counts more, and a word of the name counts most.
+const SMALL_WORDS = new Set(("acaba ama bana bazi beni benim bir bunu bunun cok daha diye gibi gore hazirla hazirlasin her icin iki incele incelesin ile ister isterim istiyorum "
+  + "kadar olan olarak olsun once oner onu onun sonra sonunda tum uzere uzun kisa var vereyim verir veririm yap yapsin yaz yazsin yazdigim yukle yuklerim yuklesem yeni "
+  + "about and are can find for from get give have help into like long make need new out please short some that the them then this upload want what with write you your").split(" "));
+const wordsOf = (text) => [...new Set((fold(text).match(/[\p{L}\p{N}]+/gu) || []).filter((word) => (word.length > 2 || word === "cv") && !SMALL_WORDS.has(word)))];
+
+// The endings of a Turkish noun: a stem of three letters ("tez", "not", "kod") needs one of them on both sides
+// ("tezimi", "tezinizin"), or "sat" would find "satış".
+const NOUN_END = /^(l[ae]r)?(im|um|in|un|iniz|unuz|si|su|i|u)?(yi|yu|ni|nu|y[ae]|n[ae]|[dt][ae]n?|[iu]n|l[ae]|[iuae])?$/;
+
+function sameWord(a, b) {
+  const short = Math.min(a.length, b.length);
+  let n = 0;
+  while (n < short && a[n] === b[n]) n++;
+  return a === b || (n >= 4 && (n === short || (n === short - 1 && n >= Math.max(a.length, b.length) * 0.65))) || (n >= 3 && NOUN_END.test(a.slice(3)) && NOUN_END.test(b.slice(3)));
+}
+
+function fittingWorkflows(text, list = state.templates) {
+  const words = wordsOf(text);
+  const both = (value) => (value && typeof value === "object" ? Object.values(value).join(" ") : value || "");  // tr and en
+  const items = list.filter((item) => item.valid).map((item) => ({item, name: wordsOf(both(item.name)), about: wordsOf(both(item.description))}));
+  const hits = words.map((word) => items.map((x) => (x.name.some((w) => sameWord(word, w)) ? 3 : x.about.some((w) => sameWord(word, w)) ? 1 : 0)));
+  const weight = hits.map((row) => Math.log(items.length / Math.max(1, row.filter(Boolean).length)));
+  const scored = items.map((x, i) => ({item: x.item, score: hits.reduce((sum, row, k) => sum + row[i] * weight[k], 0), named: hits.some((row) => row[i] === 3),
+    count: hits.filter((row) => row[i]).length})).filter((x) => x.named || x.count > 1).sort((a, b) => b.score - a.score);
+  return scored.filter((x) => x.score >= scored[0].score * 0.5).slice(0, 3).map((x) => x.item);
+}
+
 async function showWorkflows(parts) {
   const editing = parts[0] === "new" || (parts[0] === "edit" && parts.length === 3);
   const page = !editing && parts.length >= 2 && ["builtin", "user"].includes(parts[0]);
@@ -417,10 +447,11 @@ async function showWorkflows(parts) {
     return showWorkflowPage(parts[0], parts[1], parts[2]);
   }
   if (!state.templates.length) fill($("#template-grid"), skeleton("cards"));  // live.js: shapes until the list comes
-  Drafter.box();  // editor.js: "Describe it, I will build it", the first thing of the library
+  Drafter.box();  // editor.js: "What would you like to do?", the first thing of the library
   await loadTemplateList();
+  Drafter.hints();  // for a text that was already in the box
   renderLibrary();
-  showWelcome();  // the first-start welcome, above the library
+  showWelcome();  // the choices in the box
   if (parts[0] === "import") return openDrawer(importView());
 }
 
@@ -431,10 +462,20 @@ function hasOwnWork() {
   return state.templates.some((t) => t.source === "user" || t.favorite) || (state.recentRuns || []).length > 0;
 }
 
+// "1 document": what a run of the workflow starts from.
+const startsFrom = (item) => (item.docs ? S(item.docs === 1 ? "needs_doc_one" : "needs_doc_many", {count: item.docs}) : S("needs_text"));
+
+// "Risky clauses report · Word, HTML, Markdown": what a run gives, from the workflow's results (templates.py: _results).
+const FORMAT_ORDER = ["docx", "pdf", "xlsx", "pptx", "epub", "html", "md", "csv", "json"];  // others (an e-mail draft) have a name of their own
+function resultLine(item) {
+  const {labels = [], formats = []} = item.results || {};
+  return [labels.map(L).join(", "), FORMAT_ORDER.filter((f) => formats.includes(f)).map((f) => FORMAT_NAMES[f]).join(", ")].filter(Boolean).join(" · ");
+}
+
 // "1 document · 2 model calls": what a run of the workflow asks for, from its file (docs, calls, loops, branches).
 function needsLine(item) {
   if (!item.valid) return S("problems_found", {count: (item.problems || []).length});
-  const parts = [item.docs ? S(item.docs === 1 ? "needs_doc_one" : "needs_doc_many", {count: item.docs}) : S("needs_text")];
+  const parts = [startsFrom(item)];
   if (item.calls) parts.push(S(item.branches ? "needs_calls_max" : item.calls === 1 ? "needs_call_one" : "needs_calls_many", {count: item.calls}));
   if (item.loops) parts.push(S("needs_loop"));
   return parts.join(" · ");
@@ -498,16 +539,26 @@ function renderLibrary() {
 }
 
 
-// The same buttons on every card of the library: the star, "Visual editor" (the workflow opens in the visual editor;
-// a built-in as your own unsaved copy) and "Open" (the workflow's page; a run starts there). Running is never a card
+// The same buttons on every card of the library: the star, "⋯" (the visual editor, where a built-in opens as your own
+// unsaved copy, and the instructions) and "Open" (the workflow's page; a run starts there). Running is never a card
 // button, so every card reads the same way.
-function cardActions(star, edit, open, name) {
-  const label = S("open_visual_editor") + ": " + name;
-  return h("span", {class: "row"}, star,
-    h("button", {type: "button", class: "btn small", onclick: edit, "aria-label": label, title: label}, S("visual_editor")),
+function cardActions(item, open, name) {
+  const entry = (label, hash) => h("button", {type: "button", role: "menuitem", class: "menu-item", onclick: () => { menu.open = false; go(hash); }}, label);
+  const menu = h("details", {class: "wf-more"},
+    h("summary", {class: "btn small", "aria-label": S("wf_more") + ": " + name, title: S("wf_more")}, "⋯"),
+    h("div", {class: "menu card", role: "menu"},
+      entry(S("open_visual_editor"), `workflows/edit/${item.source}/${item.id}`),
+      entry(S("view_instructions"), `workflows/${item.source}/${item.id}/steps`)));
+  return h("span", {class: "row"}, favoriteButton(item, renderLibrary), menu,  // live.js
     h("button", {type: "button", class: "btn small tpl-go", onclick: open, "aria-label": S("open") + ": " + name}, S("open")));
 }
-
+// A click elsewhere, or Esc, closes a card's menu.
+const closeCardMenus = (keep) => document.querySelectorAll(".tpl-card .wf-more[open]").forEach((menu) => { if (!menu.contains(keep)) menu.open = false; });
+document.addEventListener("click", (e) => closeCardMenus(e.target));
+document.addEventListener("keydown", (e) => {
+  const menu = e.key === "Escape" && document.querySelector(".tpl-card .wf-more[open]");
+  if (menu) { menu.open = false; $("summary", menu).focus(); }
+});
 
 function templateCard(item) {
   const open = () => go(`workflows/${item.source}/${item.id}`);
@@ -522,92 +573,24 @@ function templateCard(item) {
       // The group heading names the category of a built-in; one of your own shows its category here.
       h("span", {class: "tpl-head"}, iconTile(kind), h("span", {class: "tpl-name"}, L(item.name) || item.id)),
       h("span", {class: "tpl-desc"}, L(item.description) || item.id),
+      item.valid && resultLine(item) ? h("span", {class: "small tpl-result"}, h("b", {}, S("card_result")), " ", resultLine(item)) : null,
       badges.length ? h("span", {class: "tpl-badges"}, badges) : null),
     h("div", {class: "tpl-foot"},
-      h("span", {class: "small muted"}, needsLine(item)),
-      cardActions(favoriteButton(item, renderLibrary),  // live.js
-        () => go(`workflows/edit/${item.source}/${item.id}`), open, L(item.name) || item.id)));
+      h("span", {class: "small tpl-needs"}, item.valid ? startsFrom(item) : needsLine(item)),
+      cardActions(item, open, L(item.name) || item.id)));
 }
 
-// --- the first-start welcome: three choices above the library, until something was run or it was closed ----------
-// GET /api/welcome says whether to show it and which providers each choice needs (PUT /api/welcome closes it for
-// good; the server keeps that, so it holds for every browser). The state of the tools is the Setup tab's data
-// (GET /api/tools); the install and sign-in buttons call the Setup tab's own addresses.
-const welcome = {data: null, tools: null, toolsAt: 0, poll: null};
+// --- the choices under "What would you like to do?" -----------------------------------------------------------
+// One line of choices in the box of the library, until the user closes it. GET /api/welcome says whether to show them
+// (PUT /api/welcome closes them for good; the server keeps that, so it holds for every browser).
+let welcome = null;
 
 async function showWelcome() {
-  const panel = $("#welcome-panel");
-  if (!welcome.data || welcome.data.show) {  // asked again while it shows: a first run closes it
-    try { welcome.data = await api("GET", "/api/welcome"); } catch { return; }
-  }
-  panel.hidden = !welcome.data.show;
-  if (!welcome.data.show) { clearTimeout(welcome.poll); return; }
+  if (!welcome) try { welcome = await api("GET", "/api/welcome"); } catch { return; }
   drawWelcome();
-  if (Date.now() - welcome.toolsAt > 10000) loadWelcomeTools();
 }
 
-async function loadWelcomeTools() {
-  clearTimeout(welcome.poll);
-  welcome.toolsAt = Date.now();
-  try { welcome.tools = await api("GET", "/api/tools"); } catch { return; }
-  if (!welcome.data || !welcome.data.show || state.tab !== "workflows") return;
-  setReady(toolsReady(welcome.tools));
-  drawWelcome();
-  // As the Setup tab: often while an install runs, for two minutes after a sign-in was started.
-  const busy = welcome.tools.tools.some((tool) => tool.job && tool.job.running);
-  const watching = state.signInUntil > Date.now() && welcome.tools.tools.some((tool) => tool.installed && !tool.signed_in);
-  if (busy || watching) welcome.poll = setTimeout(loadWelcomeTools, busy ? 2500 : 4000);
-}
-
-// One tool of a choice: its name, its state, and the next step right there (install, sign in) when it is not ready.
-function welcomeTool(tool, terminal) {
-  const id = encodeURIComponent(tool.id), job = tool.job, running = Boolean(job && job.running);
-  let mark, action = null;
-  if (!tool.installed) {
-    mark = h("span", {class: "badge bad"}, S("not_installed"));
-    action = h("button", {type: "button", class: "btn small primary", disabled: running, onclick: async (e) => {
-      await act(e.currentTarget, () => api("POST", `/api/tools/${id}/install`));
-      loadWelcomeTools();
-    }}, S(running ? "installing" : "install"));
-  } else if (!tool.signed_in) {
-    mark = h("span", {class: "badge warn"}, S("not_signed_in"));
-    const method = tool.id === "gemini" ? "google" : terminal ? "terminal" : "";  // an API key: on the Setup tab
-    action = method ? h("button", {type: "button", class: "btn small primary", onclick: async (e) => {
-      const r = await act(e.currentTarget, () => api("POST", `/api/tools/${id}/login`, {method}));
-      if (r) state.signInUntil = Date.now() + 10 * 60 * 1000;
-      loadWelcomeTools();
-    }}, S("welcome_sign_in")) : null;
-  } else mark = h("span", {class: "badge good"}, S("welcome_tool_ready"));
-  return h("div", {class: "welcome-tool"}, h("span", {class: "welcome-tool-name"}, tool.name), mark, action,
-    job && !running && job.code !== 0 ? h("span", {class: "small warn-text"}, S("welcome_install_failed")) : null);
-}
-
-function welcomeTools(providers) {
-  const data = welcome.tools;
-  if (!data) return h("div", {class: "welcome-tools"}, h("p", {class: "small muted"}, S("welcome_checking")));
-  const tools = providers.map((p) => data.tools.find((tool) => tool.provider === p) || p);
-  const ready = tools.every((tool) => typeof tool === "string" || (tool.installed && tool.signed_in));
-  const quiet = ready && tools.length;  // nothing to do: one quiet line, no label
-  return h("div", {class: "welcome-tools" + (quiet ? " ok" : "")}, quiet ? null : h("span", {class: "small fld-label"}, S("welcome_needs")),
-    tools.length ? tools.map((tool) => (typeof tool === "string"  // a provider without a tool of its own (a local model)
-      ? h("div", {class: "welcome-tool"}, h("span", {class: "welcome-tool-name"}, tool), localTag((INFO.providers || []).find((p) => p.name === tool)))
-      : welcomeTool(tool, data.terminal)))
-      : h("p", {class: "small muted"}, S("welcome_no_tool")),
-    ready && tools.length ? null : h("button", {type: "button", class: "linkish small welcome-setup", onclick: () => go("setup")}, S("welcome_setup_link")));
-}
-
-// A choice's icon (a category's, live.js) and its texts.
-function welcomeText(id) {
-  return {
-    document: ["documents", S("welcome_document_title"), S("welcome_document_text"), S("welcome_document_go")],
-    writing: ["writing", S("welcome_writing_title"), S("welcome_writing_text"), S("welcome_show_go")],
-    data: ["data", S("welcome_data_title"), S("welcome_data_text"), S("welcome_show_go")],
-    education: ["education", S("welcome_education_title"), S("welcome_education_text"), S("welcome_show_go")],
-    research: ["research", S("welcome_research_title"), S("welcome_research_text"), S("welcome_show_go")],
-  }[id];
-}
-
-// What a choice does: the run window of its template or the library filtered to its workflows.
+// What a choice does: the run form of its template, or the library filtered to its workflows.
 function welcomeGo(choice, title) {
   if (choice.action === "run") return openRun("builtin", choice.templates[0]);
   state.tplQuery = "";
@@ -620,35 +603,22 @@ function welcomeGo(choice, title) {
 }
 
 function drawWelcome() {
-  const panel = $("#welcome-panel");
-  const card = (choice) => {
-    const text = welcomeText(choice.id);
-    if (!text) return null;
-    const [kind, title, about, label] = text;
-    const lead = choice.action === "run";  // the one choice that starts a run at once: the tall card, the one primary button
-    return h("article", {class: `tpl-card welcome-card cat-${kind}` + (lead ? " welcome-lead" : "")},
-      h("div", {class: "welcome-main"}, h("span", {class: "tpl-head"}, iconTile(kind), h("h4", {class: "tpl-name"}, title)),
-        h("p", {class: "tpl-desc"}, about)),
-      welcomeTools(choice.providers),
-      h("div", {class: "tpl-foot"}, h("span", {class: "small muted"}, choice.templates.length > 1 ? S("count_templates", {count: choice.templates.length}) : ""),
-        h("div", {class: "row"},
-          // A first try without looking for a file: the run form opens with a short sample document in it.
-          choice.id === "document" && choice.action === "run" ? h("button", {type: "button", class: "btn small", onclick: () => {
-            state.sampleRun = true;
-            welcomeGo(choice, title);
-          }}, S("welcome_sample")) : null,
-          h("button", {type: "button", class: "btn small " + (lead ? "primary" : "tpl-go"), onclick: () => welcomeGo(choice, title)}, label))));
-  };
-  fill(panel,
-    h("div", {class: "welcome-head"},
-      h("div", {}, h("h3", {id: "welcome-title"}, S("welcome_title")), h("p", {class: "muted"}, S("welcome_intro"))),
-      h("button", {type: "button", class: "btn small", onclick: async (e) => {
-        if (!await act(e.currentTarget, () => api("PUT", "/api/welcome", {dismissed: true}))) return;
-        welcome.data = {show: false};
-        clearTimeout(welcome.poll);
-        panel.hidden = true;
-      }}, S("welcome_dismiss"))),
-    h("div", {class: "welcome-grid"}, welcome.data.choices.map(card)));
+  const line = $("#welcome-line");
+  if (!line || !welcome) return;
+  const titles = {document: S("welcome_document_title"), writing: S("welcome_writing_title"), data: S("welcome_data_title"),
+    education: S("welcome_education_title"), research: S("welcome_research_title")};
+  const chip = (label, onclick) => h("button", {type: "button", class: "chip", onclick}, label);
+  fill(line, !welcome.show ? null : [h("span", {class: "small muted"}, S("home_or_start")),
+    welcome.choices.filter((choice) => titles[choice.id]).flatMap((choice) => [
+      chip(titles[choice.id], () => welcomeGo(choice, titles[choice.id])),
+      // A first try without looking for a file: the run form opens with a short sample document in it.
+      choice.id === "document" && !(state.recentRuns || []).length
+        ? chip(S("welcome_sample"), () => { state.sampleRun = true; welcomeGo(choice, titles.document); }) : null]),
+    h("button", {type: "button", class: "linkish small", onclick: async (e) => {
+      if (!await act(e.currentTarget, () => api("PUT", "/api/welcome", {dismissed: true}))) return;
+      welcome = {show: false};
+      drawWelcome();
+    }}, S("welcome_dismiss"))]);
 }
 
 // The drawer: one workflow, or the import form. Closing it (Esc, the close button) goes back to the library.
@@ -1950,7 +1920,6 @@ async function boot() {
   $("#tools-refresh").addEventListener("click", () => { loadTools(); loadLocal(); loadProviders(true); });
   $("#reader-close").addEventListener("click", () => $("#reader").close());
   $("#template-search").addEventListener("input", (e) => { state.tplQuery = e.target.value; renderLibrary(); });
-  $("#template-import").addEventListener("click", () => go("workflows/import"));
   // The drawer closed by Esc: back to the library address.
   $("#drawer").addEventListener("close", () => { if (/^workflows\/(builtin|user|import)/.test(state.hash)) go("workflows"); });
   $("#drawer").addEventListener("click", (e) => {  // the backdrop

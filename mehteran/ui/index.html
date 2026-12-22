@@ -66,20 +66,9 @@
   <!-- WORKFLOWS: the library, and the visual editor -->
   <section id="workflows" class="panel" role="tabpanel" hidden>
     <div id="library">
-      <div class="panel-head">
-        <div>
-          <h2 data-i18n="library_title"></h2>
-          <p class="muted" data-i18n="library_intro"></p>
-        </div>
-        <div class="row">
-          <button type="button" class="btn" id="template-import" data-i18n="import"></button>
-          <button type="button" class="btn" data-goto="workflows/new" data-i18n="new_workflow"></button>
-        </div>
-      </div>
-      <!-- "Describe it, I will build it" (editor.js: Drafter.box): a model of the user's tools builds and saves a workflow -->
+      <!-- "What would you like to do?" (editor.js: Drafter.box), the one place to start: it finds the ready workflows that
+           fit, else a model of the user's tools builds one; a few choices and an empty workflow are under it -->
       <section id="describe-box" class="describe-box card"></section>
-      <!-- the first-start welcome (app.js: showWelcome): until something was run or it was closed -->
-      <section id="welcome-panel" class="welcome-panel" aria-labelledby="welcome-title" hidden></section>
       <div class="lib-tools">
         <input type="search" id="template-search" data-i18n-placeholder="search_templates" data-i18n-label="search_templates">
         <div id="template-filters"></div>
