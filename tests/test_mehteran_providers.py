@@ -492,6 +492,26 @@ class LocalServerTests(HomeCase):
         self.assertIn("openai-local", engine.get(run_id)["nodes"]["ask"]["error"])
         self.assertEqual(self.fake.requests, [], "nothing was sent")
 
+    def test_a_mark_set_by_another_process_stops_the_other_parts_of_a_loop(self):
+        put = {"url": self.fake.url, "model": "qwen-local"}
+        fake, home = self.fake, self.home
+
+        class Requests(list):  # the user marks the server while it answers the first part
+            def append(self, body):
+                super().append(body)
+                providers.write_settings(home, {"providers": {"openai-local": {**put, "forwards": True}}})
+        fake.requests = Requests()
+        providers.write_settings(home, {"providers": {"openai-local": put}})
+        loop = ('  - {id: each, type: ai.map, retries: 1, config: {source: "{{inputs.x}}", split: paragraphs, '
+                'provider: openai-local, prompt: "Summarise {{item.text}}"}}\n')
+        with mock.patch.dict(os.environ, {"MEHTERAN_CONFIG": str(self.tmp / "none.toml")}):
+            engine = Engine(home, retry_delay=0, parallel=1)  # no given settings: it reads the file
+            engine.awake = False
+            run_id = engine.start(workflow(loop, [], inputs="  - {id: x, type: text}\n"), {"x": "one\n\ntwo\n\nthree"}, privacy="local")
+            self.assertEqual(engine.wait(run_id, 30), "failed")
+        self.assertEqual(len(fake.requests), 1, "the other parts were not sent")
+        self.assertIn("privacy: local", engine.get(run_id)["nodes"]["each"]["error"])
+
     def test_put_refuses_an_address_off_this_computer(self):
         from mehteran.web import App, HTTPError
         app = App(Engine(self.home, adapter_cfg(), retry_delay=0))

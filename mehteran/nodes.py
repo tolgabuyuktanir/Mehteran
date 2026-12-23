@@ -99,6 +99,7 @@ class Ctx:
     record: Callable[..., None] | None = None  # record(name, started, outcome, until=None, message="") for usage
     log: Path | None = None                     # the node's live log (livelog.py)
     blocked: Callable[[str], float] | None = None  # provider -> until when a known usage limit blocks it (0: free)
+    allowed: Callable[[str], bool] | None = None  # a local-only run: whether the model still runs on this computer
     memory: str = ""                            # the user's saved facts as a prompt part (engine.memory_text)
     reviewer: Ctx | None = None                 # ai.refine: the same step with the model that checks the text
 
@@ -705,6 +706,8 @@ def _ask_model(ctx: Ctx, prompt: Path, stem: str, label: str, stop: threading.Ev
     try:
         _known_limit(ctx)
         held = _provider_slot(ctx, stop)
+        if ctx.allowed and not ctx.allowed(ctx.provider):  # at each call: a loop makes many in one attempt
+            raise NodeError(t("privacy_refused", name=ctx.provider))
         return call_worker(job, answer, error, ctx, quota)
     except QuotaWait:
         if stop is not None:

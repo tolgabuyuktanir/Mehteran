@@ -374,8 +374,10 @@ class Engine:
             self._provider_cfg = None
 
     def is_local(self, name: str) -> bool:
+        """By the settings now, read again: another process may have changed them (not when a test gave them)."""
         provider, model, _ = adapters.split(name)
-        spec = self.provider_cfg["providers"].get(provider) or {}
+        cfg = settings.provider_config() if "source" in self.provider_cfg else self.provider_cfg
+        spec = cfg["providers"].get(provider) or {}
         return adapters.destination(provider, model or spec.get("model") or "", spec)["local"]
 
     def memory_text(self, name: str, provider_cfg: dict) -> str:
@@ -933,7 +935,8 @@ class Engine:
                       record=lambda name, started, outcome, until=None, message="": (asked.append(name), self.store.record_call(
                           run_id, node_id, name, started, outcome, until, message)),
                       log=log, memory=self.memory_text(provider, fresh["provider_cfg"]) if provider else "",
-                      blocked=limits(provider))
+                      blocked=limits(provider),
+                      allowed=self.is_local if fresh["provider_cfg"].get("privacy") == "local" else None)
             if reviewer := fresh["providers"].get(review_key):
                 ctx.reviewer = replace(ctx, provider=reviewer, blocked=limits(reviewer),
                                        memory=self.memory_text(reviewer, fresh["provider_cfg"]))
