@@ -385,7 +385,8 @@ class Engine:
         from . import memory  # memory.py imports this module
         provider, model, _ = adapters.split(name)
         spec = provider_cfg["providers"].get(provider) or {}
-        local = adapters.destination(provider, model or spec.get("model") or "", spec)["local"]
+        # by the run's settings and by the settings now: the user may have marked a server as `forwards` since the start
+        local = adapters.destination(provider, model or spec.get("model") or "", spec)["local"] and self.is_local(name)
         return memory.block(memory.load(self.home), local, propose=False,
                             chars=memory.limit(model_context(spec, model or spec.get("model") or "")))
 
@@ -907,6 +908,12 @@ class Engine:
             provider = fresh["providers"].get(node_id, "")
             livelog.append(log, t("log_attempt", attempt=attempt, node=node_id) + (f" ({provider})" if provider else ""),
                            stamp=True)
+            if fresh["provider_cfg"].get("privacy") == "local":  # checked again: a server may have been marked `forwards`
+                refused = [m for m in (provider, fresh["providers"].get(review_key)) if m and not self.is_local(m)]
+                if refused:
+                    error = t("privacy_refused", name=refused[0])
+                    self.store.event(run_id, node_id, "attempt_failed", t("event_attempt_failed", attempt=attempt, error=error))
+                    break
             abort = threading.Event()
 
             def limits(name: str):

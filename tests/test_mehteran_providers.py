@@ -473,6 +473,25 @@ class LocalServerTests(HomeCase):
             app.providers_put(None, {"providers": {"openai-local": {**put, "forwards": False}}})
         self.assertEqual(providers.read_settings(self.home)["providers"]["openai-local"], put)
 
+    def test_a_local_run_stops_when_its_server_is_marked_as_forwarding(self):
+        from mehteran import memory
+        cfg = adapter_cfg()
+        spec = {**providers.spec("openai-local", {"order": [], "providers": {}}), "url": self.fake.url, "model": "qwen-local"}
+        cfg["providers"]["openai-local"] = spec
+        engine = Engine(self.home, cfg, retry_delay=0)
+        steps = "  - {id: ok, type: approval, config: {show: \"The text\"}}\n" + ai("ask", "Summarise this: {{inputs.x}}", provider="openai-local")
+        run_id = engine.start(workflow(steps, [("ok", "ask")], inputs="  - {id: x, type: text}\n"), {"x": "The text"}, privacy="local")
+        engine.wait(run_id, 30)
+        self.assertEqual(engine.get(run_id)["nodes"]["ok"]["status"], "waiting_approval")
+        frozen = engine.get(run_id)["provider_cfg"]
+        cfg["providers"]["openai-local"] = {**spec, "forwards": True, "local": False}
+        with mock.patch.object(memory, "block", side_effect=lambda facts, local, **k: str(local)):
+            self.assertEqual(engine.memory_text("openai-local", frozen), "False", "a `local` fact is not sent either")
+        engine.decide(run_id, "ok", True)
+        self.assertEqual(engine.wait(run_id, 30), "failed")
+        self.assertIn("openai-local", engine.get(run_id)["nodes"]["ask"]["error"])
+        self.assertEqual(self.fake.requests, [], "nothing was sent")
+
     def test_put_refuses_an_address_off_this_computer(self):
         from mehteran.web import App, HTTPError
         app = App(Engine(self.home, adapter_cfg(), retry_delay=0))
