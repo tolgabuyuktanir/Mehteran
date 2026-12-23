@@ -67,14 +67,14 @@ with TemporaryDirectory() as tmp:
                       const now = Date.now() / 1000;
                       const usage = {resets_at: now - 5, tool_reported: {windows: [
                         {name: "primary", used_percent: 99, resets_at: now - 10},
-                        {name: "secondary", used_percent: 50, resets_at: now + 120},
+                        {name: "secondary", used_percent: 30, resets_at: now + 120},
                         {name: "invalid", used_percent: "unknown"}
                       ]}};
                       usageState.data = {providers: [{provider: "test", ...usage}]};
                       const box = usageBox("test");
                       return reportedWindows(usage).length === 2 && usageLevel(usage) === ""
-                        && box.textContent.includes("50% used") && !box.textContent.includes("99%")
-                        && box.querySelectorAll(".usage-bar .fill").length === 1;
+                        && box.textContent.includes("70% left") && !/\\b(99|1)%/.test(box.textContent)
+                        && [...box.querySelectorAll(".usage-bar .fill")].map((el) => el.style.width).join() === "70%";
                     }""")
                     assert not errors, errors
                     page.close()
