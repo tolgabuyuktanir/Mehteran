@@ -97,6 +97,8 @@ def read_settings(home: Path) -> dict:
             clean["model"] = spec["model"]
         if name == "openai-local" and loopback_url(spec.get("url")):
             clean["url"] = loopback_url(spec["url"])
+        if name == "openai-local" and spec.get("forwards") is True:  # it sends the text on to the internet
+            clean["forwards"] = True
         if name == "ollama" and isinstance(spec.get("options"), dict):
             clean["options"] = {k: OPTION_KEYS[k](v) for k, v in spec["options"].items() if k in OPTION_KEYS
                                 and isinstance(v, (int, float)) and not isinstance(v, bool)}
@@ -152,6 +154,8 @@ def spec(name: str, user: dict) -> dict:
                     "options": mine.get("options", {})})
     if name == "openai-local":  # a local server with an OpenAI-compatible API (worker.py calls it)
         out.update({"api": "openai", "url": mine.get("url", ""), "model": mine.get("model", "")})
+        if mine.get("forwards"):
+            out.update({"forwards": True, "local": False, "billing": "api_key"})
     return out
 
 
@@ -167,6 +171,8 @@ def destination(provider: str, model: str, cfg_spec: dict | None = None) -> dict
         return {"vendor": Path(str(command[0])).name if command else provider, "local": False}
     if provider == "ollama" and is_cloud(model):
         return {"vendor": "Ollama Cloud", "local": False}
+    if provider == "openai-local" and (cfg_spec or {}).get("forwards"):
+        return {"vendor": adapter.vendor, "local": False}
     return {"vendor": adapter.vendor, "local": adapter.model_is_local(model)}
 
 
@@ -190,9 +196,11 @@ def status(name: str, fresh: bool = False) -> dict:
         out = {"installed": installed, "signed_in": installed, "info": "", "billing": "local",
                "models": adapter.list_models() if installed else []}
     elif name == "openai-local":  # "installed": the server at the user's address answers
-        url = read_settings(_home())["providers"].get(name, {}).get("url", "")
+        mine = read_settings(_home())["providers"].get(name, {})
+        url = mine.get("url", "")
         models = adapter.list_models(url) if url else []
-        out = {"installed": bool(models), "signed_in": bool(models), "info": url, "billing": "local", "models": models}
+        out = {"installed": bool(models), "signed_in": bool(models), "info": url,
+               "billing": "api_key" if mine.get("forwards") else "local", "models": models}
     else:
         installed = shutil.which(adapter.program) is not None
         out = {"installed": installed, "signed_in": False, "info": "", "billing": adapter.billing}

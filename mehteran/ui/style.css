@@ -1619,6 +1619,9 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .chat-task .chat-tile svg { width: 14px; height: 14px; }
 .chat-task .chat-who-name { font-size: 13px; font-weight: 500; }
 .chat-task-after { overflow-wrap: anywhere; }
+.chat-task-live { display: flex; flex-direction: column; gap: 2px; }
+.chat-task-tail { margin: 0; overflow-wrap: anywhere; max-height: 3lh; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }  /* the end of the text stays in sight */
+.chat-team-quiet { flex-basis: 100%; }
 .chat-task-more > summary { width: fit-content; margin: 0; color: var(--link); font-size: 13px; }
 .chat-task-more[open] > summary { margin-bottom: 6px; }
 .chat-task-said .chat-who { display: inline-flex; vertical-align: middle; }  /* "<name> said": the line opens the answer */

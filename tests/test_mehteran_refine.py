@@ -147,6 +147,12 @@ class RefineModelTests(RefineCase):
         self.assertEqual(self.tags(), ["text", "review"])  # the text is not written again
         self.assertEqual([e["node_id"] for e in engine.store.events(run_id) if e["kind"] == "provider_switched"], ["r"])
 
+    def test_a_failed_check_moves_only_the_model_that_checks(self):
+        engine, run_id = self.run_flow(self.flow(step=", retries: 0, fallback_provider: chatgpt"), "FAIL", PASSED)
+        run = engine.get(run_id)
+        self.assertEqual((run["providers"]["r"], run["providers"]["r:review"]), ("fake", "chatgpt"))
+        self.assertEqual(self.tags(), ["text", "review"])  # the text is not written again
+
     def test_an_auto_check_moves_to_the_next_model_of_the_order(self):
         engine = self.engine()
         order = ["claude", "chatgpt"]

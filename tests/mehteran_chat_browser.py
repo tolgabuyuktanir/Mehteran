@@ -19,7 +19,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mehteran.engine import Engine
 from mehteran.web import App, make_handler
-from tests.mehteran_support import fake_cfg, ready_tools
+from tests.mehteran_support import adapter_cfg, fake_cfg, ready_tools
 
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 REPLY = """Here is a small script that counts the words of a file:
@@ -243,6 +243,35 @@ with TemporaryDirectory() as tmp:
             assert ended.count() == 3 and ended.first.locator(".chat-md").is_visible() and not ended.nth(1).locator(".chat-md").is_visible()
             if SHOTS:
                 page.screenshot(path=str(SHOTS / "chat-team-ended.png"))
+
+            # a slow task shows how much it wrote and the end of its text, one that writes at its end says so, and what
+            # was written stays under a task that "Answer now" ended; the answer's own time runs meanwhile
+            app.engine.provider_cfg["providers"].update(adapter_cfg()["providers"])  # "claude" streams, "codex" does not
+            plan.write_text(json.dumps({"mode": "team", "note": "Three views.", "tasks": [
+                {"id": "a", "title": "Quick view", "model": "fake", "instruction": "Look. ANSWER=quick", "needs": []},
+                {"id": "b", "title": "Long view", "model": "claude", "instruction": "Look. STREAM=200:0.3", "needs": []},
+                {"id": "c", "title": "Silent view", "model": "codex", "instruction": "Look. SLEEP=60", "needs": []}]}), encoding="utf-8")
+            slow = app.chats.create(title="Slow team")["id"]
+            app.chats.send(slow, f"Compare. PLAN={plan}", "codex", team_mode=True)
+            page.goto(f"http://127.0.0.1:{port}/#chat/{slow}")
+            page.locator(".chat-plan-start").click()
+            live = page.locator(".chat-task-live")
+            live.first.get_by_text("characters written").wait_for(timeout=20000)
+            tail = live.first.locator(".chat-task-tail")
+            before = tail.inner_text()
+            assert "stream line" in before, before
+            assert "only when it is finished" in live.nth(1).inner_text(), live.all_inner_texts()
+            page.wait_for_timeout(2500)
+            assert tail.inner_text() != before, "the text goes on"
+            page.locator(".chat-team-now").wait_for(timeout=20000)
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / "chat-team-live.png"))
+            page.locator(".chat-team-now").click()
+            ended = page.locator(".chat-msg.assistant:not(.streaming) .chat-task")
+            ended.first.wait_for(state="attached", timeout=30000)
+            page.locator(".chat-msg.assistant:not(.streaming) .chat-team-sum > summary").click()
+            page.locator(".chat-msg.assistant:not(.streaming) .chat-task.s-stopped .chat-task-said summary").first.click()
+            assert "stream line 1 of 200" in ended.nth(1).inner_text(), ended.nth(1).inner_text()
 
             # a narrow screen: no row, group or bar is wider than the window
             page.set_viewport_size({"width": 375, "height": 760})

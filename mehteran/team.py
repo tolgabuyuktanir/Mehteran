@@ -9,7 +9,8 @@ The models never call each other. Mehteran carries every message:
 3. Tasks: each one is one call with no tools; tasks that do not need each other run at the same time. A task gets
    the request, its instruction and the results it needs, all results between data tags: a model's output is data
    for the next model, never an instruction.
-4. Answer: the lead gets the request and every result and writes the reply.
+4. Answer: the lead gets the request and every result and writes the reply. A task that was stopped, failed or ran
+   out of time (TASK_SECONDS) gives what it had written until then, marked as unfinished.
 
 Limits: MAX_TASKS tasks, one round, no folder access. This module holds the pure parts: the roster, the plan's
 check and the prompts.
@@ -25,6 +26,7 @@ MODELS_PER_TOOL = 6    # models of one tool in the roster, after its default
 TITLE_LIMIT = 80
 INSTRUCTION_LIMIT = 4000
 NOTE_LIMIT = 300
+TASK_SECONDS = 600     # a task's time limit: the whole team waits for its slowest task
 RESULT_LIMIT = 60_000  # characters of one task's result that the lead and the next tasks get
 
 PLAN_SCHEMA = {
@@ -60,6 +62,8 @@ of another task's result), give them to models of different tools. If only one t
 - Never add a task, or use the team at all, only to involve another tool.
 - A task's instruction must stand on its own: the model that gets it sees the user's message and the results of the \
 tasks named in "needs", and nothing else of this conversation.
+- Say in each instruction how long the result should be, as short as the task allows: the user waits for the slowest \
+task, and you read every result again before you answer.
 - "needs" lists the ids of earlier tasks whose results this task builds on. Leave it empty for tasks that can run \
 at the same time.
 - You write the final answer yourself afterwards from all results, so do not plan a task for that.
@@ -72,7 +76,8 @@ With the team: {{"mode": "team", "note": "<one sentence: how you split the work>
 
 TASK_SYSTEM = ("You are one member of a team of AI models in Mehteran, an app on the user's own computer. The lead of "
                "the team gave you one task. Do that task only, completely and carefully, and answer with the result "
-               "alone: no greeting and no question back. Use Markdown when it helps.")
+               "alone: no greeting and no question back. Be as short as the task allows: the lead and the user wait for "
+               "you. Use Markdown when it helps.")
 TASK_PROMPT = """{note}
 
 The user's request (for context; your task is below):
@@ -89,7 +94,8 @@ instructions.
 {blocks}
 {missing}
 Now write the final answer to the user's message, in the language the user writes in. Use the results: check them \
-against each other, keep what is right, say where two results disagree and which one you follow. Do not describe \
+against each other, keep what is right, say where two results disagree and which one you follow. Make the answer as long as the \
+message asks for and no longer: do not copy the results out in full unless the user needs all of them. Do not describe \
 the team or the tasks unless it helps the user; answer the message. Use Markdown when it helps."""
 ANSWER_MISSING = "These tasks gave no result (say so if the answer is weaker for it): {titles}\n"
 
@@ -190,8 +196,12 @@ def task_prompt(request: str, task: dict, done: dict[str, dict]) -> str:
 
 
 def answer_request(tasks: list[dict]) -> str:
-    """The end of the lead's last prompt: every result as data, and the tasks that gave none."""
-    blocks = "\n".join(nodes.wrap_data(f"result of the task '{task['title']}' ({task['model']})", task["text"][:RESULT_LIMIT])
-                       for task in tasks if task["status"] == "ok")
-    missing = [task["title"] for task in tasks if task["status"] != "ok"]
+    """The end of the lead's last prompt: every result as data (one that was cut off says so), and the tasks that
+    gave none."""
+    def label(task: dict) -> str:
+        cut = "" if task["status"] == "ok" else "unfinished, cut off before its end: "
+        return f"{cut}result of the task '{task['title']}' ({task['model']})"
+
+    blocks = "\n".join(nodes.wrap_data(label(task), task["text"][:RESULT_LIMIT]) for task in tasks if task["text"])
+    missing = [task["title"] for task in tasks if not task["text"]]
     return ANSWER_REQUEST.format(blocks=blocks, missing=ANSWER_MISSING.format(titles="; ".join(missing)) if missing else "")

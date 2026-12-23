@@ -13,8 +13,8 @@ tell what one call costs, so nothing here is a share of a usage limit.
 - A step after a condition runs only on the branch that is taken: it is counted and marked "conditional".
 
 "calls" is one pass in which every step runs once, without the loop parts. "max_calls" is the upper bound: every
-attempt of every step is used (retries + 1), every loop has its largest number of parts, and each "ai" condition
-asks twice. A wait for a usage limit repeats a call without using an attempt; it is not part of the bound.
+attempt of every step is used (retries + 1, and one more by another model for a step with a fallback model or an
+`auto` model: engine.py), every loop has its largest number of parts, and each "ai" condition asks twice. A wait for a usage limit repeats a call without using an attempt; it is not part of the bound.
 """
 
 from __future__ import annotations
@@ -107,6 +107,7 @@ def estimate(wf: schema.Workflow, values: dict, cfg: dict, resolve=None, privacy
             continue
         once, per_attempt, parts = counted
         config = node.get("config") or {}
+        group_of = {}
         for role in ("", "review") if node["type"] == "ai.refine" else ("",):
             template = config.get("provider")
             if role and str(config.get("review_provider") or "").strip():
@@ -121,7 +122,7 @@ def estimate(wf: schema.Workflow, values: dict, cfg: dict, resolve=None, privacy
             step = {"node": node_id, "role": role, "label": node.get("label"), "type": node["type"], "provider": provider,
                     "model": model, "retries": retries, "calls": once, "per_part": bool(parts), "max_parts": parts,
                     "conditional": node_id in after_condition,
-                    "max_calls": per_attempt * (2 if role else 1) * (retries + 1),
+                    "max_calls": 0,
                     **_sent_to(model, cfg, privacy), "auto": chosen_by}
             if fallback := node.get("fallback_provider"):
                 fallback, _ = _concrete(every_step or fallback, cfg, resolve, privacy)
@@ -135,6 +136,11 @@ def estimate(wf: schema.Workflow, values: dict, cfg: dict, resolve=None, privacy
             group["calls"] += once
             group["loops"] += 1 if parts else 0
             group["max_parts"] += parts
+            group_of[role] = step, group
+        # another model gets one more attempt (Engine._after_failure); in ai.refine both roles then work once more
+        extra = node["type"] != "ai.agent" and any(step["auto"] or step.get("fallback") for step, _ in group_of.values())
+        for role, (step, group) in group_of.items():
+            step["max_calls"] = per_attempt * (2 if role else 1) * (step["retries"] + 1 + extra)
             group["max_calls"] += step["max_calls"]
     services = _services(wf, privacy)
     return {"steps": steps, "services": services, "models": list(models.values()),

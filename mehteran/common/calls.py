@@ -17,6 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from .. import failures
 from ..i18n import t
 from .core import UserError
 from .system import hidden_window, resolve
@@ -35,7 +36,7 @@ class QuotaError(CommandError):
 # Messages that the tools print when a usage limit or rate limit is reached.
 _QUOTA = re.compile(
     r"usage limit|rate[ _-]?limit|quota|resource[ _]exhausted|too many requests|\b429\b|limit reached|"
-    r"hit your (usage )?limit|exceeded your|credit balance is too low", re.I)
+    r"hit your (usage )?limit|exceeded your", re.I)
 # When the tool exits with success, only these unambiguous phrases count: a short legitimate answer (for example one
 # that cites "error 429") must never be taken for a limit message.
 _QUOTA_STRICT = re.compile(r"usage limit|rate[ _-]?limit|limit reached|hit your (usage )?limit|too many requests|"
@@ -71,6 +72,8 @@ def quota_wait_seconds(message: str, default: float) -> float:
 
 
 def is_quota_message(text: str, failed: bool = True) -> bool:
+    if failed and failures.is_credit(text):  # an empty account ("insufficient_quota") does not reset: waiting is no help
+        return False
     return bool((_QUOTA if failed else _QUOTA_STRICT).search(text or ""))
 
 

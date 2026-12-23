@@ -45,6 +45,8 @@ MAP_LIMIT = 200  # the most parts a loop (ai.map) may have
 class NodeError(Exception):
     """A node failed; the message is shown to the user."""
 
+    review = False  # the second model of a "check and correct" step (ai.refine) failed, or has the usage limit
+
 
 class Aborted(Exception):
     """The attempt was stopped from outside (cancel or timeout)."""
@@ -52,8 +54,6 @@ class Aborted(Exception):
 
 class QuotaWait(NodeError):
     """The tool reported a usage limit; the engine waits until `until` (epoch seconds) and tries again."""
-
-    review = False  # the limit of the second model of a "check and correct" step (ai.refine)
 
     def __init__(self, message: str, until: float):
         super().__init__(message)
@@ -1265,7 +1265,9 @@ def _check(ctx: Ctx, n: int, checks: int, task: str, criteria: str, text: str) -
         e.review = True  # the engine waits for, or replaces, the model that checks
         raise
     except NodeError as e:
-        raise NodeError(t("refine_check_failed", name=ctx.provider, error=message_of(e))) from None
+        failed = NodeError(t("refine_check_failed", name=ctx.provider, error=message_of(e)))
+        failed.review = True
+        raise failed from None
     return [] if value["passed"] else value["issues"]
 
 

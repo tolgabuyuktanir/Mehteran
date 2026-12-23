@@ -912,9 +912,9 @@ function chatTask(task, titles, {number, results, full} = {}) {
   // a running task's time goes on (live.js updates every data-since); an ended one shows how long it took
   const time = st === "running" && typeof task.started === "number" ? h("span", {"data-since": task.started}, duration(task.started, Date.now() / 1000))
     : typeof task.seconds === "number" && st !== "waiting" ? duration(1, 1 + task.seconds) : null;
-  const md = (results || st === "ok") && task.text ? chatCodeBars(Markdown.render(task.text)) : null;
+  const md = task.text ? chatCodeBars(Markdown.render(task.text)) : null;
   if (md) md.classList.add("chat-md");
-  return h("li", {class: "chat-task s-" + st},
+  return h("li", {class: "chat-task s-" + st, "data-task": task.id || null},
     h("span", {class: "chat-task-mark", "aria-hidden": "true"}, number ? String(number) : {ok: "✓", failed: "✕", skipped: "–", stopped: "■"}[st] || ""),
     h("div", {class: "chat-task-main"},
       h("div", {class: "chat-task-head"}, h("span", {class: "chat-task-title", dir: "auto"}, task.title),
@@ -922,6 +922,7 @@ function chatTask(task, titles, {number, results, full} = {}) {
       h("div", {class: "chat-task-sub"}, md ? null : chatWho(task.model),
         after.length ? h("span", {class: "small muted chat-task-after", dir: "auto"}, S("chat_team_after", {tasks: after.join(", ")})) : null),
       md ? h("details", {class: "chat-task-more chat-task-said", "data-part": "said"}, h("summary", {}, chatWho(task.model, null, false, true)), md) : null,
+      st === "running" && typeof task.written === "number" ? h("div", {class: "small muted chat-task-live"}) : null,  // chatTeamLive fills it
       number && task.instruction ? h("details", {class: "chat-task-more"}, h("summary", {}, S("chat_team_instruction")),
         h("p", {class: "small chat-task-text", dir: "auto"}, task.instruction)) : null,
       full ? h("details", {class: "chat-task-more", "data-part": "question"}, h("summary", {}, S("chat_ask_question")),
@@ -1134,11 +1135,11 @@ function chatStreamUpdate(st) {
 
 // A team's turn over its reply: what the Mehterbaşı does now, and the tasks with their state (a list while they run,
 // folded as under the finished reply while the answer is written). Drawn again only when a phase or a state changes;
-// a new phase is said to a screen reader, the ticking time of a task is not.
+// a new phase is said to a screen reader, the ticking time of a task and its growing text are not.
 function chatTeamUpdate(s, st) {
   const tasks = (st.team && st.team.tasks) || [], titles = new Map(tasks.map((t) => [t.id, t.title]));
   const key = [st.phase, ...tasks.map((t) => t.status)].join("|");
-  if (key === s.teamKey) return;
+  if (key === s.teamKey) { chatTeamLive(s, tasks); return; }
   s.teamKey = key;
   const done = tasks.filter((t) => t.status !== "waiting" && t.status !== "running").length;
   const line = st.phase === "plan" ? S("chat_team_planning") : st.phase === "tasks" ? S("chat_team_working", {done, total: tasks.length})
@@ -1152,7 +1153,9 @@ function chatTeamUpdate(s, st) {
       if (await act(button, () => api("POST", `/api/chat/${chat.id}/team`, {action: "now"}))) button.disabled = true;
     }}, S("chat_team_answer_now")) : null;
   fill(s.phase, line ? [musician("mehterbasi"), h("span", {}, line),
-    st.phase !== "answer" ? h("span", {class: "chat-dots", "aria-hidden": "true"}, h("i"), h("i"), h("i")) : null, now] : null);
+    st.phase !== "answer" ? h("span", {class: "chat-dots", "aria-hidden": "true"}, h("i"), h("i"), h("i"))
+      : typeof st.phase_started === "number" ? h("span", {class: "small muted", "data-since": st.phase_started}, duration(st.phase_started, Date.now() / 1000)) : null,
+    now, st.phase === "answer" && st.quiet ? h("span", {class: "small muted chat-team-quiet"}, S("chat_team_quiet_answer")) : null] : null);
   s.body.hidden = st.phase === "plan" || st.phase === "tasks";  // its dots wait for the answer's text
   if (st.phase !== s.step) {
     s.step = st.phase;
@@ -1163,6 +1166,18 @@ function chatTeamUpdate(s, st) {
   fill(s.team, !tasks.length ? null : st.phase === "answer" ? chatTeamSummary(st.team, true, false)
     : h("ol", {class: "chat-team-box chat-tasks"}, tasks.map((t) => chatTask(t, titles))));
   chatOpenAgain(s.team, kept);
+  chatTeamLive(s, tasks);
+}
+
+// Under each running task: how much it has written and the end of its text; or why there is nothing to see yet.
+function chatTeamLive(s, tasks) {
+  for (const task of tasks) {
+    const el = task.status === "running" ? s.team.querySelector(`[data-task="${task.id}"] .chat-task-live`) : null;
+    if (!el || el.dataset.written === String(task.written)) continue;
+    el.dataset.written = String(task.written);
+    fill(el, h("span", {}, task.written ? S("chat_team_written", {count: task.written.toLocaleString(LANG)}) : S(task.quiet ? "chat_team_quiet" : "chat_team_no_text")),
+      task.written ? h("p", {class: "chat-task-tail", dir: "auto"}, (task.written > task.tail.length ? "… " : "") + task.tail) : null);
+  }
 }
 
 // One frame of a streaming reply: a part of the text that waits is added (more when more waits, so it keeps up with

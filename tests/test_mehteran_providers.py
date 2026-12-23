@@ -447,6 +447,32 @@ class LocalServerTests(HomeCase):
                          "Hello from the local server.")
         self.assertIn("from the", engine.node_log(run_id, "ask")["text"])
 
+    def test_a_server_that_forwards_the_text_is_not_local(self):
+        from mehteran.web import App
+        app = App(Engine(self.home, adapter_cfg(), retry_delay=0))
+        put = {"url": self.fake.url, "model": "qwen-local"}
+        with mock.patch.object(providers, "statuses", lambda names=None, fresh=False: states()):
+            app.providers_put(None, {"providers": {"openai-local": {**put, "forwards": True}}})
+        user = providers.read_settings(self.home)
+        self.assertEqual(user["providers"]["openai-local"], {**put, "forwards": True})
+        spec = providers.spec("openai-local", user)
+        self.assertFalse(providers.destination("openai-local", "qwen-local", spec)["local"])
+        st = providers.status("openai-local", fresh=True)
+        self.assertEqual((st["installed"], st["billing"]), (True, "api_key"))
+        self.assertEqual(providers.candidates("auto:local", {**states(ollama={"models": []}), "openai-local": st}, user), [])
+        cfg = adapter_cfg()
+        cfg["providers"]["openai-local"] = spec
+        engine = Engine(self.home, cfg, retry_delay=0)
+        step = workflow(ai("ask", "Summarise this", provider="openai-local"), [])
+        with self.assertRaises(RunError):
+            engine.start(step, privacy="local")
+        self.assertEqual(self.fake.requests, [], "nothing was sent")
+        run_id = engine.start(step)
+        self.assertEqual(engine.wait(run_id, 30), "succeeded", "the user may still choose it")
+        with mock.patch.object(providers, "statuses", lambda names=None, fresh=False: states()):
+            app.providers_put(None, {"providers": {"openai-local": {**put, "forwards": False}}})
+        self.assertEqual(providers.read_settings(self.home)["providers"]["openai-local"], put)
+
     def test_put_refuses_an_address_off_this_computer(self):
         from mehteran.web import App, HTTPError
         app = App(Engine(self.home, adapter_cfg(), retry_delay=0))

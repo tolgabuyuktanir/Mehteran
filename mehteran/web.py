@@ -524,6 +524,8 @@ class App:
                 if url is None:
                     raise HTTPError(400, t("local_server_url_bad"))
                 mine["url"] = url
+            if name == "openai-local" and isinstance(change.get("forwards"), bool):
+                mine["forwards"] = change["forwards"]
             if name in adapters.NEEDS_MODEL and isinstance(change.get("model"), str):
                 mine["model"] = change["model"].strip()[:120]
         with self.conf_lock:
@@ -1635,7 +1637,7 @@ def _provider_facts(name: str, spec: dict) -> dict:
     adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
     where = adapters.destination(name, spec.get("model") or "", spec)
     return {"label": adapter.name if adapter else name, "adapter": spec.get("adapter"), "vendor": where["vendor"],
-            "local": where["local"],
+            "local": where["local"], "forwards": bool(spec.get("forwards")),
             "concurrency": spec.get("concurrency"), "context": spec.get("context"),
             "default_billing": adapter.billing if adapter else None}
 
