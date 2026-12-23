@@ -19,6 +19,7 @@ import os
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -237,6 +238,25 @@ def stop_started() -> None:
             _server.kill()
     winjob.close(_server_job)
     _server, _server_job = None, None
+
+
+def stop_with_signals() -> None:
+    """A closed terminal (SIGHUP) or a stopped background service (SIGTERM) ends Python without atexit: the Ollama
+    server that this process started is stopped first, then the signal ends the process as before. Called once by
+    __main__.py. A signal that is ignored (nohup) stays ignored. Windows needs none of this (winjob)."""
+    if os.name != "posix":
+        return
+    caught = [number for number in (signal.SIGHUP, signal.SIGTERM) if signal.getsignal(number) == signal.SIG_DFL]
+
+    def end(number, frame) -> None:
+        for other in caught:  # a closed terminal can send its signal twice
+            signal.signal(other, signal.SIG_IGN)
+        stop_started()
+        signal.signal(number, signal.SIG_DFL)
+        os.kill(os.getpid(), number)
+
+    for number in caught:
+        signal.signal(number, end)
 
 
 # --- answers ----------------------------------------------------------------------------

@@ -8,5 +8,7 @@ for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(errors="replace")
 
 from .cli import main  # noqa: E402
+from .ollama import stop_with_signals  # noqa: E402
 
+stop_with_signals()
 sys.exit(main())

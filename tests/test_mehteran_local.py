@@ -4,6 +4,7 @@ MEHTERAN_HOME and MEHTERAN_RUNTIME_ROOT: no network, no real model, the real .ru
 import io
 import json
 import os
+import signal
 import subprocess
 import sys
 import tarfile
@@ -285,6 +286,49 @@ class OllamaServeTests(LocalCase):
         self.assertEqual((status["running"], status["started_by_mehteran"], status["version"]), (True, True, "0.0.0-fake"))
         ollama.stop_started()
         self.assertFalse(ollama.running())
+
+    @unittest.skipIf(sys.platform == "darwin" and os.environ.get("GITHUB_ACTIONS") == "true"
+                     and not os.environ.get("MEHTERAN_TEST_OLLAMA_SERVE"), "the macOS runner does not answer the fake")
+    def test_its_ollama_ends_with_a_restart_and_with_a_signal(self):
+        self.fake.stop()
+        port, ui = free_port(), free_port()
+        tool_script(self.tmp / "bin", "ollama", "mehteran_fake_ollama.py")
+        url, page = f"http://127.0.0.1:{port}", f"http://127.0.0.1:{ui}"
+        env = {**os.environ, "MEHTERAN_HOME": str(self.home), "MEHTERAN_OLLAMA_URL": url,
+               "PATH": f"{self.tmp / 'bin'}{os.pathsep}{os.environ['PATH']}"}
+        server = subprocess.Popen([sys.executable, "-m", "mehteran", "ui", "--no-browser", "--port", str(ui)], cwd=TESTS.parent,
+                                  env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(server.wait, 20)
+        self.addCleanup(server.kill)
+
+        def answers(address):
+            try:
+                with urllib.request.urlopen(address, timeout=2) as res:
+                    return res.read().decode("utf-8")
+            except OSError:
+                return ""
+
+        def ask(path, data=None):
+            token = self.wait_for(lambda: answers(page), 30).split('name="token" content="')[1].split('"')[0]
+            request = urllib.request.Request(page + path, data, {"X-Token": token, "Content-Type": "application/json"})
+            with urllib.request.urlopen(request, timeout=40) as res:
+                return json.loads(res.read())
+
+        def started_pid():
+            """Asks for the models, which starts Ollama. It is ended after the test when Mehteran does not."""
+            ask("/api/ollama/models")
+            self.assertTrue(answers(url + "/api/version"))
+            found = subprocess.run(["ps", "-A", "-ww", "-o", "pid=,ppid=,args="], capture_output=True, text=True, timeout=30).stdout
+            pid = next(int(line.split()[0]) for line in found.splitlines() if line.split()[1] == str(server.pid) and "fake_ollama" in line)
+            self.addCleanup(lambda: answers(url + "/api/version") and os.kill(pid, signal.SIGKILL))
+
+        started_pid()
+        self.assertEqual(ask("/api/restart", b"{}"), {"restarting": True})
+        self.wait_for(lambda: not answers(url + "/api/version"), 15)  # the new process does not know it
+        started_pid()
+        server.send_signal(signal.SIGTERM)  # the same handler as for a closed terminal (SIGHUP)
+        self.assertEqual(server.wait(20), -signal.SIGTERM)
+        self.assertFalse(answers(url + "/api/version"))
 
     def test_a_running_ollama_is_used_and_never_stopped(self):
         ollama.ensure_running()
