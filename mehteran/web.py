@@ -1721,5 +1721,7 @@ def serve(port: int = 8766, open_browser: bool = True, engine: Engine | None = N
         if "ui" in argv and "--no-browser" not in argv:
             argv.append("--no-browser")
         print(t("ui_restarting"), flush=True)
+        from . import ollama
+        ollama.stop_started()  # execv runs no atexit, and the new process would not know that this Ollama is its own
         os.execv(sys.executable, argv)
 
