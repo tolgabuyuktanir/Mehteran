@@ -53,8 +53,11 @@ The models you may give a task to (use the name exactly as written):
 {roster}
 
 Rules for a team plan:
-- At most {limit} tasks. Give each task to the model that fits it. When two tasks should give independent views \
-(two opinions, or a review of another task's result), give them to different models.
+- At most {limit} tasks. Give each task to the model that fits it.
+- Spread the tasks over different tools (the tool is the part of a name before "/") when their models fit: each tool \
+has its own strengths and its own usage limit. When two tasks should give independent views (two opinions, or a review \
+of another task's result), give them to models of different tools. If only one tool fits, use different models of it.
+- Never add a task, or use the team at all, only to involve another tool.
 - A task's instruction must stand on its own: the model that gets it sees the user's message and the results of the \
 tasks named in "needs", and nothing else of this conversation.
 - "needs" lists the ids of earlier tasks whose results this task builds on. Leave it empty for tasks that can run \
