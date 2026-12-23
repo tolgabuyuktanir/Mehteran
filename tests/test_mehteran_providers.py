@@ -512,6 +512,18 @@ class LocalServerTests(HomeCase):
         self.assertEqual(len(fake.requests), 1, "the other parts were not sent")
         self.assertIn("privacy: local", engine.get(run_id)["nodes"]["each"]["error"])
 
+    def test_a_mark_removed_by_another_process_does_not_free_the_old_address(self):
+        put = {"url": self.fake.url, "model": "qwen-local"}
+        providers.write_settings(self.home, {"providers": {"openai-local": {**put, "forwards": True}}})
+        with mock.patch.dict(os.environ, {"MEHTERAN_CONFIG": str(self.tmp / "none.toml")}):
+            engine = Engine(self.home, retry_delay=0)
+            self.assertFalse(engine.is_local("openai-local"))
+            providers.write_settings(self.home, {"providers": {"openai-local": {**put, "url": "http://127.0.0.1:9/v1"}}})
+            with self.assertRaises(RunError):  # the engine still has the old address, which forwards the text
+                engine.start(workflow(ai("ask", "Summarise this", provider="openai-local"), []), privacy="local")
+            engine.reload_providers()
+            self.assertTrue(engine.is_local("openai-local"))
+
     def test_put_refuses_an_address_off_this_computer(self):
         from mehteran.web import App, HTTPError
         app = App(Engine(self.home, adapter_cfg(), retry_delay=0))

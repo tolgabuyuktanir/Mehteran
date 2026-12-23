@@ -374,11 +374,12 @@ class Engine:
             self._provider_cfg = None
 
     def is_local(self, name: str) -> bool:
-        """By the settings now, read again: another process may have changed them (not when a test gave them)."""
+        """By the settings a run starts with and by the file now: another process may have changed it (not read when a
+        test gave the settings)."""
         provider, model, _ = adapters.split(name)
-        cfg = settings.provider_config() if "source" in self.provider_cfg else self.provider_cfg
-        spec = cfg["providers"].get(provider) or {}
-        return adapters.destination(provider, model or spec.get("model") or "", spec)["local"]
+        own = self.provider_cfg
+        specs = [cfg["providers"].get(provider) or {} for cfg in (own, settings.provider_config() if "source" in own else own)]
+        return all(adapters.destination(provider, model or spec.get("model") or "", spec)["local"] for spec in specs)
 
     def memory_text(self, name: str, provider_cfg: dict) -> str:
         """The user's memory for a workflow step's prompt (memory.block): the facts the user saved, a `local` fact only
