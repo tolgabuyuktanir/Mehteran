@@ -77,6 +77,13 @@ class EstimateTests(HomeCase):
         draft = next(s for s in estimate.estimate(wf, {}, fake_cfg())["steps"] if s["node"] == "draft")
         self.assertEqual((draft["calls"], draft["max_calls"]), (1, 6))
 
+    def test_another_model_adds_one_attempt(self):
+        text = WORKFLOW.replace("  - id: draft\n", "  - id: draft\n    fallback_provider: chatgpt\n")
+        self.assertNotEqual(text, WORKFLOW)
+        found = estimate.estimate(schema.parse(text), {}, fake_cfg())
+        draft = next(s for s in found["steps"] if s["node"] == "draft")
+        self.assertEqual((draft["retries"], draft["max_calls"], found["max_calls"]), (2, 4, 21))
+
     def test_totals_and_models(self):
         found = self.estimate()
         self.assertEqual((found["calls"], found["loops"], found["max_parts"], found["conditional"], found["max_calls"]),
@@ -140,7 +147,7 @@ class EstimateApiTests(WebCase):
     def test_estimate_of_a_template(self):
         status, found = self.json("POST", "/api/templates/builtin/document-explainer/estimate", {"values": {}})
         self.assertEqual(status, 200)
-        self.assertEqual((found["calls"], found["loops"], found["max_calls"]), (2, 0, 6))
+        self.assertEqual((found["calls"], found["loops"], found["max_calls"]), (2, 0, 8))  # `auto`: one more each
         self.assertEqual([(m["model"], m["tool"], m["tool_name"], m["calls"]) for m in found["models"]],
                          [("claude", "claude", "Claude Code", 2)])
         # The form's model choice: one step moves to the other tool.

@@ -445,12 +445,13 @@ def normalize(data, taken: set[str], provider: str, previous: dict | None = None
         # `auto` (stream P): the user's model order; a draft written by a local model stays local by default
         from . import providers as adapters
         name, sub, _ = adapters.split(provider)
+        stays = adapters.destination(name, sub, adapters.read_settings(paths.home())["providers"].get(name))["local"]
         used = set(placeholders.references(json.dumps(steps, ensure_ascii=False, default=str)))
         for item in models:
             if f"inputs.{item['id']}" not in used:  # a field of the run form that would change nothing
                 inputs.remove(item)
                 continue
-            item["default"] = "auto:local" if adapters.destination(name, sub)["local"] and name in adapters.ADAPTERS else "auto"
+            item["default"] = "auto:local" if name in adapters.ADAPTERS and stays else "auto"
             item.pop("required", None)
     if previous is not None:
         return data

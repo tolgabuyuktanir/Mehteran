@@ -66,6 +66,7 @@ from .i18n import t
 MAX_CONVERSATIONS = 500
 TITLE_LIMIT = 120
 TEXT_LIMIT = 200_000   # characters of one message
+TAIL = 240  # characters of a running team task that the page shows (the end of its text)
 MAX_FILES = 10         # attachments of one message
 MAX_RUNNING = 3        # turns at once in this process
 MEMORY_LINES = 3       # MEMORY: lines taken from the end of one reply
@@ -274,6 +275,7 @@ class Turn:
         self.asks: list[dict] = []   # its questions so far; they change under Chats.lock
         self.kind = "reply"          # "reply" | "plan" (the lead plans) | "team" (the tasks, then the lead's answer)
         self.phase = ""              # of a team turn: "plan" | "tasks" | "answer"
+        self.phase_started = self.started
         self.team: dict | None = None  # a "team" turn: {lead, note, tasks}; the tasks change under Chats.lock
 
 
@@ -876,7 +878,7 @@ class Chats:
             turn = self.turns.get(conv_id)
             messages = [shown(m) for m in self._read(folder) if m["id"] > after]
         out = {"running": turn is not None, "text": "", "offset": max(0, offset), "activity": [], "model": "",
-               "started": None, "messages": messages, "phase": "", "team": None, "asks": []}
+               "started": None, "messages": messages, "phase": "", "phase_started": None, "quiet": False, "team": None, "asks": []}
         if turn is not None:
             try:  # the turn started again (a session that could not be resumed): its text from the start
                 offset = offset if offset <= turn.stream.stat().st_size else 0
@@ -884,16 +886,34 @@ class Chats:
                 offset = 0
             text, next_offset = livelog.read(turn.stream, offset)
             out.update(text=text, offset=next_offset, activity=self._tools(turn), model=turn.model, started=turn.started,
-                       phase=turn.phase)
+                       phase=turn.phase, phase_started=turn.phase_started, quiet=self._quiet(turn.model))
             with self.lock:
                 out["asks"] = [dict(item) for item in turn.asks]  # an answer is shown as soon as it is there
-            if turn.team:  # the tasks as they stand: their results come with the reply
+            if turn.team:  # the tasks as they stand: a result is shown while the others work
                 with self.lock:
-                    out["team"] = {"lead": turn.team["lead"], "note": turn.team["note"],
-                                   "tasks": [{key: task.get(key) for key in ("id", "title", "model", "needs", "status", "started", "seconds", "error")}
-                                             | ({"text": task["text"]} if task["status"] == "ok" else {})  # shown while the others work
-                                             for task in turn.team["tasks"]]}
+                    tasks = [{key: task.get(key) for key in ("id", "title", "model", "needs", "status", "started", "seconds", "error")}
+                             | ({"text": task["text"]} if task["text"] else {}) for task in turn.team["tasks"]]
+                for task in tasks:
+                    if task["status"] == "running":  # what it has written so far, so that a slow task is not a silent one
+                        written = self._partial(turn.folder / "tasks" / task["id"])
+                        task.update(written=len(written), tail=written[-TAIL:], quiet=self._quiet(task["model"]))
+                out["team"] = {"lead": turn.team["lead"], "note": turn.team["note"], "tasks": tasks}
         return out
+
+    def _quiet(self, name: str) -> bool:
+        """True for a tool that shows its text only when it is finished (Codex CLI, Gemini CLI, a provider given by its
+        command): the page says so, or a long answer looks as if nothing happened."""
+        spec = self.engine.provider_cfg["providers"].get(adapters.split(name)[0]) or {}
+        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        return spec.get("api") not in ("ollama", "openai") and not getattr(adapter, "stream_json", False)
+
+    @staticmethod
+    def _partial(where: Path) -> str:
+        """What a team task has written so far (its folder's stream file)."""
+        try:
+            return (where / "stream.txt").read_text(encoding="utf-8", errors="replace")[:TEXT_LIMIT].strip()
+        except OSError:
+            return ""
 
     def _tools(self, turn: Turn) -> list[str]:
         """The tools used so far: the worker writes result.json again each time it sees a new one."""
@@ -1156,8 +1176,10 @@ class Chats:
     def _team(self, folder: Path, turn: Turn) -> str:
         """Runs the tasks of turn.team that wait, then the lead's answer from their results (it streams as the reply).
         A task that fails does not stop the others; a task that needs it is skipped. "Answer now" (turn.cut) ends the
-        tasks that still run or wait. No result at all fails the turn. team_answer's turn has no task that waits."""
+        tasks that still run or wait. What a task wrote before it was ended or failed is kept for the lead. No text at
+        all fails the turn. team_answer's turn has no task that waits."""
         tasks = turn.team["tasks"]
+        seconds = min(team.TASK_SECONDS, self.engine.provider_cfg["general"].get("timeout", 1200))
         request = self._text(folder, next(m for m in self._read(folder) if m["id"] == turn.message_id))
         done = {task["id"]: threading.Event() for task in tasks}
         by_id = {task["id"]: task for task in tasks}
@@ -1196,12 +1218,14 @@ class Chats:
                     if spec.get("api") == "ollama":
                         from . import ollama
                         ollama.ensure_running()
-                    text = self._call(folder, turn, prompt, chat, "call", model=task["model"], where=where, abort=turn.cut)
+                    text = self._call(folder, turn, prompt, chat, "call", model=task["model"], where=where, abort=turn.cut,
+                                      timeout=seconds)
                     set_task(task, status="ok", text=text[:TEXT_LIMIT], seconds=round(time.time() - started, 1))
                 except nodes.Aborted:
-                    set_task(task, status="stopped", seconds=round(time.time() - started, 1))
+                    set_task(task, status="stopped", text=self._partial(where), seconds=round(time.time() - started, 1))
                 except Exception as e:  # noqa: BLE001 - one task's failure is shown on that task
-                    set_task(task, status="failed", error=_error(e)["error"], seconds=round(time.time() - started, 1))
+                    set_task(task, status="failed", error=_error(e)["error"], text=self._partial(where),
+                             seconds=round(time.time() - started, 1))
                 finally:
                     self._forget(provider, where / "result.json")
             finally:
@@ -1213,10 +1237,10 @@ class Chats:
                 list(pool.map(one, waiting))
         if turn.abort.is_set():
             raise nodes.Aborted()
-        if not any(task["status"] == "ok" for task in tasks):
+        if not any(task["text"] for task in tasks):
             raise nodes.NodeError(t("chat_team_all_failed"))
         with self.lock:
-            turn.phase = "answer"
+            turn.phase, turn.phase_started = "answer", time.time()
         return self._lead(folder, turn, team.answer_request(tasks), "answer", turn.stream, turn.result)
 
     @staticmethod

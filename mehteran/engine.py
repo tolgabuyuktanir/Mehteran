@@ -15,6 +15,8 @@ Independent of the web interface; the command line and the tests use it directly
   skipped branch is an empty text there.
 - A usage limit reported by a tool does not fail the node: it waits ("waiting_quota") until the limit resets (at
   most quota_max_hours from the frozen settings) and tries again; a cancel ends the wait.
+- When a step's model fails for good (failures.py), another model gets one attempt: the next tool of the user's order
+  for an `auto` step, else the step's fallback model. Not for an agent step.
 - One process at a time drives a run: it holds a lock on executions/<run>/.lock (released when the process ends).
   A run that is "running" without a lock holder was interrupted (the process ended) and can be resumed.
 """
@@ -35,7 +37,7 @@ from pathlib import Path
 
 from .common import system
 
-from . import i18n, languages, livelog, paths, placeholders, schema, settings
+from . import failures, i18n, languages, livelog, paths, placeholders, schema, settings
 from . import providers as adapters
 from .i18n import t
 from .nodes import REGISTRY, PROVIDER_RE, Aborted, Ctx, NodeError, QuotaWait, wrap_data
@@ -333,7 +335,7 @@ class Engine:
 
         providers = {}
         for node_id, node in wf.nodes.items():
-            if isinstance(node.get("fallback_provider"), str):  # used when the step's model reports a usage limit
+            if isinstance(node.get("fallback_provider"), str):  # for a usage limit or a failure
                 providers[f"{node_id}:fallback"] = resolve(every_step or node["fallback_provider"],
                                                            f"nodes.{node_id}.fallback_provider")
             if isinstance((node.get("config") or {}).get("provider"), str):  # else no model (a plain condition)
@@ -372,9 +374,12 @@ class Engine:
             self._provider_cfg = None
 
     def is_local(self, name: str) -> bool:
+        """By the settings a run starts with and by the file now: another process may have changed it (not read when a
+        test gave the settings)."""
         provider, model, _ = adapters.split(name)
-        spec = self.provider_cfg["providers"].get(provider) or {}
-        return adapters.destination(provider, model or spec.get("model") or "", spec)["local"]
+        own = self.provider_cfg
+        specs = [cfg["providers"].get(provider) or {} for cfg in (own, settings.provider_config() if "source" in own else own)]
+        return all(adapters.destination(provider, model or spec.get("model") or "", spec)["local"] for spec in specs)
 
     def memory_text(self, name: str, provider_cfg: dict) -> str:
         """The user's memory for a workflow step's prompt (memory.block): the facts the user saved, a `local` fact only
@@ -383,7 +388,8 @@ class Engine:
         from . import memory  # memory.py imports this module
         provider, model, _ = adapters.split(name)
         spec = provider_cfg["providers"].get(provider) or {}
-        local = adapters.destination(provider, model or spec.get("model") or "", spec)["local"]
+        # by the run's settings and by the settings now: the user may have marked a server as `forwards` since the start
+        local = adapters.destination(provider, model or spec.get("model") or "", spec)["local"] and self.is_local(name)
         return memory.block(memory.load(self.home), local, propose=False,
                             chars=memory.limit(model_context(spec, model or spec.get("model") or "")))
 
@@ -407,6 +413,19 @@ class Engine:
         free = [c for c in found if adapters.split(c)[0] not in blocked]
         best = free[0] if free else min(found, key=lambda c: blocked[adapters.split(c)[0]])
         return best if adapters.split(best)[0] != current else None
+
+    def _after_failure(self, run: dict, key: str) -> str | None:
+        """The model that takes over when a step's model failed for good: the next tool of the user's order for an
+        `auto` step, else the step's fallback model. None: there is none. One without a known usage limit only."""
+        current = run["providers"].get(key, "")
+        auto = run["provider_cfg"].get("auto") or {}
+        found = (auto.get("candidates") or {}).get((auto.get("nodes") or {}).get(key)) or []
+        blocked = self.known_limits()
+        others = [c for c in found if adapters.split(c)[0] != adapters.split(current)[0]]
+        fallback = run["providers"].get(f"{key.partition(':')[0]}:fallback")
+        if fallback and fallback != current:
+            others.append(fallback)
+        return next((c for c in others if adapters.split(c)[0] not in blocked), None)
 
     def _inputs(self, wf: schema.Workflow, values: dict, files: dict) -> tuple[dict, list[str]]:
         inputs, problems = {}, []
@@ -867,6 +886,7 @@ class Engine:
         attempt_no = 0
         quota_since = None
         waited = None  # the provider this step waited for last (stream P: known usage limits)
+        replaced = False  # another model has taken over after a failure: it gets one attempt, and no third model follows
         log = node_dir / livelog.NAME
         saved = self.store.nodes(run_id)[node_id]
         wake_at = float(saved.get("quota_until") or 0)
@@ -891,6 +911,12 @@ class Engine:
             provider = fresh["providers"].get(node_id, "")
             livelog.append(log, t("log_attempt", attempt=attempt, node=node_id) + (f" ({provider})" if provider else ""),
                            stamp=True)
+            if fresh["provider_cfg"].get("privacy") == "local":  # checked again: a server may have been marked `forwards`
+                refused = [m for m in (provider, fresh["providers"].get(review_key)) if m and not self.is_local(m)]
+                if refused:
+                    error = t("privacy_refused", name=refused[0])
+                    self.store.event(run_id, node_id, "attempt_failed", t("event_attempt_failed", attempt=attempt, error=error))
+                    break
             abort = threading.Event()
 
             def limits(name: str):
@@ -907,14 +933,16 @@ class Engine:
                       input_types={i: spec["type"] for i, spec in wf.inputs.items()},
                       several_urls=frozenset(i for i, spec in wf.inputs.items()
                                              if spec["type"] == "url" and spec.get("multiple")),
-                      record=lambda name, started, outcome, until=None, message="": self.store.record_call(
-                          run_id, node_id, name, started, outcome, until, message),
+                      record=lambda name, started, outcome, until=None, message="": (asked.append(name), self.store.record_call(
+                          run_id, node_id, name, started, outcome, until, message)),
                       log=log, memory=self.memory_text(provider, fresh["provider_cfg"]) if provider else "",
-                      blocked=limits(provider))
+                      blocked=limits(provider),
+                      allowed=self.is_local if fresh["provider_cfg"].get("privacy") == "local" else None)
             if reviewer := fresh["providers"].get(review_key):
                 ctx.reviewer = replace(ctx, provider=reviewer, blocked=limits(reviewer),
                                        memory=self.memory_text(reviewer, fresh["provider_cfg"]))
             result: dict = {}
+            asked: list = []  # the model calls of this attempt that ended
 
             def work():
                 i18n.set_request(run["lang"])
@@ -925,7 +953,7 @@ class Engine:
                 except QuotaWait as e:
                     result["quota"] = e
                 except NodeError as e:
-                    result["error"] = i18n.message_of(e)
+                    result["error"], result["review"] = i18n.message_of(e), e.review
                 except Exception as e:  # noqa: BLE001 - shown on the node
                     result["error"] = f"{type(e).__name__}: {e}"
 
@@ -967,12 +995,12 @@ class Engine:
                 provider = fresh["providers"].get(key, "")
                 nxt = self._next_auto(fresh, key, provider, limit.until)
                 if nxt:  # an `auto` step: the next model of the user's order that has no usage limit now
-                    self._set_provider(run_id, key, nxt, auto=True)
+                    self._set_provider(run_id, key, nxt, "event_switched_auto")
                     quota_since = None
                     continue
                 fallback = fresh["providers"].get(f"{node_id}:fallback")
                 if fallback and fallback != provider:  # the workflow names another model for this case: no waiting
-                    self._set_provider(run_id, key, fallback, auto=True)
+                    self._set_provider(run_id, key, fallback, "event_switched_auto")
                     quota_since = None
                     continue
                 quota_since = quota_since or time.time()
@@ -1000,8 +1028,18 @@ class Engine:
             else:
                 error = result.get("error") or t("cancelled")
             self.store.event(run_id, node_id, "attempt_failed", t("event_attempt_failed", attempt=attempt, error=error))
-            if attempt_no >= retries or "quota" in result:
+            if "quota" in result:
                 break
+            if replaced or attempt_no >= retries or failures.kind(error) in failures.FINAL:  # no more with this model
+                key = review_key if result.get("review") else node_id
+                # an agent step may have acted on a site already, and a step that asked no model has another problem
+                nxt = None if replaced or not asked or node["type"] == "ai.agent" else self._after_failure(fresh, key)
+                if not nxt:
+                    break
+                self._set_provider(run_id, key, nxt, "event_switched_failed")
+                self.store.update_node(run_id, node_id, error=error)
+                replaced = True
+                continue
             attempt_no += 1
             self.store.update_node(run_id, node_id, error=error)
             cancel.wait(self.retry_delay * attempt_no)  # the loop top records a cancel
@@ -1032,13 +1070,13 @@ class Engine:
             raise RunError([problem])
         if local_only and not self.is_local(provider):
             raise RunError([t("privacy_refused", name=provider)])
-        self._set_provider(run_id, f"{node_id}:review" if review else node_id, provider, auto=False)
+        self._set_provider(run_id, f"{node_id}:review" if review else node_id, provider, "event_switched")
         if status != "waiting_quota":  # the waiting thread sees the switch by itself
             self.store.update_node(run_id, node_id, quota_until=None)
             self.resume(run_id, node_id)
 
-    def _set_provider(self, run_id: str, key: str, provider: str, auto: bool) -> None:
-        """key: the node id, or "<node>:review" for the model that checks (ai.refine)."""
+    def _set_provider(self, run_id: str, key: str, provider: str, event: str) -> None:
+        """key: the node id, or "<node>:review" for the model that checks (ai.refine). event: the message's key."""
         node_id = key.partition(":")[0]
         run = self.store.run(run_id)
         old = run["providers"].get(key, "")
@@ -1048,7 +1086,7 @@ class Engine:
             cfg["providers"][name] = self.provider_cfg["providers"][name]
         self.store.update_run(run_id, providers=json.dumps({**run["providers"], key: provider}),
                               provider_cfg=json.dumps(cfg, ensure_ascii=False))
-        message = t("event_switched_auto" if auto else "event_switched", old=old, new=provider)
+        message = t(event, old=old, new=provider)
         self.store.event(run_id, node_id, "provider_switched", message)
         livelog.append(self.run_dir(run_id) / "nodes" / node_id / livelog.NAME, str(message), stamp=True)
 
@@ -1161,16 +1199,14 @@ def error_summary(error: str | None, key: str | None = None) -> str:
     return (meaningful or lines)[-1][:300]
 
 
-_SIGN_IN = re.compile(r"\b401\b|unauthori[sz]ed|not (logged|signed) in|/login\b|(log|sign) ?in again|please (log|sign) ?in|"
-                      r"authenticat|oauth|(invalid|expired|missing) (api key|token|credentials)", re.I)
-
-
 def error_help(error: str | None, key: str | None = None) -> str:
-    """What the run page advises for a failed step: "signin" (the tool's sign-in may be gone), "timeout", or "" (try
-    again, or another model)."""
-    if key:
-        return "timeout" if key == "node_timeout" else ""
-    return "signin" if _SIGN_IN.search(error or "") else ""
+    """What the run page advises for a failed step: a kind of failures.py, or "" (try again, or another model). key: a
+    message of Mehteran's own says what is wrong itself, except one that carries a tool's error."""
+    if key == "node_timeout":
+        return "timeout"
+    if key and key not in ("map_part_failed", "refine_check_failed"):
+        return ""
+    return failures.kind(error)
 
 
 def display_name(stored: str) -> str:

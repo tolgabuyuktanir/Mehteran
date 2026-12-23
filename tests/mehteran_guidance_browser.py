@@ -113,6 +113,17 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:  # a last request ma
                     page.get_by_text("Çizimde ya da ilerleme listesinde bir adım seçin").wait_for()
                     assert page.locator(".run-back").count() == 1
 
+                    def unknown_model(route):
+                        detail = route.fetch().json()
+                        detail["nodes"]["second"].update(error="model_not_found", error_summary="model_not_found", error_help="model")
+                        route.fulfill(json=detail)
+
+                    page.route(f"**/api/runs/{failed}", unknown_model)
+                    page.reload()
+                    notice.get_by_text("Araç bu modeli tanımıyor").wait_for()
+                    assert notice.get_by_role("button", name="Kuruluma git").count() == 0
+                    page.unroute(f"**/api/runs/{failed}")
+
                     def signed_out(route):
                         detail = route.fetch().json()
                         detail["nodes"]["second"].update(error="Not logged in", error_summary="Not logged in", error_help="signin")

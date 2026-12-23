@@ -45,6 +45,8 @@ MAP_LIMIT = 200  # the most parts a loop (ai.map) may have
 class NodeError(Exception):
     """A node failed; the message is shown to the user."""
 
+    review = False  # the second model of a "check and correct" step (ai.refine) failed, or has the usage limit
+
 
 class Aborted(Exception):
     """The attempt was stopped from outside (cancel or timeout)."""
@@ -52,8 +54,6 @@ class Aborted(Exception):
 
 class QuotaWait(NodeError):
     """The tool reported a usage limit; the engine waits until `until` (epoch seconds) and tries again."""
-
-    review = False  # the limit of the second model of a "check and correct" step (ai.refine)
 
     def __init__(self, message: str, until: float):
         super().__init__(message)
@@ -99,6 +99,7 @@ class Ctx:
     record: Callable[..., None] | None = None  # record(name, started, outcome, until=None, message="") for usage
     log: Path | None = None                     # the node's live log (livelog.py)
     blocked: Callable[[str], float] | None = None  # provider -> until when a known usage limit blocks it (0: free)
+    allowed: Callable[[str], bool] | None = None  # a local-only run: whether the model still runs on this computer
     memory: str = ""                            # the user's saved facts as a prompt part (engine.memory_text)
     reviewer: Ctx | None = None                 # ai.refine: the same step with the model that checks the text
 
@@ -705,6 +706,8 @@ def _ask_model(ctx: Ctx, prompt: Path, stem: str, label: str, stop: threading.Ev
     try:
         _known_limit(ctx)
         held = _provider_slot(ctx, stop)
+        if ctx.allowed and not ctx.allowed(ctx.provider):  # at each call: a loop makes many in one attempt
+            raise NodeError(t("privacy_refused", name=ctx.provider))
         return call_worker(job, answer, error, ctx, quota)
     except QuotaWait:
         if stop is not None:
@@ -1265,7 +1268,9 @@ def _check(ctx: Ctx, n: int, checks: int, task: str, criteria: str, text: str) -
         e.review = True  # the engine waits for, or replaces, the model that checks
         raise
     except NodeError as e:
-        raise NodeError(t("refine_check_failed", name=ctx.provider, error=message_of(e))) from None
+        failed = NodeError(t("refine_check_failed", name=ctx.provider, error=message_of(e)))
+        failed.review = True
+        raise failed from None
     return [] if value["passed"] else value["issues"]
 
 

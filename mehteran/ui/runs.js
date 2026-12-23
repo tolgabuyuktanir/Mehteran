@@ -48,14 +48,16 @@ function failNotice(run, failed, openSwitch) {
   return h("section", {class: "notice bad fail-notice"}, failed.map(({id}) => {
     const node = run.nodes[id], provider = stoppedModel(run, id);  // live.js
     const canSwitch = node.status === "failed" && provider && INFO.providers?.length;
-    const help = node.status === "rejected" ? "" : node.error_help === "signin" ? S("fail_help_signin", {resume: S("resume"), setup: S("tab_setup")})
+    const own = {signin: "fail_help_signin", credit: "fail_help_credit", long: "fail_help_long", model: "fail_help_unknown_model",
+      missing: "fail_help_missing", offline: "fail_help_offline"}[node.error_help];  // failures.py names the kinds
+    const help = node.status === "rejected" ? "" : own ? S(own, {resume: S("resume"), setup: S("tab_setup")})
       : node.error_help === "timeout" ? S(canSwitch ? "fail_help_timeout_model" : "fail_help_timeout")
       : S(canSwitch ? "fail_help_model" : "fail_help_resume", {resume: S("resume")});
     return h("div", {class: "fail-row"}, h("h3", {}, S("fail_step", {step: L(run.node_info[id].label) || id})),
       h("p", {class: "fail-why"}, node.error_summary || node.error || ""),
       help ? h("p", {class: "fail-help"}, help) : null,
       h("div", {class: "row"},
-        node.error_help === "signin" ? h("button", {type: "button", class: "btn small", onclick: () => go("setup")}, S("go_setup")) : null,
+        ["signin", "missing"].includes(node.error_help) ? h("button", {type: "button", class: "btn small", onclick: () => go("setup")}, S("go_setup")) : null,
         canSwitch ? h("button", {type: "button", class: "btn small", onclick: () => openSwitch(id)}, S("switch_model")) : null));
   }));
 }

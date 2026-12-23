@@ -13,11 +13,11 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from mehteran_support import HomeCase  # noqa: E402
+from mehteran_support import HomeCase, adapter_cfg, ready_tools  # noqa: E402
 
 from mehteran import team  # noqa: E402
 from mehteran.chat import Chats  # noqa: E402
-from mehteran.engine import RunError  # noqa: E402
+from mehteran.engine import Engine, RunError  # noqa: E402
 from mehteran.web import App, make_handler  # noqa: E402
 
 NAMES = ["fake", "fake/small", "fake/large", "claude", "chatgpt"]
@@ -337,6 +337,59 @@ class TeamTests(TeamCase):
         prompt = self.prompt_of("after")
         self.assertIn("Fake answer from model large", prompt)
         self.assertNotIn("SECRETINSTRUCTION", prompt)
+
+
+class SlowTaskTests(TeamCase):
+    """A slow task shows what it writes, and what it wrote is not lost. "claude" streams its text, "codex" gives it
+    at the end."""
+
+    def setUp(self):
+        super().setUp()
+        engine = Engine(self.home, adapter_cfg(), retry_delay=0)
+        engine.awake = False
+        engine.tool_states = ready_tools
+        self.chats = Chats(engine)
+        self.conv = self.chats.create()["id"]
+
+    def test_a_running_task_shows_its_text_and_answer_now_keeps_it(self):
+        self.write_plan(task("a", "codex", title="Quick"), task("b", "claude", "STREAM=100:0.3", title="Slow"),
+                        task("c", "codex", "SLEEP=30", title="Silent"))
+        self.ask(model="codex")
+        self.chats.team_start(self.conv)
+        seen = self.wait_for(lambda: (lambda st: st if st["team"] and st["team"]["tasks"][0]["status"] == "ok"
+                                      and st["team"]["tasks"][1].get("written") else None)(self.chats.state(self.conv)), 30)
+        slow, silent = seen["team"]["tasks"][1:]
+        self.assertIn("stream line 1 of 100", slow["tail"])
+        self.assertEqual((slow["quiet"], silent["quiet"], silent["written"]), (False, True, 0))
+        self.chats.team_now(self.conv)
+        reply = self.done()[-1]
+        self.assertEqual([t["status"] for t in reply["team"]["tasks"]], ["ok", "stopped", "stopped"])
+        self.assertIn("stream line 1 of 100", reply["team"]["tasks"][1]["text"])
+        last = (self.turn() / "prompt.txt").read_text(encoding="utf-8")
+        self.assertIn("unfinished, cut off before its end: result of the task 'Slow'", last)
+        self.assertIn("stream line 1 of 100", last)
+        self.assertIn("gave no result (say so if the answer is weaker for it): Silent", last)
+
+    def test_a_task_ends_at_its_time_limit_and_its_text_reaches_the_lead(self):
+        self.write_plan(task("a", "claude", "STREAM=100:0.3", title="Endless"))
+        self.ask(model="codex")
+        started = time.time()
+        with mock.patch.object(team, "TASK_SECONDS", 4):
+            reply = self.run_plan()[-1]
+        self.assertLess(time.time() - started, 25)
+        done = reply["team"]["tasks"][0]
+        self.assertEqual((reply["status"], done["status"]), ("ok", "failed"))
+        self.assertIn("stream line 1 of 100", done["text"])
+        self.assertIn("stream line 1 of 100", (self.turn() / "prompt.txt").read_text(encoding="utf-8"))
+
+    def test_the_answers_time_starts_with_the_answer(self):
+        self.write_plan(task("a", "codex"))
+        self.ask("SLEEP=1 Compare.", model="codex")  # every call takes a second, the lead's answer too
+        self.chats.team_start(self.conv)
+        seen = self.wait_for(lambda: (lambda st: st if st["phase"] == "answer" else None)(self.chats.state(self.conv)), 30)
+        self.assertGreater(seen["phase_started"], seen["started"] + 1)
+        self.assertTrue(seen["quiet"], "Codex shows its answer only at the end")
+        self.done()
 
 
 class TeamRouteTests(HomeCase):

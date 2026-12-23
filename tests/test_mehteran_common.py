@@ -578,3 +578,7 @@ class QuotaMessageTests(unittest.TestCase):
         self.assertFalse(calls.is_quota_message("Hadis 429: Ameller niyetlere göredir.", failed=False))
         self.assertTrue(calls.is_quota_message("Claude AI usage limit reached", failed=False))
         self.assertTrue(calls.is_quota_message("HTTP 429", failed=True))
+
+    def test_an_empty_account_is_no_usage_limit(self):
+        for text in ("Credit balance is too low", '429 {"error": {"code": "insufficient_quota", "message": "You exceeded your current quota"}}'):
+            self.assertFalse(calls.is_quota_message(text), text)

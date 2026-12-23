@@ -9,6 +9,7 @@ Prompt markers:
   SLEEPONCE=<s>:<file>   wait only while <file> does not exist (the first call creates it)
   STREAM=<n>:<seconds>   print n lines before the answer, one every <seconds> (output that arrives in steps)
   FAIL=<n>:<file>        the first n calls fail (a counter in <file>)
+  WHY=<word>             the error text of FAIL (an underscore is a space)
   QUOTA=<n>:<file>       the first n calls report a usage limit (a counter in <file>)
   ANSWER=<word>          answer exactly this word (an underscore is a space)
   ONRETRY=<word>         answer this word instead when the prompt says the previous answer was rejected
@@ -65,7 +66,8 @@ if fail:
     count = int(open(path).read()) if os.path.exists(path) else 0
     if count < int(fail.group(1)):
         open(path, "w").write(str(count + 1))
-        print(f"fake failure {count + 1}", file=sys.stderr)
+        why = re.search(r"WHY=(\S+)", prompt)
+        print(why.group(1).replace("_", " ") if why else f"fake failure {count + 1}", file=sys.stderr)
         sys.exit(1)
 quota = re.search(r"QUOTA=(\d+):(\S+)", prompt)
 if quota:

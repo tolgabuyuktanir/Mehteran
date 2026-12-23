@@ -1,8 +1,10 @@
-"""A local server with an OpenAI-compatible API (LM Studio, llama.cpp's llama-server, vLLM, ...), on this computer only.
+"""A server with an OpenAI-compatible API at an address of this computer (LM Studio, llama.cpp's llama-server, vLLM, ...).
 
 The address is the user's setting ([providers.openai-local] url = "http://127.0.0.1:1234/v1"); only a loopback host
-is accepted (127.0.0.1, localhost, ::1), no proxy is used and no redirect is followed, so the text cannot leave the
-computer through this adapter. The call is POST <url>/chat/completions with "stream": true (server-sent events), and
+is accepted (127.0.0.1, localhost, ::1), no proxy is used and no redirect is followed, so this adapter sends the text
+to this computer only. The server itself may send it on: a gateway such as LiteLLM asks a cloud service. Mehteran cannot
+see that, so the user says it (forwards = true); the server then counts as a cloud service with an API key: not local
+(providers.destination) and not chosen by `auto` (providers.problem). The call is POST <url>/chat/completions with "stream": true (server-sent events), and
 the text goes to the live log as it arrives. stdlib urllib only.
 
 A chat turn sends the whole conversation as the messages list (chat, messages=): the server keeps no session."""
@@ -15,6 +17,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 
+from .. import failures
 from .base import Adapter, CallError, UsageLimit
 
 LOOPBACK_NAMES = ("localhost",)
@@ -110,7 +113,7 @@ class OpenAILocal(Adapter):
         except urllib.error.HTTPError as e:
             with e:
                 detail = e.read(2000).decode("utf-8", "replace")
-            if e.code == 429:
+            if e.code == 429 and not failures.is_credit(detail):
                 raise UsageLimit(detail or "429 Too Many Requests", time.time() + 60) from None
             raise CallError(f"HTTP {e.code}: {detail[:500]}") from None
         except (OSError, ValueError) as e:

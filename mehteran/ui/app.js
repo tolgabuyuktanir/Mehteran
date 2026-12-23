@@ -1178,10 +1178,11 @@ function localServerForm(data, save) {
   if (!p) return null;
   const url = h("input", {type: "url", class: "mono", value: p.url || "", placeholder: "http://127.0.0.1:1234/v1", "aria-label": S("local_server_url")});
   const model = h("input", {type: "text", class: "mono", value: p.model || "", list: "local-server-models", placeholder: S("model_default"), "aria-label": S("model")});
+  const forwards = h("input", {type: "checkbox", checked: Boolean(p.forwards)});
   const result = h("span", {class: "small muted", "aria-live": "polite"});
   return h("form", {class: "stack local-server", onsubmit: (e) => {
     e.preventDefault();
-    save($("button[type=submit]", e.currentTarget), {providers: {"openai-local": {url: url.value.trim(), model: model.value.trim()}}});
+    save($("button[type=submit]", e.currentTarget), {providers: {"openai-local": {url: url.value.trim(), model: model.value.trim(), forwards: forwards.checked}}});
   }},
   h("p", {class: "small muted"}, S("local_server_intro")),
   h("div", {class: "row order-add"}, url, model, h("datalist", {id: "local-server-models"}, (p.models || []).map((m) => h("option", {value: m}))),
@@ -1190,6 +1191,8 @@ function localServerForm(data, save) {
       const r = await act(e.currentTarget, () => api("POST", "/api/models/test", {name: "openai-local" + (model.value.trim() ? "/" + model.value.trim() : "")}));
       if (r) result.textContent = r.message;
     }}, S("test"))),
+  h("label", {class: "check"}, forwards, h("span", {}, S("local_server_forwards"))),
+  h("p", {class: "small muted"}, S("local_server_forwards_hint")),
   h("span", {class: "small " + (p.installed ? "good-text" : "muted")}, p.url ? S(p.installed ? "local_server_ok" : "local_server_down", {count: (p.models || []).length}) : S("local_server_none")),
   result);
 }

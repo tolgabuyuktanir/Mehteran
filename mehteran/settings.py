@@ -77,7 +77,7 @@ def provider_choices(cfg: dict) -> list[dict]:
             models = [m["name"] for m in ollama.installed_models() if ollama.MODEL_RE.match(m["name"])]
         if spec.get("adapter") == "openai-local":  # the local server's models (none while it does not answer)
             models = [m for m in adapters.ADAPTERS["openai-local"].list_models(spec.get("url", "")) if "/" not in m]
-        out.append({"name": name, "models": models, "local": spec.get("api") in ("ollama", "openai"), "adapter": spec.get("adapter"),
+        out.append({"name": name, "models": models, "local": spec.get("api") in ("ollama", "openai") and not spec.get("forwards"), "adapter": spec.get("adapter"),
                     "efforts": [e for e in spec.get("efforts") or [] if isinstance(e, str)]
                     if spec.get("effort") or spec.get("adapter") else []})
     return out

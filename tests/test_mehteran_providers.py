@@ -447,6 +447,83 @@ class LocalServerTests(HomeCase):
                          "Hello from the local server.")
         self.assertIn("from the", engine.node_log(run_id, "ask")["text"])
 
+    def test_a_server_that_forwards_the_text_is_not_local(self):
+        from mehteran.web import App
+        app = App(Engine(self.home, adapter_cfg(), retry_delay=0))
+        put = {"url": self.fake.url, "model": "qwen-local"}
+        with mock.patch.object(providers, "statuses", lambda names=None, fresh=False: states()):
+            app.providers_put(None, {"providers": {"openai-local": {**put, "forwards": True}}})
+        user = providers.read_settings(self.home)
+        self.assertEqual(user["providers"]["openai-local"], {**put, "forwards": True})
+        spec = providers.spec("openai-local", user)
+        self.assertFalse(providers.destination("openai-local", "qwen-local", spec)["local"])
+        st = providers.status("openai-local", fresh=True)
+        self.assertEqual((st["installed"], st["billing"]), (True, "api_key"))
+        self.assertEqual(providers.candidates("auto:local", {**states(ollama={"models": []}), "openai-local": st}, user), [])
+        cfg = adapter_cfg()
+        cfg["providers"]["openai-local"] = spec
+        engine = Engine(self.home, cfg, retry_delay=0)
+        step = workflow(ai("ask", "Summarise this", provider="openai-local"), [])
+        with self.assertRaises(RunError):
+            engine.start(step, privacy="local")
+        self.assertEqual(self.fake.requests, [], "nothing was sent")
+        run_id = engine.start(step)
+        self.assertEqual(engine.wait(run_id, 30), "succeeded", "the user may still choose it")
+        with mock.patch.object(providers, "statuses", lambda names=None, fresh=False: states()):
+            app.providers_put(None, {"providers": {"openai-local": {**put, "forwards": False}}})
+        self.assertEqual(providers.read_settings(self.home)["providers"]["openai-local"], put)
+
+    def test_a_local_run_stops_when_its_server_is_marked_as_forwarding(self):
+        from mehteran import memory
+        cfg = adapter_cfg()
+        spec = {**providers.spec("openai-local", {"order": [], "providers": {}}), "url": self.fake.url, "model": "qwen-local"}
+        cfg["providers"]["openai-local"] = spec
+        engine = Engine(self.home, cfg, retry_delay=0)
+        steps = "  - {id: ok, type: approval, config: {show: \"The text\"}}\n" + ai("ask", "Summarise this: {{inputs.x}}", provider="openai-local")
+        run_id = engine.start(workflow(steps, [("ok", "ask")], inputs="  - {id: x, type: text}\n"), {"x": "The text"}, privacy="local")
+        engine.wait(run_id, 30)
+        self.assertEqual(engine.get(run_id)["nodes"]["ok"]["status"], "waiting_approval")
+        frozen = engine.get(run_id)["provider_cfg"]
+        cfg["providers"]["openai-local"] = {**spec, "forwards": True, "local": False}
+        with mock.patch.object(memory, "block", side_effect=lambda facts, local, **k: str(local)):
+            self.assertEqual(engine.memory_text("openai-local", frozen), "False", "a `local` fact is not sent either")
+        engine.decide(run_id, "ok", True)
+        self.assertEqual(engine.wait(run_id, 30), "failed")
+        self.assertIn("openai-local", engine.get(run_id)["nodes"]["ask"]["error"])
+        self.assertEqual(self.fake.requests, [], "nothing was sent")
+
+    def test_a_mark_set_by_another_process_stops_the_other_parts_of_a_loop(self):
+        put = {"url": self.fake.url, "model": "qwen-local"}
+        fake, home = self.fake, self.home
+
+        class Requests(list):  # the user marks the server while it answers the first part
+            def append(self, body):
+                super().append(body)
+                providers.write_settings(home, {"providers": {"openai-local": {**put, "forwards": True}}})
+        fake.requests = Requests()
+        providers.write_settings(home, {"providers": {"openai-local": put}})
+        loop = ('  - {id: each, type: ai.map, retries: 1, config: {source: "{{inputs.x}}", split: paragraphs, '
+                'provider: openai-local, prompt: "Summarise {{item.text}}"}}\n')
+        with mock.patch.dict(os.environ, {"MEHTERAN_CONFIG": str(self.tmp / "none.toml")}):
+            engine = Engine(home, retry_delay=0, parallel=1)  # no given settings: it reads the file
+            engine.awake = False
+            run_id = engine.start(workflow(loop, [], inputs="  - {id: x, type: text}\n"), {"x": "one\n\ntwo\n\nthree"}, privacy="local")
+            self.assertEqual(engine.wait(run_id, 30), "failed")
+        self.assertEqual(len(fake.requests), 1, "the other parts were not sent")
+        self.assertIn("privacy: local", engine.get(run_id)["nodes"]["each"]["error"])
+
+    def test_a_mark_removed_by_another_process_does_not_free_the_old_address(self):
+        put = {"url": self.fake.url, "model": "qwen-local"}
+        providers.write_settings(self.home, {"providers": {"openai-local": {**put, "forwards": True}}})
+        with mock.patch.dict(os.environ, {"MEHTERAN_CONFIG": str(self.tmp / "none.toml")}):
+            engine = Engine(self.home, retry_delay=0)
+            self.assertFalse(engine.is_local("openai-local"))
+            providers.write_settings(self.home, {"providers": {"openai-local": {**put, "url": "http://127.0.0.1:9/v1"}}})
+            with self.assertRaises(RunError):  # the engine still has the old address, which forwards the text
+                engine.start(workflow(ai("ask", "Summarise this", provider="openai-local"), []), privacy="local")
+            engine.reload_providers()
+            self.assertTrue(engine.is_local("openai-local"))
+
     def test_put_refuses_an_address_off_this_computer(self):
         from mehteran.web import App, HTTPError
         app = App(Engine(self.home, adapter_cfg(), retry_delay=0))
