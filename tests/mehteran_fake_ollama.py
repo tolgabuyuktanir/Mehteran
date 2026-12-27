@@ -22,6 +22,8 @@ class FakeOllama:
         self.chars_per_token = 4
         # The pieces of the answer of /api/chat; a test may set them (a chat turn: self.requests has the messages).
         self.answer = ["<think>hidden</think>Hello ", "from the local model."]
+        self.capabilities: dict[str, list[str]] = {}  # model -> what /api/tags and /api/show say (none: an older Ollama)
+        self.steps: list[dict] = []  # messages that /api/chat gives first, one for each call ({"tool_calls": [...]})
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -57,7 +59,8 @@ class FakeOllama:
                 if self.path == "/api/version":
                     return self.reply(200, {"version": "0.0.0-fake"})
                 if self.path == "/api/tags":
-                    return self.reply(200, {"models": [{"name": n, "model": n, "size": s, "modified_at": "2026-11-01T10:00:00Z"}
+                    return self.reply(200, {"models": [{"name": n, "model": n, "size": s, "modified_at": "2026-11-01T10:00:00Z",
+                                                        **({"capabilities": owner.capabilities[n]} if n in owner.capabilities else {})}
                                                        for n, s in owner.models.items()]})
                 self.reply(404, {"error": "not found"})
 
@@ -66,6 +69,8 @@ class FakeOllama:
                 if self.path == "/api/chat":
                     if data.get("model") not in owner.models:
                         return self.reply(404, {"error": f"model '{data.get('model')}' not found"})
+                    if owner.steps:
+                        return self.stream([{"message": owner.steps.pop(0), "done": False}, {"message": {"content": ""}, "done": True}])
                     # Like Ollama: a prompt longer than num_ctx is cut to it, and prompt_eval_count says how much was read.
                     text = "".join(m["content"] for m in data.get("messages", []))
                     read = min(len(text) // owner.chars_per_token + 1, (data.get("options") or {}).get("num_ctx", 4096))
@@ -77,7 +82,8 @@ class FakeOllama:
                     info = {"general.architecture": "llama"}
                     if owner.context_length:
                         info["llama.context_length"] = owner.context_length
-                    return self.reply(200, {"model_info": info})
+                    can = owner.capabilities.get(data["model"])
+                    return self.reply(200, {"model_info": info, **({"capabilities": can} if can else {})})
                 if self.path == "/api/pull":
                     name = data.get("model")
 

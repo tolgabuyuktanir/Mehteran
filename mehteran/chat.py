@@ -66,7 +66,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import asks, checkpoints, connections, i18n, livelog, memory, nodes, offers, paths, projects, schema, team
+from . import asks, checkpoints, connections, folder_tools, i18n, livelog, memory, nodes, offers, paths, projects, schema, team
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -711,6 +711,15 @@ class Chats:
         adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
         return tuple(getattr(adapter, "chat_access", ("chat",))) if adapter else ("chat",)
 
+    def can_use_tools(self, name: str) -> bool:
+        """False for a local model that cannot call tools: it only chats, without a folder and without connections."""
+        provider, model, _ = adapters.split(name)
+        spec = self.engine.provider_cfg["providers"].get(provider) or {}
+        if spec.get("api") != "ollama":
+            return True
+        from . import ollama
+        return ollama.can_use_tools(model or spec.get("model") or "")
+
     def _model(self, name: str, local_only: bool, unattended: bool, access: str = "chat") -> str:
         """The model this turn uses. An `auto` kind takes the first usable model of the model order, as a run does
         (Engine._resolve_providers): only local ones for privacy "local", only those the unattended rule accepts
@@ -726,7 +735,8 @@ class Chats:
             found = [c for c in adapters.candidates(kind, (engine.tool_states or adapters.statuses)(),
                                                     adapters.read_settings(engine.home), local_only)
                      if adapters.split(c)[0] in configured and not (unattended and engine.unattended_problem(c))]
-            found.sort(key=lambda c: (access not in self.access_of(adapters.split(c)[0]), adapters.split(c)[0] in blocked))
+            found.sort(key=lambda c: (access != "chat" and not (access in self.access_of(adapters.split(c)[0]) and self.can_use_tools(c)),
+                                      adapters.split(c)[0] in blocked))
             if not found:
                 raise RunError([t("auto_none_local" if kind == "auto:local" else
                                   "auto_none_unattended" if unattended else "auto_none")])
@@ -757,6 +767,8 @@ class Chats:
                 raise RunError([t("chat_unattended_edit")])
             if access not in self.access_of(adapters.split(resolved)[0]):
                 raise RunError([t("chat_access_unsupported", name=adapters.split(resolved)[0])])
+            if not self.can_use_tools(resolved):
+                raise RunError([t("chat_model_no_tools", name=resolved)])
         return resolved
 
     def _upload(self, upload_id) -> Path:
@@ -1189,30 +1201,37 @@ class Chats:
         new = messages[-1]
         project = projects.find(self.home, conv["project"]) if conv["project"] else None
         style = "messages" if spec.get("api") == "ollama" or spec.get("adapter") == "openai-local" else "text"
-        local_model = self.engine.is_local(turn.model)
         access = conv["access"]
+        if spec.get("api") == "ollama":  # before it is asked about the model: a server that does not run says nothing
+            from . import ollama
+            try:
+                ollama.ensure_running()
+            except ollama.OllamaError as e:
+                raise nodes.NodeError(i18n.message_of(e)) from None
+        able = self.can_use_tools(turn.model)
+        if access != "chat" and not able:
+            raise nodes.NodeError(t("chat_model_no_tools", name=turn.model))
         where = conv["folder"] if access != "chat" else ""
         known = conv["sessions"].get(provider) or {}
         off = {*conv["tools_off"], *((project or {}).get("tools_off") or [])}
         # Nobody reads along with a schedule: a file of its folder could make the model send text out through a tool that opens
         # addresses (as WebFetch, providers/claude.py), so it has the tools or a folder, not both.
         tools = connections.active(self.home, off, turn.unattended) \
-            if self.tools_of(provider) and not turn.local_only and not (turn.unattended and access != "chat") else []
+            if able and self.tools_of(provider) and not turn.local_only and not (turn.unattended and access != "chat") else []
         together = not turn.unattended or connections.apart(self.home, tools)
         tools = tools if together else []
         tools_mark = connections.mark(tools, turn.unattended)
+        # A local model with connections may send on what it knows: it gets only what a model outside this computer gets.
+        local_model = self.engine.is_local(turn.model) and not tools
         # The tool's own session continues only with the same access, folder and connections: it was started with those rights.
         resume = style == "text" and bool(known.get("id")) and known.get("access") == access and known.get("folder") == where \
             and bool(known.get("ask")) == turn.ask and known.get("tools", "") == tools_mark
         work = folder / "work" / provider
         work.mkdir(parents=True, exist_ok=True)
-        if spec.get("api") == "ollama":  # before its context is asked: a server that does not run names none
-            from . import ollama
-            try:
-                ollama.ensure_running()
-            except ollama.OllamaError as e:
-                raise nodes.NodeError(i18n.message_of(e)) from None
-        context = model_context(spec, model)
+        context = whole = model_context(spec, model)
+        runs_tools = style == "messages" and bool(tools or access != "chat")  # local_agent.py: half of the context is for the tools
+        if runs_tools:
+            context //= 2
         for attempt in (1, 2):
             facts = memory.load(self.home)
             chars = memory.limit(context)
@@ -1222,9 +1241,9 @@ class Chats:
             if resume and known.get("memory_rev") != facts["rev"] and \
                     (not isinstance(known_marks, list) or not set(known_marks) <= set(given)):
                 resume = False  # the session was given a fact that is deleted, switched off or changed now: a new one
-            block = memory.block(facts, local_model, propose=not turn.unattended, chars=chars)
+            block = memory.block(facts, local_model, propose=not turn.unattended and memory.proposes(facts, self.engine.is_local(turn.model)), chars=chars)
             seen = resume and known.get("memory_rev") == facts["rev"]
-            offer = offers.block(self.home, local_model, chars, services=self.tools_of(provider) and not turn.local_only) if turn.suggest else ""
+            offer = offers.block(self.home, local_model, chars, services=able and self.tools_of(provider) and not turn.local_only) if turn.suggest else ""
             offer_seen = resume and known.get("offers") == offers.mark(offer)
             about = projects.block(project, access, chars) if project else ""
             about_seen = resume and known.get("project") == projects.mark(about)
@@ -1235,11 +1254,16 @@ class Chats:
             chat = {"system": CHAT_SYSTEM if together else f"{CHAT_SYSTEM} {connections.ALONE}", "access": access, "folder": where, "cwd": str(work),
                     "session": {"id": session_id, "resume": resume}, "stream": str(turn.stream), "result": str(turn.result),
                     "unattended": turn.unattended}
-            if built["messages"] is not None:
-                chat["messages"] = built["messages"]
             if tools:
                 chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended)
                 chat["system"] = f"{CHAT_SYSTEM} {chat['tools']['system']}"
+            if built["messages"] is not None:
+                first, *others = built["messages"]
+                parts = [chat["system"] + first["content"].removeprefix(CHAT_SYSTEM)]
+                if access != "chat":
+                    parts.append(folder_tools.system(access, where, chars // 4))
+                chat["messages"] = [{**first, "content": "\n\n".join(parts)}, *others]
+                chat.update({"context": whole} if runs_tools else {})
             try:
                 if turn.ask:
                     chat["system"] = f"{chat['system']} {asks.SYSTEM}"

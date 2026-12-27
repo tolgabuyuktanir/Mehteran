@@ -10,7 +10,7 @@ A chat turn (job["chat"], mehteran/chat.py) is the same call with the tool's cha
 the access levels "read" and "edit" the user's folder and configuration; mehteran/providers/base.py). The reply is
 appended to chat["stream"] as it arrives, clean, and chat["result"] gets {"session", "tools", "resume_failed"}: when
 a new tool name is seen and when the call ends, also when it fails. A local model gets chat["messages"], the whole
-conversation. Everything else is as in a workflow call: the guard, the timeout, the files of the answer and error.
+conversation; with chat["context"] it also has tools, which this process runs (local_agent.py). Everything else is as in a workflow call: the guard, the timeout, the files of the answer and error.
 """
 
 from __future__ import annotations
@@ -27,6 +27,9 @@ from pathlib import Path
 from mehteran import livelog, paths, toolstream
 from mehteran import providers as adapters
 from mehteran.providers import base
+
+
+TOOL_CONTEXT = 16384  # tokens that a local model gets for a turn with tools, when it and the memory allow it
 
 
 def _write(path: Path, text: str) -> None:
@@ -177,9 +180,11 @@ def _chat_call(job: dict, spec: dict, prompt: str, log: Path | None, provider: s
     wait = job["cfg"]["general"].get("quota_wait_minutes", 30) * 60
     answer, stdout, until, error = "", "", None, None
     try:
-        if is_ollama:
-            if not (model or spec.get("model")):
-                raise ollama.OllamaError(i18n.t("ollama_choose_model"))
+        if is_ollama and not (model or spec.get("model")):
+            raise ollama.OllamaError(i18n.t("ollama_choose_model"))
+        if chat.get("context"):  # a local model with tools: Mehteran runs them
+            answer = _with_tools(job, spec, prompt, model or spec.get("model") or "", out, log)
+        elif is_ollama:
             answer = ollama.chat(model or spec["model"], prompt, str(chat.get("system") or ""), job["timeout"],
                                  spec.get("options"), on_text=out.text, messages=chat.get("messages"),
                                  shape=chat.get("shape"))
@@ -232,6 +237,46 @@ def _chat_call(job: dict, spec: dict, prompt: str, log: Path | None, provider: s
         livelog.append(log, answer.rstrip() + "\n")
     _write(Path(job["answer"]), answer)
     return 0
+
+
+def _with_tools(job: dict, spec: dict, prompt: str, model: str, out: toolstream.ChatOutput, log: Path | None) -> str:
+    """The turn of a local model that has the chat's folder or the user's connections (local_agent.py). chat["context"]: the tokens
+    that the model may use."""
+    from mehteran import connections, i18n, local_agent, ollama
+    from mehteran.folder_tools import Files
+    chat, end = job["chat"], time.time() + job["timeout"]
+    messages, options = chat["messages"], spec.get("options") or {}
+    needed = sum(len(m["content"]) for m in messages) // ollama.CHARS_PER_TOKEN
+    context = min(chat["context"], -(-max(TOOL_CONTEXT, needed * 2 + 4096) // 1024) * 1024)
+    chars = context * ollama.CHARS_PER_TOKEN
+    calls = None
+    if chat.get("tools"):
+        given = json.loads(Path(chat["tools"]["list"]).read_text(encoding="utf-8"))
+        calls = connections.Calls(Path(given["home"]), given["ids"], given["reading"] is not False)
+    files = Files(chat["folder"], chat["access"] == "edit", chars // 5) if chat["access"] != "chat" else None
+    asked = " ".join([m["content"] for m in messages if m["role"] == "user"][-3:-1] + [prompt])
+
+    def ask(so_far: list[dict], tools: list[dict]) -> tuple[str, list[dict], str]:
+        left = end - time.time()
+        if left <= 1:
+            raise base.CallError(i18n.t("no_answer_in_time", seconds=int(job["timeout"])))
+        if spec.get("api") == "ollama":
+            return ollama.step(model, so_far, tools, context, left, options, out.text)
+        return adapters.ADAPTERS["openai-local"].step(spec.get("url", ""), model, so_far, tools, left, out.text)
+
+    def used(name: str) -> None:
+        out.tool(connections.PREFIX + name if calls and name in calls.tools else name)
+        if log:
+            livelog.append(log, f"· tool: {name}\n")
+
+    try:
+        answer = local_agent.run(ask, messages, local_agent.Tools(files, calls, asked, chars), chars * 3 // 5, used)
+    finally:
+        if calls:
+            calls.close()
+    if not answer:
+        raise base.CallError(i18n.t("ollama_empty", name=job["name"]))
+    return answer
 
 
 def _agent(job: dict, log: Path | None, prefix: str) -> dict | None:

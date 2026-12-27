@@ -194,7 +194,7 @@ def status(name: str, fresh: bool = False) -> dict:
         from mehteran import ollama
         installed = ollama.binary()[0] is not None or ollama.running()
         out = {"installed": installed, "signed_in": installed, "info": "", "billing": "local",
-               "models": adapter.list_models() if installed else []}
+               "models": adapter.list_models() if installed else [], "no_tools": adapter.without_tools() if installed else []}
     elif name == "openai-local":  # "installed": the server at the user's address answers
         mine = read_settings(_home())["providers"].get(name, {})
         url = mine.get("url", "")

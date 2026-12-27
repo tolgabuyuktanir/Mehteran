@@ -424,7 +424,7 @@ def offered(home: Path, ids: list, reading: bool) -> dict[str, tuple[dict, dict]
 
 def serve(home: Path, folder: Path, found: list[dict], reading: bool) -> dict:
     """What a command-line tool needs to start tool_server.py: {"server" (for the Agent Client Protocol), "file" (for Claude
-    Code), "system" (for the model)}."""
+    Code), "list" (tools.json itself, for local_agent.py), "system" (for the model)}."""
     folder.mkdir(parents=True, exist_ok=True)
     spec = folder / "tools.json"
     spec.write_text(json.dumps({"home": str(home), "ids": [c["id"] for c in found], "reading": reading}), encoding="utf-8")
@@ -432,7 +432,7 @@ def serve(home: Path, folder: Path, found: list[dict], reading: bool) -> dict:
     config = folder / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {SERVER: {"command": sys.executable, "args": args,
                                                          "timeout": (OPEN_SECONDS + CALL_SECONDS) * 1000}}}), encoding="utf-8")
-    return {"server": {"name": SERVER, "command": sys.executable, "args": args, "env": []}, "file": str(config),
+    return {"server": {"name": SERVER, "command": sys.executable, "args": args, "env": []}, "file": str(config), "list": str(spec),
             "system": SYSTEM.format(names=", ".join(c["name"] for c in found))}
 
 

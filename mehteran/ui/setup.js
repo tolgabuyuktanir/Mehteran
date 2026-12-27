@@ -442,6 +442,7 @@ function chatButton(name) {
     go("chat");
   }}, S("tab_chat"));
 }
+const toolsBadge = (can) => (can ? h("span", {class: "badge", title: S("model_tools_hint")}, S("model_tools")) : null);
 const chatsWith = (name) => !/embed|bge/i.test(name);  // an embedding model cannot answer
 
 function modelManager(models, pull) {
@@ -483,7 +484,7 @@ function modelManager(models, pull) {
     progress,
     fold("installed", S("models_installed_count", {count: models.installed.length}), models.installed.length > 0 || !models.running,
       models.installed.length ? h("ul", {class: "plain model-list"}, models.installed.map((m) => h("li", {class: "row"},
-        h("code", {}, m.name), h("span", {class: "small muted grow"}, `${gb(m.size)}${m.modified ? " · " + fmtTime(Date.parse(m.modified) / 1000) : ""}`),
+        h("code", {}, m.name), toolsBadge((m.capabilities || []).includes("tools")), h("span", {class: "small muted grow"}, `${gb(m.size)}${m.modified ? " · " + fmtTime(Date.parse(m.modified) / 1000) : ""}`),
         chatsWith(m.name) ? chatButton(m.name) : null,
         h("button", {type: "button", class: "btn small danger", onclick: async (e) => {
           const b = e.currentTarget;
@@ -567,7 +568,7 @@ function recTable(list, tooBig, start, pull) {
     const warn = tooBig(m);
     return h("tr", {class: warn ? "too-big" : ""},
       h("th", {scope: "row"}, h("code", {title: m.file}, m.label || m.name),
-        m.kind === "vision" || m.kind === "embedding" ? [" ", h("span", {class: "badge"}, S(m.kind === "vision" ? "model_kind_vision" : "model_kind_embedding"))] : null),
+        m.kind === "vision" || m.kind === "embedding" ? [" ", h("span", {class: "badge"}, S(m.kind === "vision" ? "model_kind_vision" : "model_kind_embedding"))] : null, m.tools ? [" ", toolsBadge(true)] : null),
       h("td", {class: "small muted nowrap"}, m.languages
         ? S("model_facts", {size: gb(m.size), ram: gb(m.ram), languages: m.languages.join(", ")}) : S("hf_need", {size: gb(m.size), ram: gb(m.ram)})),
       h("td", {class: "small"}, m.notes ? L(m.notes) : null, warn ? h("div", {class: "warn-text"}, "⚠ " + warn) : null),

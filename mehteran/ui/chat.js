@@ -56,22 +56,31 @@ function chatTarget(model) {
   if (AUTO_KINDS.includes(model)) {
     const chosen = autoChoice(model);
     const label = S("auto_kind_" + model.replace(":", "_"));
-    if (!chosen) return {provider: null, local: model === "auto:local", label};
-    return {provider: chatProvider(chosen.name), local: Boolean(chosen.local), label: chosen.name};
+    if (!chosen) return {provider: null, local: model === "auto:local", label, name: ""};
+    return {provider: chatProvider(chosen.name), local: Boolean(chosen.local), label: chosen.name, name: chosen.name};
   }
   const provider = chatProvider(model);
-  return {provider, local: Boolean(provider && provider.local), label: provider ? provider.label || provider.name : String(model)};
+  return {provider, local: Boolean(provider && provider.local), label: provider ? provider.label || provider.name : String(model), name: String(model || "")};
 }
+
+// A local model that cannot call tools (chat.py can_use_tools) only chats: its name, or "" for any other choice.
+function chatNoTools(target) {
+  const name = target.name.split("@")[0], full = name.split("/").pop().includes(":") ? name : name + ":latest";
+  return (chat.noTools || []).includes(full) ? name.split("/").slice(1).join("/") : "";
+}
+
+// What the choice may do with files ("chat", "read", "edit").
+const chatLevels = (target) => (target.provider && !chatNoTools(target) && chat.access[target.provider.name]) || ["chat"];
 
 // As chatTarget, for a turn that works in a folder: "Automatic" takes a tool that can (chat.py _model does the same).
 function chatTargetFor(model, access) {
   const target = chatTarget(model), can = (p) => Boolean(p) && (chat.access[p.name] || []).includes(access);
-  if (access === "chat" || !AUTO_KINDS.includes(model) || can(target.provider)) return target;
+  if (access === "chat" || !AUTO_KINDS.includes(model) || chatLevels(target).includes(access)) return target;
   const other = ((INFO && INFO.providers) || []).find((p) => {
     const st = providerInfo(p.name);
-    return can(p) && st && !st.problem && (model !== "auto:local" || p.local);
+    return can(p) && p !== target.provider && st && !st.problem && (model !== "auto:local" || p.local);
   });
-  return other ? {provider: other, local: Boolean(other.local), label: other.name} : target;
+  return other ? {provider: other, local: Boolean(other.local), label: other.name, name: other.name} : target;
 }
 
 // A choice of the picker as the user reads it: "Automatic", or the tool's name and the model.
@@ -446,6 +455,7 @@ async function chatLoadList() {
   chat.access = data.access || {};
   chat.accessTool = data.access_tool || {};
   chat.askers = data.ask || [];
+  chat.noTools = data.no_tools || [];
   chat.connections = data.connections || [];
   chat.connectors = data.tools || [];
   chatDrawList();
@@ -646,7 +656,8 @@ const CHAT_INSTRUMENTS = {claude: "davul", gpt: "zurna", gemini: "boru", local: 
 
 // Who wrote a reply: the tool's tile in its colour with its instrument, its name and the model. lead: the model led
 // a team (the Mehterbaşı's mark after its name). said: "<name> said", the line that opens a team member's answer.
-function chatWho(model, extra, lead, said) {
+// sent: a connection got something of it, so that it does not count as staying on this computer.
+function chatWho(model, extra, lead, said, sent) {
   const provider = chatProvider(model), tone = chatTone(provider);
   const label = provider ? provider.label || provider.name : S("chat_model_unknown");
   const rest = String(model || "").split("@")[0].split("/").slice(1).join("/");
@@ -654,7 +665,7 @@ function chatWho(model, extra, lead, said) {
     h("span", {class: "chat-tile", "aria-hidden": "true", title: label},
       CHAT_INSTRUMENTS[tone] ? icon(CHAT_INSTRUMENTS[tone]) : label.charAt(0).toLocaleUpperCase(LANG)),
     h("span", {class: "chat-who-name"}, said ? S("chat_team_said", {name: label}) : label), rest ? h("span", {class: "mono chat-who-model"}, rest) : null,
-    provider && provider.local ? h("span", {class: "local-tag", title: S("local_hint")}, S("local")) : null,
+    provider && provider.local && !sent ? h("span", {class: "local-tag", title: S("local_hint")}, S("local")) : null,
     lead ? chatLeadTag() : null,
     extra ? h("span", {class: "small muted chat-who-time"}, extra) : null);
 }
@@ -751,7 +762,7 @@ function chatReply(m, facts) {
   const body = m.text ? chatCodeBars(Markdown.render(m.text)) : null;
   if (body) body.classList.add("chat-md");
   return h("article", {class: "chat-msg assistant" + (failed ? " failed" : ""), "data-id": m.id},
-    chatWho(m.model, chatTime(m.created), Boolean(team)),
+    chatWho(m.model, chatTime(m.created), Boolean(team), false, (m.tools || []).some((name) => name.includes(": "))),  // connections.shown
     // a lead that answered alone, or whose plan failed, has no tasks: the header's mark and one line say it
     team && (team.tasks || []).length ? chatTeamSummary(team, team.status === "done" || Boolean(m.text), true) : null,
     (m.asks || []).length ? chatAsks(m.asks, true) : null,
@@ -1390,7 +1401,8 @@ function chatDrawComposer(kept) {
   let toolsOff = from.tools_off || [];
   const connected = () => (chat.connections || []).filter((c) => !(project && (project.tools_off || []).includes(c.id)));
   const toolsBlocked = () => {
-    const p = chatTargetFor(picker.read(), wanted).provider;
+    const target = chatTargetFor(picker.read(), wanted), p = target.provider;
+    if (chatNoTools(target)) return S("model_no_tools", {name: chatNoTools(target)});
     return p && !(chat.connectors || []).includes(p.name) ? S(addonOf(p) ? "connection_codex" : "connection_tool_no", {name: p.label || p.name}) : "";
   };
   const toggleTool = (id) => {
@@ -1398,6 +1410,7 @@ function chatDrawComposer(kept) {
     if (why && addonOf(chatTargetFor(picker.read(), wanted).provider)) return addAddon(addon);
     if (why) return say(why, true);
     toolsOff = toolsOff.includes(id) ? toolsOff.filter((x) => x !== id) : [...toolsOff, id].sort();
+    sync();  // the note on where the text goes
   };
 
   // Offers of workflows and missing tools (offers.py), kept in this browser: on at first, but off for the models on this
@@ -1477,7 +1490,7 @@ function chatDrawComposer(kept) {
     picker.refresh();
     const model = picker.read(), target = chatTargetFor(model, wanted);
     const p = target.provider;
-    allowed = CHAT_ACCESS.filter((a) => ((p && chat.access[p.name]) || ["chat"]).includes(a) && !(project && project.access === "read" && a === "edit"));
+    allowed = CHAT_ACCESS.filter((a) => chatLevels(target).includes(a) && !(project && project.access === "read" && a === "edit"));
     level = allowed.includes(wanted) ? wanted : project && project.access === "read" && wanted === "edit" && allowed.includes("read") ? "read" : "chat";
     const blocked = teamOff();
     picker.setLead(teamOn());
@@ -1497,17 +1510,20 @@ function chatDrawComposer(kept) {
         : project && allowed.length > 1 ? h("button", {type: "button", class: "chat-pill project-closed", onclick: () => setLevel(allowed[allowed.length - 1])},
           icon("folder"), h("span", {}, accessLabel("chat"))) : null);
     folderRow.hidden = level === "chat" || Boolean(project);
-    folderNote.textContent = level === "edit" ? S("chat_access_edit_note") : S("chat_access_read_note");
+    const own = p && ["ollama", "openai-local"].includes(p.name);  // Mehteran runs the tools of these (local_agent.py)
+    folderNote.textContent = level === "edit" ? S(own ? "folder_local_edit" : "chat_access_edit_note") : S(own ? "folder_local_read" : "chat_access_read_note");
     const st = p ? providerInfo(p.name) : null;
     const auto = AUTO_KINDS.includes(model);
     const none = auto && providerStates.data && !autoChoice(model);
     // which tool "Automatic" takes and where the text goes: in the picker's panel; a problem: under the box
+    const asked = target.local && !picker.isLocal() && !toolsBlocked() ? connected().filter((c) => !toolsOff.includes(c.id)).map((c) => c.name) : [];
     picker.setNote([auto && autoChoice(model) ? S("auto_now", {name: target.label}) : "",
-      st && !st.problem ? S(st.local ? "sent_to_local" : "sent_to", {vendor: st.vendor}) : ""].filter(Boolean).join(" · "));
+      st && !st.problem ? S(st.local ? "sent_to_local" : "sent_to", {vendor: st.vendor}) : "",
+      asked.length ? S("connections_leave", {names: asked.join(", ")}) : ""].filter(Boolean).join(" · "));
     where.textContent = [none ? S(model === "auto:local" ? "auto_none_local_ui" : "auto_none_ui") : "",
       st && st.problem ? S(st.problem) : "",
       project && !project.exists ? S("project_missing") : "",
-      project && p && Object.keys(chat.access).length && allowed.length < 2 ? S(addonOf(p) ? "codex_acp_project" : "project_model_closed", {name: p.label || p.name}) : ""].filter(Boolean).join(" · ");
+      project && p && Object.keys(chat.access).length && allowed.length < 2 ? chatNoTools(target) ? S("model_no_tools", {name: chatNoTools(target)}) : S(addonOf(p) ? "codex_acp_project" : "project_model_closed", {name: p.label || p.name}) : ""].filter(Boolean).join(" · ");
     where.hidden = !where.textContent;
     addon.hidden = !(project && addonOf(p) && allowed.length < 2);
     setup.hidden = !(st && st.problem);  // the tool is not installed or not signed in: that is done on the Setup tab

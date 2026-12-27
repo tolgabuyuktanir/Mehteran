@@ -60,26 +60,27 @@ CHARS_PER_TOKEN = 3  # a safe (low) estimate, so that the context is rather too 
 
 GB = 1_000_000_000
 # Checked in the Ollama registry (the tags exist; size = the model's layers). ram: memory needed to run it, roughly.
+# tools: it can call tools (ollama.com/library, 2026-12-27), so that a chat can give it a folder and connections.
 RECOMMENDED = [
-    {"name": "qwen2.5:0.5b", "size": int(0.40 * GB), "ram": 1 * GB, "languages": ["en", "tr"],
+    {"name": "qwen2.5:0.5b", "size": int(0.40 * GB), "ram": 1 * GB, "languages": ["en", "tr"], "tools": True,
      "notes": {"tr": "Çok küçük; yalnızca denemek için. Türkçesi zayıf.", "en": "Very small; for a quick test only. Weak Turkish."}},
     {"name": "bge-m3:567m", "size": int(1.16 * GB), "ram": 2 * GB, "languages": ["en", "tr"], "kind": "embedding",
      "notes": {"tr": "Gömme (embedding) modeli: metni arama için sayılara çevirir, çok dilli. Sohbet etmez; bir adımda model olarak "
                      "kullanılamaz, ileride belge arama için.",
                "en": "Embedding model: turns text into numbers for search, multilingual. It does not chat; it cannot be a "
                      "step's model, for document search later."}},
-    {"name": "llama3.2:3b", "size": int(2.02 * GB), "ram": 4 * GB, "languages": ["en"],
+    {"name": "llama3.2:3b", "size": int(2.02 * GB), "ram": 4 * GB, "languages": ["en"], "tools": True,
      "notes": {"tr": "Küçük ve hızlı; İngilizce için.", "en": "Small and fast; for English."}},
-    {"name": "qwen3:4b", "size": int(2.50 * GB), "ram": 5 * GB, "languages": ["en", "tr"],
+    {"name": "qwen3:4b", "size": int(2.50 * GB), "ram": 5 * GB, "languages": ["en", "tr"], "tools": True,
      "notes": {"tr": "Küçük, çok dilli, düşünerek cevap verir.", "en": "Small, multilingual, reasons before it answers."}},
     {"name": "gemma3:4b", "size": int(3.35 * GB), "ram": 6 * GB, "languages": ["en", "tr"],
      "notes": {"tr": "Küçük; 140'tan çok dili destekler, Türkçesi iyi.", "en": "Small; supports over 140 languages, good Turkish."}},
-    {"name": "qwen2.5:7b", "size": int(4.68 * GB), "ram": 8 * GB, "languages": ["en", "tr"],
+    {"name": "qwen2.5:7b", "size": int(4.68 * GB), "ram": 8 * GB, "languages": ["en", "tr"], "tools": True,
      "notes": {"tr": "Orta boy, çok dilli; özet ve sınıflandırma için.", "en": "Medium, multilingual; for summaries and classification."}},
-    {"name": "aya-expanse:8b", "size": int(5.06 * GB), "ram": 8 * GB, "languages": ["en", "tr"],
+    {"name": "aya-expanse:8b", "size": int(5.06 * GB), "ram": 8 * GB, "languages": ["en", "tr"], "tools": True,
      "notes": {"tr": "Çok dilli olarak eğitildi (Türkçe dahil 23 dil); çeviri ve yazı için.",
                "en": "Trained for 23 languages including Turkish; for translation and writing."}},
-    {"name": "qwen3:8b", "size": int(5.23 * GB), "ram": 9 * GB, "languages": ["en", "tr"],
+    {"name": "qwen3:8b", "size": int(5.23 * GB), "ram": 9 * GB, "languages": ["en", "tr"], "tools": True,
      "notes": {"tr": "Orta boy, çok dilli, düşünerek cevap verir.", "en": "Medium, multilingual, reasons before it answers."}},
     {"name": "qwen2.5vl:7b", "size": int(5.97 * GB), "ram": 10 * GB, "languages": ["en", "tr"], "kind": "vision",
      "notes": {"tr": "Resim de okur (belge fotoğrafı, tablo, grafik). Mehteran'ın adımları henüz modele resim göndermez; şimdilik "
@@ -88,11 +89,11 @@ RECOMMENDED = [
                      "for now it works as a text model."}},
     {"name": "gemma3:12b", "size": int(8.16 * GB), "ram": 12 * GB, "languages": ["en", "tr"],
      "notes": {"tr": "Daha büyük ve daha iyi; Türkçe yazısı akıcı.", "en": "Larger and better; fluent Turkish."}},
-    {"name": "qwen3:14b", "size": int(9.28 * GB), "ram": 14 * GB, "languages": ["en", "tr"],
+    {"name": "qwen3:14b", "size": int(9.28 * GB), "ram": 14 * GB, "languages": ["en", "tr"], "tools": True,
      "notes": {"tr": "Büyük; uzun ve zor incelemeler için.", "en": "Large; for long and difficult reviews."}},
-    {"name": "gpt-oss:20b", "size": int(13.79 * GB), "ram": 16 * GB, "languages": ["en", "tr"],
+    {"name": "gpt-oss:20b", "size": int(13.79 * GB), "ram": 16 * GB, "languages": ["en", "tr"], "tools": True,
      "notes": {"tr": "Büyük, akıl yürütmesi güçlü; en az 16 GB bellek.", "en": "Large, strong reasoning; 16 GB of memory at least."}},
-    {"name": "muse-glimmer:30b", "size": int(18.16 * GB), "ram": 23 * GB, "languages": ["en", "tr"],
+    {"name": "muse-glimmer:30b", "size": int(18.16 * GB), "ram": 23 * GB, "languages": ["en", "tr"], "tools": True,
      "notes": {"tr": "Meta'nın açık modeli; ajan ve kod işleri için, 100'den çok dille eğitildi. 24 GB bellekte sınırda çalışır.",
                "en": "Meta's open model for agent and coding tasks, trained on over 100 languages. 24 GB of memory is just enough."}},
 ]
@@ -183,7 +184,8 @@ def installed_models() -> list[dict]:
             models = json.loads(res.read()).get("models") or []
     except (OSError, ValueError):
         return []
-    return [{"name": m.get("name") or m.get("model"), "size": m.get("size"), "modified": m.get("modified_at")}
+    return [{"name": m.get("name") or m.get("model"), "size": m.get("size"), "modified": m.get("modified_at"),
+             "capabilities": m.get("capabilities") if isinstance(m.get("capabilities"), list) else None}  # None: an older Ollama
             for m in models if isinstance(m, dict) and (m.get("name") or m.get("model"))]
 
 
@@ -264,13 +266,24 @@ def stop_with_signals() -> None:
 
 # --- answers ----------------------------------------------------------------------------
 
-def model_context(model: str) -> int | None:
-    """The largest context (tokens) that the model supports, from /api/show; None when Ollama does not tell."""
+def _show(model: str) -> dict:
     try:
         with _open("/api/show", {"model": model, "name": model}, timeout=10) as res:
-            info = json.loads(res.read()).get("model_info") or {}
-    except (OSError, ValueError, AttributeError):
-        return None
+            found = json.loads(res.read())
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def can_use_tools(model: str) -> bool:
+    """False only when Ollama says that the model cannot call tools (gemma3, llava)."""
+    found = _show(model).get("capabilities") if model else None
+    return not isinstance(found, list) or "tools" in found
+
+
+def model_context(model: str) -> int | None:
+    """The largest context (tokens) that the model supports, from /api/show; None when Ollama does not tell."""
+    info = _show(model).get("model_info") or {}
     values = [v for k, v in info.items() if k.endswith(".context_length") and isinstance(v, int) and v > 0]
     return values[0] if values else None
 
@@ -306,8 +319,42 @@ def chat(model: str, prompt: str, system_prompt: str, timeout: float, options: d
         messages = [{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}]
     options = {"num_ctx": context_size(prompt, system_prompt, model), **(options or {})}  # a set num_ctx wins
     body = {"model": model, "stream": True, "options": options, "messages": messages, **({"format": shape} if shape else {})}
+    answer = _talk(body, timeout, on_text)[0]
+    if not answer:
+        raise OllamaError(t("ollama_empty", name=model))
+    return answer
+
+
+def step(model: str, messages: list[dict], tools: list[dict], num_ctx: int, timeout: float, options: dict | None = None,
+         on_text=None) -> tuple[str, list[dict], str]:
+    """One answer in a turn with tools (local_agent.run): (text, the calls that the model asks for, its thinking). num_ctx is the same
+    for every step: with another one Ollama loads the model again."""
+    if not MODEL_RE.match(model or ""):
+        raise OllamaError(t("ollama_bad_model", name=model))
+    sent = []
+    for m in messages:
+        one = {"role": m["role"], "content": m.get("content") or ""}
+        if m["role"] == "tool":
+            one["tool_name"] = m["name"]
+        if m.get("calls"):
+            one["tool_calls"] = [{"function": {"name": c["name"], "arguments": c["arguments"] if isinstance(c["arguments"], dict) else {}}}
+                                 for c in m["calls"]]
+        if m.get("thinking"):
+            one["thinking"] = m["thinking"]
+        sent.append(one)
+    given = [{"type": "function", "function": {"name": tool["name"], "description": tool["description"], "parameters": tool["inputSchema"]}}
+             for tool in tools]
+    return _talk({"model": model, "stream": True, "options": {"num_ctx": num_ctx, **(options or {})}, "messages": sent,
+                  **({"tools": given} if given else {})}, timeout, on_text)
+
+
+def _talk(body: dict, timeout: float, on_text) -> tuple[str, list[dict], str]:
+    """(the answer without a reasoning model's notes, the tool calls, the notes that Ollama gives apart) of one /api/chat."""
+    model, num_ctx = body["model"], body["options"]["num_ctx"]
     end = time.time() + timeout
     parts: list[str] = []
+    calls: list[dict] = []
+    thinking: list[str] = []
     try:
         with _open("/api/chat", body, timeout=min(timeout, 300)) as res:
             for line in res:
@@ -318,24 +365,26 @@ def chat(model: str, prompt: str, system_prompt: str, timeout: float, options: d
                 event = json.loads(line)
                 if event.get("error"):
                     raise OllamaError(t("ollama_failed", error=event["error"]))
-                piece = (event.get("message") or {}).get("content") or ""
+                message = event.get("message") or {}
+                piece = message.get("content") or ""
                 parts.append(piece)
+                thinking.append(message.get("thinking") or "")
+                for call in message.get("tool_calls") or []:
+                    asked = (call or {}).get("function") or {}
+                    calls.append({"id": str(call.get("id") or f"call_{len(calls)}"), "name": str(asked.get("name") or ""), "arguments": asked.get("arguments") or {}})
                 if on_text and piece:
                     on_text(piece)
                 if event.get("done"):
                     # The prompt filled the whole context: Ollama cut its beginning (a document, the instruction).
-                    if (event.get("prompt_eval_count") or 0) >= options["num_ctx"]:
-                        raise OllamaError(t("ollama_too_long", tokens=options["num_ctx"]))
+                    if (event.get("prompt_eval_count") or 0) >= num_ctx:
+                        raise OllamaError(t("ollama_too_long", tokens=num_ctx))
                     break
     except urllib.error.HTTPError as e:
         message = _error_text(e)
         raise OllamaError(t("ollama_no_model", name=model) if e.code == 404 else t("ollama_failed", error=message)) from None
     except (OSError, ValueError) as e:
         raise OllamaError(t("ollama_failed", error=e)) from None
-    answer = re.sub(r"<think>.*?</think>", "", "".join(parts), flags=re.S).strip()  # a reasoning model's notes
-    if not answer:
-        raise OllamaError(t("ollama_empty", name=model))
-    return answer
+    return re.sub(r"<think>.*?</think>", "", "".join(parts), flags=re.S).strip(), calls, "".join(thinking)
 
 
 # --- downloading and deleting models ------------------------------------------------------------

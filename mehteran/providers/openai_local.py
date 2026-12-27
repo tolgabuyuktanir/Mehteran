@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import re
 import urllib.error
 import urllib.request
 from urllib.parse import urlparse
@@ -62,6 +63,8 @@ class OpenAILocal(Adapter):
     concurrency = 1
     local = True
     cli = False
+    chat_access = ("chat", "read", "edit")  # Mehteran runs the tools itself (mehteran/local_agent.py)
+    chat_tools = True
 
     def list_models(self, url: str = "") -> list[str]:
         base = loopback_url(url)
@@ -82,13 +85,38 @@ class OpenAILocal(Adapter):
         """The answer of one call; on_text(piece) gets the text as it streams. Raises CallError or UsageLimit.
         messages: a chat turn's whole conversation ([{role, content}], the system message first); it is sent instead
         of prompt and system_prompt."""
+        answer, _ = self._talk(url, {"model": model or "default", "stream": True, "messages": messages or [
+            {"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}]}, timeout, on_text)
+        if not answer:
+            raise CallError("the local server gave an empty answer")
+        return answer
+
+    def step(self, url: str, model: str, messages: list[dict], tools: list[dict], timeout: float, on_text=None) -> tuple[str, list[dict], str]:
+        """One answer in a turn with tools (mehteran/local_agent.py): (text, the calls that the model asks for, "")."""
+        sent = []
+        for m in messages:
+            one = {"role": m["role"], "content": m.get("content") or ""}
+            if m["role"] == "tool":
+                one["tool_call_id"] = m["id"]
+            if m.get("calls"):
+                one["tool_calls"] = [{"id": c["id"], "type": "function", "function": {
+                    "name": c["name"], "arguments": json.dumps(c["arguments"] if isinstance(c["arguments"], dict) else {}, ensure_ascii=False)}} for c in m["calls"]]
+            sent.append(one)
+        given = [{"type": "function", "function": {"name": tool["name"], "description": tool["description"], "parameters": tool["inputSchema"]}}
+                 for tool in tools]
+        text, calls = self._talk(url, {"model": model or "default", "stream": True, "messages": sent, **({"tools": given} if given else {})},
+                                 timeout, on_text)
+        return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip(), calls, ""
+
+    @staticmethod
+    def _talk(url: str, body: dict, timeout: float, on_text) -> tuple[str, list[dict]]:
+        """(the text, the tool calls) of one streamed answer."""
         import time
         base = loopback_url(url)
         if not base:
             raise CallError("the local server's address must be http://127.0.0.1:<port>/... (Setup tab)")
-        body = {"model": model or "default", "stream": True,
-                "messages": messages or [{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}]}
         pieces: list[str] = []
+        calls: dict[int, dict] = {}  # a call comes in pieces, with its place in the list
         try:
             with _open(base + "/chat/completions", body, timeout) as res:
                 for raw in res:
@@ -105,7 +133,14 @@ class OpenAILocal(Adapter):
                     if event.get("error"):
                         raise CallError(str(event["error"])[:500])
                     for choice in event.get("choices") or []:
-                        text = ((choice or {}).get("delta") or {}).get("content") or ""
+                        delta = (choice or {}).get("delta") or {}
+                        for part in delta.get("tool_calls") or []:
+                            asked = part.get("function") or {}
+                            call = calls.setdefault(part.get("index") or 0, {"id": "", "name": "", "arguments": ""})
+                            call["id"] = call["id"] or str(part.get("id") or "")
+                            call["name"] += asked.get("name") or ""
+                            call["arguments"] += asked.get("arguments") or ""
+                        text = delta.get("content") or ""
                         if text:
                             pieces.append(text)
                             if on_text:
@@ -118,7 +153,11 @@ class OpenAILocal(Adapter):
             raise CallError(f"HTTP {e.code}: {detail[:500]}") from None
         except (OSError, ValueError) as e:
             raise CallError(f"the local server at {base} does not answer: {e}") from None
-        answer = "".join(pieces).strip()
-        if not answer:
-            raise CallError("the local server gave an empty answer")
-        return answer
+        found = []
+        for n, call in sorted(calls.items()):
+            try:
+                arguments = json.loads(call["arguments"] or "{}")
+            except ValueError:
+                arguments = None  # the model is told
+            found.append({"id": call["id"] or f"call_{n}", "name": call["name"], "arguments": arguments})
+        return "".join(pieces).strip(), found

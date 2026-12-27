@@ -255,19 +255,20 @@ class ChatOutput:
     """The reply of a chat turn as it arrives, appended to the turn's stream file.
 
     feed(line): a line of a command-line tool's stdout (only a stream-json tool gives text before the end).
-    text(piece): a piece of a local model's answer. finish(answer): the turn ended well; a tool that showed nothing
+    text(piece): a piece of a local model's answer. tool(name): a tool that Mehteran runs for it. finish(answer): the turn ended well; a tool that showed nothing
     while it worked gets its whole answer written now. on_tool() is called when a tool use is seen; uses: the
     names of the tools and how often each was used, in the order of first use."""
 
     def __init__(self, stream: Path, stream_json: bool = False, on_tool=None) -> None:
         self.stream, self.on_tool = stream, on_tool
         self.events = ChatEvents() if stream_json else None
+        self.own = ChatEvents()  # of a turn whose tools Mehteran runs itself (local_agent.py)
         self.thoughts = Thoughts()
         self.wrote = False
 
     @property
     def uses(self) -> dict[str, int]:
-        return self.events.tools if self.events else {}
+        return (self.events or self.own).tools
 
     def feed(self, line: str) -> None:
         if not self.events:
@@ -278,7 +279,13 @@ class ChatOutput:
             self.on_tool()
 
     def text(self, piece: str) -> None:
-        self._write(self.thoughts.feed(piece))
+        self._write(self.own._text(self.thoughts.feed(piece)))
+
+    def tool(self, name: str) -> None:
+        """A tool that Mehteran runs for the model; the text after it starts a new paragraph."""
+        self.own._tool(name)
+        if self.on_tool:
+            self.on_tool()
 
     def finish(self, answer: str) -> None:
         self._write(self.thoughts.close())
