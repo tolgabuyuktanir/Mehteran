@@ -114,26 +114,13 @@ class _Http:
 
     @staticmethod
     def _read(answer, end: float) -> bytes:
-        parts, size = [], 0
-        while piece := answer.read1(65_536):
-            parts.append(piece)
-            size += len(piece)
-            if size > ANSWER_BYTES:
-                raise McpError("protocol", "the answer is too large")
-            if time.monotonic() > end:
-                raise McpError("timeout")
-        return b"".join(parts)
+        return b"".join(_pieces(answer, end))
 
     @staticmethod
     def _events(answer, number: int, end: float) -> dict:
         """The response in a stream of server-sent events; what else the server sends is left out."""
-        data, size = [], 0
-        while line := answer.readline(ANSWER_BYTES):
-            size += len(line)
-            if size > ANSWER_BYTES:
-                raise McpError("protocol", "the answer is too large")
-            if time.monotonic() > end:
-                raise McpError("timeout")
+        data = []
+        for line in _lines(_pieces(answer, end)):
             if line.startswith(b"data:"):
                 data.append(line[5:].strip())
             elif not line.strip() and data:
@@ -149,6 +136,35 @@ class _Http:
                 self._open(None, {}, END_SECONDS, "DELETE").close()
             except (OSError, http.client.HTTPException, ValueError):
                 pass
+
+
+def _pieces(answer, end: float):
+    """The answer as it arrives, until `end` and up to ANSWER_BYTES, also from a server that sends one byte at a time."""
+    size, wire = 0, getattr(getattr(getattr(answer, "fp", None), "raw", None), "_sock", None)
+    while not answer.isclosed():  # it closes itself after its last byte
+        left = end - time.monotonic()
+        if left <= 0:
+            raise McpError("timeout")
+        if wire is not None:
+            wire.settimeout(left)
+        piece = answer.read1(65_536)
+        if not piece:
+            return
+        size += len(piece)
+        if size > ANSWER_BYTES:
+            raise McpError("protocol", "the answer is too large")
+        yield piece
+
+
+def _lines(pieces):
+    held = []
+    for piece in pieces:
+        *whole, rest = piece.split(b"\n")
+        for part in whole:
+            yield b"".join([*held, part])
+            held = []
+        held.append(rest)
+    yield b"".join(held)
 
 
 def _response(body: bytes, number) -> dict:
@@ -239,7 +255,7 @@ class _Program:
                 self.waiting.pop(message["id"], None)
         if answer is None:
             time.sleep(0.1)  # the last lines of its error output
-            raise McpError("program", "".join(self.errors).strip()[-600:] or f"it ended (code {self.proc.poll()})")
+            raise McpError("program", "".join(self.errors).strip() or f"it ended (code {self.proc.poll()})")
         return answer
 
     def close(self) -> None:
@@ -303,7 +319,8 @@ class Client:
         detail = error.detail
         for secret in self.server.get("secrets") or []:
             detail = detail.replace(secret, "…") if secret else detail
-        return McpError(error.kind, " ".join(detail.split())[:600])
+        detail = " ".join(detail.split())  # cut after the secrets are out: a cut one would not be found
+        return McpError(error.kind, detail[-600:] if error.kind == "program" else detail[:600])
 
     def request(self, method: str, params: dict, seconds: float) -> dict:
         with self.lock:

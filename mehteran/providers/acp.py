@@ -191,6 +191,8 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
          on_line) -> tuple[str, str, dict]:
     """(answer, error text, info) of one chat turn; info as Adapter.chat_parse gives it. server: Adapter.acp's answer.
     Raises subprocess.TimeoutExpired."""
+    if server.get("problem"):  # its limits cannot be set
+        return "", server["problem"], {"session": "", "resume_failed": False, "denied": []}
     access, folder = chat["access"], str(cwd)
     if server.get("apart"):  # the agent opens the chat's own empty folder, and asks for each file of the user's folder
         cwd = Path(chat["cwd"])

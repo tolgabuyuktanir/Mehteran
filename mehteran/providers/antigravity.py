@@ -21,6 +21,8 @@ can write in that folder.
 A chat with access "read" or "edit", or with connections (acp): `agy acp` (seen with Antigravity CLI 1.6.4). Mode "default" asked before each
 file change, and Mehteran answers (acp.py): only a file inside the folder, only for "edit". A command is refused, but the
 tool runs one that it takes for harmless ("ls") without a question.
+With connections and access "chat" the mode stays "default": in the mode "plan" it wrote a plan instead of calling a tool that
+changes things (seen). Its own MCP servers ask before each call, and Mehteran refuses them.
 The tool does not open the user's folder ("apart"): on opening one it started, with no question, the programs that the
 folder's .agents/hooks.json, .agents/mcp_config.json and .agents/plugins/ name (a downloaded project could bring them; no
 flag switches it off). It opens the chat's own empty folder, and each file of the user's folder is a question to Mehteran.

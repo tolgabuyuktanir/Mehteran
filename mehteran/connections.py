@@ -27,7 +27,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 from . import mcp_client, paths
 from .engine import RunError
@@ -57,6 +57,10 @@ CATALOGUE = [
     {"id": "hugging-face", "name": "Hugging Face", "url": "https://huggingface.co/mcp"},
     {"id": "microsoft-learn", "name": "Microsoft Learn", "url": "https://learn.microsoft.com/api/mcp"},
 ]
+SECRET_NAME = r"[\w-]*(?:key|token|secret|passw|auth|credential)[\w-]*"
+ALONE = ("The user has connections in Mehteran, but this scheduled message cannot use them: one of them holds the user's own data, and "
+         "such a connection works in a schedule only when it is the only one of the chat. When the message needs one, say this, and "
+         "that the user can switch the others off in the chat's + menu.")
 _lock = threading.Lock()
 
 
@@ -189,6 +193,26 @@ def _gh_token() -> str:
     return found
 
 
+def secret_parts(connection: dict) -> list[str]:
+    """What looks like a secret in the address or the command that the user gave."""
+    if connection.get("url"):
+        return [value for _, value in parse_qsl(urlsplit(connection["url"]).query)]
+    out, named = [], False
+    for part in connection["command"][1:]:
+        inside = re.match(rf"{SECRET_NAME}\s*[:=]\s*(.+)", part, re.I)
+        address = re.search(r"://[^/@\s]*:([^/@\s]+)@", part)
+        if inside:
+            out.append(inside[1])
+        elif address:
+            out.append(address[1])
+        elif "://" in part and "?" in part:
+            out.append(part.partition("?")[2])
+        elif named and not part.startswith("-"):
+            out.append(part)
+        named = re.fullmatch(SECRET_NAME, part, re.I) is not None and part.startswith("-")
+    return out
+
+
 def _open(home: Path, connection: dict, key: dict, seconds: float, reading: bool) -> mcp_client.Client:
     token = _gh_token() if key.get("gh") else str(key.get("token") or "")
     headers, env = dict(key.get("headers") or {}), dict(key.get("env") or {})
@@ -198,7 +222,8 @@ def _open(home: Path, connection: dict, key: dict, seconds: float, reading: bool
         headers.update(_entry(connection).get("read_header") or {})
     where = {"url": connection["url"], "headers": headers} if connection.get("url") else \
         {"command": connection["command"], "env": env, "cwd": str(Path(home) / "connections" / connection["id"])}
-    return mcp_client.Client({**where, "secrets": [token, *headers.values(), *env.values()]}, seconds)
+    return mcp_client.Client({**where, "secrets": sorted({s for s in (token, *headers.values(), *env.values(), *secret_parts(connection)) if len(s) > 3},
+                                                        key=len, reverse=True)}, seconds)
 
 
 def _listed(connection: dict, tools: list[dict]) -> list[dict]:
@@ -319,6 +344,8 @@ def remove(home: Path, connection_id: str) -> None:
 def public(connection: dict) -> dict:
     """A connection for the web interface: no secret, and no address part that may hold one."""
     where = connection["url"].partition("?")[0] if connection.get("url") else shlex.join(connection["command"])
+    for secret in secret_parts(connection):
+        where = where.replace(shlex.quote(secret), "…").replace(secret, "…")
     return {**{key: connection.get(key) for key in ("id", "name", "source", "enabled", "writes", "checked")}, "where": where,
             "tools": [{"name": tool["name"], "title": tool["title"], "read": tool["read"]} for tool in connection["tools"]]}
 
@@ -345,6 +372,13 @@ def ids(value) -> list[str]:
 def active(home: Path, off, reading: bool) -> list[dict]:
     """The connections of a turn. off: the ids that its project or the chat switched off. reading: only tools that read."""
     return [c for c in load(home) if c.get("enabled") is True and c["id"] not in off and any(usable(c, tool, reading) for tool in c["tools"])]
+
+
+def apart(home: Path, found: list[dict]) -> bool:
+    """May a turn that nobody reads along with have these together? Not when one holds the user's own data (it has a secret, or it
+    is a program on this computer) and there is another: what one returns could make the model send that data out by the other."""
+    keys = _keys(home)
+    return len(found) < 2 or not any(c.get("command") or "?" in c["url"] or keys.get(c["id"]) for c in found)
 
 
 def mark(found: list[dict], reading: bool) -> str:

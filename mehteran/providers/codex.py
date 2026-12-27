@@ -13,12 +13,14 @@ A chat with access "read" or "edit", or with connections (acp): codex-acp (codex
   and Codex then starts the MCP servers and the hooks that a downloaded project names in its .codex/config.toml. The
   network and other writable folders of the user's own sandbox settings are closed, and /tmp; the user's temporary folder
   ($TMPDIR) stays open: the shell needs it.
-- A chat with connections and access "chat": the conversation's own empty folder, mode "read-only", no shell and
-  no web.
-- The user's own Codex plugins and MCP servers work; what Codex asks about them is refused (acp.allowed)."""
+- A chat with connections and access "chat": the conversation's own empty folder, mode "read-only", no shell, no
+  web, no plugins, apps or hooks, and the MCP servers of the user's own Codex settings are off (seen: one that was on was
+  started with the session, one with enabled = false was not). Without the list of those servers there is no turn.
+- In a folder the user's own Codex plugins and MCP servers work; what Codex asks about them is refused (acp.allowed)."""
 
 from __future__ import annotations
 
+import functools
 import json
 import shutil
 import subprocess
@@ -26,6 +28,18 @@ from pathlib import Path
 
 from . import acp
 from .base import Adapter
+
+
+@functools.cache  # a model call has a process of its own (worker.py)
+def own_servers(program: str) -> tuple | None:
+    """The names of the MCP servers in the user's Codex settings; None when Codex does not tell them."""
+    from ..common.system import hidden_window, resolve
+    try:
+        found = json.loads(subprocess.run(resolve([program, "mcp", "list", "--json"]), stdin=subprocess.DEVNULL, capture_output=True,
+                                          text=True, encoding="utf-8", timeout=20, **hidden_window()).stdout)
+        return tuple(str(server["name"]) for server in found)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return None
 
 
 class Codex(Adapter):
@@ -66,13 +80,16 @@ class Codex(Adapter):
             return None
         given = Path(chat["cwd"] if only_tools else chat["folder"])
         folder = given.resolve()
+        servers = own_servers(self.program) if only_tools else ()
         config = {"projects": {str(path): {"trust_level": "untrusted"} for path in (given, folder, *folder.parents)
                                if path in (given, folder) or (path / ".git").exists()},
                   "sandbox_workspace_write": {"network_access": False, "writable_roots": [], "exclude_slash_tmp": True},
-                  **({"features": {"shell_tool": False}} if only_tools else {}),
+                  **({"features": {"shell_tool": False, "plugins": False, "apps": False, "hooks": False},
+                      "mcp_servers": {name: {"enabled": False} for name in servers or ()}} if only_tools else {}),
                   **({"web_search": "disabled"} if only_tools or chat.get("unattended") else {})}
         mode = "workspace-write" if chat["access"] == "edit" else "read-only"
-        return {"argv": [str(codex_acp.node()[0] or "node"), str(codex_acp.script())], "mode": mode, "effort": "reasoning_effort",
+        return {"problem": "Codex did not list its MCP servers (codex mcp list)." if servers is None else "",
+                "argv": [str(codex_acp.node()[0] or "node"), str(codex_acp.script())], "mode": mode, "effort": "reasoning_effort",
                 "env": {"CODEX_PATH": shutil.which(self.program) or self.program, "NO_BROWSER": "1", "INITIAL_AGENT_MODE": mode,
                         "CODEX_CONFIG": json.dumps(config)},
                 "new": {"systemPrompt": {"mode": "append", "content": [{"type": "text", "text": chat["system"]}]}}

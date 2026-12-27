@@ -1198,6 +1198,8 @@ class Chats:
         # addresses (as WebFetch, providers/claude.py), so it has the tools or a folder, not both.
         tools = connections.active(self.home, off, turn.unattended) \
             if self.tools_of(provider) and not turn.local_only and not (turn.unattended and access != "chat") else []
+        together = not turn.unattended or connections.apart(self.home, tools)
+        tools = tools if together else []
         tools_mark = connections.mark(tools, turn.unattended)
         # The tool's own session continues only with the same access, folder and connections: it was started with those rights.
         resume = style == "text" and bool(known.get("id")) and known.get("access") == access and known.get("folder") == where \
@@ -1230,7 +1232,7 @@ class Chats:
             built = build_prompt(messages, new, style=style, memory_text=before,
                                  upto=int(known.get("upto") or 0) if resume else 0, context=context)
             session_id = known["id"] if resume else str(uuid.uuid4()) if spec.get("adapter") == "claude" else ""
-            chat = {"system": CHAT_SYSTEM, "access": access, "folder": where, "cwd": str(work),
+            chat = {"system": CHAT_SYSTEM if together else f"{CHAT_SYSTEM} {connections.ALONE}", "access": access, "folder": where, "cwd": str(work),
                     "session": {"id": session_id, "resume": resume}, "stream": str(turn.stream), "result": str(turn.result),
                     "unattended": turn.unattended}
             if built["messages"] is not None:

@@ -80,6 +80,23 @@ class ClientTests(ConnectionCase):
         with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:9", "no_proxy": ""}):
             self.assertEqual(len(self.client({"url": server.url}).tools(10)), 3)
 
+    def test_a_server_that_drips_is_left_in_time(self):
+        def drip(handler):
+            handler.send_response(200)
+            handler.send_header("Content-Type", "text/event-stream")
+            handler.end_headers()
+            try:
+                for _ in range(200):
+                    handler.wfile.write(b"x")
+                    time.sleep(0.1)
+            except OSError:
+                pass
+        server, started = self.http(), time.monotonic()
+        with mock.patch.object(fake.Handler, "do_POST", drip), self.assertRaises(McpError) as raised:
+            Client({"url": server.url}, 1)
+        self.assertEqual(raised.exception.kind, "timeout")
+        self.assertLess(time.monotonic() - started, 5)
+
     def test_only_https_or_this_computer(self):
         for url, bad in (("https://a.example/mcp", False), ("http://localhost:1/x", False), ("http://127.0.0.1/x", False), ("http://a.example/mcp", True),
                          ("http://127.0.0.1.a.example/", True), ("https://me:pw@a.example/", True), ("file:///etc/passwd", True), ("https://a b/", True), ("https://", True)):
@@ -144,6 +161,16 @@ class StoreTests(ConnectionCase):
         server = self.http()
         added = connections.add(self.home, server=f"{server.url}?apiKey={SECRET}")
         self.assertEqual(connections.public(added)["where"], server.url)
+
+    def test_secrets_in_a_command_are_not_shown(self):
+        command = ["npx", "x", "--api-key", "aaaa1", "--token=bbbb2", "--header", "Authorization: Bearer cccc3", "postgres://me:dddd4@h/db", "https://h/?k=eeee5", "-y", "plain"]
+        shown = connections.public({"command": command, "tools": []})["where"]
+        self.assertFalse([s for s in ("aaaa1", "bbbb2", "cccc3", "dddd4", "eeee5") if s in shown], shown)
+        self.assertIn("plain", shown)
+        self.refused(lambda: connections.add(self.home, server=f"{sys.executable} -c 'import sys; sys.exit(\"no \" + sys.argv[2] + \"x\" * 590)' --token zzzz-secret"), "x" * 50)
+        with self.assertRaises(RunError) as raised:
+            connections.add(self.home, server=f"{sys.executable} -c 'import sys; sys.exit(sys.argv[2] + \"x\" * 595)' --token zzzz-secret")
+        self.assertNotIn("ecret", str(raised.exception))  # also not the end of it, where the text is cut
 
     def test_the_catalogue_with_a_token_with_gh_and_twice(self):
         server = self.http(token=SECRET)
@@ -259,11 +286,16 @@ class ToolTests(ConnectionCase):
 
     def test_codex_and_antigravity_open_only_the_chats_own_folder(self):
         chat = {"access": "chat", "folder": "", "cwd": str(self.home / "own"), "system": "S", "tools": {"server": {"name": "mehteran"}}}
-        with mock.patch("mehteran.codex_acp.ready", lambda: True):
+        servers = mock.patch("mehteran.providers.codex.own_servers", lambda program: ("mine",))
+        with mock.patch("mehteran.codex_acp.ready", lambda: True), servers:
             codex = providers.ADAPTERS["codex"].acp(chat)
             self.assertIsNone(providers.ADAPTERS["codex"].acp({**chat, "tools": None}))
         config = json.loads(codex["env"]["CODEX_CONFIG"])
-        self.assertEqual((codex["mode"], config["features"], config["web_search"]), ("read-only", {"shell_tool": False}, "disabled"))
+        self.assertEqual((codex["mode"], config["mcp_servers"], config["web_search"]), ("read-only", {"mine": {"enabled": False}}, "disabled"))
+        self.assertEqual(config["features"], dict.fromkeys(("shell_tool", "plugins", "apps", "hooks"), False))
+        with mock.patch("mehteran.codex_acp.ready", lambda: True), mock.patch("mehteran.providers.codex.own_servers", lambda program: None):
+            closed = providers.ADAPTERS["codex"].acp(chat)
+        self.assertIn("mcp list", acp.turn(closed, {}, self.home, chat, "", "", "x", 5, None)[1])
         self.assertEqual(config["projects"][str(self.home / "own")], {"trust_level": "untrusted"})
         with mock.patch("mehteran.codex_acp.ready", lambda: False):
             self.assertIsNone(providers.ADAPTERS["codex"].acp(chat))
@@ -323,6 +355,16 @@ class ChatTests(ConnectionCase):
             self.chats.project_update(project["id"], {"tools_off": ["notes"]})
             self.assertEqual(self.say(conv)[1][0], None)
         self.assertEqual(self.say(self.chats.create(privacy="local"))[1][0], None)
+
+    def test_a_schedule_has_the_users_own_data_or_an_open_service(self):
+        server, conv = self.http(), self.chats.create()
+        connections.add(self.home, server=server.url, name="open")
+        self.assertEqual(self.say(conv, unattended=True)[1][0], (["open"], True))
+        self.notes()  # a program on this computer
+        self.assertEqual(self.say(conv, unattended=True)[1][0], None)
+        self.assertEqual(self.say(conv)[1][0], (["open", "notes"], False), "the user reads along")
+        self.chats.update(conv["id"], {"tools_off": ["open"]})
+        self.assertEqual(self.say(conv, unattended=True)[1][0], (["notes"], True))
 
     def test_a_service_that_is_missing_can_be_offered(self):
         with_services = offers.block(self.home, False, 100_000, services=True)
