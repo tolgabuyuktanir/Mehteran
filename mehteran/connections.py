@@ -124,6 +124,13 @@ def _texts(value) -> dict:
     return dict(value)
 
 
+def _words(text: str) -> list[str]:
+    """A command line as its arguments. On Windows "\\" is a part of a path, and shlex then leaves the quotes around an argument."""
+    if sys.platform != "win32":
+        return shlex.split(text)
+    return [part[1:-1] if len(part) > 1 and part[0] == part[-1] and part[0] in "\"'" else part for part in shlex.split(text, posix=False)]
+
+
 def parse(text) -> tuple[str, dict, dict]:
     """(name, {"url"} or {"command"}, {"env", "headers"}) of what the user wrote: an address, a command, or the JSON that
     the pages of MCP servers give ({"mcpServers": {name: {command, args, env} or {url, headers}}})."""
@@ -155,7 +162,7 @@ def parse(text) -> tuple[str, dict, dict]:
         found = {"url": text}
     else:
         try:
-            found = {"command": shlex.split(text, posix=sys.platform != "win32")}
+            found = {"command": _words(text)}
         except ValueError:
             raise RunError([t("connection_bad")]) from None
     if "url" in found:

@@ -94,7 +94,9 @@ class FilesTests(FileCase):
         self.ok("read_file", path="src/b.py")
         os.chmod(self.folder / "src/b.py", 0o755)
         self.ok("write_file", path="src/b.py", content="y = 1\n")
-        self.assertEqual(((self.folder / "src/b.py").read_text(), (self.folder / "src/b.py").stat().st_mode & 0o777), ("y = 1\n", 0o755))
+        self.assertEqual((self.folder / "src/b.py").read_text(), "y = 1\n")
+        if os.name == "posix":
+            self.assertEqual((self.folder / "src/b.py").stat().st_mode & 0o777, 0o755)
         self.assertIn("Made docs/notes/new.md (1 lines)", self.ok("write_file", path="docs/notes/new.md", content="# New\n"))
         self.assertEqual(sorted(p.name for p in (self.folder / "docs/notes").iterdir()), ["new.md"], "no temporary file stays")
 
@@ -102,6 +104,9 @@ class FilesTests(FileCase):
         (self.folder / "w.txt").write_bytes(b"a\r\nb\r\nc\r\n")
         self.ok("edit_file", path="w.txt", old_text="a\nb", new_text="a\nB")
         self.assertEqual((self.folder / "w.txt").read_bytes(), b"a\r\nB\r\nc\r\n")
+        self.assertEqual(self.ok("read_file", path="w.txt"), "a\nB\nc\n")
+        self.ok("write_file", path="w.txt", content="x\ny\n")
+        self.assertEqual((self.folder / "w.txt").read_bytes(), b"x\r\ny\r\n")
 
     def test_what_the_undo_would_not_see_and_documents_are_not_written(self):
         for path in (".git/hooks/pre-commit", "node_modules/x/index.js", ".venv/a.py"):
@@ -230,6 +235,10 @@ class ChatTests(FileCase):
         self.ollama.models = {"plain:1b": 1, "qwen:7b": 1}
         self.ollama.capabilities = {"plain:1b": ["completion"], "qwen:7b": ["completion", "tools"]}
         self.ollama.answer = ["Done."]
+        # num_ctx in the tests is not that of the computer's memory (the worker gets it from this process)
+        room = mock.patch.object(ollama, "memory_context", return_value=32768)
+        room.start()
+        self.addCleanup(room.stop)
         env = mock.patch.dict(os.environ, {"MEHTERAN_OLLAMA_URL": self.ollama.url})
         env.start()
         self.addCleanup(env.stop)

@@ -155,7 +155,7 @@ class Files:
     def _read_file(self, path: str, start=1, lines=None) -> str:
         found = self._file(path)
         document = Path(found).suffix.lower() in DOCUMENTS
-        content = self._document(found) if document else _text(found)
+        content = self._document(found) if document else _text(found).replace("\r\n", "\n")
         every = content.splitlines(keepends=True)
         first = min(max(int(start), 1), len(every) or 1)
         last = min(len(every), first - 1 + max(int(lines), 1)) if lines else len(every)
@@ -201,7 +201,10 @@ class Files:
         if old and os.path.getsize(found) and found not in self.read_whole:
             raise Refused("This file exists. Read all of it with read_file first, or change one place with edit_file.")
         os.makedirs(os.path.dirname(found), exist_ok=True)
-        self._save(found, content)
+        if old and "\r\n" in _text(found):  # the file keeps its line ends; the model saw plain ones
+            self._save(found, re.sub(r"\r?\n", "\r\n", content))
+        else:
+            self._save(found, content)
         self.read_whole.add(found)
         return f"{'Replaced' if old else 'Made'} {self._name(found)} ({len(content.splitlines())} lines)."
 
