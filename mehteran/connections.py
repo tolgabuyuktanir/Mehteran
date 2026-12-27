@@ -204,8 +204,10 @@ def _in_address(url: str) -> set[str]:
     place, _, fragment = rest.partition("#")
     place, _, query = place.partition("?")
     host, _, path = place.partition("/")
-    user = host.rpartition("@")[0]
-    found = [user, *user.split(":", 1), fragment, *(part.partition("=")[2] or part for part in query.split("&")),
+    # a password with an unencoded "#", "?" or "/" ends the host too early above: up to the last "@" is the other reading
+    loose = re.match(r"[^/@\s:]*:(?!\d{1,5}/)\S*(?=@)", rest)
+    users = [host.rpartition("@")[0], loose[0] if loose else ""]
+    found = [*users, *(part for user in users for part in user.split(":", 1)), fragment, *(part.partition("=")[2] or part for part in query.split("&")),
              *(part for part in path.split("/") if len(part) >= 16 and re.search(r"\d", part))]
     return {form for value in found if value for form in _forms(value)}
 
@@ -366,7 +368,7 @@ def remove(home: Path, connection_id: str) -> None:
 def public(connection: dict) -> dict:
     """A connection for the web interface: no secret, and no address part that may hold one."""
     if connection.get("url"):
-        where = _hide(re.split(r"[?#]", connection["url"])[0], _in_address(connection["url"]))
+        where = re.split(r"[?#]", _hide(connection["url"], _in_address(connection["url"])))[0]
     else:
         command = connection["command"]
         where = " ".join(shlex.quote(part) if not found else _hide(part, found) for part, found in zip(command, _in_command(command)))

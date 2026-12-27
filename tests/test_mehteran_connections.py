@@ -176,6 +176,10 @@ class StoreTests(ConnectionCase):
         self.assertLessEqual({"cccc3", "Bearer cccc3", "user9", "dd%2Fee", "dd/ee", "it's 5"}, connections.secret_parts(both))
         shown = connections.public({**both, "tools": []})["where"]
         self.assertFalse([s for s in ("cccc3", "user9", "ee", "b%201x", "it", "5") if s in shown], shown)
+        for address in ("postgres://me:pa#ss@h/db", "postgres://me:pa?ss@h/db", "postgres://me:pa/ss@h/db"):  # the end of the host is read in two ways
+            self.assertEqual(connections.public({"command": ["x", address], "tools": []})["where"], "x postgres://…@h/db")
+            self.assertIn(address[14:19], connections.secret_parts({"command": ["x", address]}))
+        self.assertEqual(connections.public({"url": "http://localhost:3000/@x", "tools": []})["where"], "http://localhost:3000/@x")
         self.refused(lambda: connections.add(self.home, server=f"{sys.executable} -c 'import sys; sys.exit(\"no \" + sys.argv[2] + \"x\" * 590)' --token zzzz-secret"), "x" * 50)
         with self.assertRaises(RunError) as raised:
             connections.add(self.home, server=f"{sys.executable} -c 'import sys; sys.exit(sys.argv[2] + \"x\" * 595)' --token zzzz-secret")
