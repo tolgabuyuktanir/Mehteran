@@ -177,8 +177,13 @@ class StoreTests(ConnectionCase):
         shown = connections.public({**both, "tools": []})["where"]
         self.assertFalse([s for s in ("cccc3", "user9", "ee", "b%201x", "it", "5") if s in shown], shown)
         for address in ("postgres://me:pa#ss@h/db", "postgres://me:pa?ss@h/db", "postgres://me:pa/ss@h/db"):  # the end of the host is read in two ways
-            self.assertEqual(connections.public({"command": ["x", address], "tools": []})["where"], "x postgres://…@h/db")
+            shown = connections.public({"command": ["x", address], "tools": []})["where"]
+            self.assertTrue(shown.startswith("x postgres://…") and "pa" not in shown and "ss" not in shown, shown)
             self.assertIn(address[14:19], connections.secret_parts({"command": ["x", address]}))
+        for url in ("https://h:8443x/a?mail=me@corp&key=SECRET99", "https://h/a?key=SECRET99&m=x@y", "https://h/a#t:SECRET99@z&q=1", "x://a:b?key=SECRET99&m=x@y&n=SECRET99"):
+            self.assertNotIn("SECRET99", connections.public({"command": ["x", url], "tools": []})["where"])
+            self.assertNotIn("SECRET99", connections.public({"url": url, "tools": []})["where"])
+        self.assertEqual(mcp_client.hide("ab-SECRETab99-cd", ["ab-SECRET", "SECRETab99", "", "zz"]), "…-cd")
         self.assertEqual(connections.public({"url": "http://localhost:3000/@x", "tools": []})["where"], "http://localhost:3000/@x")
         self.refused(lambda: connections.add(self.home, server=f"{sys.executable} -c 'import sys; sys.exit(\"no \" + sys.argv[2] + \"x\" * 590)' --token zzzz-secret"), "x" * 50)
         with self.assertRaises(RunError) as raised:

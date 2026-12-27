@@ -225,12 +225,6 @@ def _in_command(command: list[str]) -> list[set[str]]:
     return out
 
 
-def _hide(text: str, secrets: set[str]) -> str:
-    for secret in sorted(secrets, key=len, reverse=True):
-        text = text.replace(secret, "…")
-    return text
-
-
 def secret_parts(connection: dict) -> set[str]:
     """What looks like a secret in the address or the command that the user gave."""
     return _in_address(connection["url"]) if connection.get("url") else set().union(*_in_command(connection["command"]))
@@ -368,10 +362,10 @@ def remove(home: Path, connection_id: str) -> None:
 def public(connection: dict) -> dict:
     """A connection for the web interface: no secret, and no address part that may hold one."""
     if connection.get("url"):
-        where = re.split(r"[?#]", _hide(connection["url"], _in_address(connection["url"])))[0]
+        where = mcp_client.hide(re.split(r"[?#]", connection["url"])[0], _in_address(connection["url"]))  # it has no name or password (address_problem)
     else:
         command = connection["command"]
-        where = " ".join(shlex.quote(part) if not found else _hide(part, found) for part, found in zip(command, _in_command(command)))
+        where = " ".join(shlex.quote(part) if not found else mcp_client.hide(part, found) for part, found in zip(command, _in_command(command)))
     return {**{key: connection.get(key) for key in ("id", "name", "source", "enabled", "writes", "checked")}, "where": where,
             "tools": [{"name": tool["name"], "title": tool["title"], "read": tool["read"]} for tool in connection["tools"]]}
 

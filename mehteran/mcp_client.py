@@ -46,6 +46,17 @@ class McpError(Exception):
         self.kind, self.detail = kind, detail
 
 
+def hide(text: str, secrets) -> str:
+    """The text with "…" for each secret. Secrets that overlap in it go as one: replacing them in turn would leave a part of one."""
+    hidden = bytearray(len(text))
+    for secret in filter(None, secrets):
+        at = text.find(secret)
+        while at >= 0:
+            hidden[at:at + len(secret)] = b"\1" * len(secret)
+            at = text.find(secret, at + 1)
+    return "".join("" if hidden[n] and n and hidden[n - 1] else "…" if hidden[n] else char for n, char in enumerate(text))
+
+
 def address_problem(url: str) -> bool:
     """Not an address that the client opens: https, or http on this computer; no name or password in it."""
     try:
@@ -317,8 +328,7 @@ class Client:
 
     def _clean(self, error: McpError) -> McpError:
         detail = error.detail
-        for secret in self.server.get("secrets") or []:
-            detail = detail.replace(secret, "…") if secret else detail
+        detail = hide(detail, self.server.get("secrets") or [])
         detail = " ".join(detail.split())  # cut after the secrets are out: a cut one would not be found
         return McpError(error.kind, detail[-600:] if error.kind == "program" else detail[:600])
 
