@@ -61,7 +61,8 @@ STATIC_TYPES = {"index.html": "text/html", "app.js": "text/javascript", "style.c
                 "canvas.js": "text/javascript", "editor.js": "text/javascript", "live.js": "text/javascript",
                 "icon.svg": "image/svg+xml", "langpicker.js": "text/javascript", "markdown.js": "text/javascript",
                 "history.js": "text/javascript", "runs.js": "text/javascript", "setup.js": "text/javascript",
-                "chat.js": "text/javascript",
+                "chat.js": "text/javascript", "projects.js": "text/javascript",
+                "folders.js": "text/javascript", "needs.js": "text/javascript",
                 # the sample document of "Try with a sample document" (the library's first panel)
                 "sample-tr.md": "text/markdown; charset=utf-8", "sample-en.md": "text/markdown; charset=utf-8"}
 FLAG_RE = re.compile(r"/flags/([a-z]{2}(?:-[a-z]{2})?)\.svg\Z")  # the flags of the language picker (ui/flags)
@@ -693,6 +694,34 @@ class App:
         items[4]["models_job"] = self.jobs.info("local:speech-models")
         return {"tools": items, "pull": self.pulls.info()}
 
+    def needs(self, m, body) -> dict:
+        """The local tools that are missing for a run (needs.py), as /api/local-tools describes them, each with its
+        "steps" and its install job. {"template"} or {"run"} with "files": {input: [names]}; or {"tools": [...]}, the
+        ones that a failed step asked for: only those that are still missing."""
+        from . import browser, imagegen, needs, ocr, pandoc, speech, typst
+        tools.extend_path(ROOT)
+        if "tools" in body:
+            names = body["tools"]
+            if not isinstance(names, list) or any(name not in needs.READY for name in names):
+                raise HTTPError(400, t("bad_request"))
+            wf, found = None, {needs.INSTALLED_BY.get(name, name): [] for name in names if not needs.READY[name]()}
+        else:
+            files = body.get("files") or {}
+            if not isinstance(files, dict) or not all(isinstance(v, list) and all(isinstance(n, str) for n in v) for v in files.values()):
+                raise HTTPError(400, t("bad_request"))
+            if "run" in body:
+                text = self.engine.get(str(body["run"]))["workflow_yaml"]
+            else:
+                text = templates.read(*templates.resolve(str(body.get("template", "")), self.home), self.home)
+            wf = schema.parse(text)
+            found = needs.missing(wf, files)
+        states = {"ocr": ocr.status, "speech": speech.status, "pandoc": pandoc.status, "typst": typst.status,
+                  "browser": lambda: browser.status(self.home), "image": imagegen.status}
+        return {"tools": [{**(states[name]() if name in states else {"id": name, "name": "Poppler"}),
+                           "steps": [wf.nodes[n].get("label") or n for n in steps],
+                           "job": self.jobs.info(f"local:{name}" if name in states else f"install:{name}")}
+                          for name, steps in found.items()]}
+
     def _local_job(self, key: str, args: list[str]) -> dict:
         env = os.environ.copy()
         env.update({"MEHTERAN_LANG": i18n.current(), "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1",
@@ -1094,7 +1123,7 @@ class App:
             conversation = body.get("conversation") or ""
             if body.get("files") or not isinstance(conversation, str):
                 raise HTTPError(400, t("bad_request"))
-            rights = chat_routes._fields(body, ("access", "folder", "privacy"))  # of a new conversation
+            rights = chat_routes._fields(body, ("access", "folder", "privacy", "project"))  # of a new conversation
             item = chat_routes._checked(lambda: schedules.create_prompt(
                 self.chats, body.get("prompt"), body.get("model"), body.get("rule"), body.get("name") or "", conversation,
                 **rights))
@@ -1350,6 +1379,7 @@ ROUTES = [
     ("PUT", rf"/api/templates/(user)/{ID}/draft", App.template_save_draft),
     ("GET", r"/api/node-types", App.node_types),
     ("GET", r"/api/local-tools", App.local_tools),
+    ("POST", r"/api/needs", App.needs),
     ("GET", r"/api/video-settings", App.video_settings_get),
     ("PUT", r"/api/video-settings", App.video_settings_put),
     ("GET", r"/api/narration-voice/([a-z]{2,3}(?:-[A-Za-z]{2,4})?)", App.narration_voice),

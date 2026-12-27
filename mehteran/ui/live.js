@@ -35,6 +35,7 @@ const ICONS = {
   // the Chat tab (chat.js): the list of conversations, the memory (a seal), a schedule (an hourglass), a file, send (an
   // arrow), "only models on this computer" (a shield)
   sidebar: ["M4 5h16v14H4Z", "M9.5 5v14"],
+  folder: ["M3.5 6h6l2 2.5h9V19h-17Z"],  // a project (projects.js)
   memory: ["M12 3a2.3 2.3 0 1 0 0 4.6A2.3 2.3 0 0 0 12 3Z", "M10.6 7.2 9.8 12h4.4l-.8-4.8", "M5.5 12h13v4.2h-13Z", "M7.5 20.5h9"],
   clock: ["M6 3.5h12", "M6 20.5h12", "M8 3.5v2.3c0 2.4 4 3.8 4 6.2s-4 3.8-4 6.2v2.3", "M16 3.5v2.3c0 2.4-4 3.8-4 6.2s4 3.8 4 6.2v2.3", "M10.2 18.6h3.6"],
   clip: ["M19 11.5l-6.8 6.8a4 4 0 0 1-5.7-5.7l7.1-7.1a2.7 2.7 0 0 1 3.8 3.8l-7 7a1.3 1.3 0 0 1-1.9-1.9l6.4-6.4"],

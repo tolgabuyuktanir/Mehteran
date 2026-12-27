@@ -1,5 +1,46 @@
 "use strict";
 
+// --- setup: its parts ------------------------------------------------------------------------------------
+// The page shows one part at a time (#setup/<part>; #setup is the first). The menu shows each part's state, so that
+// what is missing is in sight without opening it.
+const SETUP_PARTS = {accounts: "setup_accounts", models: "models_title", tools: "local_title", workflows: "setup_workflows",
+  keys: "video_settings_title"};
+const setupStates = {};  // part -> {text, warn}
+
+function showSetupPart(part) {
+  state.setupPart = Object.hasOwn(SETUP_PARTS, part || "") ? part : "accounts";
+  document.querySelectorAll("#setup .setup-part").forEach((el) => (el.hidden = el.dataset.part !== state.setupPart));
+  const nav = $("#setup-nav"), focused = state.setupNavUsed || nav.contains(document.activeElement);
+  state.setupNavUsed = false;
+  fill(nav, Object.entries(SETUP_PARTS).map(([id, label]) => {
+    const hash = "setup" + (id === "accounts" ? "" : "/" + id);
+    return h("a", {href: "#" + hash, "data-part": id, "aria-current": id === state.setupPart ? "page" : null, onclick: (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;  // a new tab or window
+      e.preventDefault();  // the browser would scroll to the section with the id "setup", under the header
+      state.setupNavUsed = true;  // the new address takes the focus off the link: showSetupPart gives it back
+      go(hash);
+    }}, h("b", {}, S(label)), h("span", {class: "small setup-state"}));
+  }));
+  if (focused) $('[aria-current="page"]', nav).focus({preventScroll: true});
+  Object.keys(setupStates).forEach(drawSetupStatus);
+}
+
+// The state of one part, under its name in the menu. The link stays in place (the keyboard focus is not lost).
+function setupStatus(part, text, warn) {
+  setupStates[part] = {text, warn: Boolean(warn)};
+  drawSetupStatus(part);
+}
+
+function drawSetupStatus(part) {
+  const el = $(`#setup-nav [data-part="${part}"] .setup-state`);
+  if (!el) return;
+  el.textContent = setupStates[part].text;
+  el.classList.toggle("warn-text", setupStates[part].warn);
+}
+
+// "codex-cli 0.167.0", "2.1.316 (Claude Code)": only the number.
+const versionOf = (text) => (/\d+(\.\d+)+/.exec(text || "") || [text || ""])[0];
+
 // --- setup: installing the tools and signing in ------------------------------------------------------
 async function loadTools() {
   clearTimeout(state.toolPoll);
@@ -16,7 +57,10 @@ async function loadTools() {
   if (state.tab !== "setup") return;
   const ready = toolsReady(data);
   fill($("#onboarding"), ...onboarding(data, ready));
+  $("#tools").hidden = Boolean($("#onboarding .primary-choices"));  // the question first, then the tools
   setReady(ready);
+  setupStatus("accounts", ready ? S("setup_ready", {count: data.tools.filter((tool) => tool.provider && tool.installed && tool.signed_in).length
+    + (data.primary === "ollama" ? 1 : 0)}) : S("setup_unfinished"), !ready);
   // The general intro only for a copy set up before the account question; the steps or the done line say the rest.
   $("#setup-intro").hidden = ready || Boolean(data.primary) || !data.tools.some((tool) => tool.provider && tool.signed_in);
   // The AI tools two by two; the PDF reader (no account, no limits) with the other tools of this computer below.
@@ -141,24 +185,47 @@ function onboarding(data, ready) {
 }
 
 // The PDF reader: needed by every document workflow, but it has no account or limits, so it sits with the other
-// tools of this computer ("Local tools"). Drawn from GET /api/tools into its place in that grid (loadLocal).
+// tools of this computer ("Local tools"). Drawn from GET /api/tools into its place in that list (loadLocal).
 function drawPdfTool() {
   const slot = document.getElementById("pdf-tool");
-  if (slot && state.pdfTool) slot.replaceWith(pdfToolCard(state.pdfTool));
+  if (slot && state.pdfTool) slot.replaceWith(pdfToolRow(state.pdfTool));
+  localToolsStatus();
 }
 
-function pdfToolCard(tool) {
-  const job = tool.job, running = Boolean(job && job.running);
-  return h("article", {class: "card tool local-tool", id: "pdf-tool", "data-id": tool.id},
-    h("div", {class: "tool-head"}, h("h3", {}, tool.name), h("span", {class: "muted small mono"}, tool.version || "")),
-    h("div", {class: "badges"}, need(true),
-      h("span", {class: "badge " + (tool.installed ? "good" : "bad")}, S(tool.installed ? "installed" : "not_installed"))),
-    h("p", {class: "small muted"}, S("pdf_uses"), " ", tool.requirements),
-    job && (running || job.code !== 0) ? h("pre", {class: "log"}, job.log.slice(-4000)) : null,
-    !tool.installed || (job && !running && job.code !== 0) ? h("div", {class: "actions"}, h("button", {type: "button", class: "btn primary", disabled: running, onclick: async (e) => {
-      await act(e.currentTarget, () => api("POST", `/api/tools/${encodeURIComponent(tool.id)}/install`));
-      loadTools();
-    }}, S(running ? "installing" : "install"))) : null);
+// Known once both answers are there: the tools of this computer and the PDF reader.
+function localToolsStatus() {
+  if (!state.localTools || !state.pdfTool) return;
+  const all = [state.pdfTool, ...state.localTools];
+  setupStatus("tools", S("setup_installed_count", {count: all.filter((tool) => tool.installed).length, total: all.length}), !state.pdfTool.installed);
+}
+
+function pdfToolRow(tool) {
+  return toolRow(tool, {title: S("setup_use_pdf"), name: tool.name, about: `${S("pdf_uses")} ${tool.requirements}`, required: true, install: async (e) => {
+    await act(e.currentTarget, () => api("POST", `/api/tools/${encodeURIComponent(tool.id)}/install`));
+    loadTools();
+  }});
+}
+
+// One small tool: what it is for, its name and version, and its state or the install button. What it does stands there
+// until it is installed; then it is under "Details", with the tool's own settings (more). open: "Details" starts open.
+function toolRow(tool, {title, name, about, required, install, warnings = [], more, jobs, open}) {
+  const running = Boolean(tool.job && tool.job.running), failed = Boolean(tool.job && !running && tool.job.code !== 0);
+  const opened = state.toolOpen = state.toolOpen || {};  // as the user left it: a running install draws the list again
+  return h("article", {class: "tool-row local-tool", id: tool.id === "pdf" ? "pdf-tool" : null, "data-id": tool.id},
+    h("div", {class: "tool-row-head"},
+      h("div", {class: "tool-row-name"}, h("h3", {}, title),
+        h("span", {class: "small muted"}, [name === title ? "" : name, versionOf(tool.version), sourceText(tool)].filter(Boolean).join(" · "))),
+      required && !tool.installed ? need(true) : null,
+      tool.installed && !failed ? h("span", {class: "badge good"}, S("installed"))
+        : h("button", {type: "button", class: "btn" + (required ? " primary" : ""), disabled: running, "aria-label": `${S("install")}: ${title}`, onclick: install},
+          S(running ? "installing" : "install"))),
+    warnings.length ? h("div", {class: "badges"}, warnings.map((key) => h("span", {class: "badge warn"}, S(key)))) : null,
+    tool.installed ? null : h("p", {class: "small muted"}, about),
+    running || failed ? (tool.id === "pdf" ? h("pre", {class: "log"}, tool.job.log.slice(-4000)) : jobBox(tool.job, tool.id)) : null,
+    jobs,
+    tool.installed ? h("details", {class: "tool-more", open: tool.id in opened ? opened[tool.id] : Boolean(open),
+      ontoggle: (e) => { opened[tool.id] = e.currentTarget.open; }}, h("summary", {class: "small"}, S("details")),
+    h("div", {class: "stack"}, h("p", {class: "small muted"}, about), more)) : null);
 }
 
 function toolCard(tool, terminal) {
@@ -214,7 +281,7 @@ function toolCard(tool, terminal) {
   if (ready) {
     const test = actions.find((b) => b.textContent === S("test"));
     return h("article", {class: "card tool compact", "data-id": tool.id},
-      h("div", {class: "tool-head"}, h("h3", {}, tool.name), h("span", {class: "muted small"}, tool.version)),
+      h("div", {class: "tool-head"}, h("h3", {}, tool.name), h("span", {class: "muted small"}, versionOf(tool.version))),
       h("div", {class: "badges"}, h("span", {class: "badge good"}, S(tool.provider ? "signed_in" : "installed")),
         tool.billing === "api_key" ? billingBadge(tool.billing) : null),
       tool.sign_in_info ? h("div", {class: "small muted"}, tool.sign_in_info) : null,
@@ -227,7 +294,7 @@ function toolCard(tool, terminal) {
         test));
   }
   return h("article", {class: "card tool", "data-id": tool.id},
-    h("div", {class: "tool-head"}, h("h3", {}, tool.name), h("span", {class: "muted small"}, tool.version)),
+    h("div", {class: "tool-head"}, h("h3", {}, tool.name), h("span", {class: "muted small"}, versionOf(tool.version))),
     h("div", {class: "badges"},
       need(tool.required),
       h("span", {class: "badge " + (tool.installed ? "good" : "bad")}, S(tool.installed ? "installed" : "not_installed")),
@@ -292,11 +359,14 @@ async function loadLocal() {
   if (state.pulling && !pulling) api("GET", "/api/info").then((info) => { INFO = info; }).catch(() => {});
   state.pulling = pulling;
   if (pulling) state.pullSeen = pull.name;
-  const [ollama, ocr] = [data.tools.find((x) => x.id === "ollama"), data.tools.find((x) => x.id === "ocr")];
+  const ollama = data.tools.find((x) => x.id === "ollama");
+  state.localTools = Object.keys(TOOL_TEXT).map((id) => data.tools.find((x) => x.id === id)).filter(Boolean);
+  localToolsStatus();
+  setupStatus("models", models ? S("models_installed_count", {count: models.installed.length}) : S("not_installed"));
   fill($("#local-tools"),
-    h("p", {class: "muted local-head"}, S("local_intro")),  // the fold's summary is the title
-    h("div", {class: "local-grid"}, state.pdfTool ? pdfToolCard(state.pdfTool) : h("div", {id: "pdf-tool", hidden: true}),
-      ocrCard(ocr), ...["typst", "pandoc", "speech", "qpdf", "browser", "image"].map((id) => localToolCard(data.tools.find((x) => x.id === id)))));
+    h("p", {class: "muted local-head"}, S("local_intro")),
+    h("div", {class: "card tool-list"}, state.pdfTool ? pdfToolRow(state.pdfTool) : h("div", {id: "pdf-tool", hidden: true}),
+      state.localTools.map(localToolRow)));
   fill($("#local-models"), ollamaCard(ollama, models, pull));
   // An install job: the whole section again (its log grows). A download: only its progress line, so that the
   // buttons stay in place (a click on Cancel is not lost to a redraw); the section again when it ends.
@@ -350,12 +420,11 @@ function ollamaCard(tool, models, pull) {
     h("div", {class: "badges"}, tool.installed || tool.running
       ? h("span", {class: "badge " + (tool.running ? "good" : "")}, S(tool.running ? "ollama_running" : "ollama_stopped"))
       : [need(false), h("span", {class: "badge bad"}, S("not_installed"))]),
-    tool.installed ? null : h("p", {class: "small muted"}, S("ollama_about")),
-    h("p", {class: "small muted"}, S("ollama_honest")),
+    tool.installed ? null : [h("p", {class: "small muted"}, S("ollama_about")), h("p", {class: "small muted"}, S("ollama_honest"))],
     h("p", {class: "small muted"}, S("memory_line", {ram: gb(tool.memory), free: gb(tool.disk_free)})),
     tool.installed ? h("details", {class: "tool-more", open: Boolean(state.ollamaMore), ontoggle: (e) => { state.ollamaMore = e.currentTarget.open; }},
       h("summary", {class: "small"}, S("details")),
-      h("div", {class: "stack small muted"}, h("div", {}, S("ollama_about")),
+      h("div", {class: "stack small muted"}, h("div", {}, S("ollama_about")), h("div", {}, S("ollama_honest")),
         h("div", {class: "path-line"}, [sourceText(tool), S("models_dir_line", {path: tool.models_dir})].filter(Boolean).join(" · ")))) : null,
     jobBox(tool.job, "ollama"),
     !tool.installed || (tool.job && !running && tool.job.code !== 0)
@@ -509,46 +578,34 @@ function recTable(list, tooBig, start, pull) {
   }))));
 }
 
-function ocrCard(tool) {
-  const running = tool.job && tool.job.running, langRunning = tool.languages_job && tool.languages_job.running;
+// The languages of the text recognition: the installed ones in one line, the list to add more folded.
+function ocrLanguages(tool) {
+  const running = tool.languages_job && tool.languages_job.running;
   const boxes = tool.available_languages.map((l) => h("label", {class: "check"},
     h("input", {type: "checkbox", value: l.code, checked: l.installed || ["tur", "eng"].includes(l.code), disabled: l.installed}),
     h("span", {}, `${S("ocr_lang_" + l.code)} (${l.code})`), h("span", {class: "small muted"}, l.installed ? " · " + S("installed") : ` · ${gb(l.size)}`)));
-  const install = async (e) => { if (await installLocalTool(tool, e.currentTarget)) loadLocal(); };
   const languages = async (e) => {
     const codes = boxes.map((b) => $("input", b)).filter((i) => i.checked && !i.disabled).map((i) => i.value);
     if (!codes.length) return toast(S("ocr_pick_languages"), true);
     await act(e.currentTarget, () => api("POST", "/api/local-tools/ocr-languages/install", {languages: codes}));
     loadLocal();
   };
-  return h("article", {class: "card tool local-tool", "data-id": "ocr"},
-    h("div", {class: "tool-head"}, h("h3", {}, tool.name), h("span", {class: "muted small"}, tool.version || "")),
-    h("div", {class: "badges"}, need(false),
-      h("span", {class: "badge " + (tool.installed ? "good" : "bad")}, S(tool.installed ? "installed" : "not_installed")),
-      tool.source ? h("span", {class: "badge"}, sourceText(tool)) : null,
-      tool.pdftoppm ? null : h("span", {class: "badge warn"}, S("ocr_no_poppler"))),
-    h("p", {class: "small muted"}, S("ocr_about")),
-    jobBox(tool.job, "ocr"),
-    !tool.installed || (tool.job && !running && tool.job.code !== 0)
-      ? h("div", {class: "actions"}, h("button", {type: "button", class: "btn primary", disabled: running, onclick: install}, S(running ? "installing" : "install"))) : null,
-    // The installed languages in one line; the list to add more folded, so the card stays as short as its neighbours.
-    tool.installed ? h("p", {class: "small"}, h("b", {}, S("ocr_languages_title")), ": ",
-      tool.available_languages.filter((l) => l.installed).map((l) => S("ocr_lang_" + l.code)).join(", ") || "–") : null,
-    tool.installed ? h("details", {class: "small ocr-more", open: Boolean(langRunning)}, h("summary", {}, S("ocr_add_languages")),
-      h("fieldset", {class: "plain stack"}, h("legend", {class: "visually-hidden"}, S("ocr_languages_title")), boxes,
-        h("p", {class: "small muted"}, S("ocr_ottoman_note")),
-        h("div", {class: "row"}, h("button", {type: "button", class: "btn", disabled: langRunning, onclick: languages}, S("ocr_install_languages"))))) : null,
-    tool.installed ? jobBox(tool.languages_job, "ocr-languages") : null);
+  return [h("p", {class: "small"}, h("b", {}, S("ocr_languages_title")), ": ",
+    tool.available_languages.filter((l) => l.installed).map((l) => S("ocr_lang_" + l.code)).join(", ") || "–"),
+  h("details", {class: "small ocr-more", open: Boolean(running)}, h("summary", {}, S("ocr_add_languages")),
+    h("fieldset", {class: "plain stack"}, h("legend", {class: "visually-hidden"}, S("ocr_languages_title")), boxes,
+      h("p", {class: "small muted"}, S("ocr_ottoman_note")),
+      h("div", {class: "row"}, h("button", {type: "button", class: "btn", disabled: running, onclick: languages}, S("ocr_install_languages")))))];
 }
 
-// Typst, Pandoc, speech to text (whisper.cpp + ffmpeg) and qpdf: one card each, as the OCR card (install with a
-// confirmation of version, size and source; the job log with cancel). Speech to text also lists its models.
+// The small tools, in the order of the list. use: what the tool is for, its row's title (none: its own title says it).
+// Each is installed after a confirmation of version, size and source; the job log has a cancel button.
 const TOOL_TEXT = {
-  ocr: {title: "Tesseract OCR", about: "ocr_about", ask: "ocr_install_title", what: "ocr_install_what", source: "ocr_install_source"},
-  typst: {title: "Typst", about: "typst_about", ask: "typst_install_title", what: "typst_install_what", source: "typst_install_source"},
-  pandoc: {title: "Pandoc", about: "pandoc_about", ask: "pandoc_install_title", what: "pandoc_install_what", source: "pandoc_install_source"},
+  ocr: {use: "setup_use_ocr", title: "Tesseract OCR", about: "ocr_about", ask: "ocr_install_title", what: "ocr_install_what", source: "ocr_install_source"},
+  typst: {use: "setup_use_typst", title: "Typst", about: "typst_about", ask: "typst_install_title", what: "typst_install_what", source: "typst_install_source"},
+  pandoc: {use: "setup_use_pandoc", title: "Pandoc", about: "pandoc_about", ask: "pandoc_install_title", what: "pandoc_install_what", source: "pandoc_install_source"},
   speech: {title: null, about: "speech_about", ask: "speech_install_title", what: "speech_install_what", source: "speech_install_source"},
-  qpdf: {title: "qpdf", about: "qpdf_about", ask: "qpdf_install_title", what: "qpdf_install_what", source: "qpdf_install_source"},
+  qpdf: {use: "setup_use_qpdf", title: "qpdf", about: "qpdf_about", ask: "qpdf_install_title", what: "qpdf_install_what", source: "qpdf_install_source"},
   browser: {title: null, about: "browser_about", ask: "browser_install_title", what: "browser_install_what", source: "browser_install_source"},
   image: {title: null, about: "image_about", ask: "image_install_title", what: "image_install_what", source: "image_install_source"},
 };
@@ -566,29 +623,17 @@ async function installLocalTool(tool, button) {
   return ok && act(button, () => api("POST", `/api/local-tools/${tool.id}/install`));
 }
 
-function localToolCard(tool) {
-  if (!tool) return null;
-  const text = TOOL_TEXT[tool.id];
-  const running = tool.job && tool.job.running;
-  const install = async (e) => { if (await installLocalTool(tool, e.currentTarget)) loadLocal(); };
-  const extra = [];
-  if (tool.id === "typst" && tool.installed) extra.push(h("span", {class: "badge"}, S(tool.arabic_font ? "typst_font_ok" : "typst_font_system")));
-  if (tool.id === "speech" && tool.path && !tool.ffmpeg) extra.push(h("span", {class: "badge warn"}, S("speech_no_ffmpeg")));
-  if (tool.id === "browser" && !tool.node) extra.push(h("span", {class: "badge warn"}, S("browser_no_node")));
-  if (tool.id === "browser" && !tool.chrome) extra.push(h("span", {class: "badge warn"}, S("browser_no_chrome")));
-  if (tool.id === "image" && tool.low_memory) extra.push(h("span", {class: "badge warn"}, S("image_low_memory")));
-  return h("article", {class: "card tool local-tool", "data-id": tool.id},
-    h("div", {class: "tool-head"}, h("h3", {}, text.title || S(tool.id + "_title")), h("span", {class: "muted small"}, tool.version || "")),
-    h("div", {class: "badges"}, need(false),
-      h("span", {class: "badge " + (tool.installed ? "good" : "bad")}, S(tool.installed ? "installed" : "not_installed")),
-      tool.source ? h("span", {class: "badge"}, sourceText(tool)) : null, extra),
-    h("p", {class: "small muted"}, S(text.about)),
-    tool.id === "speech" && tool.ffmpeg ? h("p", {class: "small muted"}, S("speech_ffmpeg_line", {path: tool.ffmpeg})) : null,
-    jobBox(tool.job, tool.id),
-    !tool.installed || (tool.job && !running && tool.job.code !== 0)
-      ? h("div", {class: "actions"}, h("button", {type: "button", class: "btn primary", disabled: running, onclick: install}, S(running ? "installing" : "install"))) : null,
-    tool.id === "speech" && tool.installed ? speechModels(tool) : null,
-    tool.id === "browser" && tool.installed ? browserSignin(tool) : null);
+function localToolRow(tool) {
+  const text = TOOL_TEXT[tool.id], name = text.title || S(tool.id + "_title");
+  const warnings = {ocr: [!tool.pdftoppm && "ocr_no_poppler"], speech: [tool.path && !tool.ffmpeg && "speech_no_ffmpeg"],
+    browser: [!tool.node && "browser_no_node", !tool.chrome && "browser_no_chrome"], image: [tool.low_memory && "image_low_memory"]}[tool.id] || [];
+  const more = {ocr: () => ocrLanguages(tool), speech: () => [tool.ffmpeg ? h("p", {class: "small muted"}, S("speech_ffmpeg_line", {path: tool.ffmpeg})) : null, speechModels(tool)],
+    browser: () => browserSignin(tool), typst: () => h("p", {class: "small muted"}, S(tool.arabic_font ? "typst_font_ok" : "typst_font_system"))}[tool.id];
+  return toolRow(tool, {title: text.use ? S(text.use) : name, name, about: S(text.about), warnings: warnings.filter(Boolean),
+    install: async (e) => { if (await installLocalTool(tool, e.currentTarget)) loadLocal(); },
+    more: tool.installed && more ? more() : null,
+    jobs: tool.installed ? [jobBox(tool.languages_job, "ocr-languages"), jobBox(tool.models_job, "speech-models")] : null,
+    open: tool.id === "speech" && !tool.available_models.some((m) => m.installed)});  // it cannot work without a model
 }
 
 // The browser of agent steps: Chrome with Mehteran's own profile; the person signs in to the sites there once.
@@ -616,8 +661,7 @@ function speechModels(tool) {
   };
   return h("fieldset", {class: "plain stack"}, h("legend", {}, S("speech_models_title")), boxes,
     h("p", {class: "small muted"}, S("speech_models_note")),
-    h("div", {class: "row"}, h("button", {type: "button", class: "btn", disabled: busy, onclick: download}, S("speech_install_models"))),
-    jobBox(tool.models_job, "speech-models"));
+    h("div", {class: "row"}, h("button", {type: "button", class: "btn", disabled: busy, onclick: download}, S("speech_install_models"))));
 }
 
 // Saved API keys are write-only. The server returns their source and the selected voice ID.
@@ -641,6 +685,7 @@ function drawVideoSettings(settings, notice = "") {
     ["elevenlabs_key", "video_elevenlabs_key"],
     ["voice_id", "video_voice_id"],
   ];
+  setupStatus("keys", S("setup_ready", {count: fields.filter(([key]) => ["saved", "environment"].includes(settings.sources[key]) && key !== "voice_id").length}));
   const controls = new Map();
   const status = h("p", {class: "small", role: "status"}, notice);
   const update = async (button, changes) => {

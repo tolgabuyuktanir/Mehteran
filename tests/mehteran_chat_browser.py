@@ -10,7 +10,6 @@ import json
 import sys
 import threading
 import time
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -18,7 +17,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mehteran.engine import Engine
-from mehteran.web import App, make_handler
+from mehteran.web import App, Server, make_handler
 from tests.mehteran_support import adapter_cfg, fake_cfg, ready_tools
 
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -56,7 +55,7 @@ with TemporaryDirectory() as tmp:
     seed(app, "Taxes", 3, [("user", "Şirket vergisi ne zaman ödenir?"), ("assistant", "Her ayın 26'sına kadar.")])
     seed(app, "Old notes", 90, [("user", "Remember the blue folder"), ("assistant", "Noted.")])
     narrow = seed(app, "A long table and code", 4, [("user", "Show both"), ("assistant", REPLY + "\n\n| a | b |\n|---|---|\n| " + "x" * 120 + " | y |")])
-    with ThreadingHTTPServer(("127.0.0.1", 0), None) as server:
+    with Server(("127.0.0.1", 0), None) as server:
         port = server.server_address[1]
         server.RequestHandlerClass = make_handler(app, port)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -71,6 +70,7 @@ with TemporaryDirectory() as tmp:
             page.wait_for_load_state("networkidle")
 
             # the list: grouped by day, newest first
+            page.locator(".chat-group h3").first.wait_for()
             groups = page.locator(".chat-group h3").all_inner_texts()
             assert groups == ["Today", "Yesterday", "Previous 7 days", "Older"], groups
             if SHOTS:
@@ -255,12 +255,12 @@ with TemporaryDirectory() as tmp:
             app.chats.send(slow, f"Compare. PLAN={plan}", "codex", team_mode=True)
             page.goto(f"http://127.0.0.1:{port}/#chat/{slow}")
             page.locator(".chat-plan-start").click()
-            live = page.locator(".chat-task-live")
-            live.first.get_by_text("characters written").wait_for(timeout=20000)
-            tail = live.first.locator(".chat-task-tail")
+            long, silent = (page.locator(f'[data-task="{name}"] .chat-task-live') for name in ("t2", "t3"))  # the first may still run for a moment
+            long.get_by_text("characters written").wait_for(timeout=20000)
+            tail = long.locator(".chat-task-tail")
             before = tail.inner_text()
             assert "stream line" in before, before
-            assert "only when it is finished" in live.nth(1).inner_text(), live.all_inner_texts()
+            assert "only when it is finished" in silent.inner_text(), silent.inner_text()
             page.wait_for_timeout(2500)
             assert tail.inner_text() != before, "the text goes on"
             page.locator(".chat-team-now").wait_for(timeout=20000)

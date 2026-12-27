@@ -2,7 +2,7 @@
 
 The Setup tab's "Local models": the installed models, a download from Ollama and one from Hugging Face (a link, search
 words, a model that cannot be downloaded), its progress in the row, the chat with the new model, the delete question, and
-every fold open without sideways scrolling, on a wide screen and on a phone. Ollama and huggingface.co are fakes.
+and every part of the Setup tab with its state in the menu and without sideways scrolling, on a wide screen and on a phone. Ollama and huggingface.co are fakes.
 """
 
 import os
@@ -74,17 +74,33 @@ with TemporaryDirectory() as folder:
                     # The chat was open before, with something unsent: "Chat" on a model must still choose that model.
                     page.goto(f"http://127.0.0.1:{port}/#chat")
                     page.locator("#chat-input").fill("my draft")
-                    page.goto(f"http://127.0.0.1:{port}/#setup")
+                    page.goto(f"http://127.0.0.1:{port}/#setup/unknown")  # an address nobody knows: the first part
+                    nav, parts = page.locator("#setup-nav a"), page.locator("#setup .setup-part")
+                    page.locator("#onboarding").wait_for()
+                    assert nav.count() == parts.count() == 5
+                    for i, part in enumerate(("accounts", "models", "tools", "workflows", "keys")):
+                        nav.nth(i).click()
+                        page.locator(f"#setup .setup-part[data-part={part}]").wait_for()
+                        assert page.locator("#setup .setup-part:visible").count() == 1, "one part at a time"
+                        assert nav.nth(i).get_attribute("aria-current") == "page"
+                        page.wait_for_function("i => document.querySelectorAll('#setup-nav .setup-state')[i].textContent.trim()", arg=i, timeout=15000)
+                        if part == "tools":
+                            page.locator(".tool-list .local-tool[data-id=browser]").wait_for()
+                            assert page.locator(".tool-list .local-tool").count() == 8, "the PDF reader and the seven small tools"
+                            assert page.locator(".tool-list .local-tool[data-id=ollama]").count() == 0
+                        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{part} scrolls the page sideways"
+                    nav.nth(0).focus()
+                    for _ in range(2):  # also on the part that is open: the page stays at its top, the focus on the link
+                        page.keyboard.press("Enter")
+                        page.wait_for_function("() => location.hash === '#setup' && scrollY === 0")
+                        page.wait_for_function("() => document.activeElement.dataset.part === 'accounts'")
+                    page.goto(f"http://127.0.0.1:{port}/#setup/models")
                     folds = page.locator("#local-models .model-fold")
                     folds.first.wait_for(timeout=15000)
                     assert folds.count() == 3, "installed, from Ollama, from Hugging Face"
-                    assert page.locator("#local-details .local-tool[data-id=ollama]").count() == 0
                     assert folds.nth(0).get_attribute("open") is not None, "the installed models are in sight"
                     assert page.locator("#local-models .pull-box").count() == 0, "a download that ended earlier is not shown again"
                     shot("folded")
-                    page.evaluate("document.querySelectorAll('#setup details.setup-more').forEach(d => { d.open = true; })")
-                    page.locator("#local-details .local-tool[data-id=browser]").wait_for()
-                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "an open part scrolls the page sideways"
 
                     folds.nth(1).locator(":scope > summary").click()
                     assert page.locator("a[href='https://ollama.com/library']").is_visible()

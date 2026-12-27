@@ -557,12 +557,8 @@ dialog.drawer {
   padding: 2px 8px; border-radius: 99px; border: 1px solid currentColor; }
 .need.required { color: var(--ink); }
 .need.optional { color: var(--muted); }
-.local-tools { margin-top: 32px; }
 .local-head { margin-bottom: 14px; }
-.local-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start;
-  margin-bottom: 16px; }
 .local-tool[data-id="ollama"] { border-top-color: var(--ink); }
-.local-tool[data-id="ocr"] { border-top-color: var(--gold); }
 .local-tool .notice { margin: 0; }
 .models-box { border-top: 1px solid var(--line); padding-top: 12px; }
 .models-box h4 { margin: 6px 0 0; font: 600 16px var(--serif); }
@@ -586,7 +582,6 @@ dialog.drawer {
 .file-pick { position: relative; display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .file-chosen { overflow: hidden; text-overflow: ellipsis; max-width: 360px; white-space: nowrap; }
 dialog.confirm-dialog { width: min(520px, calc(100vw - 32px)); }
-@media (max-width: 1100px) { .local-grid { grid-template-columns: minmax(0, 1fr); } }
 .local-tool, .background-panel { overflow-wrap: anywhere; }  /* a folder's path */
 @media (prefers-reduced-motion: reduce) { .pull-box .fill { transition: none; } }
 
@@ -1189,18 +1184,33 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .tool.compact .actions { margin-top: 0; }
 .tool-more > summary { cursor: pointer; color: var(--muted); }
 .tool-more > .stack { margin-top: 10px; gap: 10px; }
-.setup-more { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.models-section + .setup-more { margin-top: 28px; }
-.setup-sub { margin-inline-start: 8px; font: 400 14px ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif; }
 .tool-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: auto; }
 .tool-foot > .tool-more { flex: 1 1 0; min-width: 0; }
-.setup-more > summary { cursor: pointer; margin: 0; padding: 14px 18px; font: 600 17px var(--serif); }
-.setup-more[open] > summary { border-bottom: 1px solid var(--line); }
-.setup-more > section { margin: 0; border: 0; box-shadow: none; border-radius: 0 0 var(--radius) var(--radius); }
-.setup-more > section > .panel-head:first-child h2, .setup-more > section > .tool-head:first-child h3 { display: none; }
-.setup-more > .local-tools { padding: 16px 18px; }
-.models-section { margin-top: 28px; }
-.models-section h2 { margin: 0 0 12px; }
+/* the parts of Setup: a row of cards with the state of each is the menu, the chosen part under it */
+.setup-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 26px; }
+.setup-nav a { display: flex; flex-direction: column; gap: 4px; min-height: 44px; padding: 14px 16px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.setup-nav a:hover { border-color: var(--edge); }
+.setup-nav a[aria-current="page"] { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+.setup-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.setup-nav b { font-weight: 600; }
+.setup-state { color: var(--muted); margin-top: auto; }  /* on one line in all cards, also under a name of two lines */
+.setup-state.warn-text { color: var(--warn); }
+.setup-part > h2 { margin: 0 0 12px; font-size: 20px; }
+.setup-part > .card { margin-top: 0; }
+.setup-part > .card + .card { margin-top: 16px; }
+.tool-list { padding: 0 18px; }
+.tool-row { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; }
+.tool-row + .tool-row { border-top: 1px solid var(--line); }
+.tool-row p { margin: 0; max-width: 72ch; }
+.tool-row .tool-more > summary { margin: 0; }
+.tool-row-head { display: flex; align-items: center; gap: 12px; }
+.tool-row-name { flex: 1; min-width: 0; }
+.tool-row-name h3 { margin: 0; font-size: 16px; }
+@media (max-width: 860px) {
+  .setup-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
+  .setup-nav a { padding: 10px 12px; }
+}
 
 /* --- the editor: the folded palette is one labelled "+ Add step" rail; the model picker's extras folded --- */
 .pal-add { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 40px; padding: 12px 0; border: 1px dashed var(--edge);
@@ -1274,7 +1284,6 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 }
 
 
-#video-settings-details { margin-bottom: 16px; }  /* the top margin is .setup-more's, as for the other sections */
 .video-settings-form { max-width: 38rem; }
 .video-settings-field input { flex: 1 1 14rem; width: 100%; min-width: 0; }
 .video-settings-field .row { flex-wrap: wrap; }
@@ -1485,6 +1494,48 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 /* the day groups of the list, and the text a search found in a conversation's messages */
 .chat-group h3 { margin: 18px 0 4px; padding-inline: 10px; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--muted); }
 .chat-group:first-child h3 { margin-top: 0; }
+/* the projects over the days, and the chats of the open one under it (projects.js) */
+.project-head h3 { margin: 0 0 4px; padding-inline: 10px; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--muted); }
+.project-new .chat-row-open { color: var(--muted); }
+.project-row svg, .project-new svg { flex: none; width: 18px; height: 18px; }
+.chat-row.in-project { margin-inline-start: 26px; }
+.project-start { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; }
+.project-start h2 { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; overflow-wrap: anywhere; }
+.project-start h2 svg { flex: none; width: 24px; height: 24px; color: var(--accent); }
+.project-path { margin: 0; overflow-wrap: anywhere; }
+.project-links { flex-wrap: wrap; justify-content: center; }
+.project-chip { min-width: 0; flex: 0 1 auto; }
+.project-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .project-chip span { display: none; } }  /* the icon alone: a cut "D." says nothing */
+.project-field { gap: 4px; }
+.project-field .small { margin: 0; }
+.project-field :is(input, textarea, select) { width: 100%; }
+.project-kinds { display: flex; flex-wrap: wrap; gap: 6px 18px; border: 0; margin: 0; padding: 0; }
+.project-remove { margin-inline-end: auto; }
+.chat-pill.project-closed { padding-inline: 10px; background: var(--surface-2); color: var(--muted); cursor: pointer; font: inherit; font-size: 14px; border: 0; }
+.chat-pill.project-closed:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* the files that a reply changed */
+.chat-changes { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.change-head { align-items: center; gap: 8px; }
+.change-head > svg { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.change-list { list-style: none; margin: 0; padding: 0; }
+.change-row { display: flex; align-items: center; }
+.change-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px; border: 0; border-radius: 8px; background: none; color: var(--ink);
+  font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
+.change-open:hover { background: var(--hover); }
+.change-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.change-mark { flex: none; width: 16px; text-align: center; font-weight: 700; color: var(--muted); }
+.change-mark.added { color: var(--good); }
+.change-mark.deleted { color: var(--bad); }
+.change-path { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.change-note { margin: 0 0 6px; padding-inline-start: 30px; }
+.change-diff pre { margin: 0 0 8px; padding: 8px 0; max-height: 360px; overflow: auto; border-radius: 8px; background: var(--surface-2); font-size: 12.5px; line-height: 1.5; text-align: left; }
+.change-diff pre:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.change-diff span { display: block; width: max-content; min-width: 100%; padding-inline: 12px; white-space: pre; }
+.change-diff .add { background: var(--good-soft); }
+.change-diff .del { background: var(--bad-soft); }
+.change-diff .hunk { color: var(--muted); }
+.chat-changes.undone .change-list { opacity: .6; }
 .chat-row-snippet { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 /* a reply in the chat's type; tables with lines between the rows only */
 .chat-layout .md { font-family: inherit; font-size: 16px; line-height: 26px; }
@@ -1703,7 +1754,35 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .chat-menu-group::before { content: ""; display: block; height: 1px; margin: 4px 10px; background: var(--menu-line); }
 .chat-menu-label { padding: 6px 10px; font-size: 14px; line-height: 20px; color: var(--muted); }
 .chat-folder { padding-top: 8px; border-top: 1px solid var(--line); }
-.chat-folder input { width: 100%; }
+
+/* the tools that a run needs first (needs.js) */
+.need-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 10px; }
+.need-row { display: grid; gap: 4px; padding: 10px 12px; }
+.need-row + .need-row { border-top: 1px solid var(--line); }
+.need-row p { margin: 0; }
+.need-row details p { margin-top: 4px; }
+
+/* choosing a folder (folders.js): the button that shows it, and the picker */
+.folder-pick { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; font-weight: 400; }
+.folder-pick svg, .folder-row svg { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.folder-path { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.folder-change { color: var(--accent); }
+#folder-dialog { width: min(600px, calc(100vw - 32px)); }
+#folder-dialog .layout-body { padding-top: 14px; }
+.folder-places { flex-wrap: wrap; gap: 6px; }
+.folder-places [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.folder-where, .folder-new { flex-wrap: nowrap; }
+.folder-where input, .folder-new input { flex: 1; min-width: 0; }
+.folder-up { flex: none; display: inline-grid; place-items: center; }
+.folder-up svg { display: block; width: 18px; height: 18px; }
+.folder-list { height: min(300px, 40vh); margin: 0; padding: 4px; overflow: auto; list-style: none; border: 1px solid var(--line); border-radius: 10px; }
+.folder-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: none;
+  color: inherit; font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.folder-row:hover { background: var(--surface-2); }
+.folder-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.folder-row span { min-width: 0; }
+.folder-none { padding: 10px; }
+.folder-make { margin-inline-end: auto; }
 .chat-status { margin: 0; }
 /* under the box, small and in the middle: where the text goes, a tool's problem, a usage limit */
 .chat-foot { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 18px; padding: 8px 4px 0; text-align: center; }

@@ -3,7 +3,6 @@
 import sys
 import threading
 import time
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -11,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mehteran.engine import Engine
-from mehteran.web import App, make_handler
+from mehteran.web import App, Server, make_handler
 from tests.mehteran_support import ai, fake_cfg, ready_tools, workflow
 
 with TemporaryDirectory() as tmp:
@@ -22,7 +21,7 @@ with TemporaryDirectory() as tmp:
     original = engine.start(archived, {"topic": "Saved topic"}, template="user:removed")
     assert engine.wait(original, 20) == "succeeded"
     app = App(engine)
-    with ThreadingHTTPServer(("127.0.0.1", 0), None) as server:
+    with Server(("127.0.0.1", 0), None) as server:  # the app's own: the page asks for more files at once than the plain one queues
         port = server.server_address[1]
         server.RequestHandlerClass = make_handler(app, port)
         threading.Thread(target=server.serve_forever, daemon=True).start()

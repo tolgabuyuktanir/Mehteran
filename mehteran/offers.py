@@ -57,11 +57,8 @@ def workflows(home: Path) -> list[dict]:
 
 
 def missing_tools() -> list[str]:
-    from . import ocr, pandoc, speech
-    ready = {"ocr": lambda: ocr.tesseract() and ocr.pdftoppm(),
-             "speech": lambda: speech.whisper()[0] and speech.ffmpeg()[0] and speech.installed_models(),
-             "pandoc": lambda: pandoc.binary()[0]}
-    return [name for name in TOOLS if not ready[name]()]
+    from . import needs
+    return [name for name in TOOLS if not needs.READY[name]()]
 
 
 def _id(ref: str) -> str:

@@ -1,6 +1,7 @@
 // Mehteran: the Chat tab (mehteran/chat.py, mehteran/chat_routes.py, mehteran/memory.py).
 //   #chat           a new conversation: it is made on the server with its first message
 //   #chat/<id>      one conversation
+//   #chat/project/<id>   a new conversation in a project (projects.js)
 // - The list on the left (GET /api/chat): grouped by day (today, yesterday, the last 7 and 30 days, older); a search in
 //   the titles and, on the server, in the messages (POST /api/chat/search); a running dot, a clock mark for a
 //   scheduled one, rename, delete.
@@ -35,12 +36,14 @@ const CHAT_REVEAL_FRAMES = 9;  // a piece that arrives is shown over about this 
 const chat = {id: null, conv: null, list: [], access: {}, listKey: null, query: "", messages: [], lastId: 0,
   running: false, sending: false, offset: 0, text: "", shown: 0, stream: null, poll: null, reveal: 0, renderedAt: 0,
   asking: false, again: false, epoch: 0, fastUntil: 0, follow: true, top: 0, files: [], drafts: new Map(), ui: null, col: null, title: null, clock: null, ready: false,
-  found: null, foundFor: "", searchTimer: 0, pointerOpen: false};
+  found: null, foundFor: "", searchTimer: 0, pointerOpen: false, project: null, projects: null, projectRoot: "", vscode: false};
 
 // A time of the server: seconds since 1970, or a date text.
 const chatTime = (value) => (typeof value === "number" ? fmtTime(value) : value ? fmtTime(Date.parse(value) / 1000) : "");
 const chatAccessLabel = (level) => (level === "edit" ? S("chat_access_edit") : level === "read" ? S("chat_access_read") : S("chat_access_chat"));
 const chatName = (conv) => conv.title || S("chat_untitled");
+// The unsent text of a new conversation is kept for each project on its own.
+const chatDraftKey = () => chat.id || (chat.project ? "project/" + chat.project : "");
 
 // The configured provider of a model name ("claude/sonnet@high" -> claude), or null.
 function chatProvider(model) {
@@ -58,6 +61,17 @@ function chatTarget(model) {
   }
   const provider = chatProvider(model);
   return {provider, local: Boolean(provider && provider.local), label: provider ? provider.label || provider.name : String(model)};
+}
+
+// As chatTarget, for a turn that works in a folder: "Automatic" takes a tool that can (chat.py _model does the same).
+function chatTargetFor(model, access) {
+  const target = chatTarget(model), can = (p) => Boolean(p) && (chat.access[p.name] || []).includes(access);
+  if (access === "chat" || !AUTO_KINDS.includes(model) || can(target.provider)) return target;
+  const other = ((INFO && INFO.providers) || []).find((p) => {
+    const st = providerInfo(p.name);
+    return can(p) && st && !st.problem && (model !== "auto:local" || p.local);
+  });
+  return other ? {provider: other, local: Boolean(other.local), label: other.name} : target;
 }
 
 // A choice of the picker as the user reads it: "Automatic", or the tool's name and the model.
@@ -349,15 +363,19 @@ function chatLeave() {
 
 async function showChat(parts) {
   chatSetUp();
-  const id = parts[0] || null, epoch = chat.epoch;
+  const project = parts[0] === "project" ? parts[1] || null : null;
+  const id = project ? null : parts[0] || null, epoch = chat.epoch;
   // The same screen drawn again (another language, a second click on it): what the composer holds unsent stays.
-  const kept = id === chat.id && chat.ui ? {model: chat.ui.picker.read(), ...chat.ui.settings(), files: chat.files} : null;
+  const kept = id === chat.id && project === chat.project && chat.ui ? {model: chat.ui.picker.read(), ...chat.ui.settings(), files: chat.files} : null;
   if (kept && chat.wantModel) kept.model = chat.wantModel;  // "Chat" on a model of the Setup tab (setup.js: chatButton)
   chat.wantModel = null;
-  Object.assign(chat, {id, conv: null, messages: [], lastId: 0, running: false, files: kept ? kept.files : [], follow: true});
+  Object.assign(chat, {id, project, conv: null, messages: [], lastId: 0, running: false, files: kept ? kept.files : [], follow: true});
   chatSide(false);
   chatLoadList();  // the list and the thread come on their own
   loadUsage();
+  if (!chat.projects) await projectsLoad();  // the composer and the head need the project's name, folder and rights
+  if (epoch !== chat.epoch) return;
+  if (project && !projectById(project)) return go("chat");
   loadProviderStates().then(() => { if (epoch === chat.epoch && chat.ui) chat.ui.sync(); });
   if (!id) {
     chatDrawHead();
@@ -386,6 +404,7 @@ async function showChat(parts) {
   chat.conv = data.conversation;
   chat.running = Boolean(data.running);
   chatDrawHead();
+  chatDrawList();  // its project is open in the list
   chatDrawComposer(kept);  // first: "Try again with…" under the last reply starts from the composer's model
   chatDrawThread(data.messages || [], known);
   chatPollSoon(0);
@@ -417,7 +436,7 @@ async function chatReload() {
 // --- the list of conversations ------------------------------------------------------------------------------------
 async function chatLoadList() {
   let data;
-  try { data = await api("GET", "/api/chat"); }
+  try { [data] = await Promise.all([api("GET", "/api/chat"), projectsLoad()]); }
   catch (err) {
     if (state.tab === "chat" && !chat.list.length) fill($("#chat-list"), h("li", {class: "small warn-text chat-list-note"}, err.message));
     return;
@@ -449,7 +468,7 @@ function chatDrawList() {
   // a title matches at once; a message once the server answered for this query (its words, in any order)
   const found = q && chat.foundFor === raw ? chat.found : null;
   const rows = chat.list.filter((c) => !q || fold(chatName(c)).includes(q) || (found && found.has(c.id)));
-  const key = [LANG, chat.id, q, found ? found.size : -1, chatGroup(Date.now() / 1000 - 1),
+  const key = [LANG, chat.id, q, found ? found.size : -1, chatGroup(Date.now() / 1000 - 1), (projectNow() || {}).id, JSON.stringify(chat.projects),
     ...rows.map((c) => [c.id, c.title, c.updated, c.running ? 1 : 0, c.schedule ? 1 : 0].join(":"))].join("|");
   if (key === chat.listKey) return;
   chat.listKey = key;
@@ -474,12 +493,14 @@ function chatDrawList() {
   const at = held ? [...held.querySelectorAll("button")].indexOf(document.activeElement) : -1;
   // without a search the rows are grouped under their day; a search lists what it found, newest first
   let last = "";
-  const grouped = q ? rows.map(row) : rows.map((c) => {
+  const known = new Set((chat.projects || []).map((p) => p.id));
+  const free = rows.filter((c) => !known.has(c.project));  // the chats of a project are under it
+  const grouped = q ? rows.map(row) : free.map((c) => {
     const group = chatGroup(c.updated), head = group !== last;
     last = group;
     return [head ? h("li", {class: "chat-group", role: "presentation"}, h("h3", {}, S("chat_group_" + group))) : null, row(c)];
   });
-  fill($("#chat-list"), rows.length ? grouped
+  fill($("#chat-list"), q ? null : projectRows(rows, row), rows.length ? grouped
     : h("li", {class: "small muted chat-list-note", role: "status"}, S(q ? "chat_no_match" : "chat_none")));
   const again = held && $(`#chat-list .chat-row[data-id="${held.dataset.id}"]`);
   if (again) again.querySelectorAll("button")[at].focus();
@@ -538,7 +559,7 @@ async function chatDelete(button, conv) {
 
 // --- the head of the thread: the composer's model picker, export, rename, delete, the memory -----------------------
 function chatDrawHead() {
-  const conv = chat.conv;
+  const conv = chat.conv, project = projectNow();
   $("#chat-new").title = `${S("chat_new")} (${chatKeyName("O", true)})`;
   $("#chat-filter").title = `${S("chat_filter")} (${chatKeyName("K")})`;
   chat.title = h("h2", {class: "chat-title visually-hidden", dir: "auto"}, conv ? chatName(conv) : S("chat_new_title"));
@@ -548,7 +569,7 @@ function chatDrawHead() {
   fill($("#chat-head"),
     h("button", {type: "button", class: "chat-icon chat-side-toggle", "aria-label": S("chat_conversations"), title: S("chat_conversations"),
       "aria-expanded": "false", "aria-controls": "chat-side", onclick: () => chatSide(true)}, icon("sidebar")),
-    chat.title, h("span", {class: "chat-head-pick", id: "chat-head-pick"}, chat.ui ? chat.ui.picker : null), chat.clock, h("span", {class: "grow"}),
+    chat.title, h("span", {class: "chat-head-pick", id: "chat-head-pick"}, chat.ui ? chat.ui.picker : null), project ? projectHead(project) : null, chat.clock, h("span", {class: "grow"}),
     conv ? h("button", {type: "button", class: "chat-icon", "aria-label": S("chat_export"), title: S("chat_export"),
       onclick: chatExport}, icon("download")) : null,
     conv ? h("button", {type: "button", class: "chat-icon", "aria-label": S("chat_rename"), title: S("chat_rename"),
@@ -593,6 +614,7 @@ function chatDrawThread(messages, facts) {
   $("#chat-jump").hidden = true;
   $(".chat-main").classList.toggle("fresh", !messages.length);
   if (messages.length) chatAppend(messages, facts);
+  else if (projectNow()) chat.col.appendChild(projectStart(projectNow()));
   else chat.col.appendChild(h("div", {class: "chat-empty"}, h("h2", {}, S("chat_empty_title")),
     h("p", {class: "visually-hidden"}, S("chat_empty_text"), " ", S("chat_keys"))));
   if (messages.length) chatFollow(); else $("#chat-thread").scrollTop = 0;  // an empty thread shows its start
@@ -734,6 +756,7 @@ function chatReply(m, facts) {
     m.status === "stopped" ? h("p", {class: "small muted chat-stopped"}, "■ " + S("chat_stopped")) : null,
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
+    chatChanges(m),
     (m.offers || []).map((o) => (o.kind === "tool" ? chatToolOffer(o.id) : chatWorkflowOffer(o.id, m.id))),
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
     m.memory_left > 0 ? h("p", {class: "small muted chat-memory-left"}, S("chat_memory_left", {count: m.memory_left})) : null,
@@ -1101,7 +1124,7 @@ function chatStreamUpdate(st) {
     chat.col.appendChild(chat.stream.el);
   }
   const s = chat.stream;
-  const lead = Boolean(st.phase);  // a team's turn: its model is the Mehterbaşı
+  const lead = Boolean(st.phase) && st.phase !== "checkpoint";  // a team's turn: its model is the Mehterbaşı
   if (st.model !== s.model || lead !== s.lead) {  // an `auto` choice is known once the turn started
     Object.assign(s, {model: st.model, lead});
     fill(s.who, chatWho(st.model, typeof st.started === "number" ? h("span", {"data-since": st.started}, duration(st.started, Date.now() / 1000)) : null, lead));
@@ -1144,7 +1167,8 @@ function chatTeamUpdate(s, st) {
   const done = tasks.filter((t) => t.status !== "waiting" && t.status !== "running").length;
   const line = st.phase === "plan" ? S("chat_team_planning") : st.phase === "tasks" ? S("chat_team_working", {done, total: tasks.length})
     : st.phase === "answer" ? S("chat_team_answering") : "";
-  s.phase.hidden = !line;
+  const saving = st.phase === "checkpoint" && Date.now() / 1000 - st.started > 1;  // a large folder takes a moment
+  s.phase.hidden = !line && !saving;
   s.el.insertBefore(s.phase, st.phase === "answer" ? s.body : s.team);  // over the tasks; over the answer's text once it is written
   // "Answer now": once a task has a result, the Mehterbaşı need not wait for the slow ones
   const now = st.phase === "tasks" && tasks.some((t) => t.status === "ok") && done < tasks.length
@@ -1152,6 +1176,7 @@ function chatTeamUpdate(s, st) {
       const button = e.currentTarget;
       if (await act(button, () => api("POST", `/api/chat/${chat.id}/team`, {action: "now"}))) button.disabled = true;
     }}, S("chat_team_answer_now")) : null;
+  if (saving) { s.teamKey = ""; fill(s.phase, h("span", {}, S("project_saving")), h("span", {class: "chat-dots", "aria-hidden": "true"}, h("i"), h("i"), h("i"))); return; }
   fill(s.phase, line ? [musician("mehterbasi"), h("span", {}, line),
     st.phase !== "answer" ? h("span", {class: "chat-dots", "aria-hidden": "true"}, h("i"), h("i"), h("i"))
       : typeof st.phase_started === "number" ? h("span", {class: "small muted", "data-since": st.phase_started}, duration(st.phase_started, Date.now() / 1000)) : null,
@@ -1231,11 +1256,12 @@ function chatStreamEnd(messages) {
 // --- the composer -------------------------------------------------------------------------------------------------
 // kept: {model, access, folder, privacy} that the composer held before it is drawn again (showChat).
 function chatDrawComposer(kept) {
-  const conv = chat.conv || {}, key = chat.id || "", from = kept || conv;
+  const project = projectNow();
+  const conv = chat.conv || (project ? {access: project.access, privacy: project.privacy, model: project.model} : {}), key = chatDraftKey(), from = kept || conv;
   const text = h("textarea", {id: "chat-input", class: "chat-input", rows: 1, dir: "auto", maxlength: 200000,
-    placeholder: S("chat_placeholder"), "aria-label": S("chat_message")});
+    placeholder: project ? S("project_placeholder", {name: project.name}) : S("chat_placeholder"), "aria-label": S("chat_message")});
   text.value = chat.drafts.get(key) || "";
-  text.addEventListener("input", () => { chat.drafts.set(chat.id || "", text.value); grow(); });
+  text.addEventListener("input", () => { chat.drafts.set(chatDraftKey(), text.value); grow(); });
   text.addEventListener("keydown", (e) => {
     // ↑ in an empty field: the last message of the user is edited (where "Edit" is shown)
     if (e.key === "ArrowUp" && !text.value && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -1270,11 +1296,11 @@ function chatDrawComposer(kept) {
   fill($("#chat-head-pick"), picker);
   // What the tool may do: the user's wish, and what the chosen tool allows (chat.access).
   let wanted = CHAT_ACCESS.includes(from.access) ? from.access : "chat", allowed = ["chat"], level = "chat";
-  const folder = h("input", {type: "text", id: "chat-folder", class: "mono", spellcheck: "false", autocomplete: "off", value: from.folder || "",
-    placeholder: S("output_placeholder"), "aria-describedby": "chat-folder-note"});
+  const folder = folderField("chat-folder", {value: from.folder || "", note: "chat-folder-note"});
   const folderNote = h("p", {class: "small muted", id: "chat-folder-note"});
   const folderRow = h("div", {class: "stack chat-folder", hidden: true}, h("label", {class: "fld-label", for: "chat-folder"}, S("chat_folder")), folder, folderNote);
-  const setLevel = (a) => { wanted = a; sync(); if (level !== "chat") folder.focus(); else text.focus(); };
+  const setLevel = (a) => { wanted = a; sync(); if (level !== "chat" && !project && !folder.value) folder.open(); else text.focus(); };
+  const accessLabel = (a) => (project ? projectAccessLabel(a) : chatAccessLabel(a));
   picker.setLocal(from.privacy === "local");
   const where = h("span", {class: "small warn-text"});
   const setup = h("button", {type: "button", class: "linkish small", hidden: true, onclick: () => go("setup")}, S("go_setup"));
@@ -1284,7 +1310,8 @@ function chatDrawComposer(kept) {
   // works only with "Chat only": with another access level it stays chosen, says why, and the message goes alone.
   let teamWanted = recall("mehteran.chatTeam") === "1", teamWhy = false;  // why: chosen while it is off
   const teamNote = h("p", {class: "small chat-team-note", id: "chat-team-note", hidden: true});
-  const teamOn = () => teamWanted && level === "chat";
+  const teamOff = () => level !== "chat" || Boolean(project);  // a project's chats have no team yet
+  const teamOn = () => teamWanted && !teamOff();
   const setTeam = (on) => {
     teamWanted = on;
     remember("mehteran.chatTeam", on ? "1" : "");
@@ -1292,7 +1319,7 @@ function chatDrawComposer(kept) {
     sync();
   };
   const toggleTeam = () => {
-    if (level !== "chat") {
+    if (teamOff()) {
       teamWhy = true;
       sync();
       $("#chat-live").textContent = S("chat_team_needs_chat");
@@ -1345,13 +1372,13 @@ function chatDrawComposer(kept) {
   name ? icon(name) : h("span", {class: "chat-menu-space"}), h("span", {}, label), h("span", {class: "chat-menu-check", "aria-hidden": "true"}, "✓"));
   const drawMenu = () => fill(menu,
     item("clip", S("chat_attach"), () => native.click()),
-    item("tug", S("chat_team"), toggleTeam, {role: "menuitemcheckbox", checked: teamOn(), why: level !== "chat" ? S("chat_team_needs_chat") : ""}),
+    item("tug", S("chat_team"), toggleTeam, {role: "menuitemcheckbox", checked: teamOn(), why: teamOff() ? S("chat_team_needs_chat") : ""}),
     item("ask", S("chat_ask"), toggleAsk, {role: "menuitemcheckbox", checked: askOn(), why: askBlocked()}),
     item("documents", S("chat_suggest"), () => remember(suggestKey(), suggestOn() ? "0" : "1"), {role: "menuitemcheckbox", checked: suggestOn()}),
     item("clock", S("chat_schedule"), chatScheduleForm),
     allowed.length > 1 ? h("div", {class: "chat-menu-group", role: "group", "aria-label": S("chat_access")},
       h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("chat_access")),
-      allowed.map((a) => item(null, chatAccessLabel(a), () => setLevel(a), {role: "menuitemradio", checked: level === a}))) : null);
+      allowed.map((a) => item(null, accessLabel(a), () => setLevel(a), {role: "menuitemradio", checked: level === a}))) : null);
   const items = () => [...menu.querySelectorAll(".chat-menu-item")];
   const outside = (e) => { if (!menu.contains(e.target) && !plus.contains(e.target)) closeMenu(false); };
   const onResize = () => closeMenu(false);
@@ -1396,11 +1423,11 @@ function chatDrawComposer(kept) {
   // What the chosen tool may do, and where the text goes: drawn again when the model changes or the tools' state comes.
   const sync = () => {
     picker.refresh();
-    const model = picker.read(), target = chatTarget(model);
+    const model = picker.read(), target = chatTargetFor(model, wanted);
     const p = target.provider;
-    allowed = CHAT_ACCESS.filter((a) => ((p && chat.access[p.name]) || ["chat"]).includes(a));
-    level = allowed.includes(wanted) ? wanted : "chat";
-    const blocked = level !== "chat";
+    allowed = CHAT_ACCESS.filter((a) => ((p && chat.access[p.name]) || ["chat"]).includes(a) && !(project && project.access === "read" && a === "edit"));
+    level = allowed.includes(wanted) ? wanted : project && project.access === "read" && wanted === "edit" && allowed.includes("read") ? "read" : "chat";
+    const blocked = teamOff();
     picker.setLead(teamOn());
     teamWhy = teamWhy && blocked;
     teamNote.hidden = !((teamWanted && blocked) || teamWhy);  // why it is off; when on, its pill says it
@@ -1413,17 +1440,22 @@ function chatDrawComposer(kept) {
     fill(askNote, icon("ask"), h("span", {}, no || S("chat_ask_hint")));
     fill(pills, teamWanted ? pill("tug", S("chat_team"), () => { teamWhy = false; setTeam(false); }, blocked ? S("chat_team_needs_chat") : "") : null,
       askWanted && !teamOn() ? pill("ask", S("chat_ask"), () => { askWhy = false; setAsk(false); }, no) : null,
-      blocked ? pill(null, chatAccessLabel(level), () => setLevel("chat")) : null);
-    folderRow.hidden = level === "chat";
+      level !== "chat" ? pill(project ? "folder" : null, accessLabel(level), () => setLevel("chat"))
+        // in a project the files are what the user expects: that they are closed is said, and one press opens them
+        : project && allowed.length > 1 ? h("button", {type: "button", class: "chat-pill project-closed", onclick: () => setLevel(allowed[allowed.length - 1])},
+          icon("folder"), h("span", {}, accessLabel("chat"))) : null);
+    folderRow.hidden = level === "chat" || Boolean(project);
     folderNote.textContent = level === "edit" ? S("chat_access_edit_note") : S("chat_access_read_note");
     const st = p ? providerInfo(p.name) : null;
     const auto = AUTO_KINDS.includes(model);
     const none = auto && providerStates.data && !autoChoice(model);
     // which tool "Automatic" takes and where the text goes: in the picker's panel; a problem: under the box
-    picker.setNote([auto && autoChoice(model) ? S("auto_now", {name: autoChoice(model).name}) : "",
+    picker.setNote([auto && autoChoice(model) ? S("auto_now", {name: target.label}) : "",
       st && !st.problem ? S(st.local ? "sent_to_local" : "sent_to", {vendor: st.vendor}) : ""].filter(Boolean).join(" · "));
     where.textContent = [none ? S(model === "auto:local" ? "auto_none_local_ui" : "auto_none_ui") : "",
-      st && st.problem ? S(st.problem) : ""].filter(Boolean).join(" · ");
+      st && st.problem ? S(st.problem) : "",
+      project && !project.exists ? S("project_missing") : "",
+      project && p && Object.keys(chat.access).length && allowed.length < 2 ? S("project_model_closed", {name: p.label || p.name}) : ""].filter(Boolean).join(" · ");
     where.hidden = !where.textContent;
     setup.hidden = !(st && st.problem);  // the tool is not installed or not signed in: that is done on the Setup tab
     hint.show(p ? p.name : "");
@@ -1496,7 +1528,7 @@ function chatDrawComposer(kept) {
   // a file dropped on the chat (chatSetUp) is added here
   chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, ask: askOn, suggest: suggestOn, box, addFiles,
     stop: () => { if (!stop.hidden && !stop.disabled) stop.click(); },
-    settings: () => ({access: level, folder: level === "chat" ? "" : folder.value.trim(), privacy: picker.isLocal() ? "local" : ""})};
+    settings: () => ({access: level, folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : ""})};
   // under the box, only when there is one: a tool's problem, a usage limit
   fill($("#chat-composer"), box, h("div", {class: "chat-foot"}, where, setup, hint),
     INFO && !(INFO.providers || []).length ? h("p", {class: "small warn-text"}, S("no_providers")) : null);
@@ -1517,11 +1549,12 @@ function chatFilesProblem() {
 
 // The conversation of this screen on the server, with the composer's settings: made with the first message.
 async function chatEnsure(model, epoch) {
-  const want = chat.ui.settings();
+  const {project, ...want} = chat.ui.settings();
   if (!chat.id) {
+    if (project) Object.assign(want, {project});
     const conv = await api("POST", "/api/chat", {model, ...want});
     if (epoch !== chat.epoch) return conv.id;  // the user left meanwhile: the message still goes to it
-    chat.drafts.delete("");
+    chat.drafts.delete(chatDraftKey());
     Object.assign(chat, {id: conv.id, conv});
     history.replaceState(null, "", "#chat/" + conv.id);  // no route(): the screen stays as it is
     state.hash = "chat/" + conv.id;
@@ -1581,10 +1614,10 @@ async function chatSend() {
       try { await api("DELETE", `/api/chat/${id}`, {}); gone = true; } catch { /* it stays, with what it holds */ }
       if (gone && epoch === chat.epoch && chat.id === id) {
         Object.assign(chat, {id: null, conv: null});
-        history.replaceState(null, "", "#chat");
-        state.hash = "chat";
+        state.hash = chat.project ? "chat/project/" + chat.project : "chat";
+        history.replaceState(null, "", "#" + state.hash);
         chat.drafts.delete(id);
-        chat.drafts.set("", ui.text.value);
+        chat.drafts.set(chatDraftKey(), ui.text.value);
         chatDrawHead();
       }
     }
@@ -1623,7 +1656,7 @@ function chatScheduleForm() {
     toast(S("schedule_saved", {when: fmtTime(item.next_at)}));
     if (epoch !== chat.epoch) return;
     ui.text.value = "";
-    chat.drafts.delete(chat.id || "");
+    chat.drafts.delete(chatDraftKey());
     ui.grow();
     if (!chat.id && item.conversation) go("chat/" + item.conversation); else chatLoadList();
   }},

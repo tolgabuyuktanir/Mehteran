@@ -1,23 +1,26 @@
-"""HTTP endpoints of the Chat tab: the conversations and their turns (chat.py) and the memory (memory.py).
+"""HTTP endpoints of the Chat tab: the conversations and their turns (chat.py), the projects (projects.py) and the
+memory (memory.py).
 
 Every route goes through the route table of web.py, so the Host and token checks and the JSON limit apply. Replies
 stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the next piece of the reply.
 """
 
-from . import chat, memory
+from pathlib import Path
+
+from . import chat, checkpoints, folders, memory, projects
 from .http_errors import HTTPError
 from .i18n import t
 
-FACT = r"([0-9a-f]{12})"
+FACT = r"([0-9a-f]{12})"  # the id of a fact, and of a project
 
 
 def _checked(work):
     """work() with a missing conversation or fact as 404 and a running turn as 409 (any other RunError: 400)."""
     try:
         return work()
-    except (chat.NotFound, memory.Missing) as e:
+    except (chat.NotFound, memory.Missing, projects.Missing) as e:
         raise HTTPError(404, e.messages[0]) from None
-    except chat.Busy as e:
+    except (chat.Busy, checkpoints.Changed) as e:
         raise HTTPError(409, e.messages[0]) from None
 
 
@@ -49,7 +52,7 @@ def chat_list(app, m, body) -> dict:
 
 
 def chat_create(app, m, body) -> dict:
-    return _conversation(app.chats.create(**_fields(body, ("title", "model", "access", "folder", "privacy"))))
+    return _conversation(app.chats.create(**_fields(body, ("title", "model", "access", "folder", "privacy", "project"))))
 
 
 def chat_get(app, m, body) -> dict:
@@ -132,6 +135,79 @@ def chat_search(app, m, body) -> dict:
     return {"found": app.chats.search(query[:200])}
 
 
+def _flag(body: dict, name: str, default: bool = False) -> bool:
+    value = body.get(name, default)
+    if not isinstance(value, bool):
+        raise HTTPError(400, t("bad_request"))
+    return value
+
+
+def chat_undo(app, m, body) -> dict:
+    """{"message": the user message's id, "redo"}: what an undo would do now (checkpoints.plan). With the "mark" of
+    that answer it is done: {"failed": [path]}."""
+    message, redo, mark = _count(body, "message"), _flag(body, "redo"), body.get("mark")
+    if mark is None:
+        return _checked(lambda: app.chats.undo_plan(m[1], message, redo))
+    return _checked(lambda: app.chats.undo(m[1], message, str(mark), redo))
+
+
+def chat_diff(app, m, body) -> dict:
+    path = _fields(body, ("path",)).get("path", "")
+    return _checked(lambda: app.chats.diff(m[1], _count(body, "message"), path))
+
+
+def _open(folder: str, body: dict) -> dict:
+    if not folder:
+        raise HTTPError(400, t("chat_folder_needed"))
+    path = _fields(body, ("path",)).get("path", "")
+    projects.open_in(folder, path, _count(body, "line"), _flag(body, "editor", True))
+    return {"ok": True}
+
+
+def chat_open(app, m, body) -> dict:
+    """Shows the conversation's folder, or a file in it ({"path", "line"}), in VS Code or ("editor": false) in the
+    file manager."""
+    return _open(_checked(lambda: app.chats.get(m[1]))["folder"], body)
+
+
+def _project(item: dict) -> dict:
+    folder = Path(item["folder"])
+    return {**item, "exists": folder.is_dir(), "docs": [rel for rel in (projects.RULES, projects.STATUS) if (folder / rel).is_file()]}
+
+
+def project_list(app, m, body) -> dict:
+    data = projects.load(app.home)
+    return {"root": data["root"], "vscode": bool(projects.vscode()), "projects": [_project(p) for p in data["projects"]]}
+
+
+def project_create(app, m, body) -> dict:
+    fields = _fields(body, ("name", "folder", "root", "directory", "purpose", "access", "privacy", "model"))
+    return _project(projects.create(app.home, fields.pop("name", ""), docs=_flag(body, "docs", True), **fields))
+
+
+def project_update(app, m, body) -> dict:
+    changes = _fields(body, ("name", "access", "privacy", "model"))
+    return _project(_checked(lambda: app.chats.project_update(m[1], changes)))
+
+
+def project_remove(app, m, body) -> dict:
+    _checked(lambda: app.chats.project_remove(m[1]))
+    return {"ok": True}
+
+
+def project_open(app, m, body) -> dict:
+    return _open(_checked(lambda: projects.get(app.home, m[1]))["folder"], body)
+
+
+def folder_list(app, m, body) -> dict:
+    return folders.listing(app.home, _fields(body, ("path",)).get("path", ""))
+
+
+def folder_create(app, m, body) -> dict:
+    fields = _fields(body, ("path", "name"))
+    return folders.create(fields.get("path", ""), fields.get("name", ""))
+
+
 def memory_get(app, m, body) -> dict:
     return memory.listing(app.home)
 
@@ -171,6 +247,16 @@ def routes(conv: str) -> list:
         ("POST", rf"/api/chat/{conv}/cancel", chat_cancel),
         ("POST", rf"/api/chat/{conv}/retry", chat_retry),
         ("POST", rf"/api/chat/{conv}/team", chat_team),
+        ("POST", rf"/api/chat/{conv}/undo", chat_undo),
+        ("POST", rf"/api/chat/{conv}/diff", chat_diff),
+        ("POST", rf"/api/chat/{conv}/open", chat_open),
+        ("GET", r"/api/projects", project_list),
+        ("POST", r"/api/projects", project_create),
+        ("PUT", rf"/api/projects/{FACT}", project_update),
+        ("DELETE", rf"/api/projects/{FACT}", project_remove),
+        ("POST", rf"/api/projects/{FACT}/open", project_open),
+        ("POST", r"/api/folders", folder_list),
+        ("POST", r"/api/folders/new", folder_create),
         ("GET", r"/api/memory", memory_get),
         ("POST", r"/api/memory", memory_add),
         ("PUT", r"/api/memory", memory_set),

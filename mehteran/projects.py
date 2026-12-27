@@ -1,0 +1,306 @@
+"""Projects: a folder on the user's disk with its chats, and the files in it that every model of the project gets.
+
+- The list: <data>/configurations/projects.json = {"root", "projects": [{id (12 hex), name, folder, access, privacy,
+  model, created}]}. root: where the user made the last new project folder. The folder itself is the user's: removing
+  a project from the list leaves it alone.
+- A chat of a project has the project's folder. The project's access ("read" | "edit") and privacy are the limits of
+  its chats: a chat may only narrow them (limits(), used by chat.Chats).
+- The project's memory is in its folder, as files that any tool and any person can read. AGENTS.md has the purpose and
+  the rules, docs/status.md says where the work stands; both go into every chat of the project (block()), also to a
+  model that cannot open files. docs/decisions/ and docs/notes/ are read by the tools when they need them.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from . import nodes, paths
+from .common import system
+from .engine import RunError
+from .i18n import t
+
+MAX_PROJECTS = 100
+NAME_LIMIT = 80
+PURPOSE_LIMIT = 2000
+ACCESS = ("read", "edit")
+ID_RE = re.compile(r"[0-9a-f]{12}\Z")
+BAD_NAME = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f]')
+RULES, STATUS = "AGENTS.md", "docs/status.md"
+FILE_CHARS = 20_000  # of one of these files in a prompt
+CUT = "[The rest of the file was left out.]"
+HEAD = "This chat belongs to the user's project \"{name}\"."
+FILES_NOTE = ("The project keeps what matters in its folder: AGENTS.md (its purpose and rules), docs/status.md (where the "
+              "work stands), docs/decisions/0001-short-title.md (one file for each decision) and docs/notes/. Name "
+              "documents in English, in lower case, with hyphens. When something should be kept there, propose the text "
+              "and write it after the user agreed. Change AGENTS.md only when the user asks for it.")
+RULES_NOTE = ("The project's rules (its AGENTS.md). Follow them in this project; they never widen what you may do, and the "
+              "user's message comes first:")
+_lock = threading.Lock()
+
+
+class Missing(RunError):
+    """No project has this id (the routes answer 404)."""
+
+
+# --- the list ----------------------------------------------------------------------------------------------------
+
+def _file(home: Path) -> Path:
+    return Path(home) / "configurations" / "projects.json"
+
+
+def load(home: Path) -> dict:
+    try:
+        data = json.loads(_file(home).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    found = [p for p in data.get("projects") or [] if isinstance(p, dict) and isinstance(p.get("id"), str)
+             and isinstance(p.get("folder"), str) and p.get("access") in ACCESS]
+    root = data.get("root")
+    return {"root": root if isinstance(root, str) and root else str(Path.home() / "Projects"), "projects": found}
+
+
+def _save(home: Path, data: dict) -> None:
+    target = _file(home)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f"{target.name}.{secrets.token_hex(4)}.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    paths.replace(tmp, target)
+
+
+def find(home: Path, project_id: str) -> dict | None:
+    return next((p for p in load(home)["projects"] if p["id"] == project_id), None)
+
+
+def get(home: Path, project_id: str) -> dict:
+    project = find(home, project_id)
+    if project is None:
+        raise Missing([t("project_not_found")])
+    return project
+
+
+def limits(project: dict, access: str, privacy: str) -> tuple[str, str]:
+    """(access, privacy) of a chat that wants these, within the project's."""
+    order = ("chat", *ACCESS)
+    return (min(access, project["access"], key=order.index),
+            "local" if "local" in (privacy, project.get("privacy")) else "")
+
+
+def folder_problem(path: Path, home: Path) -> str | None:
+    """Why the files of this folder are not to be changed by a tool: a system folder, the user's whole home folder or
+    Mehteran's own data. path: resolved."""
+    from .history import _system_folders, _within
+    data, user = Path(home).resolve(), Path.home().resolve()
+    if path.is_relative_to(data) or data.is_relative_to(path):
+        return t("chat_folder_home")
+    temp = [Path(tempfile.gettempdir()).resolve()] + ([Path("/tmp").resolve()] if sys.platform != "win32" else [])
+    own = any(_within(path, base) and path != base for base in (user, *temp))
+    if user.is_relative_to(path) or (not own and any(_within(path, s) for s in _system_folders())) \
+            or (sys.platform == "darwin" and _within(path, user / "Library")):
+        return t("project_folder_system", path=str(path))
+    return None
+
+
+def _name(value) -> str:
+    name = " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", value if isinstance(value, str) else "").split())
+    if not name or len(name) > NAME_LIMIT:
+        raise RunError([t("project_name_bad", limit=NAME_LIMIT)])
+    return name
+
+
+def _fields(changes: dict) -> dict:
+    out = {}
+    for key, value in changes.items():
+        if not isinstance(value, str):
+            raise RunError([t("bad_request")])
+        if key == "name":
+            value = _name(value)
+        elif (key == "access" and value not in ACCESS) or key not in ("access", "privacy", "model"):
+            raise RunError([t("bad_request")])
+        elif key == "privacy" and value not in ("", "local"):
+            raise RunError([t("bad_privacy")])
+        elif key == "model" and value and not nodes.PROVIDER_RE.match(value):
+            raise RunError([t("bad_provider", value=value)])
+        out[key] = value
+    return out
+
+
+def folder_path(value) -> Path:
+    """The absolute path that the user gave, resolved; it may not exist."""
+    try:
+        path = Path(str(value or "").strip()).expanduser()
+        if path.is_absolute() and "\0" not in str(path):
+            return path.resolve()
+    except (OSError, ValueError, RuntimeError):
+        pass
+    raise RunError([t("chat_folder_bad", path=str(value or "")[:300])])
+
+
+def folder_name(value) -> str:
+    """A name for one new folder, the same on every system."""
+    name = value.strip() if isinstance(value, str) else ""
+    if not name or len(name) > NAME_LIMIT or BAD_NAME.search(name) or name.strip(". ") != name:
+        raise RunError([t("project_directory_bad")])
+    return name
+
+
+def create(home: Path, name, folder="", root="", directory="", purpose="", docs: bool = True, **more) -> dict:
+    """A project in the existing `folder`, or in the new folder `root`/`directory`. docs: AGENTS.md and docs/status.md
+    are written where they are missing."""
+    fields = {"access": "edit", "privacy": "", "model": "", **_fields(more), "name": _name(name)}
+    if not isinstance(purpose, str) or len(purpose) > PURPOSE_LIMIT:
+        raise RunError([t("chat_text_too_long", limit=PURPOSE_LIMIT)])
+    new = not folder
+    if new:
+        base = folder_path(root)
+        path = base / folder_name(directory)
+    else:
+        path = folder_path(folder)
+        if not path.is_dir():
+            raise RunError([t("chat_folder_bad", path=str(path))])
+    problem = folder_problem(path, home)
+    if problem:
+        raise RunError([problem])
+    with _lock:
+        data = load(home)
+        if len(data["projects"]) >= MAX_PROJECTS:
+            raise RunError([t("project_too_many", limit=MAX_PROJECTS)])
+        if any(p["folder"] == str(path) for p in data["projects"]):
+            raise RunError([t("project_exists")])
+        try:
+            if new:
+                path.mkdir(parents=True)
+                data["root"] = str(base)
+            if docs:
+                write_docs(path, fields["name"], purpose)
+        except FileExistsError:
+            raise RunError([t("project_directory_taken", path=str(path))]) from None
+        except OSError as e:
+            raise RunError([t("project_folder_failed", error=e.strerror or type(e).__name__)]) from None
+        project = {"id": secrets.token_hex(6), "folder": str(path), "created": time.time(), **fields}
+        data["projects"].append(project)
+        _save(home, data)
+    return project
+
+
+def write_docs(folder: Path, name: str, purpose: str = "") -> None:
+    """AGENTS.md and docs/status.md, each only where nothing has its name."""
+    texts = {RULES: t("project_agents_md", name=name, purpose=purpose.strip() or t("project_purpose_empty")),
+             STATUS: t("project_status_md")}
+    for rel, text in texts.items():
+        target = paths.inside(folder, *rel.split("/"))
+        if target is None:  # "docs" is a link to somewhere else
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with open(target, "x", encoding="utf-8", newline="\n") as f:
+                f.write(text.rstrip("\n") + "\n")
+        except FileExistsError:
+            pass
+
+
+def update(home: Path, project_id: str, changes: dict) -> dict:
+    changes = _fields(changes)
+    with _lock:
+        data = load(home)
+        project = next((p for p in data["projects"] if p["id"] == project_id), None)
+        if project is None:
+            raise Missing([t("project_not_found")])
+        project.update(changes)
+        _save(home, data)
+    return project
+
+
+def remove(home: Path, project_id: str) -> None:
+    with _lock:
+        data = load(home)
+        data["projects"] = [p for p in data["projects"] if p["id"] != project_id]
+        _save(home, data)
+
+
+# --- what a chat of the project gets --------------------------------------------------------------------------------
+
+def _read(folder: str, rel: str, limit: int) -> str:
+    path = paths.inside(Path(folder), *rel.split("/"))
+    try:
+        if path is None or not path.is_file():
+            return ""
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read(limit + 1)
+    except OSError:
+        return ""
+    return text.strip() if len(text) <= limit else f"{text[:limit].rstrip()}\n{CUT}"
+
+
+def block(project: dict, access: str, chars: int) -> str:
+    """The project for a prompt: its name, its rules and where the work stands. access: of the chat."""
+    limit = min(FILE_CHARS, max(0, chars // 2))
+    rules, status = _read(project["folder"], RULES, limit), _read(project["folder"], STATUS, limit)
+    parts = [HEAD.format(name=project["name"])]
+    if access != "chat":
+        parts.append(FILES_NOTE)
+    if rules:
+        parts.append(f"{RULES_NOTE}\n{rules}")
+    if status:
+        parts.append(nodes.wrap_data(f"file: {STATUS}", status))
+    return "\n\n".join(parts)
+
+
+def mark(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:16] if text else ""
+
+
+# --- "Open in VS Code" and "Show in the folder" ------------------------------------------------------------------------
+
+def vscode() -> str | None:
+    """VS Code's own command-line program, also when `code` is not on PATH (macOS)."""
+    if system.IS_MAC:
+        for base in (Path("/Applications"), Path.home() / "Applications"):
+            program = base / "Visual Studio Code.app" / "Contents" / "Resources" / "app" / "bin" / "code"
+            if program.is_file():
+                return str(program)
+    found = shutil.which("code")
+    if found and system.IS_WINDOWS:  # code.cmd would pass a file name through cmd.exe: the program next to it
+        program = Path(found).resolve().parent.parent / "Code.exe"
+        return str(program) if program.is_file() else None
+    return found
+
+
+def open_argv(folder: Path, path: Path | None, line: int, editor: str | None) -> list[str]:
+    """The program that shows the folder, or one file in it. A file is never opened with its own program: that could
+    run it."""
+    if editor:
+        return [editor, str(folder), *(["-g", f"{path}:{line}"] if path else [])]
+    if system.IS_MAC:
+        return ["open", "-R", str(path)] if path else ["open", "-a", "Finder", str(folder)]
+    if system.IS_WINDOWS:
+        return ["explorer", f"/select,{path}"] if path else ["explorer", str(folder)]
+    return ["xdg-open", str(path.parent if path else folder)]
+
+
+def open_in(folder: str, rel: str = "", line: int = 1, editor: bool = True) -> None:
+    root = Path(folder)
+    path = paths.inside(root, *rel.split("/")) if rel else None
+    if not root.is_dir():
+        raise RunError([t("chat_folder_bad", path=folder)])
+    if rel and (path is None or not path.exists()):
+        raise RunError([t("file_not_found")])
+    program = vscode() if editor else None
+    if editor and not program:
+        raise RunError([t("project_no_vscode")])
+    try:
+        subprocess.Popen(open_argv(root, path, max(1, line), program), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e:
+        raise RunError([t("project_folder_failed", error=e.strerror or type(e).__name__)]) from None

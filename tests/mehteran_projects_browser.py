@@ -1,0 +1,209 @@
+"""Run with Playwright and local Chrome: python tests/mehteran_projects_browser.py [screenshot folder].
+
+Projects as a user meets them: the first one is made in a new folder, a chat starts in it, a reply that changes files
+shows them with their lines, "Undo" names the files and puts them back, "Do it again" brings the changes back, the
+project's rights narrow the composer, and removing the project leaves the folder and the chat. With a folder,
+screenshots are saved there.
+"""
+
+import json
+import sys
+import threading
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from mehteran import projects
+from mehteran.engine import Engine
+from mehteran.web import App, Server, make_handler
+from tests.mehteran_support import adapter_cfg, ready_tools
+
+SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+
+with TemporaryDirectory() as tmp:
+    home, root = Path(tmp) / "home", Path(tmp).resolve() / "Projects"
+    engine = Engine(home, adapter_cfg())
+    engine.awake = False
+    engine.tool_states = ready_tools
+    app = App(engine)
+    projects.vscode = lambda: "/bin/code"
+    opened = []
+    projects.subprocess = type("P", (), {"DEVNULL": None, "Popen": staticmethod(lambda argv, **k: opened.append(argv))})
+    folder = root / "davul-kitabi"
+    (Path(tmp) / "Old songs" / "Marches").mkdir(parents=True)
+    (Path(tmp) / "Old songs" / "list.txt").write_text("x", encoding="utf-8")
+
+    def call(where, turn, prompt, about, stem, **more):  # the fake tools change no files
+        if "change" in prompt:
+            (folder / "chapter-1.md").write_text("# The drum\n\nIt is loud.\n", encoding="utf-8")
+            rules = folder / "AGENTS.md"
+            rules.write_text(rules.read_text(encoding="utf-8").replace("- Write the rules", "- Never use a dash. Write the rules"), encoding="utf-8")
+        turn.stream.write_text("I wrote the first chapter.", encoding="utf-8")
+        turn.result.write_text(json.dumps({"session": "s1", "tools": ["Write"]}), encoding="utf-8")
+        return "I wrote the first chapter."
+    app.chats._call = call
+
+    with Server(("127.0.0.1", 0), None) as server:
+        port = server.server_address[1]
+        server.RequestHandlerClass = make_handler(app, port)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel="chrome", headless=True)
+            page = browser.new_context(locale="en-US", viewport={"width": 1280, "height": 860}).new_page()
+            page.set_default_timeout(10000)
+            errors = []
+            page.on("pageerror", lambda err: errors.append(str(err)))
+
+            def shot(name):
+                if SHOTS:
+                    page.wait_for_timeout(300)
+                    page.screenshot(path=str(SHOTS / f"projects-{name}.png"))
+
+            page.goto(f"http://127.0.0.1:{port}/#chat")
+            page.get_by_role("button", name="New project").click()
+
+            # an existing folder is picked, not typed: it names the project, and gets no files unless the user asks
+            page.get_by_label("An existing folder").check()
+            assert page.locator("#project-folder").is_visible() and not page.locator("#project-root").is_visible()
+            assert not page.locator("#project-docs").is_checked()
+            picker, at = page.locator("#folder-dialog"), page.locator("#folder-path")
+            page.locator("#project-folder").click()
+            picker.get_by_role("button", name="Home", exact=True).wait_for()
+            at.fill(str(root.parent))
+            at.press("Enter")
+            picker.get_by_role("button", name="Old songs").click()
+            picker.get_by_role("button", name="Choose “Old songs”").wait_for()
+            assert picker.locator(".folder-row").all_inner_texts() == ["Marches"]  # folders only, no files
+            shot("picker")
+            picker.locator(".folder-row").press("Enter")  # by keyboard too
+            picker.get_by_text("There are no folders in here").wait_for()
+            picker.get_by_role("button", name="One folder up").click()
+            picker.get_by_role("button", name="Choose “Old songs”").click()
+            assert not picker.is_visible() and page.locator("#confirm-dialog").is_visible()
+            page.locator("#project-folder-path").get_by_text(str(root.parent / "Old songs"), exact=True).wait_for()
+            assert page.locator("#project-name").input_value() == "Old songs"
+
+            # Escape closes only the picker, and the choice stays
+            page.locator("#project-folder").click()
+            picker.get_by_role("button", name="Choose “Old songs”").wait_for()
+            page.keyboard.press("Escape")
+            assert not picker.is_visible() and page.locator("#confirm-dialog").is_visible()
+            assert page.locator("#project-folder-path").inner_text().endswith("Old songs")
+
+            # a new folder: its name comes from the project's name, its place is picked, also one that is made there
+            page.get_by_label("A new folder").check()
+            page.locator("#project-name").fill("Davul Kitabı")
+            page.locator("#project-root").click()
+            picker.locator(".folder-choose:enabled").wait_for()
+            at.fill(str(root.parent / "none"))
+            at.press("Enter")
+            picker.get_by_text("The nearest one is shown").wait_for()
+            assert at.input_value() == str(root.parent)
+            picker.get_by_role("button", name="New folder").click()
+            page.locator("#folder-new-name").fill("a/b")
+            page.locator("#folder-new-name").press("Enter")
+            picker.get_by_text("without these characters").wait_for()
+            page.locator("#folder-new-name").fill("Projects")
+            page.locator("#folder-new-name").press("Enter")
+            picker.get_by_role("button", name="Choose “Projects”").click()
+            page.get_by_text(f"This folder will be created: {folder}", exact=True).wait_for()
+            assert root.is_dir()
+            page.locator("#project-purpose").fill("A book on drums")
+            shot("new")
+            page.get_by_role("button", name="Create the project").click()
+
+            # its start page
+            page.locator(".project-start").wait_for()
+            assert (folder / "docs" / "status.md").is_file()
+            assert page.locator(".project-start h2").inner_text().strip() == "Davul Kitabı"
+            page.locator(".project-start").get_by_role("button", name="Rules (AGENTS.md)").click()
+            assert "Edits the project files" in page.locator(".chat-pills").inner_text()
+            shot("start")
+
+            # a new chat of the project; an unsent text stays with the project
+            page.locator("#chat-input").fill("change the first chapter")
+            page.locator("#chat-new").click()
+            page.locator(".project-start").wait_for(state="detached")
+            assert page.locator("#chat-input").input_value() == ""
+            page.locator(".project-row .chat-row-open").click()
+            page.locator(".project-start").wait_for()
+            assert page.locator("#chat-input").input_value() == "change the first chapter"
+            page.keyboard.press("Enter")
+            card = page.locator(".chat-changes")
+            card.wait_for()
+            assert page.locator(".chat-row.in-project").count() == 1
+            assert card.locator(".change-path").all_inner_texts() == ["AGENTS.md", "chapter-1.md"]
+            assert "Every chat of this project" in card.inner_text()
+            card.locator(".change-open").nth(1).click()
+            card.locator(".change-diff .add").first.wait_for()
+            assert "+# The drum" in card.locator(".change-diff .add").all_inner_texts()
+            card.get_by_role("button", name="Open in VS Code: chapter-1.md").click()
+            shot("changes")
+
+            # undo names the files; then they are gone, and can come back
+            card.get_by_role("button", name="Undo").click()
+            dialog = page.locator("#confirm-dialog")
+            dialog.get_by_text("AGENTS.md, chapter-1.md").wait_for()
+            shot("undo")
+            dialog.get_by_role("button", name="Undo").click()
+            page.locator(".chat-changes.undone").wait_for()
+            assert not (folder / "chapter-1.md").exists()
+            assert "Never use a dash" not in (folder / "AGENTS.md").read_text(encoding="utf-8")
+            page.get_by_role("button", name="Do it again").click()
+            dialog.get_by_role("button", name="Do it again").click()
+            page.locator(".chat-changes:not(.undone)").wait_for()
+            assert (folder / "chapter-1.md").is_file()
+
+            # a tool that cannot open the folder says so
+            page.locator(".chat-pick-btn").first.click()
+            page.locator(".chat-pick-sec", has_text="Codex").locator(".chat-pick-opt").first.click()
+            page.get_by_text("cannot open the project files yet").wait_for()
+
+            # the project's rights narrow the chat
+            page.reload()
+            page.locator(".chat-pills", has_text="Edits the project files").wait_for()
+            page.locator(".chat-row.in-project.active").wait_for()  # its project is open in the list
+            assert page.locator(".chat-list-note").count() == 0
+            page.locator(".project-row").hover()
+            page.get_by_role("button", name="Project settings: Davul Kitabı").click()
+            page.locator("#project-access").select_option("read")
+            shot("settings")
+            dialog.get_by_role("button", name="Save").click()
+            page.locator(".chat-pills", has_text="Reads the project files").wait_for()
+
+            # removed from the list: the folder and the chat stay
+            page.locator(".project-row").hover()
+            page.get_by_role("button", name="Project settings: Davul Kitabı").click()
+            dialog.get_by_role("button", name="Remove from the list").click()
+            dialog.get_by_text("stay on your computer").wait_for()
+            dialog.get_by_role("button", name="Remove from the list").click()
+            page.locator(".project-row").wait_for(state="detached")
+            assert page.locator(".chat-row[data-id]").count() == 1
+            assert (folder / "chapter-1.md").is_file()
+            assert opened == [["/bin/code", str(folder), "-g", f"{folder / 'AGENTS.md'}:1"],
+                              ["/bin/code", str(folder), "-g", f"{folder / 'chapter-1.md'}:1"]], opened
+
+            # a plain chat that may read a folder asks for it at once; the results of a run too. Both pick, none types
+            page.goto(f"http://127.0.0.1:{port}/#chat")
+            page.locator(".chat-pick").first.wait_for()
+            page.locator(".chat-lead .chat-plus, .chat-lead button").first.click()
+            page.get_by_role("menuitemradio", name="Read a folder").click()
+            picker.locator(".folder-choose:enabled").wait_for()
+            at.fill(str(folder))
+            picker.locator(".folder-choose").click()  # a pasted path, without Enter
+            page.locator("#chat-folder-path").get_by_text(str(folder), exact=True).wait_for()
+            shot("chat-folder")
+            page.goto(f"http://127.0.0.1:{port}/#workflows/builtin/writing-polish/run")
+            page.locator(".run-models > summary").click()
+            page.locator("#out-on").check()
+            picker.locator(".folder-choose:enabled").wait_for()
+            at.fill(str(folder))
+            picker.locator(".folder-choose").click()
+            page.locator("#out-dir-path").get_by_text(str(folder), exact=True).wait_for()
+            shot("run-folder")
+            assert errors == [], errors
+            browser.close()
+        server.shutdown()
+print("ok")

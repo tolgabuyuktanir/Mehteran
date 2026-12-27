@@ -763,7 +763,7 @@ class StoreTests(ChatCase):
         self.assertEqual([c["id"] for c in listed], [second["id"], first["id"]])  # the newest first
         self.assertEqual(listed[1], {"id": first["id"], "title": "Renamed", "updated": first["updated"],
                                      "model": "fake/small", "access": "chat", "privacy": "local", "running": False,
-                                     "schedule": "0123456789ab"})
+                                     "project": "", "schedule": "0123456789ab"})
         self.chats.delete(first["id"])
         self.assertFalse((self.home / "conversations" / first["id"]).exists())
         self.assertEqual([p.name for p in (self.home / "conversations").iterdir()], [second["id"]])

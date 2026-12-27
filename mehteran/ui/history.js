@@ -476,9 +476,8 @@ function runExtras(source, id, fields, estimate) {
     target.row.appendChild(h("label", {class: "check small", for: "batch-on"}, on, S("batch_each")));
     batch = {on, input: target.spec.id, files: chosen};
   }
-  const folder = h("input", {type: "text", id: "out-dir", class: "mono", spellcheck: "false", autocomplete: "off",
-    placeholder: S("output_placeholder"), "aria-describedby": "out-dir-note"});
-  const save = h("input", {type: "checkbox", id: "out-on", onchange: () => { folderRow.hidden = !save.checked; if (save.checked) folder.focus(); }});
+  const folder = folderField("out-dir", {note: "out-dir-note", onpick: () => { problem.textContent = ""; }});
+  const save = h("input", {type: "checkbox", id: "out-on", onchange: () => { folderRow.hidden = !save.checked; if (save.checked && !folder.value) folder.open(); }});
   const problem = h("p", {class: "small warn-text", id: "out-dir-note", "aria-live": "polite"});
   const folderRow = h("div", {class: "stack", hidden: true}, folder, problem, h("p", {class: "small muted"}, S("output_hint")));
   api("GET", `/api/output-folders/${source}/${id}`).then((r) => { if (r.path) folder.value = r.path; }).catch(() => {});

@@ -227,10 +227,10 @@ def create_prompt(chats, prompt, model, rule, name: str = "", conversation: str 
     the start of the message). chats: the server's chat.Chats. rights: the access, folder and privacy of a new
     conversation (what the composer shows), checked as the turn will be."""
     home = chats.home
-    if rights and (conversation or not set(rights) <= set(chat.RIGHTS)):
+    if rights and (conversation or not set(rights) <= {*chat.RIGHTS, "project"}):
         raise RunError([t("bad_request")])
     rights = chats._clean(rights, chat.BLANK)
-    target = chats.get(conversation) if conversation else {**chat.BLANK, **rights}
+    target = chats.get(conversation) if conversation else chats.in_project({**chat.BLANK, **rights})
     prompt, model = _check_prompt(chats, target, prompt, model)
     rule = clean_rule(rule)
     name = _name(name) or " ".join(prompt.split())[:60]

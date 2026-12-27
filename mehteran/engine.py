@@ -37,7 +37,7 @@ from pathlib import Path
 
 from .common import system
 
-from . import failures, i18n, languages, livelog, paths, placeholders, schema, settings
+from . import failures, i18n, languages, livelog, needs, paths, placeholders, schema, settings
 from . import providers as adapters
 from .i18n import t
 from .nodes import REGISTRY, PROVIDER_RE, Aborted, Ctx, NodeError, QuotaWait, wrap_data
@@ -594,6 +594,7 @@ class Engine:
         for info in run["nodes"].values():
             info["error_summary"] = error_summary(info.get("error"), info.get("error_key"))
             info["error_help"] = error_help(info.get("error"), info.get("error_key"))
+            info["needs"] = needs.ERRORS.get(info.get("error_key") or "")  # the tool that the run page offers
         run["workflow_name"] = display_name(run["workflow_name"])
         if run["status"] == "running" and not self.is_active(run_id):
             # Nobody drives it. Either the driver ended normally between the read above and this check (it wrote

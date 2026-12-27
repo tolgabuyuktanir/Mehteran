@@ -44,19 +44,25 @@ async function showSavedRunForm(id) {
 }
 
 // A failed run says at its top which step stopped it, why, and what to do next.
-function failNotice(run, failed, openSwitch) {
+function failNotice(run, failed, openSwitch, runId) {
   return h("section", {class: "notice bad fail-notice"}, failed.map(({id}) => {
     const node = run.nodes[id], provider = stoppedModel(run, id);  // live.js
     const canSwitch = node.status === "failed" && provider && INFO.providers?.length;
     const own = {signin: "fail_help_signin", credit: "fail_help_credit", long: "fail_help_long", model: "fail_help_unknown_model",
       missing: "fail_help_missing", offline: "fail_help_offline"}[node.error_help];  // failures.py names the kinds
-    const help = node.status === "rejected" ? "" : own ? S(own, {resume: S("resume"), setup: S("tab_setup")})
+    // a tool of this computer is missing (needs.py): installed from here, then the run goes on
+    const need = !run.active && node.status === "failed" && node.needs;
+    const help = node.status === "rejected" || need ? "" : own ? S(own, {resume: S("resume"), setup: S("tab_setup")})
       : node.error_help === "timeout" ? S(canSwitch ? "fail_help_timeout_model" : "fail_help_timeout")
       : S(canSwitch ? "fail_help_model" : "fail_help_resume", {resume: S("resume")});
     return h("div", {class: "fail-row"}, h("h3", {}, S("fail_step", {step: L(run.node_info[id].label) || id})),
       h("p", {class: "fail-why"}, node.error_summary || node.error || ""),
       help ? h("p", {class: "fail-help"}, help) : null,
       h("div", {class: "row"},
+        need ? h("button", {type: "button", class: "btn small primary fail-need", onclick: async (e) => {
+          const button = e.currentTarget;
+          if (await act(button, () => ensureNeeds({tools: [need]}, true)) && await act(button, () => api("POST", `/api/runs/${runId}/resume`, {}))) showRun(runId, true);
+        }}, S("needs_resume")) : null,
         ["signin", "missing"].includes(node.error_help) ? h("button", {type: "button", class: "btn small", onclick: () => go("setup")}, S("go_setup")) : null,
         canSwitch ? h("button", {type: "button", class: "btn small", onclick: () => openSwitch(id)}, S("switch_model")) : null));
   }));
@@ -153,7 +159,7 @@ async function showRun(runId, keep) {
           run.template ? h("code", {}, run.template) : null),
         runNotes(run)),  // history.js: the run's name and note, where its results were saved
       actions.length ? h("div", {class: "row run-actions"}, actions) : null),
-    failed.length ? failNotice(run, failed, openSwitch) : run.error ? h("div", {class: "notice bad"}, h("b", {}, S("error")), " ", run.error) : null,
+    failed.length ? failNotice(run, failed, openSwitch, runId) : run.error ? h("div", {class: "notice bad"}, h("b", {}, S("error")), " ", run.error) : null,
     live ? overall : null,
     waiting.length ? h("section", {class: "quota-notice"}, h("h3", {}, S("status_waiting_quota")),
       waiting.map(({id}) => {

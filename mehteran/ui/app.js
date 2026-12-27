@@ -7,7 +7,7 @@
 //   #workflows/edit/<source>/<id>           the visual editor (a built-in opens as your own unsaved copy)
 //   #runs  #runs/<run>                      the run history and one run (live)
 //   #chat  #chat/<conversation>             a new conversation, one conversation (chat.js)
-//   #setup                                  tools, installs and sign-ins
+//   #setup[/<part>]                         accounts | models | tools | workflows | keys (setup.js: SETUP_PARTS)
 // The addresses of earlier versions still work: #templates[/...], #workflow/..., #runs/new/<source>/<id>.
 // A run starts from the Run section of the workflow's page (openRun goes there): from a library card, the editor,
 // a run's "Run again".
@@ -288,7 +288,7 @@ async function route() {
   if (!(tab === "workflows" && parts[1] === "import")) closeDrawer();  // the drawer: the import, the Chat tab's memory
   if (hash !== "workflows/new" && $("#new-dialog").open) $("#new-dialog").close();  // its name is asked only there
   try {
-    if (tab === "setup") { loadLocal(); loadProviders(); loadBackground(); }
+    if (tab === "setup") { showSetupPart(parts[1]); loadLocal(); loadProviders(); loadBackground(); loadVideoSettings(); }
     const shown = tab === "setup" ? loadTools() : tab === "runs" ? showRuns(parts.slice(1))
       : tab === "chat" ? showChat(parts.slice(1)) : showWorkflows(parts.slice(1));
     if (place !== undefined) scrollTo(0, place);  // at once, with what it showed last: later the user may have moved
@@ -1117,6 +1117,8 @@ function drawProviders(data, save) {
       chosen ? [h("code", {}, chosen.name), " · ", S(chosen.local ? "sent_to_local" : "sent_to", {vendor: chosen.vendor})]
         : h("span", {class: "warn-text"}, S("auto_none_short")));
   };
+  const auto = data.auto && data.auto[AUTO_KINDS[0]];
+  setupStatus("workflows", auto ? `${S("auto_kind_auto")}: ${auto.name}` : S("auto_none_short"), !auto);
   // One row per tool: its state and the two settings (calls at once, API key). How much is left is on the cards above.
   const tools = data.providers.map((p) => {
     const sizes = Array.from({length: 8}, (_, i) => i + 1);
@@ -1414,6 +1416,12 @@ function runForm(tpl, source, id, priorRun) {
       const rule = schedule?.read();
       if (rule) {
         if (extra.batchFiles) throw new Error(S("schedule_needs_files"));
+      }
+      // needs.js: the tools that these steps and files need are installed first, when the user agrees
+      const names = {};
+      for (const {spec, control} of fields) if (spec.type === "file") names[spec.id] = (spec.id === extra.batchInput ? extra.batchFiles : [control.read()].flat()).filter(Boolean).map((f) => f.name);
+      if (!(await ensureNeeds({...(priorRun ? {run: priorRun.id} : {template: `${source}:${id}`}), files: names}))) { submit.disabled = false; return; }
+      if (rule) {
         const values = {};
         for (const {spec, control} of fields) if (spec.type !== "file") values[spec.id] = control.read();
         const body = {template: `${source}:${id}`, values, rule, name: schedule.name()};
@@ -1916,7 +1924,6 @@ async function boot() {
   });
   document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => go(b.dataset.goto)));
   $("#brand").addEventListener("click", (e) => { e.preventDefault(); go(home()); });
-  $("#video-settings-details").addEventListener("toggle", (e) => { if (e.currentTarget.open) loadVideoSettings(); });
   $("#tools-refresh").addEventListener("click", () => { loadTools(); loadLocal(); loadProviders(true); });
   $("#reader-close").addEventListener("click", () => $("#reader").close());
   $("#template-search").addEventListener("input", (e) => { state.tplQuery = e.target.value; renderLibrary(); });

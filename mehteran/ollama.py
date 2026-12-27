@@ -92,6 +92,9 @@ RECOMMENDED = [
      "notes": {"tr": "Büyük; uzun ve zor incelemeler için.", "en": "Large; for long and difficult reviews."}},
     {"name": "gpt-oss:20b", "size": int(13.79 * GB), "ram": 16 * GB, "languages": ["en", "tr"],
      "notes": {"tr": "Büyük, akıl yürütmesi güçlü; en az 16 GB bellek.", "en": "Large, strong reasoning; 16 GB of memory at least."}},
+    {"name": "muse-glimmer:30b", "size": int(18.16 * GB), "ram": 23 * GB, "languages": ["en", "tr"],
+     "notes": {"tr": "Meta'nın açık modeli; ajan ve kod işleri için, 100'den çok dille eğitildi. 24 GB bellekte sınırda çalışır.",
+               "en": "Meta's open model for agent and coding tasks, trained on over 100 languages. 24 GB of memory is just enough."}},
 ]
 
 

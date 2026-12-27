@@ -17,6 +17,9 @@
 <script src="/live.js" defer></script>
 <script src="/markdown.js" defer></script>
 <script src="/chat.js" defer></script>
+<script src="/projects.js" defer></script>
+<script src="/folders.js" defer></script>
+<script src="/needs.js" defer></script>
 <script src="/history.js" defer></script>
 <script src="/runs.js" defer></script>
 <script src="/setup.js" defer></script>
@@ -142,26 +145,28 @@
       </div>
       <button type="button" class="btn" id="tools-refresh" data-i18n="refresh_status"></button>
     </div>
-    <section class="card box onboarding" id="onboarding"></section>
-    <div id="tools" class="tool-grid ai-tools"></div>
-    <!-- the models on this computer: Ollama, its downloads and those from Hugging Face (setup.js: ollamaCard) -->
-    <section class="models-section"><h2 data-i18n="models_title"></h2>
-      <div id="local-models"></div></section>
-    <!-- the settings that are rarely changed: folded under their titles -->
-    <details class="setup-more"><summary><span data-i18n="providers_title"></span>
-      <span class="small muted setup-sub"><span data-i18n="order_title"></span> · <span data-i18n="tool_settings_title"></span></span></summary>
-      <section class="card box providers-panel" id="providers-panel"></section></details>
-    <details class="setup-more"><summary data-i18n="background_title"></summary>
-      <section class="card box background-panel" id="background-panel"></section></details>
-    <details class="setup-more" id="local-details"><summary data-i18n="local_title"></summary>
-      <section id="local-tools" class="local-tools"></section></details>
-    <!-- the keys of the image services (image step) and the voice service (video workflow) -->
-    <details class="setup-more" id="video-settings-details">
-      <summary data-i18n="video_settings_title"></summary>
-      <section class="card box" id="video-settings"></section>
-    </details>
-    <details class="config-details"><summary class="small" data-i18n="config_details"></summary>
-      <p class="small muted config-note" id="config-note"></p></details>
+    <!-- one part at a time (#setup/<part>, setup.js: SETUP_PARTS); the menu shows each part's state -->
+    <div class="setup-layout">
+      <nav class="setup-nav" id="setup-nav" data-i18n-label="setup_sections"></nav>
+      <div class="setup-parts">
+        <section class="setup-part" data-part="accounts"><h2 data-i18n="setup_accounts"></h2>
+          <section class="card box onboarding" id="onboarding"></section>
+          <div id="tools" class="tool-grid ai-tools"></div></section>
+        <!-- the models on this computer: Ollama, its downloads and those from Hugging Face (setup.js: ollamaCard) -->
+        <section class="setup-part models-section" data-part="models" hidden><h2 data-i18n="models_title"></h2>
+          <div id="local-models"></div></section>
+        <section class="setup-part" data-part="tools" hidden><h2 data-i18n="local_title"></h2>
+          <div id="local-tools"></div></section>
+        <section class="setup-part" data-part="workflows" hidden><h2 data-i18n="setup_workflows"></h2>
+          <section class="card box providers-panel" id="providers-panel"></section>
+          <section class="card box background-panel" id="background-panel"></section>
+          <details class="config-details"><summary class="small" data-i18n="config_details"></summary>
+            <p class="small muted config-note" id="config-note"></p></details></section>
+        <!-- the keys of the image services (image step) and the voice service (video workflow) -->
+        <section class="setup-part" data-part="keys" hidden><h2 data-i18n="video_settings_title"></h2>
+          <section class="card box" id="video-settings"></section></section>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -173,6 +178,9 @@
 </dialog>
 
 <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title"></dialog>
+
+<!-- choosing a folder (folders.js); it opens over the other windows -->
+<dialog id="folder-dialog" class="confirm-dialog" aria-labelledby="folder-title"></dialog>
 
 <dialog id="reader" aria-labelledby="reader-title">
   <div class="dialog-head">
