@@ -162,6 +162,11 @@ class StoreTests(ConnectionCase):
         added = connections.add(self.home, server=f"{server.url}?apiKey={SECRET}")
         self.assertEqual(connections.public(added)["where"], server.url)
 
+    def test_a_command_with_quotes_on_windows(self):
+        with mock.patch.object(connections.sys, "platform", "win32"):
+            self.assertEqual(connections.parse('"C:\\Program Files\\x.exe" --dir "D:\\my notes" -v')[1],
+                             {"command": ["C:\\Program Files\\x.exe", "--dir", "D:\\my notes", "-v"]})
+
     def test_secrets_in_a_command_are_not_shown(self):
         command = ["npx", "x", "--api-key", "aaaa1", "--token=bbbb2", "--header", "Authorization: Bearer cccc3", "postgres://me:dddd4@h/db", "https://h/?k=eeee5", "-y", "plain"]
         shown = connections.public({"command": command, "tools": []})["where"]

@@ -184,7 +184,7 @@ def _package_mark(path: str) -> list:
             continue
         for name in names:
             if count >= MAX_PACKAGE_FILES:
-                return [count, str(time.time_ns())]
+                return [count, secrets.token_hex(8)]  # not the time: the clock of Windows can stand still between two looks
             info = add(os.path.join(full, name), f"{rel}/{name}")
             if info is not None and stat.S_ISDIR(info.st_mode):
                 waiting.append((os.path.join(full, name), f"{rel}/{name}"))
