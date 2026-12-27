@@ -4,7 +4,7 @@ Storage, one per folder: <data>/checkpoints/<hash of the folder's path>/ (only t
 - index.json: the folder as it was last seen: every file with its content hash and its times, the links, the folders.
 - log.json: {"folder", "entries"}, oldest first. An entry of the kind "turn" is one chat turn; of the kind "undo", one
   undo. entry: {id, kind, conversation, message, created, open, files: {path: [before, after]}, dirs: [made, removed],
-  undone, undoes}. A state: ["f", hash, mode] a file, ["l", target] a link, ["x", size, time] a file that is not kept,
+  undone, undoes}. A state: ["f", hash, mode] a file, ["l", target] a link, ["x", size, time] a file that is not kept (packages: _package_mark),
   None absent.
 - blobs/<2>/<hash>: the content of a file, compressed.
 
@@ -156,19 +156,39 @@ def _git_programs(path: str, name: str) -> dict[str, list]:
 
 
 def _package_mark(path: str) -> list:
-    """[files, newest change] of a folder of installed packages: enough to see that something in it changed."""
-    count, newest, waiting = 0, 0, [path]
-    while waiting and count < MAX_PACKAGE_FILES:
+    """[entries, sum of a hash of each one's path, kind, size and times] of installed packages: enough to see that something
+    in them changed. A link, and a file with such a name, is marked by itself. More than MAX_PACKAGE_FILES entries: a mark
+    that is never the same, so that the folder is named as changed."""
+    count, total, waiting = 0, 0, [(path, "")]
+
+    def add(full: str, rel: str) -> os.stat_result | None:
+        nonlocal count, total
         try:
-            with os.scandir(waiting.pop()) as found:
-                for item in found:
-                    count += 1
-                    newest = max(newest, item.stat(follow_symlinks=False).st_ctime_ns)
-                    if item.is_dir(follow_symlinks=False):
-                        waiting.append(item.path)
+            info = os.stat(full, follow_symlinks=False)  # not DirEntry.stat(): on Windows it can be out of date
+            link = os.readlink(full) if stat.S_ISLNK(info.st_mode) else ""
+        except OSError:
+            return None
+        count += 1
+        one = repr((rel, link, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)).encode("utf-8", "surrogateescape")
+        total = (total + int.from_bytes(hashlib.sha256(one).digest()[:8], "big")) % 2 ** 64
+        return info
+
+    top = add(path, "")
+    if top is None or not stat.S_ISDIR(top.st_mode):
+        return [count, f"{total:x}"]
+    while waiting:
+        full, rel = waiting.pop()
+        try:
+            names = os.listdir(full)
         except OSError:
             continue
-    return [count, newest]
+        for name in names:
+            if count >= MAX_PACKAGE_FILES:
+                return [count, str(time.time_ns())]
+            info = add(os.path.join(full, name), f"{rel}/{name}")
+            if info is not None and stat.S_ISDIR(info.st_mode):
+                waiting.append((os.path.join(full, name), f"{rel}/{name}"))
+    return [count, f"{total:x}"]
 
 
 def _scan(store: Path, folder: str, last: dict, keep: bool = True) -> dict:
@@ -197,7 +217,7 @@ def _scan(store: Path, folder: str, last: dict, keep: bool = True) -> dict:
                 rel = f"{base}/{item.name}" if base else item.name
                 if item.name == ".git":
                     out["left"].update(_git_programs(item.path, rel))
-                if item.name in PACKAGES and item.is_dir(follow_symlinks=False):
+                if item.name in PACKAGES:  # also a link or a file with this name
                     out["left"][rel.encode("utf-8", "replace").decode()] = _package_mark(item.path)
                 if item.name in SKIP:
                     continue

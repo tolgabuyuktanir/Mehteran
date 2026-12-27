@@ -23,6 +23,7 @@
 <script src="/history.js" defer></script>
 <script src="/runs.js" defer></script>
 <script src="/setup.js" defer></script>
+<script src="/connections.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
 <body>
@@ -155,6 +156,9 @@
         <!-- the models on this computer: Ollama, its downloads and those from Hugging Face (setup.js: ollamaCard) -->
         <section class="setup-part models-section" data-part="models" hidden><h2 data-i18n="models_title"></h2>
           <div id="local-models"></div></section>
+        <!-- services and MCP servers for every model (connections.js) -->
+        <section class="setup-part" data-part="connections" hidden><h2 data-i18n="connections_title"></h2>
+          <div id="connections" class="stack"></div></section>
         <section class="setup-part" data-part="tools" hidden><h2 data-i18n="local_title"></h2>
           <div id="local-tools"></div></section>
         <section class="setup-part" data-part="workflows" hidden><h2 data-i18n="setup_workflows"></h2>

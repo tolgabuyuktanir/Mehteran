@@ -1,5 +1,5 @@
 """HTTP endpoints of the Chat tab: the conversations and their turns (chat.py), the projects (projects.py) and the
-memory (memory.py).
+memory (memory.py), and the connections (connections.py).
 
 Every route goes through the route table of web.py, so the Host and token checks and the JSON limit apply. Replies
 stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the next piece of the reply.
@@ -7,7 +7,7 @@ stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the 
 
 from pathlib import Path
 
-from . import chat, checkpoints, folders, memory, projects
+from . import chat, checkpoints, connections, folders, memory, projects
 from . import providers as adapters
 from .http_errors import HTTPError
 from .i18n import t
@@ -19,7 +19,7 @@ def _checked(work):
     """work() with a missing conversation or fact as 404 and a running turn as 409 (any other RunError: 400)."""
     try:
         return work()
-    except (chat.NotFound, memory.Missing, projects.Missing) as e:
+    except (chat.NotFound, connections.Missing, memory.Missing, projects.Missing) as e:
         raise HTTPError(404, e.messages[0]) from None
     except (chat.Busy, checkpoints.Changed) as e:
         raise HTTPError(409, e.messages[0]) from None
@@ -31,6 +31,10 @@ def _fields(body: dict, names: tuple) -> dict:
     if not all(isinstance(value, str) for value in found.values()):
         raise HTTPError(400, t("bad_request"))
     return found
+
+
+def _off(body: dict) -> dict:
+    return {"tools_off": body["tools_off"]} if "tools_off" in body else {}  # checked by connections.ids
 
 
 def _count(body: dict, name: str) -> int:
@@ -46,16 +50,19 @@ def _conversation(conv: dict) -> dict:
 
 def chat_list(app, m, body) -> dict:
     """The conversations, newest first, the access levels each provider's tool offers in a chat, what is to be installed
-    before a provider's tool offers more of them, and the providers whose tool may ask other models."""
+    before a provider's tool offers more of them, the providers whose tool may ask other models, those whose tool may use
+    connections, and the connections that are on."""
     found = {name: adapters.ADAPTERS.get(spec.get("adapter") or "") for name, spec in app.engine.provider_cfg["providers"].items()}
     return {"conversations": app.chats.listing(),
             "ask": [name for name in app.engine.provider_cfg["providers"] if app.chats.asks_of(name)],
+            "tools": [name for name in app.engine.provider_cfg["providers"] if app.chats.tools_of(name)],
+            "connections": [{"id": c["id"], "name": c["name"]} for c in connections.load(app.home) if c.get("enabled") is True],
             "access": {name: list(app.chats.access_of(name)) for name in app.engine.provider_cfg["providers"]},
             "access_tool": {name: adapter.access_tool for name, adapter in found.items() if adapter and adapter.access_tool}}
 
 
 def chat_create(app, m, body) -> dict:
-    return _conversation(app.chats.create(**_fields(body, ("title", "model", "access", "folder", "privacy", "project"))))
+    return _conversation(app.chats.create(**_fields(body, ("title", "model", "access", "folder", "privacy", "project")), **_off(body)))
 
 
 def chat_get(app, m, body) -> dict:
@@ -67,7 +74,7 @@ def chat_get(app, m, body) -> dict:
 
 
 def chat_update(app, m, body) -> dict:
-    changes = _fields(body, ("title", "access", "folder", "privacy"))
+    changes = {**_fields(body, ("title", "access", "folder", "privacy")), **_off(body)}
     return _checked(lambda: _conversation(app.chats.update(m[1], changes)))
 
 
@@ -189,7 +196,7 @@ def project_create(app, m, body) -> dict:
 
 
 def project_update(app, m, body) -> dict:
-    changes = _fields(body, ("name", "access", "privacy", "model"))
+    changes = {**_fields(body, ("name", "access", "privacy", "model")), **_off(body)}
     return _project(_checked(lambda: app.chats.project_update(m[1], changes)))
 
 
@@ -209,6 +216,29 @@ def folder_list(app, m, body) -> dict:
 def folder_create(app, m, body) -> dict:
     fields = _fields(body, ("path", "name"))
     return folders.create(fields.get("path", ""), fields.get("name", ""))
+
+
+def connection_list(app, m, body) -> dict:
+    return connections.listing(app.home)
+
+
+def connection_add(app, m, body) -> dict:
+    """{"catalogue", "key" or "gh"} or {"server", "name", "key"}: opens the server, and keeps it when it answers."""
+    fields = _fields(body, ("catalogue", "server", "name", "key"))
+    return connections.public(connections.add(app.home, gh=_flag(body, "gh"), **fields))
+
+
+def connection_update(app, m, body) -> dict:
+    return connections.public(_checked(lambda: connections.update(app.home, m[1], body)))
+
+
+def connection_check(app, m, body) -> dict:
+    return connections.public(_checked(lambda: connections.check(app.home, m[1])))
+
+
+def connection_remove(app, m, body) -> dict:
+    _checked(lambda: connections.remove(app.home, m[1]))
+    return {"ok": True}
 
 
 def memory_get(app, m, body) -> dict:
@@ -237,6 +267,9 @@ def memory_delete(app, m, body) -> dict:
     return {"ok": True}
 
 
+CONNECTION = r"([a-z0-9][a-z0-9-]{0,19})"
+
+
 def routes(conv: str) -> list:
     return [
         ("GET", r"/api/chat", chat_list),
@@ -260,6 +293,11 @@ def routes(conv: str) -> list:
         ("POST", rf"/api/projects/{FACT}/open", project_open),
         ("POST", r"/api/folders", folder_list),
         ("POST", r"/api/folders/new", folder_create),
+        ("GET", r"/api/connections", connection_list),
+        ("POST", r"/api/connections", connection_add),
+        ("PUT", rf"/api/connections/{CONNECTION}", connection_update),
+        ("POST", rf"/api/connections/{CONNECTION}/check", connection_check),
+        ("DELETE", rf"/api/connections/{CONNECTION}", connection_remove),
         ("GET", r"/api/memory", memory_get),
         ("POST", r"/api/memory", memory_add),
         ("PUT", r"/api/memory", memory_set),

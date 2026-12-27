@@ -7,6 +7,8 @@ sends the prompt and ends the agent. The session stays on the disk of the tool: 
 Mehteran answers each permission question itself (allowed()); there is no window for it. Allowed: a file change inside the
 folder when the chat may edit, reading inside the folder, and the web unless nobody reads along. Everything else is
 refused, a command too. Codex runs commands in its own sandbox and asks only for what the sandbox does not let through.
+A turn with connections (connections.py) gives the agent one MCP server, "mehteran", and only its tools are allowed: that
+server checks each call itself. A chat with no folder ("chat") has those tools and nothing else.
 A refusal can end the agent's turn before it says anything (Codex "cancelled", Antigravity "end_turn"): it is then told
 what was refused, and goes on.
 
@@ -33,7 +35,7 @@ END_SECONDS = 3       # the agent ends by itself after its stdin is closed
 REFUSALS = 4          # times that an agent is told to go on after a refusal ended its turn
 GO_ON = ("Mehteran refused this: {what}. In this chat you may {may}. Do not try it another way. Go on with the rest, and tell "
          "the user what you left out.")
-MAY = {"edit": "read and change files inside {folder}, and nothing outside it", "read": "only read the files in {folder}"}
+MAY = {"chat": "only use the tools of the server \"mehteran\"", "edit": "read and change files inside {folder}, and nothing outside it", "read": "only read the files in {folder}"}
 
 
 class AcpError(Exception):
@@ -43,8 +45,19 @@ class AcpError(Exception):
 
 
 def tool_name(update: dict) -> str:
-    """How a tool call is named to the user: the tool's name, else its kind ("execute", "edit")."""
-    return str(update.get("name") or update.get("kind") or "tool")
+    """How a tool call is named: "mcp__<server>__<tool>" as Claude Code does it, the tool's name, else its kind ("execute")."""
+    server, tool = mcp_tool(update)
+    return f"mcp__{server}__{tool}" if server else str(update.get("name") or update.get("kind") or "tool")
+
+
+def mcp_tool(call: dict) -> tuple[str, str]:
+    """(server, tool) of a call to an MCP server: Codex marks it, Antigravity has one tool for all of them."""
+    given, marks = call.get("rawInput"), call.get("_meta")
+    if isinstance(given, dict) and isinstance(marks, dict) and marks.get("is_mcp_tool_call") is True:
+        return str(given.get("server") or ""), str(given.get("tool") or "")
+    if isinstance(given, dict) and call.get("name") == "call_mcp_tool":
+        return str(given.get("ServerName") or ""), str(given.get("ToolName") or "")
+    return "", ""
 
 
 def file_paths(call: dict) -> list[str]:
@@ -56,9 +69,14 @@ def file_paths(call: dict) -> list[str]:
     return [path for path in out if isinstance(path, str) and path]
 
 
-def allowed(call: dict, access: str, folder: str, unattended: bool, cwd: str = "") -> bool:
-    """cwd: the agent's current directory when it is not the folder; the agent reads a relative path from there."""
-    kind = call.get("kind")
+def allowed(call: dict, access: str, folder: str, unattended: bool, cwd: str = "", server: str = "") -> bool:
+    """cwd: the agent's current directory when it is not the folder; the agent reads a relative path from there. server: the
+    name of Mehteran's own MCP server when the turn has it."""
+    kind, asked = call.get("kind"), mcp_tool(call)[0]
+    if asked:
+        return asked == server
+    if access == "chat":
+        return False
     if kind == "fetch":
         return not unattended
     if kind not in ("read", "search", "edit"):  # also delete, move, execute and a tool of an MCP server
@@ -180,6 +198,8 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
     asked = chat.get("session") or {}
     resume = str(asked.get("id") or "") if asked.get("resume") else ""
     state = {"session": "", "live": False, "refused": "", "message": None}  # refused: with no text since then
+    own = (chat.get("tools") or {}).get("server")
+    calls: dict = {}  # the calls to MCP servers by their id: Codex's question names only the id
     parts, denied = [""], []  # the reply's text, a new part after each tool use and for each new message
 
     def on_update(params: dict, line: str) -> None:
@@ -187,6 +207,8 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
         if not state["live"] or params.get("sessionId") != state["session"] or not isinstance(update, dict):
             return
         content = update.get("content")
+        if mcp_tool(update)[0]:
+            calls[update.get("toolCallId")] = update
         if update.get("sessionUpdate") == "agent_message_chunk" and isinstance(content, dict):
             if update.get("messageId") != state["message"]:
                 state["message"] = update.get("messageId")
@@ -199,8 +221,10 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
 
     def answer(params: dict) -> dict:
         call = params.get("toolCall") if isinstance(params.get("toolCall"), dict) else {}
+        call = {**calls.get(call.get("toolCallId"), {}), **call}
         options = {o.get("kind"): o.get("optionId") for o in params.get("options") or [] if isinstance(o, dict)}
-        if "allow_once" in options and allowed(call, access, folder, chat.get("unattended") is True, str(cwd)):
+        if "allow_once" in options and allowed(call, access, folder, chat.get("unattended") is True, str(cwd),
+                                                own["name"] if own else ""):
             return {"outcome": "selected", "optionId": options["allow_once"]}
         denied.append(tool_name(call))
         state["refused"] = " ".join(str(call.get("title") or tool_name(call)).split())[:300]
@@ -218,7 +242,7 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
         try:
             agent.call("initialize", {"protocolVersion": VERSION, "clientInfo": {"name": "mehteran", "version": "1"},
                                       "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False}}, start)
-            place = {"cwd": str(cwd), "mcpServers": []}
+            place = {"cwd": str(cwd), "mcpServers": [own] if own else []}
             if resume:
                 try:
                     opened = agent.call("session/resume", {"sessionId": resume, **place}, start)

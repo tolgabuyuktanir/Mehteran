@@ -39,6 +39,8 @@ A chat turn (chat_argv; flags from `claude --help`, and each line below seen in 
   2.1.316 against a stand-in for the API: the tool was called and its result came back, no other tool was in the
   session, a CLAUDE.md of the user and of the working folder and a SessionStart hook of the user were not loaded,
   and --resume continued the session.
+- A turn with connections (chat["tools"], connections.py): one MCP server, "mehteran", with an allow rule for the server. With
+  access "chat" as for a turn that asks: that server alone, and no other tool.
 - --include-partial-messages: "stream_event" events carry the text ("content_block_delta" with a "text_delta") and
   the start of a tool use ("content_block_start" with a "tool_use" block); the whole "assistant" events repeat them.
 - Every event has "session_id". A session that Claude Code does not know (--resume) ends with exit code 1, no "init"
@@ -105,7 +107,7 @@ class Claude(Adapter):
     fast_model, strong_model = "haiku", "opus"
     stream_json = True
     chat_access = ("chat", "read", "edit")
-    chat_ask = True
+    chat_ask = chat_tools = True
 
     def argv(self, model: str, effort: str, out_file: Path) -> list[str]:
         argv = [self.program, "-p", "--safe-mode", "--tools", "", "--no-session-persistence", "--strict-mcp-config",
@@ -132,10 +134,14 @@ class Claude(Adapter):
 
     def chat_argv(self, model: str, effort: str, out_file: Path, chat: dict) -> list[str] | None:
         access, system = chat.get("access", "chat"), str(chat.get("system") or "")
+        files = [chat["tools"]["file"]] if chat.get("tools") else []
+        rules = [f"mcp__{chat['tools']['server']['name']}"] if files else []
         if access == "chat" and chat.get("ask"):
             from ..asks import TOOL
-            argv = [self.program, "-p", "--restricted", "--strict-mcp-config", "--mcp-config", str(chat["ask"]), "--tools", "",
-                    "--allowedTools", TOOL, "--permission-mode", "dontAsk", "--permission-prompts", "none"]
+            files, rules = [*files, str(chat["ask"])], [*rules, TOOL]
+        if access == "chat" and files:
+            argv = [self.program, "-p", "--restricted", "--strict-mcp-config", "--mcp-config", *files, "--tools", "",
+                    "--allowedTools", *rules, "--permission-mode", "dontAsk", "--permission-prompts", "none"]
             argv += ["--system-prompt", system] if system else []
         elif access == "chat":  # as a workflow call: no tools, nothing of the user's configuration
             argv = [self.program, "-p", "--safe-mode", "--tools", "", "--strict-mcp-config"]
@@ -146,9 +152,10 @@ class Claude(Adapter):
             allowed = [rule for rule in folder_rules(folder) if not (unattended and rule == "WebFetch")]
             argv = [self.program, "-p", "--setting-sources", "user",
                     "--permission-mode", "dontAsk" if access == "read" else "acceptEdits",
-                    "--allowedTools", *allowed, "--permission-prompts", "none", "--add-dir", folder,
+                    "--allowedTools", *allowed, *rules, "--permission-prompts", "none", "--add-dir", folder,
                     "--disallowedTools", *(READ_DENIED if access == "read" else EDIT_DENIED),
                     *(["WebFetch"] if unattended else [])]
+            argv += ["--mcp-config", *files] if files else []
             argv += ["--settings", guard_settings(folder)] if access == "edit" else []
             argv += ["--append-system-prompt", system] if system else []
         else:

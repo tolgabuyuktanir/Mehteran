@@ -18,7 +18,7 @@ can write in that folder.
   dropped). A failure of a conversation that the tool did continue (the network, the account) is a plain failure.
 - There is no system prompt flag: the persona is not sent (the prompt of the turn carries the context).
 
-A chat with access "read" or "edit" (acp): `agy acp` (seen with Antigravity CLI 1.6.4). Mode "default" asked before each
+A chat with access "read" or "edit", or with connections (acp): `agy acp` (seen with Antigravity CLI 1.6.4). Mode "default" asked before each
 file change, and Mehteran answers (acp.py): only a file inside the folder, only for "edit". A command is refused, but the
 tool runs one that it takes for harmless ("ls") without a question.
 The tool does not open the user's folder ("apart"): on opening one it started, with no question, the programs that the
@@ -62,6 +62,7 @@ class Antigravity(Adapter):
     concurrency = 1
     stream_json = True
     chat_access = ("chat", "read", "edit")
+    chat_tools = True
 
     def argv(self, model: str, effort: str, out_file: Path) -> list[str]:
         argv = [self.program, "--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands"]
@@ -88,9 +89,11 @@ class Antigravity(Adapter):
         return argv
 
     def acp(self, chat: dict) -> dict | None:
-        if chat.get("access", "chat") == "chat":
+        only_tools = chat.get("access", "chat") == "chat"
+        if only_tools and not chat.get("tools"):
             return None
-        system = f"{chat.get('system') or ''}\n\n{FOLDER_NOTE.format(folder=chat['folder'])}".strip()
+        note = "" if only_tools else FOLDER_NOTE.format(folder=chat["folder"])
+        system = f"{chat.get('system') or ''}\n\n{note}".strip()
         return {"argv": [self.program, "acp", "--sandbox"], "mode": "default", "effort": "thought_level", "apart": True,
                 "new": {"_meta": {"antigravity": {"systemPrompt": {"append": system}}}}}
 

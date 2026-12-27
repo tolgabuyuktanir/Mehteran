@@ -173,6 +173,27 @@ class CheckpointTests(Case):
         self.assertEqual([(f["path"], f["left"]) for f in self.undo(2)["files"]], [("web/node_modules", True)])
         self.assertEqual((deep / "index.js").read_text(encoding="utf-8"), "2")
 
+    def test_packages_that_change_without_a_new_time_or_as_a_link_are_named(self):
+        packages = self.work / "node_modules"
+        packages.mkdir()
+        (packages / "a.js").write_text("1", encoding="utf-8")
+        os.utime(packages / "a.js", ns=(10 ** 18, 10 ** 18))
+
+        def longer():  # Windows has no time of the last change of an entry: the size and the file's own time must do
+            (packages / "a.js").write_text("22", encoding="utf-8")
+            os.utime(packages / "a.js", ns=(10 ** 18, 10 ** 18))
+        self.turn(1, longer)
+        self.assertEqual([(f["path"], f["left"]) for f in self.undo(1)["files"]], [("node_modules", True)])
+        (self.work / "other").mkdir()
+        try:
+            self.turn(2, lambda: os.symlink(self.work / "other", self.work / "venv"))
+        except OSError:
+            self.skipTest("no links here")
+        self.assertEqual([(f["path"], f["left"]) for f in self.undo(2)["files"]], [("venv", True)])
+        with mock.patch.object(checkpoints, "MAX_PACKAGE_FILES", 1):  # not looked at to the end: never "the same"
+            (packages / "b.js").write_text("1", encoding="utf-8")
+            self.assertNotEqual(checkpoints._package_mark(str(packages)), checkpoints._package_mark(str(packages)))
+
     def test_the_guard_refuses_what_the_undo_does_not_see(self):
         from mehteran.providers import folder_guard
         self.assertEqual({name.lower() for name in checkpoints.SKIP} | {"cachedir.tag"}, folder_guard.UNSEEN)

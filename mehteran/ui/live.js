@@ -13,6 +13,7 @@
 // where its picture still says what the thing is (a scroll, a reed pen, a sword with scales, an hourglass, an
 // arrow, a seal), the plain picture where a themed one would be a riddle (chart, code, globe, magnifier, clip).
 const ICONS = {
+  plug: ["M9 3v5", "M15 3v5", "M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0Z", "M12 17v4"],
   business: ["M4 8h16v11H4Z", "M9 8V5.5h6V8", "M4 13h16"],
   data: ["M4 20h16", "M6.5 20v-7", "M11 20V6", "M15.5 20v-10", "M20 20V9"],
   documents: ["M5 3.5h14a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2Z", "M5 18.5h14a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2Z", "M6.5 5.5v13", "M17.5 5.5v13",

@@ -50,7 +50,7 @@ reply carries `asks`: [{model, question, text, status, error, seconds}]. A tool'
 same `ask`: it was started with those tools. A retry with a tool that cannot ask answers without questions.
 
 Offers (offers.py): a message sent with suggest=True lets the model name a workflow or a missing tool in a SUGGEST:
-line; the reply carries `offers`: [{kind: "workflow" | "tool", id}]. The same offer comes once in a conversation.
+line; the reply carries `offers`: [{kind: "workflow" | "tool" | "connection", id}]. The same offer comes once in a conversation.
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import asks, checkpoints, i18n, livelog, memory, nodes, offers, paths, projects, schema, team
+from . import asks, checkpoints, connections, i18n, livelog, memory, nodes, offers, paths, projects, schema, team
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -96,7 +96,7 @@ NEW_MESSAGE = "The user's new message:"
 STOPPED = "[The user stopped this reply here.]"
 UNDONE = "[The user undid the file changes of this reply: the files are as they were before it.]"
 BLANK = {"title": "", "created": 0.0, "updated": 0.0, "model": "", "access": "chat", "folder": "", "privacy": "",
-         "project": "", "sessions": {}, "schedule": "", "last_id": 0}
+         "project": "", "sessions": {}, "schedule": "", "last_id": 0, "tools_off": []}
 
 
 class NotFound(RunError):
@@ -412,6 +412,9 @@ class Chats:
         """The checked fields of a create or an update. Raises RunError."""
         out = {}
         for key, value in changes.items():
+            if key == "tools_off":  # the connections that this chat does not use
+                out[key] = connections.ids(value)
+                continue
             if key not in ("title", "model", "access", "folder", "privacy", "schedule", "project") or not isinstance(value, str):
                 raise RunError([t("bad_request")])
             if key == "title":
@@ -842,6 +845,12 @@ class Chats:
             raise RunError([t("chat_ask_no_model")])
         return models
 
+    def tools_of(self, provider: str) -> bool:
+        """Can a chat turn of this provider's tool use the user's connections (connections.py)?"""
+        spec = self.engine.provider_cfg["providers"].get(provider) or {}
+        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        return bool(adapter) and adapter.chat_tools
+
     # --- team mode: the checks, start and dismiss of a plan ---
     def _team_check(self, conv: dict, unattended: bool) -> list[dict]:
         """What refuses a team turn: a schedule, folder access, or fewer than two models to choose from. Returns
@@ -1093,7 +1102,8 @@ class Chats:
         """The tools used so far: the worker writes result.json again each time it sees a new one."""
         found = self._result(turn).get("tools")
         if isinstance(found, list):  # else the file is being replaced now: what was read before stands
-            turn.tools = [str(name)[:80] for name in found[:50] if name != asks.TOOL]  # the questions are shown instead
+            turn.tools = [connections.shown(self.home, str(name)[:80]) for name in found[:50]
+                          if name != asks.TOOL]  # the questions are shown instead
         return list(turn.tools)
 
     # --- one turn, in its thread ---
@@ -1183,9 +1193,15 @@ class Chats:
         access = conv["access"]
         where = conv["folder"] if access != "chat" else ""
         known = conv["sessions"].get(provider) or {}
-        # The tool's own session continues only with the same access and folder: it was started with those rights.
+        off = {*conv["tools_off"], *((project or {}).get("tools_off") or [])}
+        # Nobody reads along with a schedule: a file of its folder could make the model send text out through a tool that opens
+        # addresses (as WebFetch, providers/claude.py), so it has the tools or a folder, not both.
+        tools = connections.active(self.home, off, turn.unattended) \
+            if self.tools_of(provider) and not turn.local_only and not (turn.unattended and access != "chat") else []
+        tools_mark = connections.mark(tools, turn.unattended)
+        # The tool's own session continues only with the same access, folder and connections: it was started with those rights.
         resume = style == "text" and bool(known.get("id")) and known.get("access") == access and known.get("folder") == where \
-            and bool(known.get("ask")) == turn.ask
+            and bool(known.get("ask")) == turn.ask and known.get("tools", "") == tools_mark
         work = folder / "work" / provider
         work.mkdir(parents=True, exist_ok=True)
         if spec.get("api") == "ollama":  # before its context is asked: a server that does not run names none
@@ -1206,7 +1222,7 @@ class Chats:
                 resume = False  # the session was given a fact that is deleted, switched off or changed now: a new one
             block = memory.block(facts, local_model, propose=not turn.unattended, chars=chars)
             seen = resume and known.get("memory_rev") == facts["rev"]
-            offer = offers.block(self.home, local_model, chars) if turn.suggest else ""
+            offer = offers.block(self.home, local_model, chars, services=self.tools_of(provider) and not turn.local_only) if turn.suggest else ""
             offer_seen = resume and known.get("offers") == offers.mark(offer)
             about = projects.block(project, access, chars) if project else ""
             about_seen = resume and known.get("project") == projects.mark(about)
@@ -1219,9 +1235,12 @@ class Chats:
                     "unattended": turn.unattended}
             if built["messages"] is not None:
                 chat["messages"] = built["messages"]
+            if tools:
+                chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended)
+                chat["system"] = f"{CHAT_SYSTEM} {chat['tools']['system']}"
             try:
                 if turn.ask:
-                    chat["system"] = f"{CHAT_SYSTEM} {asks.SYSTEM}"
+                    chat["system"] = f"{chat['system']} {asks.SYSTEM}"
                     with self._serve_asks(folder, turn, conv, attempt) as served:
                         chat["ask"] = str(served.mcp_file)
                         answer = self._call(folder, turn, built["prompt"], chat, f"turn-{attempt}")
@@ -1239,6 +1258,7 @@ class Chats:
         told = offers.mark(offer) or (known.get("offers") if resume else "")  # the list the session was given
         # An unattended turn was not asked to propose facts: -1 makes the next turn send the memory again.
         return answer, result, {"id": str(result.get("session") or ""), "access": access, "folder": where, **({"ask": True} if turn.ask else {}),
+                                **({"tools": tools_mark} if tools else {}),
                                 "memory_rev": -1 if turn.unattended else facts["rev"], "memory_sent": given,
                                 **({"project": projects.mark(about)} if about else {}), **({"offers": told} if told else {})}
 

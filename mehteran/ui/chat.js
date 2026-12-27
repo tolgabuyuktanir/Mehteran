@@ -446,6 +446,8 @@ async function chatLoadList() {
   chat.access = data.access || {};
   chat.accessTool = data.access_tool || {};
   chat.askers = data.ask || [];
+  chat.connections = data.connections || [];
+  chat.connectors = data.tools || [];
   chatDrawList();
   const mine = chat.list.find((c) => c.id === chat.id);
   if (mine && chat.conv) {  // the title made from the first message; a schedule made for it
@@ -758,7 +760,7 @@ function chatReply(m, facts) {
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
     chatChanges(m),
-    (m.offers || []).map((o) => (o.kind === "tool" ? chatToolOffer(o.id) : chatWorkflowOffer(o.id, m.id))),
+    (m.offers || []).map((o) => (o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : chatWorkflowOffer(o.id, m.id))),
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
     m.memory_left > 0 ? h("p", {class: "small muted chat-memory-left"}, S("chat_memory_left", {count: m.memory_left})) : null,
     h("div", {class: "small muted chat-meta"}, copy,
@@ -1384,6 +1386,20 @@ function chatDrawComposer(kept) {
     setAsk(!askWanted);
   };
 
+  // The connections (connections.py) of this chat: all that are on, without those that the project or this chat left out.
+  let toolsOff = from.tools_off || [];
+  const connected = () => (chat.connections || []).filter((c) => !(project && (project.tools_off || []).includes(c.id)));
+  const toolsBlocked = () => {
+    const p = chatTargetFor(picker.read(), wanted).provider;
+    return p && !(chat.connectors || []).includes(p.name) ? S(addonOf(p) ? "connection_codex" : "connection_tool_no", {name: p.label || p.name}) : "";
+  };
+  const toggleTool = (id) => {
+    const why = toolsBlocked();
+    if (why && addonOf(chatTargetFor(picker.read(), wanted).provider)) return addAddon(addon);
+    if (why) return say(why, true);
+    toolsOff = toolsOff.includes(id) ? toolsOff.filter((x) => x !== id) : [...toolsOff, id].sort();
+  };
+
   // Offers of workflows and missing tools (offers.py), kept in this browser: on at first, but off for the models on this
   // computer (a small one was measured to name none, and to write about the line instead).
   const suggestKey = () => (chatTarget(picker.read()).local ? "mehteran.chatSuggestLocal" : "mehteran.chatSuggest");
@@ -1410,6 +1426,10 @@ function chatDrawComposer(kept) {
     allowed.length > 1 ? h("div", {class: "chat-menu-group", role: "group", "aria-label": S("chat_access")},
       h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("chat_access")),
       allowed.map((a) => item(null, accessLabel(a), () => setLevel(a), {role: "menuitemradio", checked: level === a}))) : null,
+    h("div", {class: "chat-menu-group", role: "group", "aria-label": S("connections_title")},
+      h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("connections_title")),
+      connected().map((c) => item("plug", c.name, () => toggleTool(c.id), {role: "menuitemcheckbox", checked: !toolsBlocked() && !toolsOff.includes(c.id), why: toolsBlocked()})),
+      item("plus", S("connection_more"), () => go("setup/connections"))),
     addonOf(chatTargetFor(picker.read(), wanted).provider) ? item("folder", S("codex_acp_menu"), () => addAddon(addon)) : null);
   const items = () => [...menu.querySelectorAll(".chat-menu-item")];
   const outside = (e) => { if (!menu.contains(e.target) && !plus.contains(e.target)) closeMenu(false); };
@@ -1561,7 +1581,8 @@ function chatDrawComposer(kept) {
   // a file dropped on the chat (chatSetUp) is added here
   chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, ask: askOn, suggest: suggestOn, box, addFiles,
     stop: () => { if (!stop.hidden && !stop.disabled) stop.click(); },
-    settings: () => ({access: level, folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : ""})};
+    settings: () => ({access: level, folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",
+      tools_off: toolsOff})};
   // under the box, only when there is one: a tool's problem, a usage limit
   fill($("#chat-composer"), box, h("div", {class: "chat-foot"}, where, addon, setup, hint),
     INFO && !(INFO.providers || []).length ? h("p", {class: "small warn-text"}, S("no_providers")) : null);
@@ -1595,7 +1616,8 @@ async function chatEnsure(model, epoch) {
     return conv.id;
   }
   const conv = chat.conv, id = chat.id;
-  if (want.access !== (conv.access || "chat") || want.folder !== (conv.folder || "") || want.privacy !== (conv.privacy || "")) {
+  if (want.access !== (conv.access || "chat") || want.folder !== (conv.folder || "") || want.privacy !== (conv.privacy || "")
+      || want.tools_off.join() !== (conv.tools_off || []).join()) {
     const saved = await api("PUT", `/api/chat/${id}`, want);
     if (epoch === chat.epoch) Object.assign(chat.conv, saved);
   }

@@ -1,7 +1,7 @@
 """Projects: a folder on the user's disk with its chats, and the files in it that every model of the project gets.
 
 - The list: <data>/configurations/projects.json = {"root", "projects": [{id (12 hex), name, folder, access, privacy,
-  model, created}]}. root: where the user made the last new project folder. The folder itself is the user's: removing
+  model, tools_off, created}]}. tools_off: the connections (connections.py) that its chats do not use. root: where the user made the last new project folder. The folder itself is the user's: removing
   a project from the list leaves it alone.
 - A chat of a project has the project's folder. The project's access ("read" | "edit") and privacy are the limits of
   its chats: a chat may only narrow them (limits(), used by chat.Chats).
@@ -24,7 +24,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import nodes, paths
+from . import connections, nodes, paths
 from .common import system
 from .engine import RunError
 from .i18n import t
@@ -125,6 +125,9 @@ def _name(value) -> str:
 def _fields(changes: dict) -> dict:
     out = {}
     for key, value in changes.items():
+        if key == "tools_off":
+            out[key] = connections.ids(value)
+            continue
         if not isinstance(value, str):
             raise RunError([t("bad_request")])
         if key == "name":

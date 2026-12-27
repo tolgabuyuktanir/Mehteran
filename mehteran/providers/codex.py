@@ -5,7 +5,7 @@ A workflow call and a chat with access "chat": `codex exec` with --sandbox read-
 never, -o <file> (the last message). The prompt goes on stdin. No session of Codex's own: the earlier turns come in the
 prompt, and the answer is shown when the call ends.
 
-A chat with access "read" or "edit" (acp): codex-acp (codex_acp.py) with the user's Codex, seen with Codex CLI 0.167.0:
+A chat with access "read" or "edit", or with connections (acp): codex-acp (codex_acp.py) with the user's Codex, seen with Codex CLI 0.167.0:
 - Mode "read-only": Codex's sandbox refused each write and command that writes. Mode "workspace-write": files inside the
   folder were written without a question, a write outside was asked for (acp.py refuses it). Never the package's own
   default mode "agent", where a model approves the questions.
@@ -13,6 +13,8 @@ A chat with access "read" or "edit" (acp): codex-acp (codex_acp.py) with the use
   and Codex then starts the MCP servers and the hooks that a downloaded project names in its .codex/config.toml. The
   network and other writable folders of the user's own sandbox settings are closed, and /tmp; the user's temporary folder
   ($TMPDIR) stays open: the shell needs it.
+- A chat with connections and access "chat": the conversation's own empty folder, mode "read-only", no shell and
+  no web.
 - The user's own Codex plugins and MCP servers work; what Codex asks about them is refused (acp.allowed)."""
 
 from __future__ import annotations
@@ -43,6 +45,11 @@ class Codex(Adapter):
         from .. import codex_acp
         return ("chat", "read", "edit") if codex_acp.ready() else ("chat",)
 
+    @property
+    def chat_tools(self) -> bool:
+        from .. import codex_acp
+        return codex_acp.ready()
+
     def argv(self, model: str, effort: str, out_file: Path) -> list[str]:
         argv = [self.program, "exec", "--sandbox", "read-only", "--ephemeral", "--ignore-user-config",
                 "--skip-git-repo-check", "--color", "never", "-o", str(out_file)]
@@ -54,13 +61,16 @@ class Codex(Adapter):
 
     def acp(self, chat: dict) -> dict | None:
         from .. import codex_acp
-        if chat.get("access", "chat") == "chat":
+        only_tools = chat.get("access", "chat") == "chat"
+        if only_tools and not (chat.get("tools") and self.chat_tools):
             return None
-        folder = Path(chat["folder"]).resolve()
-        config = {"projects": {str(path): {"trust_level": "untrusted"} for path in (Path(chat["folder"]), folder, *folder.parents)
-                               if path in (Path(chat["folder"]), folder) or (path / ".git").exists()},
+        given = Path(chat["cwd"] if only_tools else chat["folder"])
+        folder = given.resolve()
+        config = {"projects": {str(path): {"trust_level": "untrusted"} for path in (given, folder, *folder.parents)
+                               if path in (given, folder) or (path / ".git").exists()},
                   "sandbox_workspace_write": {"network_access": False, "writable_roots": [], "exclude_slash_tmp": True},
-                  **({"web_search": "disabled"} if chat.get("unattended") else {})}
+                  **({"features": {"shell_tool": False}} if only_tools else {}),
+                  **({"web_search": "disabled"} if only_tools or chat.get("unattended") else {})}
         mode = "workspace-write" if chat["access"] == "edit" else "read-only"
         return {"argv": [str(codex_acp.node()[0] or "node"), str(codex_acp.script())], "mode": mode, "effort": "reasoning_effort",
                 "env": {"CODEX_PATH": shutil.which(self.program) or self.program, "NO_BROWSER": "1", "INITIAL_AGENT_MODE": mode,
