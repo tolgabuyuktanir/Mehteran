@@ -157,15 +157,15 @@ class TeamTests(TeamCase):
             self.run_plan()
         names = sorted(p.resolve().relative_to(self.turn().resolve()).as_posix() for p in forgotten)
         self.assertEqual(names, sorted(["plan-result.json", "tasks/t1/result.json", "tasks/t2/result.json", "result.json"]))
-        # the helper: only Antigravity, with the session the call's result.json names
+        # the helper: the tool's own way, with the session the call's result.json names
         result = self.tmp / "result.json"
         result.write_text(json.dumps({"session": "abc"}), encoding="utf-8")
         with mock.patch("mehteran.common.calls.delete_conversation") as delete:
             self.chats._forget("fake", result)
             delete.assert_not_called()
-            with mock.patch.object(Chats, "_antigravity", lambda chats, provider: True):
-                self.chats._forget("fake", result)
-                self.chats._forget("fake", self.tmp / "missing.json")
+            self.chats.engine.provider_cfg["providers"]["fake"]["adapter"] = "antigravity"
+            self.chats._forget("fake", result)
+            self.chats._forget("fake", self.tmp / "missing.json")
             delete.assert_called_once_with("abc")
 
     def test_the_lead_may_answer_alone(self):

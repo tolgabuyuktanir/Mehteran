@@ -9,7 +9,8 @@ A chat turn (mehteran/chat.py) is the same call with other flags: chat_argv, cha
 stdin and parse. `chat` is the job's chat object: "access" ("chat": no tools, as a workflow call; "read" and "edit":
 the tool works in the user's folder with the user's own configuration), "folder", "cwd", "system" (the persona),
 "session" ({"id", "resume"}: the tool's own stored conversation) and "unattended" (a scheduled turn: nobody reads
-along, so a tool leaves out what could send folder content away). chat_access names the levels a tool can do.
+along, so a tool leaves out what could send folder content away). chat_access names the levels a tool can do. For a level
+where Adapter.acp gives an answer, the turn goes over the Agent Client Protocol (acp.py) and not through these three.
 """
 
 from __future__ import annotations
@@ -62,6 +63,8 @@ class Adapter:
     local = False             # the text stays on this computer
     stream_json = False       # stdout is JSON events (mehteran/toolstream.py shows their text)
     cli = True                # False: Mehteran calls an HTTP API itself (Ollama)
+    access_tool = ""         # the local tool (Setup) that opens folders to a chat of this tool, when it is not there yet
+    slow_forget = False       # forget() starts a program
     chat_ask = False          # a chat turn of this tool may ask other models (mehteran/asks.py)
     chat_access: tuple = ("chat",)  # the access levels of a chat turn that this tool can do ("chat", "read", "edit")
 
@@ -87,6 +90,12 @@ class Adapter:
         """The command of a chat turn. This default is the workflow command: no tools, no session of the tool's own
         (the earlier turns come in the prompt). None: this tool cannot do chat["access"]."""
         return self.argv(model, effort, out_file) if chat.get("access", "chat") == "chat" else None
+
+    def acp(self, chat: dict) -> dict | None:
+        """The ACP agent of a chat turn (acp.py): {"argv", "env" (added to the guarded environment), "mode", "effort" (the
+        id of its option for the thinking level), "new" (more fields of session/new), "apart" (True: it does not open the
+        user's folder itself)}. None: the turn uses chat_argv."""
+        return None
 
     def chat_stdin(self, prompt: str, chat: dict) -> str:
         return self.stdin(prompt)
@@ -276,7 +285,10 @@ def _run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, tim
         out_file = Path(tmp) / "output.txt"
         cwd = Path(tmp) / "empty"
         cwd.mkdir()
-        if chat is not None:
+        server = adapter.acp(chat) if chat is not None and chat.get("access", "chat") in adapter.chat_access else None
+        if server:
+            argv, cwd = server["argv"], chat_folder(chat)
+        elif chat is not None:
             argv = adapter.chat_argv(model or spec.get("model") or "", effort, out_file, chat) \
                 if chat.get("access", "chat") in adapter.chat_access else None
             if argv is None:
@@ -295,19 +307,25 @@ def _run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, tim
         argv = resolve(argv)
         env = guarded_env(adapter.keys, spec.get("api_key") is True)
         try:
-            stdin = adapter.stdin(prompt) if chat is None else adapter.chat_stdin(prompt, chat)
-            code, stdout, stderr = _stream(argv, stdin, timeout, cwd, env, on_output,
-                                           agent.get("guard") if agent else None)
+            if server:
+                from . import acp
+                code, stdout = 0, ""
+                answer, error, found = acp.turn({**server, "argv": argv}, {**env, **server.get("env", {})}, cwd, chat,
+                                                model or spec.get("model") or "", effort, prompt, timeout, on_output)
+            else:
+                stdin = adapter.stdin(prompt) if chat is None else adapter.chat_stdin(prompt, chat)
+                code, stdout, stderr = _stream(argv, stdin, timeout, cwd, env, on_output,
+                                               agent.get("guard") if agent else None)
         except subprocess.TimeoutExpired:
             raise CallError(t("no_answer_in_time", seconds=int(timeout))) from None
         except FileNotFoundError:
             raise CallError(t("command_not_found", command=argv[0])) from None
         if chat is None:
             answer, error = adapter.parse(code, stdout, stderr, out_file)
-        else:
+        elif not server:
             answer, error, found = adapter.chat_parse(code, stdout, stderr, out_file, chat)
-            if info is not None:
-                info.update(found)
+        if chat is not None and info is not None:
+            info.update(found)
     answer = (answer or "").strip()
     until = adapter.limit_until(stdout)
     failed = code != 0 or not answer

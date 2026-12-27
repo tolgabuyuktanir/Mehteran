@@ -444,6 +444,7 @@ async function chatLoadList() {
   if (state.tab !== "chat") return;
   chat.list = data.conversations || [];
   chat.access = data.access || {};
+  chat.accessTool = data.access_tool || {};
   chat.askers = data.ask || [];
   chatDrawList();
   const mine = chat.list.find((c) => c.id === chat.id);
@@ -871,6 +872,26 @@ function chatToolOffer(id) {
   };
   draw();
   return card;
+}
+
+// The part that a tool needs before it can open a folder (Codex ACP), installed from the composer. True: it is there now.
+async function chatInstall(id, button) {
+  const look = async () => (await api("GET", "/api/local-tools")).tools.find((x) => x.id === id);
+  let tool = await look();
+  if (!(tool.job && tool.job.running)) {
+    if (!tool.node) { toast(S("codex_acp_no_node"), true); return false; }
+    if (!(await installLocalTool(tool, button))) return false;
+  }
+  button.disabled = true;
+  button.textContent = S("installing");
+  do {
+    await new Promise((next) => setTimeout(next, 1000));
+    tool = await look();
+  } while (tool.job && tool.job.running);
+  button.disabled = false;
+  button.textContent = S("install");
+  if (!tool.installed) toast(S("chat_offer_failed"), true);
+  return tool.installed;
 }
 
 // A fact a reply saved to the memory: shown under the reply, with "remove". A suggested one (the turn read a file or
@@ -1304,6 +1325,16 @@ function chatDrawComposer(kept) {
   picker.setLocal(from.privacy === "local");
   const where = h("span", {class: "small warn-text"});
   const setup = h("button", {type: "button", class: "linkish small", hidden: true, onclick: () => go("setup")}, S("go_setup"));
+  // Codex opens files only with a part of its own: named in a project, and in the menu of any other chat.
+  const addonOf = (p) => (p && chat.accessTool && chat.accessTool[p.name]) || "";
+  const addAddon = async (button) => {
+    const id = addonOf(chatTargetFor(picker.read(), wanted).provider);
+    try { if (!id || !(await chatInstall(id, button))) return; await chatLoadList(); }
+    catch (err) { toast(err.message, true); return; }
+    if (project && wanted === "chat") wanted = project.access;
+    if (addon.isConnected) { sync(); text.focus(); }
+  };
+  const addon = h("button", {type: "button", class: "linkish small", id: "chat-addon", hidden: true, onclick: (e) => addAddon(e.currentTarget)}, S("install"));
   const hint = usageHint();  // live.js: what is left of the tool's usage limit
 
   // Team: the chosen model is the Mehterbaşı, and its plan waits for the user (team.py). Kept in this browser. A team
@@ -1378,7 +1409,8 @@ function chatDrawComposer(kept) {
     item("clock", S("chat_schedule"), chatScheduleForm),
     allowed.length > 1 ? h("div", {class: "chat-menu-group", role: "group", "aria-label": S("chat_access")},
       h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("chat_access")),
-      allowed.map((a) => item(null, accessLabel(a), () => setLevel(a), {role: "menuitemradio", checked: level === a}))) : null);
+      allowed.map((a) => item(null, accessLabel(a), () => setLevel(a), {role: "menuitemradio", checked: level === a}))) : null,
+    addonOf(chatTargetFor(picker.read(), wanted).provider) ? item("folder", S("codex_acp_menu"), () => addAddon(addon)) : null);
   const items = () => [...menu.querySelectorAll(".chat-menu-item")];
   const outside = (e) => { if (!menu.contains(e.target) && !plus.contains(e.target)) closeMenu(false); };
   const onResize = () => closeMenu(false);
@@ -1455,8 +1487,9 @@ function chatDrawComposer(kept) {
     where.textContent = [none ? S(model === "auto:local" ? "auto_none_local_ui" : "auto_none_ui") : "",
       st && st.problem ? S(st.problem) : "",
       project && !project.exists ? S("project_missing") : "",
-      project && p && Object.keys(chat.access).length && allowed.length < 2 ? S("project_model_closed", {name: p.label || p.name}) : ""].filter(Boolean).join(" · ");
+      project && p && Object.keys(chat.access).length && allowed.length < 2 ? S(addonOf(p) ? "codex_acp_project" : "project_model_closed", {name: p.label || p.name}) : ""].filter(Boolean).join(" · ");
     where.hidden = !where.textContent;
+    addon.hidden = !(project && addonOf(p) && allowed.length < 2);
     setup.hidden = !(st && st.problem);  // the tool is not installed or not signed in: that is done on the Setup tab
     hint.show(p ? p.name : "");
     hint.hidden = hint.hidden || !usageLevel(usageOf(p ? p.name : ""));  // the header shows the usage; here only near a limit
@@ -1530,7 +1563,7 @@ function chatDrawComposer(kept) {
     stop: () => { if (!stop.hidden && !stop.disabled) stop.click(); },
     settings: () => ({access: level, folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : ""})};
   // under the box, only when there is one: a tool's problem, a usage limit
-  fill($("#chat-composer"), box, h("div", {class: "chat-foot"}, where, setup, hint),
+  fill($("#chat-composer"), box, h("div", {class: "chat-foot"}, where, addon, setup, hint),
     INFO && !(INFO.providers || []).length ? h("p", {class: "small warn-text"}, S("no_providers")) : null);
   sync();
   drawFiles();

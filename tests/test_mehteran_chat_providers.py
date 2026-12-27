@@ -24,7 +24,7 @@ from mehteran_fake_ollama import FakeOllama  # noqa: E402
 from mehteran_support import FAKE, HomeCase, adapter_cfg, fake_cfg  # noqa: E402
 from test_mehteran_providers import FakeLocalServer  # noqa: E402
 
-from mehteran import nodes, ollama, providers, team, toolstream  # noqa: E402
+from mehteran import codex_acp, nodes, ollama, providers, team, toolstream  # noqa: E402
 from mehteran.common import calls  # noqa: E402
 from mehteran.providers import base  # noqa: E402
 
@@ -250,7 +250,8 @@ class ClaudeTurnTests(TurnCase):
 
 class OtherToolTests(TurnCase):
     def test_access_levels_of_each_tool(self):
-        levels = {name: adapter.chat_access for name, adapter in providers.ADAPTERS.items()}
+        with mock.patch.object(codex_acp, "ready", return_value=False):
+            levels = {name: adapter.chat_access for name, adapter in providers.ADAPTERS.items()}
         self.assertEqual(levels, {"claude": ("chat", "read", "edit"), "antigravity": ("chat", "read", "edit"),
                                   "codex": ("chat",), "gemini": ("chat",), "ollama": ("chat",), "openai-local": ("chat",)})
 
@@ -264,8 +265,8 @@ class OtherToolTests(TurnCase):
 
     def test_a_tool_without_file_access_refuses_the_level(self):
         chat = self.chat("read")
-        self.assertIsNone(providers.ADAPTERS["codex"].chat_argv("", "", Path("out"), chat))
-        with self.assertRaises(nodes.NodeError):
+        self.assertIsNone(providers.ADAPTERS["gemini"].chat_argv("", "", Path("out"), chat))
+        with self.assertRaises(nodes.NodeError):  # codex-acp is not installed in the tests' runtime folder
             self.ask("codex", "TASK:refused", chat)
         self.assertEqual(self.tags(), [])
 
@@ -314,16 +315,15 @@ class AntigravityTests(unittest.TestCase):
         self.assertEqual(self.adapter.chat_argv("m", "low", Path("out"), chat),
                          ["agy", "--input-format", "stream-json", "--output-format", "stream-json",
                           "--disable-slash-commands", "--mode", "plan", "--sandbox", "--model", "m", "--effort", "low"])
-        read = {"access": "read", "folder": "/project", "session": {"id": self.ID, "resume": True}}
-        self.assertEqual(self.adapter.chat_argv("", "", Path("out"), read),
-                         ["agy", "--input-format", "stream-json", "--output-format", "stream-json", "--mode", "plan",
-                          "--sandbox", "--add-dir", "/project", "--conversation", self.ID])
-        edit = self.adapter.chat_argv("", "", Path("out"), {**read, "access": "edit"})
-        self.assertNotIn("--mode", edit)
-        self.assertIn("--sandbox", edit)
-        for argv in (edit, self.adapter.chat_argv("", "", Path("out"), read)):
-            self.assertNotIn("--disable-slash-commands", argv)
-            self.assertNotIn("--dangerously-skip-permissions", argv)
+        again = {**chat, "session": {"id": self.ID, "resume": True}}
+        self.assertEqual(self.adapter.chat_argv("", "", Path("out"), again)[-3:], ["--sandbox", "--conversation", self.ID])
+        self.assertIsNone(self.adapter.acp(chat))
+        for access in ("read", "edit"):  # over ACP, and never in the user's folder itself
+            asked = {**chat, "access": access, "folder": "/project"}
+            self.assertIsNone(self.adapter.chat_argv("", "", Path("out"), asked))
+            server = self.adapter.acp(asked)
+            self.assertEqual((server["argv"], server["mode"], server["apart"]), (["agy", "acp", "--sandbox"], "default", True))
+            self.assertIn("/project", server["new"]["_meta"]["antigravity"]["systemPrompt"]["append"])
 
     def test_the_conversation_id_is_read_and_the_conversation_is_kept(self):
         with mock.patch.object(calls, "delete_conversation") as delete:

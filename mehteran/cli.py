@@ -225,11 +225,12 @@ def cmd_install(args, home: Path) -> int:
     return 0
 
 
-LOCAL_TARGETS = ["ollama", "ocr", "ocr-languages", "typst", "pandoc", "speech", "speech-models", "qpdf", "browser", "image"]
+LOCAL_TARGETS = ["ollama", "ocr", "ocr-languages", "typst", "pandoc", "speech", "speech-models", "qpdf", "browser", "image",
+                 "codex-acp"]
 
 
 def cmd_install_local(args, home: Path) -> int:
-    from . import browser, imagegen, ocr, ollama, pandoc, qpdf, speech, typst
+    from . import browser, codex_acp, imagegen, ocr, ollama, pandoc, qpdf, speech, typst
     try:
         if args.target == "ollama":
             ollama.install()
@@ -242,7 +243,8 @@ def cmd_install_local(args, home: Path) -> int:
         elif args.target == "speech-models":
             speech.install_models(args.names or speech.DEFAULT_MODELS)
         else:
-            {"typst": typst, "pandoc": pandoc, "qpdf": qpdf, "browser": browser, "image": imagegen}[args.target].install()
+            {"typst": typst, "pandoc": pandoc, "qpdf": qpdf, "browser": browser, "image": imagegen,
+             "codex-acp": codex_acp}[args.target].install()
     except Exception as e:  # noqa: BLE001 - ToolError, UserError of mehteran.common.runtime, OSError: the log shows it
         _print(f"{t('cli_error')}: {e}")
         return 1

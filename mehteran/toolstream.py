@@ -15,6 +15,19 @@ import re
 from pathlib import Path
 
 from mehteran import livelog
+from mehteran.providers import acp
+
+def acp_update(event: dict) -> dict:
+    """The update in a message of the Agent Client Protocol (providers/acp.py), {} for any other event."""
+    params = event.get("params") if event.get("method") == "session/update" else None
+    update = params.get("update") if isinstance(params, dict) else None
+    return update if isinstance(update, dict) else {}
+
+
+def acp_text(update: dict) -> str:
+    content = update.get("content") if update.get("sessionUpdate") == "agent_message_chunk" else None
+    return str(content.get("text") or "") if isinstance(content, dict) else ""
+
 
 FLUSH_AT = 200  # characters without a line end that are written before the line ends
 _SPACE = re.compile(r"\s+")
@@ -30,7 +43,8 @@ class EventText:
 
     Claude Code: the text of assistant messages ("assistant" events; with --include-partial-messages the text
     deltas of "stream_event" events instead), tool uses, and the error of a failed "result".
-    Antigravity CLI: the text deltas of "step_update" events and the error of a failed "result"."""
+    Antigravity CLI: the text deltas of "step_update" events and the error of a failed "result".
+    The Agent Client Protocol: the text of "agent_message_chunk", and each "tool_call" with its title."""
 
     def __init__(self) -> None:
         self.partial = False  # text deltas were seen: the whole messages repeat them
@@ -42,6 +56,10 @@ class EventText:
             return line if line.strip() else ""
         if not isinstance(event, dict):
             return ""
+        if update := acp_update(event):
+            if update.get("sessionUpdate") == "tool_call":
+                return f"\n· tool: {' '.join(str(update.get('title') or acp.tool_name(update)).split())[:200]}\n"
+            return acp_text(update)
         kind = event.get("type")
         if kind == "stream_event":
             return self._partial(event.get("event") or {})
@@ -134,6 +152,7 @@ class ChatEvents:
     Claude Code: the text deltas and tool starts of "stream_event" events (--include-partial-messages); when there
     are none, the whole "assistant" messages. Events of a subagent ("parent_tool_use_id") are not the reply.
     Antigravity CLI: "step_update" events: "text_delta", and a step of type "tool" with its "tool_name".
+    The Agent Client Protocol: "agent_message_chunk" (a new messageId starts a new paragraph) and "tool_call".
     Text that is not an event, thinking and errors give nothing: the error of a failed turn has its own place."""
 
     def __init__(self) -> None:
@@ -141,6 +160,7 @@ class ChatEvents:
         self.tools: dict[str, int] = {}  # name -> times used, in the order of first use
         self.steps: set = set()          # Antigravity tool steps counted (each comes as ACTIVE, then DONE)
         self.gap = False                 # a tool ran since the last text: the next text starts a new paragraph
+        self.message = None              # the messageId of the last ACP text
         self.end = ""                    # how the text so far ends ("": no text yet)
 
     def feed(self, line: str) -> str:
@@ -150,6 +170,13 @@ class ChatEvents:
             return ""
         if not isinstance(event, dict) or event.get("parent_tool_use_id"):
             return ""
+        if update := acp_update(event):
+            if update.get("sessionUpdate") == "tool_call":
+                self._tool(acp.tool_name(update))
+            text = acp_text(update)
+            if text and update.get("messageId") != self.message:
+                self.gap, self.message = self.gap or bool(self.end), update.get("messageId")
+            return self._text(text)
         kind = event.get("type")
         if kind == "stream_event":
             inner = event.get("event") if isinstance(event.get("event"), dict) else {}

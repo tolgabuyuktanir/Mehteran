@@ -9,8 +9,9 @@ Storage, one per folder: <data>/checkpoints/<hash of the folder's path>/ (only t
 - blobs/<2>/<hash>: the content of a file, compressed.
 
 Not git: a new computer has none, and the user's own .git is never touched. A file whose times and size did not change
-is not read again. Not looked into: SKIP and folders that hold a CACHEDIR.TAG. Not kept: files over BIG and files that
-cannot be read; a change to one is seen and named, but it cannot be undone.
+is not read again. Not looked into: SKIP, and folders that a program marked as a cache (is_cache) before Mehteran kept them.
+Not kept: files over BIG, files that cannot be read, the hooks and the config of a .git (git runs what they name), and a
+new cache folder; a change to one is seen and named, but it cannot be undone. folder_guard.py refuses a file tool there.
 
 begin() before the turn, end() after it. A turn whose process ended in between leaves its entry open: the next begin()
 closes it with what changed since. begin() raises RunError when the folder cannot be kept: the turn must not start then.
@@ -42,6 +43,7 @@ from .i18n import t
 # .remember: notes that a plugin of the user's Claude Code writes while it works; they are no change of the project
 SKIP = {".remember", ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__", ".mypy_cache", ".pytest_cache",
         ".ruff_cache", ".tox", ".next", ".nuxt", ".gradle", ".DS_Store", "Thumbs.db"}
+CACHE_TAG = b"Signature: 8a477f597d28d172789f06886806bc55"  # the start of a CACHEDIR.TAG (bford.info/cachedir)
 BIG = 50 * 1024 * 1024          # bytes of one file
 MAX_FILES = 50_000
 MAX_BYTES = 2 * 1024 ** 3       # of all kept files
@@ -126,10 +128,35 @@ def _content(store: Path, name: str) -> bytes:
 
 # --- looking at the folder ---------------------------------------------------------------------------------------
 
+def is_cache(folder: str) -> bool:
+    try:
+        with open(os.path.join(folder, "CACHEDIR.TAG"), "rb") as f:
+            return f.read(len(CACHE_TAG)) == CACHE_TAG
+    except OSError:
+        return False
+
+
+def _git_programs(path: str, name: str) -> dict[str, list]:
+    """{path: [size, time]} of what git runs or reads its commands from: .git/config and .git/hooks (or a .git file)."""
+    out = {}
+    try:
+        hooks = [f"hooks/{n}" for n in os.listdir(os.path.join(path, "hooks"))]
+    except OSError:
+        hooks = []
+    for rel in ("", "config", *hooks):
+        try:
+            info = os.stat(os.path.join(path, rel) if rel else path, follow_symlinks=False)
+        except OSError:
+            continue
+        if not stat.S_ISDIR(info.st_mode):
+            out[f"{name}/{rel}".rstrip("/").encode("utf-8", "replace").decode()] = [info.st_size, info.st_mtime_ns]
+    return out
+
+
 def _scan(store: Path, folder: str, last: dict, keep: bool = True) -> dict:
     """The folder now: {"taken", "files": {path: [hash, mode, size, mtime, ctime]}, "links", "left", "dirs"}. The
     content of each new or changed file is kept (keep). Raises RunError when the folder is too large or cannot be kept."""
-    known, taken = last.get("files") or {}, last.get("taken") or 0
+    known, taken, tracked = last.get("files") or {}, last.get("taken") or 0, set(last.get("dirs") or [])
     out: dict = {"taken": time.time_ns(), "files": {}, "links": {}, "left": {}, "dirs": []}
     total = 0
     try:
@@ -142,14 +169,18 @@ def _scan(store: Path, folder: str, last: dict, keep: bool = True) -> dict:
             base = waiting.pop()
             with os.scandir(os.path.join(folder, base) if base else folder) as found:
                 items = sorted(found, key=lambda e: e.name)
-            if base and any(e.name == "CACHEDIR.TAG" for e in items):
+            if base and base not in tracked and any(e.name == "CACHEDIR.TAG" for e in items) \
+                    and is_cache(os.path.join(folder, base)):
+                out["left"][base.encode("utf-8", "replace").decode()] = [0, 0]  # named when it is new, never looked into
                 continue
             if base:
                 out["dirs"].append(base)
             for item in items:
+                rel = f"{base}/{item.name}" if base else item.name
+                if item.name == ".git":
+                    out["left"].update(_git_programs(item.path, rel))
                 if item.name in SKIP:
                     continue
-                rel = f"{base}/{item.name}" if base else item.name
                 name = rel.encode("utf-8", "replace").decode()
                 try:
                     if item.is_symlink():

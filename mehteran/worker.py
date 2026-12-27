@@ -169,8 +169,9 @@ def _chat_call(job: dict, spec: dict, prompt: str, log: Path | None, provider: s
         except OSError:
             pass  # the answer or the error is still written; the next turn then sends the whole context
 
-    out = toolstream.ChatOutput(Path(chat["stream"]), stream_json=cli and adapter.stream_json, on_tool=result)
-    live = toolstream.LiveOutput(log, [], stream_json=adapter.stream_json) if log and cli else None
+    events = cli and (adapter.stream_json or adapter.acp(chat) is not None)
+    out = toolstream.ChatOutput(Path(chat["stream"]), stream_json=events, on_tool=result)
+    live = toolstream.LiveOutput(log, [], stream_json=events) if log and cli else None
     if log:
         livelog.append(log, f"--- {job['name']} ---\n")
     wait = job["cfg"]["general"].get("quota_wait_minutes", 30) * 60

@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mehteran import projects
+from mehteran import codex_acp, projects
 from mehteran.engine import Engine
 from mehteran.web import App, Server, make_handler
 from tests.mehteran_support import adapter_cfg, ready_tools
@@ -29,6 +29,7 @@ with TemporaryDirectory() as tmp:
     engine.tool_states = ready_tools
     app = App(engine)
     projects.vscode = lambda: "/bin/code"
+    codex_acp.ready = lambda: False  # whatever is installed on this computer
     opened = []
     projects.subprocess = type("P", (), {"DEVNULL": None, "Popen": staticmethod(lambda argv, **k: opened.append(argv))})
     folder = root / "davul-kitabi"
@@ -159,7 +160,7 @@ with TemporaryDirectory() as tmp:
             # a tool that cannot open the folder says so
             page.locator(".chat-pick-btn").first.click()
             page.locator(".chat-pick-sec", has_text="Codex").locator(".chat-pick-opt").first.click()
-            page.get_by_text("cannot open the project files yet").wait_for()
+            page.get_by_text("needs a small add-on to open the project files").wait_for()
 
             # the project's rights narrow the chat
             page.reload()

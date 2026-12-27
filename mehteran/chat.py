@@ -573,9 +573,7 @@ class Chats:
         shutil.rmtree(gone, ignore_errors=True)
         self._drop_checkpoints()
         for provider, session in sessions.items():
-            if self._antigravity(provider):
-                from .common.calls import delete_conversation
-                delete_conversation(str(session.get("id") or ""))
+            self._drop_session(provider, session.get("id"))
 
     # --- projects and undo ---
     def _all(self) -> list[tuple[Path, dict]]:
@@ -685,18 +683,21 @@ class Chats:
             return {**out, "files": [], "total": 0, "unknown": True}
         return {**out, **found} if found else None
 
-    def _antigravity(self, provider: str) -> bool:
-        """Antigravity CLI keeps each conversation on the disk: Mehteran removes the ones it no longer continues."""
-        return (self.engine.provider_cfg["providers"].get(provider) or {}).get("adapter") == "antigravity"
+    def _drop_session(self, provider: str, session) -> None:
+        """Removes a conversation that the tool keeps on the disk and that nothing continues (Adapter.forget)."""
+        adapter = adapters.ADAPTERS.get((self.engine.provider_cfg["providers"].get(provider) or {}).get("adapter") or "")
+        if not adapter or not session or not isinstance(session, str):
+            return
+        if adapter.slow_forget:
+            threading.Thread(target=adapter.forget, args=(session,), daemon=True).start()
+        else:
+            adapter.forget(session)
 
     def _forget(self, provider: str, result: Path) -> None:
-        """Removes the conversation that Antigravity CLI stored for a call that nothing continues (a question, a
-        team task, a call of the lead): its session is in the call's result.json."""
-        if not self._antigravity(provider):
-            return
-        from .common.calls import delete_conversation
+        """Removes the conversation that the tool stored for a call that nothing continues (a question, a team task, a
+        call of the lead): its session is in the call's result.json."""
         try:
-            delete_conversation(str(json.loads(result.read_text(encoding="utf-8")).get("session") or ""))
+            self._drop_session(provider, json.loads(result.read_text(encoding="utf-8")).get("session"))
         except (OSError, ValueError, AttributeError):
             pass
 
@@ -1059,7 +1060,7 @@ class Chats:
                 offset = 0
             text, next_offset = livelog.read(turn.stream, offset)
             out.update(text=text, offset=next_offset, activity=self._tools(turn), model=turn.model, started=turn.started,
-                       phase=turn.phase, phase_started=turn.phase_started, quiet=self._quiet(turn.model))
+                       phase=turn.phase, phase_started=turn.phase_started, quiet=self._quiet(turn.model, turn.where))
             with self.lock:
                 out["asks"] = [dict(item) for item in turn.asks]  # an answer is shown as soon as it is there
             if turn.team:  # the tasks as they stand: a result is shown while the others work
@@ -1073,12 +1074,12 @@ class Chats:
                 out["team"] = {"lead": turn.team["lead"], "note": turn.team["note"], "tasks": tasks}
         return out
 
-    def _quiet(self, name: str) -> bool:
-        """True for a tool that shows its text only when it is finished (Codex CLI, Gemini CLI, a provider given by its
-        command): the page says so, or a long answer looks as if nothing happened."""
+    def _quiet(self, name: str, where: str = "") -> bool:
+        """True for a tool that shows its text only when it is finished (Codex CLI without a folder, Gemini CLI, a provider
+        given by its command): the page says so, or a long answer looks as if nothing happened. where: the turn's folder."""
         spec = self.engine.provider_cfg["providers"].get(adapters.split(name)[0]) or {}
         adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
-        return spec.get("api") not in ("ollama", "openai") and not getattr(adapter, "stream_json", False)
+        return spec.get("api") not in ("ollama", "openai") and not getattr(adapter, "stream_json", False) and not where
 
     @staticmethod
     def _partial(where: Path) -> str:
@@ -1149,9 +1150,8 @@ class Chats:
                         provider = adapters.split(turn.model)[0]
                         replaced = str((conv["sessions"].get(provider) or {}).get("id") or "")
                         conv["sessions"][provider] = {**session, "upto": reply["id"]}
-                        if replaced and replaced != session["id"] and self._antigravity(provider):
-                            from .common.calls import delete_conversation
-                            delete_conversation(replaced)  # no turn continues it any more (about 0.5 MB)
+                        if replaced != session["id"]:
+                            self._drop_session(provider, replaced)  # no turn continues it any more
                     self._append(folder, conv, reply)
                 finally:
                     self.turns.pop(turn.conv_id, None)

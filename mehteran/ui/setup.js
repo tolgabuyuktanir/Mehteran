@@ -608,6 +608,7 @@ const TOOL_TEXT = {
   qpdf: {use: "setup_use_qpdf", title: "qpdf", about: "qpdf_about", ask: "qpdf_install_title", what: "qpdf_install_what", source: "qpdf_install_source"},
   browser: {title: null, about: "browser_about", ask: "browser_install_title", what: "browser_install_what", source: "browser_install_source"},
   image: {title: null, about: "image_about", ask: "image_install_title", what: "image_install_what", source: "image_install_source"},
+  "codex-acp": {use: "setup_use_codex_acp", title: "Codex ACP", about: "codex_acp_about", ask: "codex_acp_install_title", what: "codex_acp_install_what", source: "codex_acp_install_source"},
 };
 
 // Asks with the version, the source and the size, then starts the install (also from the Chat tab). Falsy: not started.
@@ -626,7 +627,8 @@ async function installLocalTool(tool, button) {
 function localToolRow(tool) {
   const text = TOOL_TEXT[tool.id], name = text.title || S(tool.id + "_title");
   const warnings = {ocr: [!tool.pdftoppm && "ocr_no_poppler"], speech: [tool.path && !tool.ffmpeg && "speech_no_ffmpeg"],
-    browser: [!tool.node && "browser_no_node", !tool.chrome && "browser_no_chrome"], image: [tool.low_memory && "image_low_memory"]}[tool.id] || [];
+    browser: [!tool.node && "browser_no_node", !tool.chrome && "browser_no_chrome"], image: [tool.low_memory && "image_low_memory"],
+    "codex-acp": [!tool.node && "codex_acp_no_node"]}[tool.id] || [];
   const more = {ocr: () => ocrLanguages(tool), speech: () => [tool.ffmpeg ? h("p", {class: "small muted"}, S("speech_ffmpeg_line", {path: tool.ffmpeg})) : null, speechModels(tool)],
     browser: () => browserSignin(tool), typst: () => h("p", {class: "small muted"}, S(tool.arabic_font ? "typst_font_ok" : "typst_font_system"))}[tool.id];
   return toolRow(tool, {title: text.use ? S(text.use) : name, name, about: S(text.about), warnings: warnings.filter(Boolean),

@@ -8,6 +8,7 @@ stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the 
 from pathlib import Path
 
 from . import chat, checkpoints, folders, memory, projects
+from . import providers as adapters
 from .http_errors import HTTPError
 from .i18n import t
 
@@ -44,11 +45,13 @@ def _conversation(conv: dict) -> dict:
 
 
 def chat_list(app, m, body) -> dict:
-    """The conversations, newest first, the access levels each provider's tool offers in a chat, and the providers whose
-    tool may ask other models."""
+    """The conversations, newest first, the access levels each provider's tool offers in a chat, what is to be installed
+    before a provider's tool offers more of them, and the providers whose tool may ask other models."""
+    found = {name: adapters.ADAPTERS.get(spec.get("adapter") or "") for name, spec in app.engine.provider_cfg["providers"].items()}
     return {"conversations": app.chats.listing(),
             "ask": [name for name in app.engine.provider_cfg["providers"] if app.chats.asks_of(name)],
-            "access": {name: list(app.chats.access_of(name)) for name in app.engine.provider_cfg["providers"]}}
+            "access": {name: list(app.chats.access_of(name)) for name in app.engine.provider_cfg["providers"]},
+            "access_tool": {name: adapter.access_tool for name, adapter in found.items() if adapter and adapter.access_tool}}
 
 
 def chat_create(app, m, body) -> dict:

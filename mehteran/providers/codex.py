@@ -1,18 +1,28 @@
-"""Codex CLI (codex exec): the user's ChatGPT plan.
+"""Codex CLI: the user's ChatGPT plan.
 
-Flags (from the Codex CLI reference, developers.openai.com/codex/cli/reference; Codex is not installed on the
-computer where this was written): --sandbox read-only, --ephemeral (no session files), --ignore-user-config (no
-$CODEX_HOME/config.toml: no MCP servers or profiles of the user), --skip-git-repo-check, --color never, -o <file>
-(the last message). The prompt goes on stdin.
+A workflow call and a chat with access "chat": `codex exec` with --sandbox read-only, --ephemeral (no session files),
+--ignore-user-config (no $CODEX_HOME/config.toml: no MCP servers or profiles of the user), --skip-git-repo-check, --color
+never, -o <file> (the last message). The prompt goes on stdin. No session of Codex's own: the earlier turns come in the
+prompt, and the answer is shown when the call ends.
 
-A chat turn uses the same command (the adapter's default chat_argv): no tools, no session of Codex's own, the earlier
-turns come in the prompt, and the answer is shown when the call ends. Sessions (`codex exec resume`), JSON events
-and folder access are not verified: Codex is not installed here, so chat_access stays ("chat",)."""
+A chat with access "read" or "edit" (acp): codex-acp (codex_acp.py) with the user's Codex, seen with Codex CLI 0.167.0:
+- Mode "read-only": Codex's sandbox refused each write and command that writes. Mode "workspace-write": files inside the
+  folder were written without a question, a write outside was asked for (acp.py refuses it). Never the package's own
+  default mode "agent", where a model approves the questions.
+- CODEX_CONFIG: the folder is "untrusted". Without it codex-acp trusts every folder that the user has not decided on,
+  and Codex then starts the MCP servers and the hooks that a downloaded project names in its .codex/config.toml. The
+  network and other writable folders of the user's own sandbox settings are closed, and /tmp; the user's temporary folder
+  ($TMPDIR) stays open: the shell needs it.
+- The user's own Codex plugins and MCP servers work; what Codex asks about them is refused (acp.allowed)."""
 
 from __future__ import annotations
 
+import json
+import shutil
+import subprocess
 from pathlib import Path
 
+from . import acp
 from .base import Adapter
 
 
@@ -21,7 +31,17 @@ class Codex(Adapter):
     keys = ("CODEX_API_KEY", "OPENAI_API_KEY")
     efforts = ("low", "medium", "high", "xhigh")
     fast_model, strong_model = "", ""
-    chat_access = ("chat",)
+    slow_forget = True
+
+    @property
+    def access_tool(self) -> str:
+        from .. import codex_acp
+        return "" if codex_acp.ready() else "codex-acp"
+
+    @property
+    def chat_access(self) -> tuple:
+        from .. import codex_acp
+        return ("chat", "read", "edit") if codex_acp.ready() else ("chat",)
 
     def argv(self, model: str, effort: str, out_file: Path) -> list[str]:
         argv = [self.program, "exec", "--sandbox", "read-only", "--ephemeral", "--ignore-user-config",
@@ -31,6 +51,34 @@ class Codex(Adapter):
         if effort:
             argv += ["-c", f"model_reasoning_effort={effort}"]
         return argv
+
+    def acp(self, chat: dict) -> dict | None:
+        from .. import codex_acp
+        if chat.get("access", "chat") == "chat":
+            return None
+        folder = Path(chat["folder"]).resolve()
+        config = {"projects": {str(path): {"trust_level": "untrusted"} for path in (Path(chat["folder"]), folder, *folder.parents)
+                               if path in (Path(chat["folder"]), folder) or (path / ".git").exists()},
+                  "sandbox_workspace_write": {"network_access": False, "writable_roots": [], "exclude_slash_tmp": True},
+                  **({"web_search": "disabled"} if chat.get("unattended") else {})}
+        mode = "workspace-write" if chat["access"] == "edit" else "read-only"
+        return {"argv": [str(codex_acp.node()[0] or "node"), str(codex_acp.script())], "mode": mode, "effort": "reasoning_effort",
+                "env": {"CODEX_PATH": shutil.which(self.program) or self.program, "NO_BROWSER": "1", "INITIAL_AGENT_MODE": mode,
+                        "CODEX_CONFIG": json.dumps(config)},
+                "new": {"systemPrompt": {"mode": "append", "content": [{"type": "text", "text": chat["system"]}]}}
+                if chat.get("system") else {}}
+
+    def started(self, line: str) -> str:
+        return acp.started(line)
+
+    def forget(self, conversation: str) -> None:
+        from ..common.system import hidden_window, resolve
+        if acp.SESSION_ID.match(conversation or ""):
+            try:
+                subprocess.run(resolve([self.program, "delete", conversation]), stdin=subprocess.DEVNULL, capture_output=True,
+                               timeout=20, **hidden_window())
+            except (OSError, subprocess.TimeoutExpired):
+                pass
 
     def login(self) -> dict:
         """`codex login status` names the mode: "Logged in using ChatGPT" or "... using an API key"."""

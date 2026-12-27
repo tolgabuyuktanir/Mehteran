@@ -5,35 +5,40 @@ Flags: stream-json in and out, --disable-slash-commands. Not added: --sandbox an
 and plan mode may answer with a plan instead of the text asked for. The call runs in an empty folder with no tools
 asked for.
 
-A chat turn (chat_argv; flags from `agy --help`, events seen in real calls of Antigravity CLI 1.5.17):
+A chat with access "chat" (chat_argv; events seen in real calls of Antigravity CLI 1.5.17): the flags of a workflow call
+(--disable-slash-commands, the conversation's own empty folder) with --mode plan and --sandbox: without --mode the tool
+can write in that folder.
 - Events: "init" and "result" carry "conversation_id"; the text comes as "step_update" events with "text_delta"; a
   tool use is a "step_update" with "step_type": "tool", "tool_name" and "state" ("ACTIVE", then "DONE").
-- --conversation <id> continues a stored conversation: the second call knew what the first one had read. The id
-  cannot be chosen: it is read from the result. A chat turn does not delete the conversation.
-- Without --mode the tool wrote a file in its folder with no question, also with --sandbox. So access "edit" is the
-  plain mode with --sandbox (terminal restrictions) and --add-dir. With --mode plan the same request made no file in
-  the folder (the tool wrote a plan in its own folder instead) and the answer was the text asked for: that is
-  access "read". Seen once each; --mode accept-edits was not tried.
-- Access "chat": the flags of a workflow call (--disable-slash-commands, the conversation's own empty folder) with
-  --mode plan and --sandbox. Without --mode the tool can write in that folder (the point above); with both flags
-  it made no file there and answered with the text asked for. That was seen once, in the call of access "read"
-  (with --add-dir and without --disable-slash-commands); the three flags together were not tried in a real call.
-  A workflow call (argv) is as it was.
+- --conversation <id> continues a stored conversation. The id cannot be chosen: it is read from the result. A chat turn
+  does not delete the conversation.
 - Not verified: what the tool prints when it does not know the conversation of --conversation. Taken as "the session
   is lost": a call that was asked to continue and failed without naming that conversation (in "init" or in the
   result), or an answer under another conversation id (that answer does not know the earlier turns, so it is
   dropped). A failure of a conversation that the tool did continue (the network, the account) is a plain failure.
-- A conversation that no later turn can continue is deleted: the new one of a failed turn, and the other one that a
-  call started instead of the one asked for. chat.py deletes the one that a new session replaces. A call that runs
-  out of time or is stopped deletes the one named in its "init" event, after the tool has ended (base.run).
-- There is no system prompt flag: the persona is not sent (the prompt of the turn carries the context)."""
+- There is no system prompt flag: the persona is not sent (the prompt of the turn carries the context).
+
+A chat with access "read" or "edit" (acp): `agy acp` (seen with Antigravity CLI 1.6.4). Mode "default" asked before each
+file change, and Mehteran answers (acp.py): only a file inside the folder, only for "edit". A command is refused, but the
+tool runs one that it takes for harmless ("ls") without a question.
+The tool does not open the user's folder ("apart"): on opening one it started, with no question, the programs that the
+folder's .agents/hooks.json, .agents/mcp_config.json and .agents/plugins/ name (a downloaded project could bring them; no
+flag switches it off). It opens the chat's own empty folder, and each file of the user's folder is a question to Mehteran.
+
+A conversation that no later turn can continue is deleted: the new one of a failed turn, and the other one that a call
+started instead of the one asked for. chat.py deletes the one that a new session replaces. A call that runs out of time or
+is stopped deletes the one it had started, after the tool has ended (base.run)."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
+from . import acp
 from .base import Adapter
+
+FOLDER_NOTE = ("The user's folder is {folder}. All work is about the files there: always give their full paths to your file "
+               "tools. Your current directory is an empty scratch folder: do not write in it, and do not mention it.")
 
 
 def _started(stdout: str) -> str:
@@ -70,14 +75,9 @@ class Antigravity(Adapter):
         return json.dumps({"event": "user", "message": {"content": prompt}}, ensure_ascii=False) + "\n"
 
     def chat_argv(self, model: str, effort: str, out_file: Path, chat: dict) -> list[str] | None:
-        access = chat.get("access", "chat")
-        argv = [self.program, "--input-format", "stream-json", "--output-format", "stream-json"]
-        if access == "chat":
-            argv += ["--disable-slash-commands", "--mode", "plan", "--sandbox"]
-        elif access in ("read", "edit"):
-            argv += (["--mode", "plan"] if access == "read" else []) + ["--sandbox", "--add-dir", str(chat.get("folder") or "")]
-        else:
+        if chat.get("access", "chat") != "chat":
             return None
+        argv = [*self.argv("", "", out_file), "--mode", "plan", "--sandbox"]
         session = chat.get("session") or {}
         if session.get("id") and session.get("resume"):
             argv += ["--conversation", str(session["id"])]
@@ -86,6 +86,13 @@ class Antigravity(Adapter):
         if effort:
             argv += ["--effort", effort]
         return argv
+
+    def acp(self, chat: dict) -> dict | None:
+        if chat.get("access", "chat") == "chat":
+            return None
+        system = f"{chat.get('system') or ''}\n\n{FOLDER_NOTE.format(folder=chat['folder'])}".strip()
+        return {"argv": [self.program, "acp", "--sandbox"], "mode": "default", "effort": "thought_level", "apart": True,
+                "new": {"_meta": {"antigravity": {"systemPrompt": {"append": system}}}}}
 
     def chat_parse(self, code: int, stdout: str, stderr: str, out_file: Path, chat: dict) -> tuple[str, str, dict]:
         from ..common.calls import delete_conversation, stream_json_result
@@ -101,7 +108,7 @@ class Antigravity(Adapter):
                                                          "resume_failed": lost}
 
     def started(self, line: str) -> str:
-        return _started(line)
+        return _started(line) or acp.started(line)
 
     def forget(self, conversation: str) -> None:
         from ..common.calls import delete_conversation

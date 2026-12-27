@@ -582,6 +582,7 @@ dialog.drawer {
 .file-pick { position: relative; display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .file-chosen { overflow: hidden; text-overflow: ellipsis; max-width: 360px; white-space: nowrap; }
 dialog.confirm-dialog { width: min(520px, calc(100vw - 32px)); }
+dialog.confirm-dialog .layout-body { overflow-wrap: anywhere; }  /* long paths */
 .local-tool, .background-panel { overflow-wrap: anywhere; }  /* a folder's path */
 @media (prefers-reduced-motion: reduce) { .pull-box .fill { transition: none; } }
 
@@ -1789,6 +1790,7 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .chat-foot > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-foot .small { font-size: 12px; }
 .chat-foot > :first-child { flex: 0 1 auto; }
+.chat-foot > .warn-text { white-space: normal; }  /* what is missing is read whole */
 .chat-foot > .usage-hint, .chat-foot > .linkish { flex: none; }
 .chat-foot:not(:has(> :not([hidden]))) { display: none; }
 /* "only models on this computer": the first row of the composer's model panel, and its shield on the button */
