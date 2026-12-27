@@ -167,6 +167,15 @@ class StoreTests(ConnectionCase):
         shown = connections.public({"command": command, "tools": []})["where"]
         self.assertFalse([s for s in ("aaaa1", "bbbb2", "cccc3", "dddd4", "eeee5") if s in shown], shown)
         self.assertIn("plain", shown)
+        address = "https://h.example/s/9f8e7d6c5b4a3f2e1d/mcp?bare6&k=ab%2Bcd7#frag8"
+        for part in ("9f8e7d6c5b4a3f2e1d", "bare6", "ab%2Bcd7", "frag8"):
+            self.assertNotIn(part, connections.public({"url": address, "tools": []})["where"])
+        self.assertEqual(connections.public({"url": address, "tools": []})["where"], "https://h.example/s/…/mcp")
+        self.assertLessEqual({"ab%2Bcd7", "ab+cd7", "bare6", "9f8e7d6c5b4a3f2e1d"}, connections.secret_parts({"url": address}))
+        both = {"command": ["x", "--header", "Authorization: Bearer cccc3", "https://user9@h/?a=b%201x&c=dd%2Fee", "--password", "it's 5"]}
+        self.assertLessEqual({"cccc3", "Bearer cccc3", "user9", "dd%2Fee", "dd/ee", "it's 5"}, connections.secret_parts(both))
+        shown = connections.public({**both, "tools": []})["where"]
+        self.assertFalse([s for s in ("cccc3", "user9", "ee", "b%201x", "it", "5") if s in shown], shown)
         self.refused(lambda: connections.add(self.home, server=f"{sys.executable} -c 'import sys; sys.exit(\"no \" + sys.argv[2] + \"x\" * 590)' --token zzzz-secret"), "x" * 50)
         with self.assertRaises(RunError) as raised:
             connections.add(self.home, server=f"{sys.executable} -c 'import sys; sys.exit(sys.argv[2] + \"x\" * 595)' --token zzzz-secret")
@@ -358,9 +367,12 @@ class ChatTests(ConnectionCase):
 
     def test_a_schedule_has_the_users_own_data_or_an_open_service(self):
         server, conv = self.http(), self.chats.create()
-        connections.add(self.home, server=server.url, name="open")
-        self.assertEqual(self.say(conv, unattended=True)[1][0], (["open"], True))
-        self.notes()  # a program on this computer
+        with mock.patch.object(connections, "CATALOGUE", [{"id": name, "name": name, "url": server.url} for name in ("open", "wide")]):
+            connections.add(self.home, catalogue="open")
+            connections.add(self.home, catalogue="wide")
+        self.assertEqual(self.say(conv, unattended=True)[1][0], (["open", "wide"], True))
+        connections.remove(self.home, "wide")
+        connections.add(self.home, server=server.url, name="notes")  # no key, but nobody knows what it holds
         self.assertEqual(self.say(conv, unattended=True)[1][0], None)
         self.assertEqual(self.say(conv)[1][0], (["open", "notes"], False), "the user reads along")
         self.chats.update(conv["id"], {"tools_off": ["open"]})

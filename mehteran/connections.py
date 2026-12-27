@@ -27,7 +27,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import unquote_plus, urlsplit
 
 from . import mcp_client, paths
 from .engine import RunError
@@ -58,7 +58,7 @@ CATALOGUE = [
     {"id": "microsoft-learn", "name": "Microsoft Learn", "url": "https://learn.microsoft.com/api/mcp"},
 ]
 SECRET_NAME = r"[\w-]*(?:key|token|secret|passw|auth|credential)[\w-]*"
-ALONE = ("The user has connections in Mehteran, but this scheduled message cannot use them: one of them holds the user's own data, and "
+ALONE = ("The user has connections in Mehteran, but this scheduled message cannot use them: one of them may hold the user's own data, and "
          "such a connection works in a schedule only when it is the only one of the chat. When the message needs one, say this, and "
          "that the user can switch the others off in the chat's + menu.")
 _lock = threading.Lock()
@@ -193,24 +193,45 @@ def _gh_token() -> str:
     return found
 
 
-def secret_parts(connection: dict) -> list[str]:
-    """What looks like a secret in the address or the command that the user gave."""
-    if connection.get("url"):
-        return [value for _, value in parse_qsl(urlsplit(connection["url"]).query)]
+def _forms(value: str) -> set[str]:
+    """A secret as it may stand in a text: as given, decoded, and without the "Bearer" before it."""
+    return {form for one in (value, unquote_plus(value)) for form in (one, one.partition(" ")[2].strip()) if form}
+
+
+def _in_address(url: str) -> set[str]:
+    """What may be secret in an address: the name and password, each value of the query, the fragment, and a long part of the path."""
+    rest = url.partition("://")[2]
+    place, _, fragment = rest.partition("#")
+    place, _, query = place.partition("?")
+    host, _, path = place.partition("/")
+    user = host.rpartition("@")[0]
+    found = [user, *user.split(":", 1), fragment, *(part.partition("=")[2] or part for part in query.split("&")),
+             *(part for part in path.split("/") if len(part) >= 16 and re.search(r"\d", part))]
+    return {form for value in found if value for form in _forms(value)}
+
+
+def _in_command(command: list[str]) -> list[set[str]]:
+    """For each argument, what may be secret in it."""
     out, named = [], False
-    for part in connection["command"][1:]:
+    for part in command:
         inside = re.match(rf"{SECRET_NAME}\s*[:=]\s*(.+)", part, re.I)
-        address = re.search(r"://[^/@\s]*:([^/@\s]+)@", part)
-        if inside:
-            out.append(inside[1])
-        elif address:
-            out.append(address[1])
-        elif "://" in part and "?" in part:
-            out.append(part.partition("?")[2])
-        elif named and not part.startswith("-"):
-            out.append(part)
-        named = re.fullmatch(SECRET_NAME, part, re.I) is not None and part.startswith("-")
+        found = _forms(inside[1]) if inside else _forms(part) if named and not part.startswith("-") else set()
+        for url in re.findall(r"[a-z][a-z0-9+.-]*://\S+", part, re.I):
+            found |= _in_address(url)
+        out.append(found)
+        named = part.startswith("-") and re.fullmatch(SECRET_NAME, part, re.I) is not None
     return out
+
+
+def _hide(text: str, secrets: set[str]) -> str:
+    for secret in sorted(secrets, key=len, reverse=True):
+        text = text.replace(secret, "…")
+    return text
+
+
+def secret_parts(connection: dict) -> set[str]:
+    """What looks like a secret in the address or the command that the user gave."""
+    return _in_address(connection["url"]) if connection.get("url") else set().union(*_in_command(connection["command"]))
 
 
 def _open(home: Path, connection: dict, key: dict, seconds: float, reading: bool) -> mcp_client.Client:
@@ -222,8 +243,9 @@ def _open(home: Path, connection: dict, key: dict, seconds: float, reading: bool
         headers.update(_entry(connection).get("read_header") or {})
     where = {"url": connection["url"], "headers": headers} if connection.get("url") else \
         {"command": connection["command"], "env": env, "cwd": str(Path(home) / "connections" / connection["id"])}
-    return mcp_client.Client({**where, "secrets": sorted({s for s in (token, *headers.values(), *env.values(), *secret_parts(connection)) if len(s) > 3},
-                                                        key=len, reverse=True)}, seconds)
+    return mcp_client.Client({**where, "secrets": sorted(
+        {form for value in (token, *headers.values(), *env.values()) for form in _forms(value) if len(form) > 3}
+        | {part for part in secret_parts(connection) if len(part) > 3}, key=len, reverse=True)}, seconds)
 
 
 def _listed(connection: dict, tools: list[dict]) -> list[dict]:
@@ -343,9 +365,11 @@ def remove(home: Path, connection_id: str) -> None:
 
 def public(connection: dict) -> dict:
     """A connection for the web interface: no secret, and no address part that may hold one."""
-    where = connection["url"].partition("?")[0] if connection.get("url") else shlex.join(connection["command"])
-    for secret in secret_parts(connection):
-        where = where.replace(shlex.quote(secret), "…").replace(secret, "…")
+    if connection.get("url"):
+        where = _hide(re.split(r"[?#]", connection["url"])[0], _in_address(connection["url"]))
+    else:
+        command = connection["command"]
+        where = " ".join(shlex.quote(part) if not found else _hide(part, found) for part, found in zip(command, _in_command(command)))
     return {**{key: connection.get(key) for key in ("id", "name", "source", "enabled", "writes", "checked")}, "where": where,
             "tools": [{"name": tool["name"], "title": tool["title"], "read": tool["read"]} for tool in connection["tools"]]}
 
@@ -375,10 +399,10 @@ def active(home: Path, off, reading: bool) -> list[dict]:
 
 
 def apart(home: Path, found: list[dict]) -> bool:
-    """May a turn that nobody reads along with have these together? Not when one holds the user's own data (it has a secret, or it
-    is a program on this computer) and there is another: what one returns could make the model send that data out by the other."""
+    """May a turn that nobody reads along with have these together? Not when one may hold the user's own data and there is
+    another. Only a service of the catalogue without a token is known to hold none. What one returns could make the model send that data out by the other."""
     keys = _keys(home)
-    return len(found) < 2 or not any(c.get("command") or "?" in c["url"] or keys.get(c["id"]) for c in found)
+    return len(found) < 2 or all(c.get("source") == "catalogue" and not keys.get(c["id"]) for c in found)
 
 
 def mark(found: list[dict], reading: bool) -> str:
