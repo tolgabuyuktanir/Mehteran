@@ -10,8 +10,8 @@ Storage, one per folder: <data>/checkpoints/<hash of the folder's path>/ (only t
 
 Not git: a new computer has none, and the user's own .git is never touched. A file whose times and size did not change
 is not read again. Not looked into: SKIP, and folders that a program marked as a cache (is_cache) before Mehteran kept them.
-Not kept: files over BIG, files that cannot be read, the hooks and the config of a .git (git runs what they name), and a
-new cache folder; a change to one is seen and named, but it cannot be undone. folder_guard.py refuses a file tool there.
+Not kept: files over BIG, files that cannot be read, the hooks and the config of a .git (git runs what they name),
+installed packages (PACKAGES, each folder as a whole), and a new cache folder; a change to one is seen and named, but it cannot be undone. folder_guard.py refuses a file tool there.
 
 begin() before the turn, end() after it. A turn whose process ended in between leaves its entry open: the next begin()
 closes it with what changed since. begin() raises RunError when the folder cannot be kept: the turn must not start then.
@@ -43,6 +43,8 @@ from .i18n import t
 # .remember: notes that a plugin of the user's Claude Code writes while it works; they are no change of the project
 SKIP = {".remember", ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__", ".mypy_cache", ".pytest_cache",
         ".ruff_cache", ".tox", ".next", ".nuxt", ".gradle", ".DS_Store", "Thumbs.db"}
+PACKAGES = {"node_modules", ".venv", "venv", ".tox"}  # of SKIP: a program that runs later reads its code from here
+MAX_PACKAGE_FILES = 300_000
 CACHE_TAG = b"Signature: 8a477f597d28d172789f06886806bc55"  # the start of a CACHEDIR.TAG (bford.info/cachedir)
 BIG = 50 * 1024 * 1024          # bytes of one file
 MAX_FILES = 50_000
@@ -153,6 +155,22 @@ def _git_programs(path: str, name: str) -> dict[str, list]:
     return out
 
 
+def _package_mark(path: str) -> list:
+    """[files, newest change] of a folder of installed packages: enough to see that something in it changed."""
+    count, newest, waiting = 0, 0, [path]
+    while waiting and count < MAX_PACKAGE_FILES:
+        try:
+            with os.scandir(waiting.pop()) as found:
+                for item in found:
+                    count += 1
+                    newest = max(newest, item.stat(follow_symlinks=False).st_ctime_ns)
+                    if item.is_dir(follow_symlinks=False):
+                        waiting.append(item.path)
+        except OSError:
+            continue
+    return [count, newest]
+
+
 def _scan(store: Path, folder: str, last: dict, keep: bool = True) -> dict:
     """The folder now: {"taken", "files": {path: [hash, mode, size, mtime, ctime]}, "links", "left", "dirs"}. The
     content of each new or changed file is kept (keep). Raises RunError when the folder is too large or cannot be kept."""
@@ -179,6 +197,8 @@ def _scan(store: Path, folder: str, last: dict, keep: bool = True) -> dict:
                 rel = f"{base}/{item.name}" if base else item.name
                 if item.name == ".git":
                     out["left"].update(_git_programs(item.path, rel))
+                if item.name in PACKAGES and item.is_dir(follow_symlinks=False):
+                    out["left"][rel.encode("utf-8", "replace").decode()] = _package_mark(item.path)
                 if item.name in SKIP:
                     continue
                 name = rel.encode("utf-8", "replace").decode()

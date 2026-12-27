@@ -169,6 +169,11 @@ class PermissionTests(AcpCase):
         self.assertFalse(ok({**inside, "content": [{"type": "diff", "path": str(self.tmp / "b.txt")}]}), "one path of several")
         self.assertFalse(ok({**inside, "rawInput": {"file_path": "/etc/hosts"}}))
         self.assertFalse(ok({"kind": "edit", "title": "File a.txt"}), "no path is named")
+        for path in ("~/a.txt", "~root/a.txt", "file:///etc/hosts", f"file://{folder}/a.txt"):
+            self.assertFalse(ok({"kind": "edit", "locations": [{"path": path}]}), path)
+        apart = {"kind": "edit", "locations": [{"path": "a.txt"}]}  # read from the agent's own folder, not the user's
+        self.assertFalse(acp.allowed(apart, "edit", folder, False, str(self.tmp / "own")))
+        self.assertTrue(acp.allowed(inside, "edit", folder, False, str(self.tmp / "own")))
         self.assertTrue(ok({**inside, "kind": "read"}, "read"))
         self.assertFalse(ok({**outside, "kind": "read"}, "read"))
         for kind in ("execute", "delete", "move", "other", None):

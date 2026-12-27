@@ -126,14 +126,14 @@ class CheckpointTests(Case):
         self.undo(1)
         self.assertEqual((self.work / "a.txt").read_text(encoding="utf-8"), "one\ntwo\nthree\n")
 
-    def test_the_users_git_and_installed_packages_are_left_alone(self):
-        for name in (".git", "node_modules", ".remember", "cache"):
+    def test_the_users_git_and_caches_are_left_alone(self):
+        for name in (".git", "__pycache__", ".remember", "cache"):
             (self.work / name).mkdir()
             (self.work / name / "f").write_text("1", encoding="utf-8")
         (self.work / "cache" / "CACHEDIR.TAG").write_bytes(checkpoints.CACHE_TAG)
 
         def work():
-            for name in (".git", "node_modules", ".remember", "cache"):
+            for name in (".git", "__pycache__", ".remember", "cache"):
                 (self.work / name / "f").write_text("2", encoding="utf-8")
         self.turn(1, work)
         self.assertIsNone(checkpoints.changes(self.home, self.where, "c1", 1))
@@ -162,6 +162,16 @@ class CheckpointTests(Case):
         self.turn(1, work)
         self.assertEqual([(f["path"], f["left"]) for f in self.undo(1)["files"]],
                          [(".git/config", True), (".git/hooks/post-commit", True)])
+
+    def test_a_change_of_installed_packages_is_named_as_one(self):
+        deep = self.work / "web" / "node_modules" / "pad" / "lib"
+        deep.mkdir(parents=True)
+        (deep / "index.js").write_text("1", encoding="utf-8")
+        self.turn(1, lambda: (self.work / "a.txt").write_text("x", encoding="utf-8"))
+        self.assertEqual([f["path"] for f in checkpoints.changes(self.home, self.where, "c1", 1)["files"]], ["a.txt"])
+        self.turn(2, lambda: (deep / "index.js").write_text("2", encoding="utf-8"))
+        self.assertEqual([(f["path"], f["left"]) for f in self.undo(2)["files"]], [("web/node_modules", True)])
+        self.assertEqual((deep / "index.js").read_text(encoding="utf-8"), "2")
 
     def test_the_guard_refuses_what_the_undo_does_not_see(self):
         from mehteran.providers import folder_guard

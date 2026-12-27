@@ -56,13 +56,17 @@ def file_paths(call: dict) -> list[str]:
     return [path for path in out if isinstance(path, str) and path]
 
 
-def allowed(call: dict, access: str, folder: str, unattended: bool) -> bool:
+def allowed(call: dict, access: str, folder: str, unattended: bool, cwd: str = "") -> bool:
+    """cwd: the agent's current directory when it is not the folder; the agent reads a relative path from there."""
     kind = call.get("kind")
     if kind == "fetch":
         return not unattended
     if kind not in ("read", "search", "edit"):  # also delete, move, execute and a tool of an MCP server
         return False
-    found = [str(Path(folder) / path) for path in file_paths(call)]
+    given = file_paths(call)
+    if any(path.startswith("~") or re.match(r"[A-Za-z][A-Za-z0-9+.-]+:", path) for path in given):  # "~/x", "file:///x"
+        return False
+    found = [str(Path(cwd or folder) / path) for path in given]
     if not found or not all(inside(path, folder) for path in found):
         return False
     return kind != "edit" or (access == "edit" and not any(unseen(path, folder) for path in found))
@@ -196,7 +200,7 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
     def answer(params: dict) -> dict:
         call = params.get("toolCall") if isinstance(params.get("toolCall"), dict) else {}
         options = {o.get("kind"): o.get("optionId") for o in params.get("options") or [] if isinstance(o, dict)}
-        if "allow_once" in options and allowed(call, access, folder, chat.get("unattended") is True):
+        if "allow_once" in options and allowed(call, access, folder, chat.get("unattended") is True, str(cwd)):
             return {"outcome": "selected", "optionId": options["allow_once"]}
         denied.append(tool_name(call))
         state["refused"] = " ".join(str(call.get("title") or tool_name(call)).split())[:300]
