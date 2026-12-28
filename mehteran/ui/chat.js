@@ -984,6 +984,8 @@ function chatTask(task, titles, {number, results, full} = {}) {
         h("p", {class: "small chat-task-text", dir: "auto"}, task.instruction)) : null,
       full ? h("details", {class: "chat-task-more", "data-part": "question"}, h("summary", {}, S("chat_team_instruction")),
         h("p", {class: "small chat-task-text", dir: "auto"}, full)) : null,
+      (task.attachments || []).length ? h("p", {class: "small muted chat-task-changed"}, S("chat_task_files"), " ", task.attachments.map((name) =>
+        h("span", {class: "chip", dir: "auto"}, name))) : null,
       (task.changed || []).length ? h("p", {class: "small muted chat-task-changed"}, S("chat_task_changed"), " ", task.changed.map((f) =>
         h("span", {class: "chip mono", dir: "ltr"}, f.path))) : null,
       (task.left || []).map((f, i) => h("details", {class: "chat-task-more chat-task-left", "data-part": "left" + i},

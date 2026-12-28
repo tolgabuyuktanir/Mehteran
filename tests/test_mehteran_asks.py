@@ -2,6 +2,7 @@
 and the undo. The lead is a script that starts the MCP server of its --mcp-config and calls it, as Claude Code does."""
 
 import json
+import os
 import sys
 import threading
 import time
@@ -207,6 +208,8 @@ class ServedTests(HomeCase):
         self.assertIn("You did this task before: First\n" + "q" * 50, told)
         self.assertIn('<data source="your result">\n' + "r" * 500 + "\n[The rest was cut here.]", told)
         self.assertNotIn(asks.CHANGED, asks.prompt({**now, "files": "none"}, [old], False, 1000))
+        files = asks.prompt(now, [], False, 1000, [("a.txt", "a" * 300), ("b.txt", "b")], 400)
+        self.assertIn('<data source="file: a.txt">\n' + "a" * 200 + "\n[The rest was cut here.]\n</data>\n\n<data source=\"file: b.txt\">\nb\n</data>\n\nYour task", files)
 
     def test_at_most_four_at_the_same_time(self):
         now, most, lock = [0], [0], threading.Lock()
@@ -395,16 +398,60 @@ class TurnTests(HomeCase):
         self.assertIn("not in the list", self.send(self.give(task("Hello", "fake")))["text"])  # this tool opens no folder
         self.assertEqual(self.send(self.give(task("Hello", "other")))["asks"][0]["text"], "new | read")
 
-    def test_a_task_gets_the_projects_rules_and_no_memory(self):
-        from mehteran import memory, projects
+    def prompt_of(self, number):
+        found = max((self.chats.root / self.conv).rglob(f"call-{number}/prompt.txt"), key=lambda p: p.stat().st_mtime_ns)
+        return found.read_text(encoding="utf-8")
+
+    def upload(self, name, text):
+        folder = self.home / "executions" / ".uploads" / os.urandom(16).hex()
+        folder.mkdir(parents=True)
+        (folder / name).write_text(text, encoding="utf-8")
+        return folder.name
+
+    def test_a_task_gets_the_attached_files_that_the_lead_names(self):
+        self.send("Hello", files=[self.upload("old.txt", "the old plan"), self.upload("same.txt", "first")])
+        reply = self.send(self.give(task("Look", "other", attachments=["old.txt", "same.txt"]), task("Look", "other"), task("Look", "other", attachments="new.txt")),
+                          self.give(task("More", "other", continues=1, attachments=["new.txt"])),
+                          self.give(task("Look", "other", attachments=["secret.txt"])),
+                          files=[self.upload("same.txt", "second"), self.upload("new.txt", "the new plan")])
+        self.assertEqual([i.get("attachments") for i in reply["asks"]], [["old.txt", "same.txt"], None, ["new.txt"], ["new.txt"]], reply["text"])
+        self.assertIn('may name only files of the chat: "old.txt", "same.txt", "new.txt"', reply["text"])
+        first, second, third, more = map(self.prompt_of, range(1, 5))
+        self.assertIn('<data source="file: old.txt">\nthe old plan\n</data>', first)
+        self.assertIn('<data source="file: same.txt">\nsecond\n</data>', first)  # of two with one name the later one
+        self.assertTrue(first.startswith("Text between <data source="))
+        self.assertNotIn("the new plan", first + second)
+        self.assertNotIn("<data", second)
+        self.assertIn("the new plan", third)
+        self.assertEqual(("the new plan" in more, "the old plan" in more), (True, False))  # the session knows the old one
+        self.assertIn("The user attached no file", self.refuse_attachment())
+
+    def refuse_attachment(self):
+        self.conv = self.chats.create()["id"]
+        return self.send(self.give(task("Look", "other", attachments=["a.txt"])))["text"]
+
+    def test_a_task_gets_the_memory_but_no_fact_for_local_models_only(self):
+        from mehteran import memory
         memory.add(self.home, "The user likes tea")
+        memory.add(self.home, "The user has a secret", local=True)
+        self.eng.provider_cfg["providers"]["lead"]["local"] = self.eng.provider_cfg["providers"]["other"]["local"] = True
+        with mock.patch.object(self.eng, "is_local", lambda name: True):
+            self.send(self.give(task("Hello", "other")), self.give(task("More", "other", continues=1)))
+            self.assertIn("likes tea", self.prompt_of(1))
+            self.assertNotIn("secret", self.prompt_of(1))  # the result goes back to a chat that any model may see
+            self.assertNotIn("tea", self.prompt_of(2))  # its session knows it
+            self.conv = self.chats.create(privacy="local")["id"]
+            with mock.patch.object(team, "roster", lambda engine, local: [{"name": n, "label": n, "note": "", "local": True} for n in ("lead", "other")]):
+                self.send(self.give(task("Hello", "other")))
+            self.assertIn("secret", self.prompt_of(1))
+
+    def test_a_task_gets_the_projects_rules(self):
+        from mehteran import projects
         project = projects.create(self.home, "Trial", root=str(self.tmp), directory="trial")
         (Path(project["folder"]) / "AGENTS.md").write_text("Write short lines.")
         self.conv = self.chats.create(project=project["id"])["id"]
         self.send(self.give(task("Hello", "other", files="read")))
-        prompt = next((self.chats.root / self.conv).rglob("call-1/prompt.txt")).read_text(encoding="utf-8")
-        self.assertIn("Write short lines.", prompt)
-        self.assertNotIn("tea", prompt)
+        self.assertIn("Write short lines.", self.prompt_of(1))
 
     def test_a_result_is_shown_while_the_others_work_and_stop_ends_them(self):
         self.in_folder("edit")

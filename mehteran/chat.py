@@ -47,7 +47,7 @@ calls use no session of a tool and only the access level "chat"; a local-only co
 Tasks for other models (asks.py): a message sent with ask=True lets the model that answers it lead: it works at once and gives
 tasks to other models while it does. Only a model that can use tools (tools_of, can_use_tools), not for a schedule. A task has
 the chat's folder with at most the chat's access; its model needs that access too. The reply carries `asks`: [{model, title,
-question, files, text, status, error, seconds, changed, left, continues}]. A task that changes files works in a copy (copies.py). The session of a task's
+question, files, text, status, error, seconds, changed, left, continues, attachments}]. A task that changes files works in a copy (copies.py). The session of a task's
 tool is kept until the turn ends: a follow-up of the lead (`continues`: the number of the earlier task) goes on with it. The
 lead's own session continues only with the same `ask`: it was started with those tools. A retry with a model that cannot lead answers alone. The page sends team=True only for a model that cannot
 lead in this way.
@@ -78,6 +78,7 @@ from .i18n import t
 MAX_CONVERSATIONS = 500
 TITLE_LIMIT = 120
 TASK_TOOLS = {connections.PREFIX + name for name in (asks.GIVE, asks.WAIT)}
+MAX_ATTACHED = 20  # attached files of a chat that a task may get, the latest ones
 LEAD_TIME = 3  # a turn that gives tasks may take this many times as long: the lead waits for them
 TEXT_LIMIT = 200_000   # characters of one message
 TAIL = 240  # characters of a running team task that the page shows (the end of its text)
@@ -1308,6 +1309,14 @@ class Chats:
         apart, joining = conv["access"] == "edit" and copies.fits(self.home, turn.where), threading.Lock()
         kept: dict[int, dict] = {}  # of the tasks that ended well: what a follow-up needs to go on (_task)
         calls: list[tuple[str, Path]] = []
+        attached: dict[str, Path] = {}  # name: its text (_extract). Of two files with one name the later one counts
+        for message in self._read(folder):
+            for n, file in enumerate(message["files"] if message["id"] <= turn.message_id else []):
+                text = folder / "turns" / str(message["id"]) / f"file-{n}.txt"
+                if text.is_file():
+                    attached.pop(file["name"], None)
+                    attached[file["name"]] = text
+        attached = dict(list(attached.items())[-MAX_ATTACHED:])
 
         def one(item: dict, number: int, abort: threading.Event, seconds: float, stop: threading.Event) -> str:
             name = self._model(item["model"], conv["privacy"] == "local", False)  # checked again: a tool may have been signed out
@@ -1320,7 +1329,7 @@ class Chats:
             calls.append((provider, where / "result.json"))
 
             def work() -> str:
-                text, kept[number] = self._task(folder, turn, conv, project, name, item, where, abort, seconds, stop, own, copy, before)
+                text, kept[number] = self._task(folder, turn, conv, project, name, item, where, abort, seconds, stop, own, copy, before, attached)
                 return text
             try:
                 if item["files"] != "edit":
@@ -1344,7 +1353,7 @@ class Chats:
                 self._drop_session(provider, session)
 
         files = ("none",) if conv["access"] == "chat" else ("read",) if conv["access"] == "read" else ("read", "edit")
-        return asks.Served(base, models, files, timeout, turn.lang, turn.asks, self.lock, one, apart, after)
+        return asks.Served(base, models, files, timeout, turn.lang, turn.asks, self.lock, one, apart, after, tuple(attached))
 
     def _as_entry(self, turn: Turn, item: dict, change):
         """change() with an entry of its own in the undo, which says what this task changed; the undo of the message takes all."""
@@ -1359,9 +1368,10 @@ class Chats:
             turn.entry = checkpoints.begin(self.home, turn.where, turn.conv_id, turn.message_id)
 
     def _task(self, folder: Path, turn: Turn, conv: dict, project: dict | None, name: str, item: dict, where: Path,
-              abort: threading.Event, seconds: float, stop: threading.Event, free: bool, copy: copies.Copy | None, before: dict) -> tuple[str, dict]:
-        """One task of asks.py: a call with no memory and no connections, with the folder when the chat has one, or with a copy of
-        it. (the result, what a follow-up needs to go on). before: that of the task that this one continues; its session goes on
+              abort: threading.Event, seconds: float, stop: threading.Event, free: bool, copy: copies.Copy | None, before: dict,
+              attached: dict[str, Path]) -> tuple[str, dict]:
+        """One task of asks.py: a call with the memory and no connections, with the folder when the chat has one, or with a copy of
+        it. A fact for local models only goes to a task of a local-only chat: a result goes back to the lead. (the result, what a follow-up needs to go on). before: that of the task that this one continues; its session goes on
         when the access and the place are the same, else the model gets the earlier tasks and results as text."""
         provider, model, _ = adapters.split(name)
         spec = self.engine.provider_cfg["providers"][provider]
@@ -1370,7 +1380,10 @@ class Chats:
         base = " ".join(part for part in (asks.TASK_SYSTEM.format(files=asks.TASK_FILES[item["files"]]).strip(), asks.TASK_COPY if copy else "") if part)
         context = model_context(spec, model)
         chars = memory.limit(context)
-        about = projects.block(project, access, chars) if project else ""
+        local = spec.get("api") == "ollama" or spec.get("adapter") == "openai-local"
+        about = "\n\n".join(part for part in (memory.block(memory.load(self.home), conv["privacy"] == "local", propose=False, chars=chars),
+                                              projects.block(project, access, chars) if project else "") if part)
+        room = chars if local and access != "chat" else 2 * chars  # a local model with tools: half of the context is for these
         earlier, at = [], item.get("continues")
         while at:
             earlier.insert(0, turn.asks[at - 1])
@@ -1381,13 +1394,17 @@ class Chats:
             work = Path(before["work"]) if resume else where / "work"  # empty and its own: a tool with file tools finds nothing here
             work.mkdir(parents=True, exist_ok=True)
             system = base
-            prompt = "\n\n".join(part for part in ("" if resume else about, asks.prompt(item, earlier, resume, chars)) if part)
+            names = dict.fromkeys(name for one in [*([] if resume else earlier), item] for name in one.get("attachments") or [])
+            texts = [(name, attached[name].read_text(encoding="utf-8")) for name in names]
+            prompt = "\n\n".join(part for part in ("" if resume else about, asks.prompt(item, earlier, resume, chars, texts, room)) if part)
+            if "<data source=" in prompt:
+                prompt = f"{DATA_NOTE}\n\n{prompt}"
             if copy:  # the lead names files by their place in the user's folder
                 prompt = prompt.replace(turn.where, place)
             chat = {"system": system, "access": access, "folder": "" if access == "chat" else place, "cwd": str(work),
                     "session": {"id": before["session"] if resume else "", "resume": resume}, "stream": str(where / "stream.txt"),
                     "result": str(where / "result.json"), "unattended": False}
-            if spec.get("api") == "ollama" or spec.get("adapter") == "openai-local":
+            if local:
                 if access != "chat":
                     chat["context"] = context
                     system += "\n\n" + folder_tools.system(access, place, chars // 4)
