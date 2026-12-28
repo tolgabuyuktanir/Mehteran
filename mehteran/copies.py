@@ -195,12 +195,36 @@ def _hold(folder: str) -> int:
     """Windows: a handle that keeps the folder from being renamed or deleted, so that no link can take its place."""
     import _winapi
     list_directory, share_read_write, open_existing, backup_semantics, open_reparse_point = 1, 3, 3, 0x02000000, 0x00200000
-    return _winapi.CreateFile(folder, list_directory, share_read_write, 0, open_existing, backup_semantics | open_reparse_point, 0)
+    handle = _winapi.CreateFile(folder, list_directory, share_read_write, 0, open_existing, backup_semantics | open_reparse_point, 0)
+    try:
+        _check_place(handle, folder)
+    except BaseException:
+        _release(handle)
+        raise
+    return handle
 
 
 def _release(handle: int) -> None:
     import _winapi
     _winapi.CloseHandle(handle)
+
+
+def _check_place(handle: int, path: str) -> None:
+    """Windows: refuses an open file or folder that is not where its path says, because a folder on the way was a link."""
+    import ctypes
+    from ctypes import wintypes
+    find = ctypes.WinDLL("kernel32").GetFinalPathNameByHandleW
+    find.argtypes, find.restype = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD], wintypes.DWORD
+    text = ctypes.create_unicode_buffer(32768)
+    size, real = find(handle, text, len(text), 0), text.value
+    real = "\\\\" + real[8:] if real.startswith("\\\\?\\UNC\\") else real.removeprefix("\\\\?\\")
+    if not 0 < size < len(text) or os.path.normcase(real) != os.path.normcase(path):
+        raise Refused(path)
+
+
+def _check_file(file: int, path: str) -> None:
+    import msvcrt
+    _check_place(msvcrt.get_osfhandle(file), path)
 
 
 def _check_name(fd: int | None, at: str, name: str) -> None:
@@ -222,11 +246,12 @@ def _there(fd: int | None, name: str) -> bool:
 @contextmanager
 def _parent(root: Path, rel: str, target: bool = False, make: bool = False):
     """(dir_fd, name) for the file rel. Each folder on the way is opened from the one before it and must not be a link, so that
-    nobody can lead the way out of root between the check and the use. Windows has no dir_fd: name is the whole path, and the
-    folders are held (_hold). target: the names are checked too (_check_name), and a folder that is a cache is refused, because
+    nobody can lead the way out of root between the check and the use. Windows has no dir_fd: name is the whole path, the folders
+    are held (_hold), and for a target an open file is kept in the last one: an empty folder can become a junction while it is
+    held, one with a file in it cannot. root is a resolved path. target: the names are checked too (_check_name), and a folder that is a cache is refused, because
     the undo does not look into it. make: missing folders are made."""
     *parts, last = rel.split("/")
-    fd, at, held = None, str(root), []
+    fd, at, held, anchor = None, str(root), [], None
     try:
         if STEPS:
             fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -255,10 +280,17 @@ def _parent(root: Path, rel: str, target: bool = False, make: bool = False):
                 raise Refused(rel)
         if target:
             _check_name(fd, at, last)
+            if not STEPS:
+                keep = os.path.join(at, f".{secrets.token_hex(6)}.tmp")
+                anchor = os.open(keep, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _FLAGS, 0o600)
+                _check_file(anchor, keep)
         yield fd, last if STEPS else os.path.join(at, last)
     finally:
         if fd is not None:
             os.close(fd)
+        if anchor is not None:
+            os.close(anchor)
+            os.unlink(keep)
         for handle in held:
             _release(handle)
 
@@ -273,6 +305,8 @@ def _content(fd: int | None, name: str) -> tuple[bytes | None, int]:
             info = os.fstat(file.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_size > BIG:
                 raise Refused(name)
+            if not STEPS:
+                _check_file(file.fileno(), name)
             return file.read(), info.st_mode & 0o777
     except FileNotFoundError:
         return None, 0
@@ -294,8 +328,6 @@ def _put(fd: int | None, name: str, data: bytes, mode: int, now: bytes | None) -
             file.write(data)
             if STEPS:
                 os.fchmod(file.fileno(), mode)
-        if not STEPS and _linked(os.lstat(os.path.dirname(name))):  # an empty folder can become a junction while it is held;
-            return False                                            # with this file in it, it no longer can
         if _content(fd, name)[0] != now:
             return False
         if STEPS:
