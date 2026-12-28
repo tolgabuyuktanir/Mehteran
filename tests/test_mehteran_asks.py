@@ -38,14 +38,17 @@ def call(method, params):
     return json.loads(server.stdout.readline())["result"]
 for line in prompt.split("New message")[-1].splitlines():
     word, _, rest = line.partition(" ")
-    if word in ("GIVE", "WAIT") and server:
-        r = call("tools/call", {"name": "give_tasks" if word == "GIVE" else "wait_for_tasks", "arguments": {"tasks": json.loads(rest)} if rest else {}})
+    if word in ("GIVE", "GIVE_ON", "WAIT") and server:
+        given = {"tasks": json.loads(rest), "wait": word == "GIVE"} if rest else {}
+        r = call("tools/call", {"name": "give_tasks" if rest else "wait_for_tasks", "arguments": given})
         said.append(("ERROR " if r["isError"] else "OK ") + r["content"][0]["text"].replace("\n", " "))
     elif word == "TOOLS" and server:
         said.append(",".join(t["name"] for t in call("tools/list", {})["tools"]))
     elif word == "WRITE":
         name, _, text = rest.partition(" ")
         open(os.path.join(folder, name), "a").write(text + "\n")
+    elif word == "PWD":
+        said.append(f"in {folder} | " + ("copies" if "copies" in folder and os.path.samefile(rest, folder) else "?"))
     elif word == "SLEEP":
         time.sleep(float(rest))
     elif word == "READ":
@@ -66,9 +69,9 @@ def task(text="Look", model="fake", **more):
 
 
 class ServedTests(HomeCase):
-    def served(self, run, files=("read", "edit"), timeout=1200):
+    def served(self, run, files=("read", "edit"), timeout=1200, apart=True):
         self.items = []
-        return asks.Served(self.tmp / "asks", MODELS, files, timeout, "en", self.items, threading.RLock(), run)
+        return asks.Served(self.tmp / "asks", MODELS, files, timeout, "en", self.items, threading.RLock(), run, apart)
 
     def client(self):
         return asks.Client(str(self.tmp / "asks"))
@@ -81,7 +84,7 @@ class ServedTests(HomeCase):
             self.assertIn(part, text)
         self.assertEqual([(i["status"], i["files"]) for i in self.items], [("ok", "read")] * 2)
 
-    def test_reading_together_and_writing_alone_in_order(self):
+    def order(self, tasks, **more):
         log, lock = [], threading.Lock()
 
         def run(item, *_):
@@ -91,15 +94,44 @@ class ServedTests(HomeCase):
             with lock:
                 log.append(("-", item["question"]))
             return "x"
+        with self.served(run, **more):
+            self.client().call(asks.GIVE, {"tasks": tasks})
+        return log
+
+    def test_writers_work_at_the_same_time_and_a_reader_sees_what_they_did(self):
+        log = self.order([task("w1", files="edit"), task("w2", files="edit"), task("r")])
+        self.assertEqual({q for _, q in log[:2]}, {"w1", "w2"})
+        self.assertEqual(log[4:], [("+", "r"), ("-", "r")])
+
+    def test_the_lead_goes_on_while_tasks_work(self):
+        go = threading.Event()
+        with self.served(lambda item, *_: go.wait(20) and "made" if item["files"] == "edit" else "read"):
+            client = self.client()
+            first, failed = client.call(asks.GIVE, {"tasks": [task("w", files="edit")], "wait": False})
+            self.assertFalse(failed)
+            self.assertIn("At work: 1", first)
+            self.assertIn("read", client.call(asks.GIVE, {"tasks": [task("r")]})[0])  # another call does not wait for the writer
+            go.set()
+            self.assertIn("made", client.call(asks.WAIT, {})[0])
+
+    def test_a_change_that_was_not_put_in_goes_to_the_lead(self):
+        def run(item, *_):
+            item["left"] = [{"path": "a.txt", "diff": "-one\n+two"}]
+            return "x"
         with self.served(run):
-            self.client().call(asks.GIVE, {"tasks": [task("r1"), task("r2"), task("w", files="edit"), task("r3"), task("r4")]})
+            text = self.client().call(asks.GIVE, {"tasks": [task("w", files="edit")]})[0]
+        self.assertIn("Not put into the folder, because the file changed there too: a.txt.", text)
+        self.assertIn("+two", text)
+
+    def test_without_copies_reading_together_and_writing_alone_in_order(self):
+        log = self.order([task("r1"), task("r2"), task("w", files="edit"), task("r3"), task("r4")], apart=False)
         self.assertEqual({q for _, q in log[:2]}, {"r1", "r2"})  # both began before one ended
         self.assertEqual(log[4:6], [("+", "w"), ("-", "w")])
         self.assertEqual({(a, q) for a, q in log[6:8]}, {("+", "r3"), ("+", "r4")})
 
     def test_a_long_task_is_waited_for_again(self):
         go = threading.Event()
-        with mock.patch.object(asks, "WAIT_SECONDS", 0.3), self.served(lambda item, *_: go.wait(20) and "late" if item["question"] == "slow" else "soon"):
+        with mock.patch.object(asks, "WAIT_SECONDS", 0.3), self.served(lambda item, *_: go.wait(20) and "late" if item["question"] == "slow" else "soon", apart=False):
             client = self.client()
             first = client.call(asks.GIVE, {"tasks": [task("slow", files="edit")]})[0]
             self.assertIn("Still at work: 1", first)
@@ -246,6 +278,42 @@ class TurnTests(HomeCase):
         self.chats.undo(self.conv, user, plan["mark"], False)
         self.assertEqual({p.name: p.read_text() for p in self.folder.iterdir()}, {"a.txt": "start\n"})
 
+    def test_two_models_and_the_lead_write_at_the_same_time(self):
+        self.in_folder("edit")
+        (self.folder / "a.txt").write_text("1\n2\n3\n4\n5\n")
+        where = str(self.folder.resolve())
+        start = "GIVE_ON " + json.dumps([task(f"SLEEP 1\nWRITE {n}.txt {n}\nWRITE a.txt {n}\nPWD {where}", "other" if n == "x" else "lead/opus", files="edit") for n in "xy"])
+        reply = self.send(start, "WRITE lead.txt lead", "WAIT")
+        self.assertEqual(reply["status"], "ok", reply["error"])
+        one, two = reply["asks"]
+        self.assertEqual([i["status"] for i in reply["asks"]], ["ok", "ok"])
+        self.assertLess(abs(one["seconds"] - two["seconds"]), 1.5)  # not one after the other
+        late = one if one["left"] else two
+        self.assertEqual(sorted(len(i["left"]) for i in reply["asks"]), [0, 1])  # both added a line at the end of a.txt
+        self.assertEqual(late["left"][0]["path"], "a.txt")
+        self.assertIn("Not put into the folder", reply["text"])
+        self.assertEqual({p.name for p in self.folder.iterdir()}, {"a.txt", "x.txt", "y.txt", "lead.txt"})
+        self.assertEqual([f["path"] for f in late["changed"]], [late["question"].split("WRITE ")[1].split()[0]])
+        self.assertIn(f"in {where} | copies", one["text"])  # the copy is never named to the lead
+        self.assertEqual(list((self.home / "copies").iterdir()), [])
+        user = self.chats.messages(self.conv)[0]["id"]
+        self.chats.undo(self.conv, user, self.chats.undo_plan(self.conv, user, False)["mark"], False)
+        self.assertEqual([p.name for p in self.folder.iterdir()], ["a.txt"])
+
+    def test_a_large_folder_is_changed_in_place(self):
+        from mehteran import copies
+        self.in_folder("edit")
+        (self.folder / "a.txt").write_text("a\n")
+        with mock.patch.object(copies, "MAX_FILES", 0):
+            reply = self.send(self.give(task("WRITE b.txt x", "other", files="edit")))
+        self.assertEqual([f["path"] for f in reply["asks"][0]["changed"]], ["b.txt"])
+        self.assertNotIn("left", reply["asks"][0])
+
+    def test_a_failed_task_puts_nothing_in(self):
+        self.in_folder("edit")
+        reply = self.send(self.give(task("WRITE b.txt x\nFAIL", "other", files="edit")))
+        self.assertEqual((reply["asks"][0]["status"], reply["changes"], list(self.folder.iterdir())), ("failed", None, []))
+
     def test_a_task_never_has_more_access_than_the_chat(self):
         self.in_folder("read")
         text = self.send(self.give(task("WRITE a.txt x", "other", files="edit")))["text"]
@@ -267,7 +335,7 @@ class TurnTests(HomeCase):
     def test_a_result_is_shown_while_the_others_work_and_stop_ends_them(self):
         self.in_folder("edit")
         self.chats.send(self.conv, self.give(task("Hello", "other", files="read"), task("WRITE a.txt x\nSLEEP 40", "lead/opus", files="edit")), "lead", ask=True)
-        self.wait_for(lambda: (self.folder / "a.txt").exists(), 30)
+        self.wait_for(lambda: [i["status"] for i in self.chats.state(self.conv)["asks"]] == ["ok", "running"], 30)
         first, second = self.chats.state(self.conv)["asks"]
         self.assertEqual((first["status"], first["text"]), ("ok", "new | read"))
         self.assertEqual((second["status"], second["written"]), ("running", 0))
@@ -277,7 +345,8 @@ class TurnTests(HomeCase):
         self.assertLess(time.time() - started, 15)
         reply = self.chats.messages(self.conv)[-1]
         self.assertEqual((reply["status"], reply["asks"][1]["status"]), ("stopped", "stopped"))
-        self.assertEqual([f["path"] for f in reply["changes"]["files"]], ["a.txt"])  # it can be undone
+        self.assertEqual((reply["changes"], list(self.folder.iterdir())), (None, []))  # a stopped task changes nothing
+        self.assertEqual(list((self.home / "copies").iterdir()), [])
 
     def test_a_failed_task_leaves_the_reply(self):
         reply = self.send(self.give(task("FAIL", "other")))

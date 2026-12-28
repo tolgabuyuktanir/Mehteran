@@ -162,6 +162,10 @@ function projectSettings(p) {
 const PROJECT_MARKS = {added: "+", deleted: "−", changed: "~"};
 const projectKind = (kind) => (kind === "added" ? S("changes_added") : kind === "deleted" ? S("changes_deleted") : S("changes_changed"));
 
+const projectDiff = (path, lines) => (lines && lines.length ? h("pre", {class: "mono", dir: "ltr", tabindex: "0", "aria-label": path}, lines.map((line) =>
+  h("span", {class: line[0] === "+" ? "add" : line[0] === "-" ? "del" : line.startsWith("@@") ? "hunk" : null}, line || " ")))
+  : h("p", {class: "small muted"}, S("changes_no_lines")));
+
 function chatChanges(m) {
   const c = m.changes;
   if (!c) return null;
@@ -174,9 +178,7 @@ function chatChanges(m) {
       if (!box.firstChild) {
         const data = await act(toggle, () => api("POST", `${base}/diff`, {message: c.message, path: f.path}));
         if (!data) return;
-        fill(box, data.lines && data.lines.length ? h("pre", {class: "mono", dir: "ltr", tabindex: "0", "aria-label": f.path}, data.lines.map((line) =>
-          h("span", {class: line[0] === "+" ? "add" : line[0] === "-" ? "del" : line.startsWith("@@") ? "hunk" : null}, line || " ")))
-          : h("p", {class: "small muted"}, S("changes_no_lines")));
+        fill(box, projectDiff(f.path, data.lines));
       }
       box.hidden = false;
       toggle.setAttribute("aria-expanded", "true");
