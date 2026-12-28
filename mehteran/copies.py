@@ -191,28 +191,47 @@ def _hidden(name: str) -> bool:
     return name.rstrip(". ").lower() in UNSEEN
 
 
+def _hold(folder: str) -> int:
+    """Windows: a handle that keeps the folder from being renamed or deleted, so that no link can take its place."""
+    import _winapi
+    list_directory, share_read_write, open_existing, backup_semantics, open_reparse_point = 1, 3, 3, 0x02000000, 0x00200000
+    return _winapi.CreateFile(folder, list_directory, share_read_write, 0, open_existing, backup_semantics | open_reparse_point, 0)
+
+
+def _release(handle: int) -> None:
+    import _winapi
+    _winapi.CloseHandle(handle)
+
+
 def _check_name(fd: int | None, at: str, name: str) -> None:
     """Refuses .git and the like, and a name that means a file with another name (.GIT on macOS, GIT~1 on Windows)."""
     if _hidden(name):
         raise Refused(name)
-    try:
-        os.stat(name if fd is not None else os.path.join(at, name), dir_fd=fd, follow_symlinks=False)
-    except FileNotFoundError:
-        return
-    if name not in os.listdir(at if fd is None else fd):
+    if _there(fd, name if fd is not None else os.path.join(at, name)) and name not in os.listdir(at if fd is None else fd):
         raise Refused(name)
+
+
+def _there(fd: int | None, name: str) -> bool:
+    try:
+        os.stat(name, dir_fd=fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return False
+    return True
 
 
 @contextmanager
 def _parent(root: Path, rel: str, target: bool = False, make: bool = False):
     """(dir_fd, name) for the file rel. Each folder on the way is opened from the one before it and must not be a link, so that
-    nobody can lead the way out of root between the check and the use. Windows has no dir_fd: the check comes right before the
-    use, and name is the whole path. target: the names are checked too (_check_name). make: missing folders are made."""
+    nobody can lead the way out of root between the check and the use. Windows has no dir_fd: name is the whole path, and the
+    folders are held (_hold). target: the names are checked too (_check_name), and a folder that is a cache is refused, because
+    the undo does not look into it. make: missing folders are made."""
     *parts, last = rel.split("/")
-    fd, at = None, str(root)
+    fd, at, held = None, str(root), []
     try:
         if STEPS:
             fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        else:
+            held.append(_hold(at))
         for part in parts:
             if target:
                 _check_name(fd, at, part)
@@ -226,15 +245,22 @@ def _parent(root: Path, rel: str, target: bool = False, make: bool = False):
                 inner = os.open(here, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
                 os.close(fd)
                 fd = inner
-            elif _linked(os.lstat(here)):
-                raise Refused(rel)
+            else:
+                held.append(_hold(here))
+                info = os.lstat(here)
+                if _linked(info) or not stat.S_ISDIR(info.st_mode):
+                    raise Refused(rel)
             at = os.path.join(at, part)
+            if target and _there(fd, "CACHEDIR.TAG" if STEPS else os.path.join(at, "CACHEDIR.TAG")):
+                raise Refused(rel)
         if target:
             _check_name(fd, at, last)
         yield fd, last if STEPS else os.path.join(at, last)
     finally:
         if fd is not None:
             os.close(fd)
+        for handle in held:
+            _release(handle)
 
 
 def _content(fd: int | None, name: str) -> tuple[bytes | None, int]:
@@ -268,6 +294,8 @@ def _put(fd: int | None, name: str, data: bytes, mode: int, now: bytes | None) -
             file.write(data)
             if STEPS:
                 os.fchmod(file.fileno(), mode)
+        if not STEPS and _linked(os.lstat(os.path.dirname(name))):  # an empty folder can become a junction while it is held;
+            return False                                            # with this file in it, it no longer can
         if _content(fd, name)[0] != now:
             return False
         if STEPS:
