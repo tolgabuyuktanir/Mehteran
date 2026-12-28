@@ -198,13 +198,32 @@ class CopyTests(HomeCase):
 
     @unittest.skipUnless(os.name == "nt", "other systems hold the folder with dir_fd")
     def test_windows_keeps_the_folders_of_a_file_in_their_place(self):
-        with copies._parent(self.folder, "src/a.txt") as (_, name):
+        self.folder = self.folder.resolve()
+        with copies._parent(self.folder, "src/a.txt", target=True) as (_, name):
             for held in (self.folder / "src", self.folder):
                 with self.assertRaises(PermissionError):
                     held.rename(held.with_name("moved"))
             self.assertTrue(copies._put(None, name, b"new\n", 0o644, TEXT))
-        self.assertEqual((self.folder / "src" / "a.txt").read_bytes(), b"new\n")
+            (self.folder / "src" / "a.txt").unlink()
+            with self.assertRaises(OSError):  # an open file is kept in it, so it does not get empty, and an empty one could become a link
+                (self.folder / "src").rmdir()
+        self.assertEqual(list((self.folder / "src").iterdir()), [])
         (self.folder / "src").rename(self.folder / "moved")
+
+    @unittest.skipUnless(os.name == "nt", "other systems open a file from its folder")
+    def test_windows_says_where_an_open_file_really_is(self):
+        import _winapi
+        out = (self.tmp / "out").resolve()
+        (out / "deep").mkdir(parents=True)
+        (out / "a.txt").write_bytes(b"secret")
+        there = self.folder.resolve() / "there"
+        _winapi.CreateJunction(str(out), str(there))
+        self.assertEqual(copies._content(None, str(out / "a.txt"))[0], b"secret")
+        with self.assertRaises(copies.Refused):
+            copies._content(None, str(there / "a.txt"))
+        with self.assertRaises(copies.Refused):
+            copies._hold(str(there / "deep"))
+        copies._release(copies._hold(str(out / "deep")))
 
     @unittest.skipUnless(os.name == "nt", "junctions are a thing of Windows")
     def test_a_junction_is_a_link(self):
