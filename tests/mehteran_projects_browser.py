@@ -170,9 +170,12 @@ with TemporaryDirectory() as tmp:
             page.locator(".project-row").hover()
             page.get_by_role("button", name="Project settings: Davul Kitabı").click()
             page.locator("#project-access").select_option("read")
+            assert page.get_by_label("Models may read the project's other chats").is_checked()
+            page.get_by_label("Models may read the project's other chats").uncheck()
             shot("settings")
             dialog.get_by_role("button", name="Save").click()
             page.locator(".chat-pills", has_text="Reads the project files").wait_for()
+            assert projects.load(home)["projects"][0]["shared_chats"] is False
 
             # removed from the list: the folder and the chat stay
             page.locator(".project-row").hover()

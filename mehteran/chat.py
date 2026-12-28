@@ -70,7 +70,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import asks, checkpoints, connections, copies, folder_tools, i18n, livelog, memory, nodes, offers, paths, projects, schema, team
+from . import asks, checkpoints, connections, copies, folder_tools, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, schema, team
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -989,11 +989,11 @@ class Chats:
             dropped = messages.pop() if messages and messages[-1]["role"] == "assistant" else None
             if not messages or messages[-1]["role"] != "user":
                 raise RunError([t("chat_nothing_to_retry")])
-            edited = text is not None and text != messages[-1]["text"]
+            edited, first = text is not None and text != messages[-1]["text"], messages[-1]["model"]
             if edited:
                 if not text.strip() and not messages[-1]["files"]:
                     raise RunError([t("chat_empty")])
-                messages[-1] = {**messages[-1], "text": text, "edited": True}
+                messages[-1] = {**messages[-1], "text": text, "edited": True, "model": resolved}  # who gets this text (project_chats.py)
             if dropped or edited:
                 self._rewrite(folder, messages)
                 # A tool session that saw the dropped reply (or the old text) would answer after it: it starts anew.
@@ -1006,7 +1006,7 @@ class Chats:
             turn = self._begin(folder, messages[-1]["id"], resolved, False, conv)
             turn.ask = messages[-1]["ask"] is True and self.leads(resolved)
             # the user's choice was made for the kind of model that was asked first (off at first for a local one)
-            turn.suggest = messages[-1].get("suggest") is True and self.engine.is_local(resolved) == self.engine.is_local(messages[-1]["model"])
+            turn.suggest = messages[-1].get("suggest") is True and self.engine.is_local(resolved) == self.engine.is_local(first)
         self._start(turn)
         return messages[-1]["id"]
 
@@ -1123,8 +1123,8 @@ class Chats:
         """The tools used so far: the worker writes result.json again each time it sees a new one."""
         found = self._outcome(turn.result).get("tools")
         if isinstance(found, list):  # else the file is being replaced now: what was read before stands
-            turn.tools = [connections.shown(self.home, str(name)[:80]) for name in found[:50]
-                          if name not in TASK_TOOLS]  # the tasks are shown instead
+            turn.tools = list(dict.fromkeys(connections.shown(self.home, str(name)[:80]) for name in found[:50]
+                                            if name not in TASK_TOOLS))  # the tasks are shown instead
         return list(turn.tools)
 
     # --- one turn, in its thread ---
@@ -1232,13 +1232,17 @@ class Chats:
         tools_mark = connections.mark(tools, turn.unattended)
         # A local model with connections, or with tasks for other models, may send on what it knows: it gets only what a model outside this computer gets.
         local_model = self.engine.is_local(turn.model) and not tools and not (turn.ask and not turn.local_only)
+        chats = project_chats.readable(self.home, project["id"], conv["id"], turn.local_only, local_model, self.engine.is_local) \
+            if project and able and self.tools_of(provider) and not turn.unattended else []
+        if chats:
+            tools_mark = f"{tools_mark} chats".strip()
         # The tool's own session continues only with the same access, folder and connections: it was started with those rights.
         resume = style == "text" and bool(known.get("id")) and known.get("access") == access and known.get("folder") == where \
             and bool(known.get("ask")) == turn.ask and known.get("tools", "") == tools_mark
         work = folder / "work" / provider
         work.mkdir(parents=True, exist_ok=True)
         context = whole = model_context(spec, model)
-        runs_tools = style == "messages" and bool(tools or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
+        runs_tools = style == "messages" and bool(tools or chats or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
         if runs_tools:
             context //= 2
         timeout = self.engine.provider_cfg["general"].get("timeout", 1200) * (LEAD_TIME if turn.ask else 1)
@@ -1255,7 +1259,7 @@ class Chats:
             seen = resume and known.get("memory_rev") == facts["rev"]
             offer = offers.block(self.home, local_model, chars, services=able and self.tools_of(provider) and not turn.local_only) if turn.suggest else ""
             offer_seen = resume and known.get("offers") == offers.mark(offer)
-            about = projects.block(project, access, chars) if project else ""
+            about = "\n\n".join([projects.block(project, access, chars), *([project_chats.SYSTEM] if chats else [])]) if project else ""
             about_seen = resume and known.get("project") == projects.mark(about)
             before = "\n\n".join(part for part in ("" if seen else block, "" if about_seen else about, "" if offer_seen else offer) if part)
             built = build_prompt(messages, new, style=style, memory_text=before,
@@ -1265,8 +1269,9 @@ class Chats:
                     "session": {"id": session_id, "resume": resume}, "stream": str(turn.stream), "result": str(turn.result),
                     "unattended": turn.unattended}
             served = self._serve_asks(folder, turn, conv, attempt, timeout) if turn.ask else None
-            if tools or served:
-                chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder)
+            if tools or served or chats:
+                chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder,
+                                                  {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None)
                 leading = asks.SYSTEM + (("" if access != "edit" else asks.SYSTEM_APART if served.apart else asks.SYSTEM_ALONE) + asks.SYSTEM_END) if served else ""
                 chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], leading) if part)
             if built["messages"] is not None:
@@ -1291,7 +1296,7 @@ class Chats:
         told = offers.mark(offer) or (known.get("offers") if resume else "")  # the list the session was given
         # An unattended turn was not asked to propose facts: -1 makes the next turn send the memory again.
         return answer, result, {"id": str(result.get("session") or ""), "access": access, "folder": where, **({"ask": True} if turn.ask else {}),
-                                **({"tools": tools_mark} if tools else {}),
+                                **({"tools": tools_mark} if tools_mark else {}),
                                 "memory_rev": -1 if turn.unattended else facts["rev"], "memory_sent": given,
                                 **({"project": projects.mark(about)} if about else {}), **({"offers": told} if told else {})}
 

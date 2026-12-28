@@ -135,6 +135,7 @@ function projectSettings(p) {
   const name = h("input", {type: "text", id: "project-name", maxlength: 80, required: true, value: p.name, dir: "auto", autocomplete: "off"});
   const access = h("select", {id: "project-access"}, ["edit", "read"].map((a) => h("option", {value: a, selected: p.access === a}, projectAccessLabel(a))));
   const local = h("input", {type: "checkbox", checked: p.privacy === "local"});
+  const shared = h("input", {type: "checkbox", id: "project-chats", checked: p.shared_chats !== false});
   const model = chatModelPicker(p.model || "auto");
   const connected = connectionChoice(p.tools_off || []);
   const remove = h("button", {type: "button", class: "btn danger project-remove", onclick: async () => {
@@ -149,9 +150,11 @@ function projectSettings(p) {
     projectField("project-name", S("project_name"), name),
     projectField("project-access", S("project_access"), access, S("project_access_note")),
     h("div", {class: "stack project-field"}, h("span", {class: "fld-label"}, S("project_model")), model),
-    h("label", {class: "check"}, local, h("span", {}, S("privacy_local_label"))), connected.el], async () => {
+    h("label", {class: "check"}, local, h("span", {}, S("privacy_local_label"))),
+    h("div", {class: "stack"}, h("label", {class: "check"}, shared, h("span", {}, S("project_chats"))),
+      h("p", {class: "small muted"}, S("project_chats_note"))), connected.el], async () => {
     await api("PUT", `/api/projects/${p.id}`, {name: name.value, access: access.value, privacy: local.checked ? "local" : "", model: model.read(),
-      tools_off: connected.read()});
+      tools_off: connected.read(), shared_chats: shared.checked});
     await projectsLoad();
     route();  // the page and the composer show the new rights
   }, remove);

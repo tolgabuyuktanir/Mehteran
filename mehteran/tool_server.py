@@ -1,5 +1,5 @@
-"""The MCP server that gives a chat turn the tools of the user's connections, and those for the tasks of other models (asks.py):
-`python -I tool_server.py <tools.json>`.
+"""The MCP server that gives a chat turn the tools of the user's connections, those for the tasks of other models (asks.py)
+and those for the other chats of the project (project_chats.py): `python -I tool_server.py <tools.json>`.
 
 The command-line tool of the turn (Claude Code, Codex, Antigravity) starts it and speaks MCP over stdio, one JSON-RPC message
 on each line. tools.json (connections.serve) names the data folder, the connections and whether only reading is allowed;
@@ -64,7 +64,7 @@ def main() -> int:
             elif method == "ping":
                 send({"id": request_id, "result": {}})
             elif method == "tools/list":
-                send({"id": request_id, "result": {"tools": [*(calls.tasks.tools if calls.tasks else []), *calls.listing()]}})
+                send({"id": request_id, "result": {"tools": [*calls.own_tools(), *calls.listing()]}})
             elif method == "tools/call":
                 threading.Thread(target=call, args=(calls, request_id, params), daemon=True).start()
             else:

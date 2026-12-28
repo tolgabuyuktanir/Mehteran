@@ -1,13 +1,15 @@
 """Projects: a folder on the user's disk with its chats, and the files in it that every model of the project gets.
 
 - The list: <data>/configurations/projects.json = {"root", "projects": [{id (12 hex), name, folder, access, privacy,
-  model, tools_off, created}]}. tools_off: the connections (connections.py) that its chats do not use. root: where the user made the last new project folder. The folder itself is the user's: removing
+  model, tools_off, shared_chats, created}]}. tools_off: the connections (connections.py) that its chats do not use.
+  shared_chats: false when a model may not read the project's other chats (project_chats.py). root: where the user made the last new project folder. The folder itself is the user's: removing
   a project from the list leaves it alone.
 - A chat of a project has the project's folder. The project's access ("read" | "edit") and privacy are the limits of
   its chats: a chat may only narrow them (limits(), used by chat.Chats).
 - The project's memory is in its folder, as files that any tool and any person can read. AGENTS.md has the purpose and
   the rules, docs/status.md says where the work stands; both go into every chat of the project (block()), also to a
-  model that cannot open files. docs/decisions/ and docs/notes/ are read by the tools when they need them.
+  model that cannot open files. Of docs/decisions/ and docs/notes/ the names and titles go in; the tools read the files
+  when they need them.
 """
 
 from __future__ import annotations
@@ -37,10 +39,12 @@ ID_RE = re.compile(r"[0-9a-f]{12}\Z")
 BAD_NAME = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f]')
 RULES, STATUS = "AGENTS.md", "docs/status.md"
 FILE_CHARS = 20_000  # of one of these files in a prompt
+TITLES = (("docs/decisions", 40), ("docs/notes", 20))  # folder, how many of its files are named: the last ones by name
 CUT = "[The rest of the file was left out.]"
 HEAD = "This chat belongs to the user's project \"{name}\"."
 FILES_NOTE = ("The project keeps what matters in its folder: AGENTS.md (its purpose and rules), docs/status.md (where the "
-              "work stands), docs/decisions/0001-short-title.md (one file for each decision) and docs/notes/. Name "
+              "work stands), docs/decisions/0001-short-title.md (one file for each decision) and docs/notes/. Read "
+              "a decision or a note that concerns the work before you start; their titles are below when there are any. Name "
               "documents in English, in lower case, with hyphens. When something should be kept there, propose the text "
               "and write it after the user agreed. Change AGENTS.md only when the user asks for it.")
 # The file may come from someone else (a downloaded repository), so it is data with a stated use, not free instructions.
@@ -127,6 +131,9 @@ def _fields(changes: dict) -> dict:
     for key, value in changes.items():
         if key == "tools_off":
             out[key] = connections.ids(value)
+            continue
+        if key == "shared_chats" and isinstance(value, bool):
+            out[key] = value
             continue
         if not isinstance(value, str):
             raise RunError([t("bad_request")])
@@ -249,8 +256,25 @@ def _read(folder: str, rel: str, limit: int) -> str:
     return text.strip() if len(text) <= limit else f"{text[:limit].rstrip()}\n{CUT}"
 
 
+def _titles(folder: str, limit: int) -> str:
+    """One line for each decision and note: its path and its first heading."""
+    lines: list[str] = []
+    for rel, most in TITLES:
+        base = paths.inside(Path(folder), *rel.split("/"))
+        try:
+            names = sorted(p.name for p in base.iterdir() if p.suffix.lower() == ".md") if base else []
+        except OSError:
+            continue
+        for name in names[-most:]:
+            head = next((line[2:] for line in _read(folder, f"{rel}/{name}", 2000).splitlines() if line.startswith("# ")), "")
+            lines.append(" ".join(f"{rel}/{name}: {head}".split())[:200].rstrip(": "))
+    while lines and sum(map(len, lines)) + len(lines) > limit:
+        lines.pop(0)
+    return "\n".join(lines)
+
+
 def block(project: dict, access: str, chars: int) -> str:
-    """The project for a prompt: its name, its rules and where the work stands. access: of the chat."""
+    """The project for a prompt: its name, its rules, where the work stands and what else is written down. access: of the chat."""
     limit = min(FILE_CHARS, max(0, chars // 2))
     rules, status = _read(project["folder"], RULES, limit), _read(project["folder"], STATUS, limit)
     parts = [HEAD.format(name=project["name"])]
@@ -260,6 +284,9 @@ def block(project: dict, access: str, chars: int) -> str:
         parts.append(f"{RULES_NOTE}\n" + nodes.wrap_data(f"file: {RULES}", rules))
     if status:
         parts.append(nodes.wrap_data(f"file: {STATUS}", status))
+    titles = _titles(project["folder"], limit // 4)
+    if titles:
+        parts.append(nodes.wrap_data("titles of the decisions and notes", titles))
     return "\n\n".join(parts)
 
 
