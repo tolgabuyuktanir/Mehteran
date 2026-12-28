@@ -109,8 +109,8 @@ def _files(folder: Path) -> list[str]:
 
 def _main(home: Path, name: str) -> str:
     try:
-        with open(_root(home) / name / MAIN, encoding="utf-8", errors="replace") as f:
-            return f.read(TEXT_CHARS)
+        with open(_root(home) / name / MAIN, "rb") as f:  # as find() reads it: without another meaning of a line end
+            return f.read(TEXT_CHARS * 4).decode("utf-8", "replace")[:TEXT_CHARS]
     except OSError:
         return ""
 
