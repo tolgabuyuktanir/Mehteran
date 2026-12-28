@@ -1270,6 +1270,7 @@
   "chat_task_edits": "boleh mengubah file",
   "chat_task_changed": "Mengubah:",
   "chat_task_left": "Tidak dimasukkan, karena file itu juga berubah di sana:",
+  "chat_task_follows": "lanjutan dari: {task}",
   "chat_team_planning": "Mehterbaşı sedang merencanakan pekerjaan",
   "chat_team_working": "Tim sedang bekerja · {done} dari {total} tugas selesai",
   "chat_team_answering": "Mehterbaşı sedang menulis jawaban dari hasil",

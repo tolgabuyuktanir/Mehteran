@@ -1270,6 +1270,7 @@
   "chat_task_edits": "может менять файлы",
   "chat_task_changed": "Изменено:",
   "chat_task_left": "Не внесено, потому что файл изменился и там:",
+  "chat_task_follows": "продолжение задачи: {task}",
   "chat_team_planning": "Mehterbaşı планирует работу",
   "chat_team_working": "Команда работает · выполнено задач: {done} из {total}",
   "chat_team_answering": "Mehterbaşı пишет ответ по результатам",

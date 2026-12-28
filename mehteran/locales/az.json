@@ -1270,6 +1270,7 @@
   "chat_task_edits": "faylları dəyişə bilər",
   "chat_task_changed": "Dəyişdi:",
   "chat_task_left": "Fayl orada da dəyişdiyi üçün əlavə edilmədi:",
+  "chat_task_follows": "bu tapşırığın davamı: {task}",
   "chat_team_planning": "Mehterbaşı işi planlaşdırır",
   "chat_team_working": "Komanda işləyir · {done}/{total} tapşırıq tamamlandı",
   "chat_team_answering": "Mehterbaşı nəticələrə əsasən cavabı yazır",

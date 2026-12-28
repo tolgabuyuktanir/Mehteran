@@ -976,7 +976,8 @@ function chatTask(task, titles, {number, results, full} = {}) {
         task.files === "edit" ? h("span", {class: "small chat-task-edits"}, icon("edit"), S("chat_task_edits")) : null,
         label ? h("span", {class: "small chat-task-state"}, label, time ? [" · ", time] : null) : null),
       h("div", {class: "chat-task-sub"}, md ? null : chatWho(task.model),
-        after.length ? h("span", {class: "small muted chat-task-after", dir: "auto"}, S("chat_team_after", {tasks: after.join(", ")})) : null),
+        after.length ? h("span", {class: "small muted chat-task-after", dir: "auto"}, S("chat_team_after", {tasks: after.join(", ")})) : null,
+        task.follows ? h("span", {class: "small muted chat-task-after", dir: "auto"}, S("chat_task_follows", {task: task.follows})) : null),
       md ? h("details", {class: "chat-task-more chat-task-said", "data-part": "said"}, h("summary", {}, chatWho(task.model, null, false, true)), md) : null,
       st === "running" && typeof task.written === "number" ? h("div", {class: "small muted chat-task-live"}) : null,  // chatTeamLive fills it
       number && task.instruction ? h("details", {class: "chat-task-more"}, h("summary", {}, S("chat_team_instruction")),
@@ -1025,10 +1026,11 @@ function chatTeamSummary(team, answered, results) {
 // The tasks that the model gave to other models while it answered (asks.py), folded over the reply. done: the reply ended.
 // A question of an older version has no title.
 function chatAsks(asks, done) {
+  const title = (a) => a.title || (a.question.length > 160 ? a.question.slice(0, 160) + "…" : a.question);
   return h("details", {class: "chat-team-box chat-team-sum"},
     h("summary", {}, icon("tug"), h("span", {}, S("chat_tasks_summary", {count: asks.length})),
       done && asks.some((a) => a.status === "failed") ? h("span", {class: "chat-team-bad"}, S("chat_team_count_failed", {count: asks.filter((a) => a.status === "failed").length})) : null),
-    h("ol", {class: "chat-tasks"}, asks.map((a, i) => chatTask({...a, id: i + 1, title: a.title || (a.question.length > 160 ? a.question.slice(0, 160) + "…" : a.question)}, new Map(),
+    h("ol", {class: "chat-tasks"}, asks.map((a, i) => chatTask({...a, id: i + 1, title: title(a), follows: a.continues ? title(asks[a.continues - 1]) : ""}, new Map(),
       {results: done, full: a.question}))));
 }
 

@@ -1270,6 +1270,7 @@
   "chat_task_edits": "boleh mengubah fail",
   "chat_task_changed": "Mengubah:",
   "chat_task_left": "Tidak dimasukkan kerana fail itu juga berubah di sana:",
+  "chat_task_follows": "sambungan daripada: {task}",
   "chat_team_planning": "Mehterbaşı sedang merancang kerja",
   "chat_team_working": "Pasukan sedang bekerja · {done} daripada {total} tugas selesai",
   "chat_team_answering": "Mehterbaşı sedang menulis jawapan daripada hasil",

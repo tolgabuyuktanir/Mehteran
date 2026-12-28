@@ -47,8 +47,9 @@ calls use no session of a tool and only the access level "chat"; a local-only co
 Tasks for other models (asks.py): a message sent with ask=True lets the model that answers it lead: it works at once and gives
 tasks to other models while it does. Only a model that can use tools (tools_of, can_use_tools), not for a schedule. A task has
 the chat's folder with at most the chat's access; its model needs that access too. The reply carries `asks`: [{model, title,
-question, files, text, status, error, seconds, changed, left}]. A task that changes files works in a copy (copies.py). A tool's session continues only with the same `ask`: it was started
-with those tools. A retry with a model that cannot lead answers alone. The page sends team=True only for a model that cannot
+question, files, text, status, error, seconds, changed, left, continues}]. A task that changes files works in a copy (copies.py). The session of a task's
+tool is kept until the turn ends: a follow-up of the lead (`continues`: the number of the earlier task) goes on with it. The
+lead's own session continues only with the same `ask`: it was started with those tools. A retry with a model that cannot lead answers alone. The page sends team=True only for a model that cannot
 lead in this way.
 
 Offers (offers.py): a message sent with suggest=True lets the model name a workflow or a missing tool in a SUGGEST:
@@ -706,10 +707,7 @@ class Chats:
     def _forget(self, provider: str, result: Path) -> None:
         """Removes the conversation that the tool stored for a call that nothing continues (a team task, a
         call of the lead): its session is in the call's result.json."""
-        try:
-            self._drop_session(provider, json.loads(result.read_text(encoding="utf-8")).get("session"))
-        except (OSError, ValueError, AttributeError):
-            pass
+        self._drop_session(provider, self._outcome(result).get("session"))
 
     # --- the checks of a turn ---
     def access_of(self, provider: str) -> tuple:
@@ -1122,7 +1120,7 @@ class Chats:
 
     def _tools(self, turn: Turn) -> list[str]:
         """The tools used so far: the worker writes result.json again each time it sees a new one."""
-        found = self._result(turn).get("tools")
+        found = self._outcome(turn.result).get("tools")
         if isinstance(found, list):  # else the file is being replaced now: what was read before stands
             turn.tools = [connections.shown(self.home, str(name)[:80]) for name in found[:50]
                           if name not in TASK_TOOLS]  # the tasks are shown instead
@@ -1282,13 +1280,13 @@ class Chats:
                     answer = self._call(folder, turn, built["prompt"], chat, f"turn-{attempt}", timeout=timeout)
                 break
             except nodes.NodeError:
-                if not (resume and attempt == 1 and self._result(turn).get("resume_failed") is True):
+                if not (resume and attempt == 1 and self._outcome(turn.result).get("resume_failed") is True):
                     raise
                 resume = False  # the tool no longer knows its session: a new one, with the whole context
                 for old in (turn.result, turn.stream):  # what the first attempt wrote is not part of the reply
                     old.unlink(missing_ok=True)
                 turn.tools = []
-        result = self._result(turn)
+        result = self._outcome(turn.result)
         told = offers.mark(offer) or (known.get("offers") if resume else "")  # the list the session was given
         # An unattended turn was not asked to propose facts: -1 makes the next turn send the memory again.
         return answer, result, {"id": str(result.get("session") or ""), "access": access, "folder": where, **({"ask": True} if turn.ask else {}),
@@ -1308,6 +1306,8 @@ class Chats:
         # wait for each other. So these tasks have places of their own.
         places = threading.Semaphore(max(1, (self.engine.provider_cfg["providers"][lead].get("concurrency") or 2) - 1))
         apart, joining = conv["access"] == "edit" and copies.fits(self.home, turn.where), threading.Lock()
+        kept: dict[int, dict] = {}  # of the tasks that ended well: what a follow-up needs to go on (_task)
+        calls: list[tuple[str, Path]] = []
 
         def one(item: dict, number: int, abort: threading.Event, seconds: float, stop: threading.Event) -> str:
             name = self._model(item["model"], conv["privacy"] == "local", False)  # checked again: a tool may have been signed out
@@ -1316,15 +1316,20 @@ class Chats:
                 if abort.is_set() or stop.is_set():
                     raise nodes.Aborted()
             where = base / f"call-{number}"
-            copy = None
+            before, copy = kept.get(item.get("continues") or 0) or {}, None
+            calls.append((provider, where / "result.json"))
 
             def work() -> str:
-                return self._task(folder, turn, conv, project, name, item, where, abort, seconds, stop, own, copy)
+                text, kept[number] = self._task(folder, turn, conv, project, name, item, where, abort, seconds, stop, own, copy, before)
+                return text
             try:
                 if item["files"] != "edit":
                     return work()
                 if apart:
-                    copy = copies.Copy(self.home, turn.where)
+                    try:
+                        copy = copies.Copy(self.home, turn.where, before.get("copy", ""))
+                    except FileExistsError:  # the earlier copy could not be removed (Windows: a program has a file open)
+                        copy = copies.Copy(self.home, turn.where)
                     text = work()
                     with joining:
                         self._as_entry(turn, item, lambda: item.update(left=copy.put_in()))
@@ -1335,10 +1340,14 @@ class Chats:
                     copy.drop()
                 if own:
                     places.release()
-                self._forget(provider, where / "result.json")
+
+        def after() -> None:
+            sessions = {(provider, str(self._outcome(result).get("session") or "")) for provider, result in calls}
+            for provider, session in sorted(sessions):
+                self._drop_session(provider, session)
 
         files = ("none",) if conv["access"] == "chat" else ("read",) if conv["access"] == "read" else ("read", "edit")
-        return asks.Served(base, models, files, timeout, turn.lang, turn.asks, self.lock, one, apart)
+        return asks.Served(base, models, files, timeout, turn.lang, turn.asks, self.lock, one, apart, after)
 
     def _as_entry(self, turn: Turn, item: dict, change):
         """change() with an entry of its own in the undo, which says what this task changed; the undo of the message takes all."""
@@ -1353,31 +1362,51 @@ class Chats:
             turn.entry = checkpoints.begin(self.home, turn.where, turn.conv_id, turn.message_id)
 
     def _task(self, folder: Path, turn: Turn, conv: dict, project: dict | None, name: str, item: dict, where: Path,
-              abort: threading.Event, seconds: float, stop: threading.Event, free: bool, copy: copies.Copy | None) -> str:
-        """One task of asks.py: a call with no session, no memory and no connections, with the folder when the chat has one, or
-        with a copy of it."""
+              abort: threading.Event, seconds: float, stop: threading.Event, free: bool, copy: copies.Copy | None, before: dict) -> tuple[str, dict]:
+        """One task of asks.py: a call with no memory and no connections, with the folder when the chat has one, or with a copy of
+        it. (the result, what a follow-up needs to go on). before: that of the task that this one continues; its session goes on
+        when the access and the place are the same, else the model gets the earlier tasks and results as text."""
         provider, model, _ = adapters.split(name)
         spec = self.engine.provider_cfg["providers"][provider]
         access = "chat" if item["files"] == "none" else item["files"]
-        work = where / "work"  # empty and its own: a tool with file tools finds nothing here
-        work.mkdir(parents=True, exist_ok=True)
         place = str(copy.work) if copy else turn.where
-        system = " ".join(part for part in (asks.TASK_SYSTEM.format(files=asks.TASK_FILES[item["files"]]).strip(), asks.TASK_COPY if copy else "") if part)
+        base = " ".join(part for part in (asks.TASK_SYSTEM.format(files=asks.TASK_FILES[item["files"]]).strip(), asks.TASK_COPY if copy else "") if part)
         context = model_context(spec, model)
-        about = projects.block(project, access, memory.limit(context)) if project else ""
-        prompt = "\n\n".join(part for part in (about, f"Your task: {item['title']}\n{item['question']}") if part)
-        if copy:  # the lead names files by their place in the user's folder
-            prompt = prompt.replace(turn.where, place)
-        chat = {"system": system, "access": access, "folder": "" if access == "chat" else place, "cwd": str(work),
-                "session": {"id": "", "resume": False}, "stream": str(where / "stream.txt"), "result": str(where / "result.json"),
-                "unattended": False}
-        if spec.get("api") == "ollama" or spec.get("adapter") == "openai-local":
-            if access != "chat":
-                chat["context"] = context
-                system += "\n\n" + folder_tools.system(access, place, memory.limit(context) // 4)
-            chat["messages"] = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
-        text = self._call(folder, turn, prompt, chat, "call", model=name, where=where, abort=abort, timeout=seconds, stop=stop, free=free)
-        return (text.replace(place, turn.where) if copy else text)[:TEXT_LIMIT]
+        chars = memory.limit(context)
+        about = projects.block(project, access, chars) if project else ""
+        earlier, at = [], item.get("continues")
+        while at:
+            earlier.insert(0, turn.asks[at - 1])
+            at = earlier[0].get("continues")
+        where.mkdir(parents=True, exist_ok=True)
+        resume = bool(before.get("session")) and (before["access"], before["place"]) == (access, place)
+        for attempt in (1, 2):
+            work = Path(before["work"]) if resume else where / "work"  # empty and its own: a tool with file tools finds nothing here
+            work.mkdir(parents=True, exist_ok=True)
+            system = base
+            prompt = "\n\n".join(part for part in ("" if resume else about, asks.prompt(item, earlier, resume, chars)) if part)
+            if copy:  # the lead names files by their place in the user's folder
+                prompt = prompt.replace(turn.where, place)
+            chat = {"system": system, "access": access, "folder": "" if access == "chat" else place, "cwd": str(work),
+                    "session": {"id": before["session"] if resume else "", "resume": resume}, "stream": str(where / "stream.txt"),
+                    "result": str(where / "result.json"), "unattended": False}
+            if spec.get("api") == "ollama" or spec.get("adapter") == "openai-local":
+                if access != "chat":
+                    chat["context"] = context
+                    system += "\n\n" + folder_tools.system(access, place, chars // 4)
+                chat["messages"] = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
+            try:
+                text = self._call(folder, turn, prompt, chat, f"call-{attempt}", model=name, where=where, abort=abort, timeout=seconds, stop=stop, free=free)
+                break
+            except nodes.NodeError:
+                if not (resume and self._outcome(where / "result.json").get("resume_failed") is True):
+                    raise
+                resume = False  # the tool no longer knows its session
+                for old in ("result.json", "stream.txt"):
+                    (where / old).unlink(missing_ok=True)
+        state = {"session": str(self._outcome(where / "result.json").get("session") or ""), "access": access, "place": place,
+                 "work": str(work), "copy": copy.root.name if copy else ""}
+        return (text.replace(place, turn.where) if copy else text)[:TEXT_LIMIT], state
 
     def _call(self, folder: Path, turn: Turn, prompt: str, chat: dict, stem: str, model: str = "",
               where: Path | None = None, abort: threading.Event | None = None, timeout: float = 0,
@@ -1531,9 +1560,9 @@ class Chats:
         return self._lead(folder, turn, team.answer_request(tasks), "answer", turn.stream, turn.result)
 
     @staticmethod
-    def _result(turn: Turn) -> dict:
+    def _outcome(result: Path) -> dict:
         try:
-            data = json.loads(turn.result.read_text(encoding="utf-8"))
+            data = json.loads(result.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return {}
         return data if isinstance(data, dict) else {}

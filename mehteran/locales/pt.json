@@ -1270,6 +1270,7 @@
   "chat_task_edits": "pode alterar ficheiros",
   "chat_task_changed": "Alterou:",
   "chat_task_left": "Não incluído, porque o ficheiro também mudou lá:",
+  "chat_task_follows": "continuação de: {task}",
   "chat_team_planning": "O Mehterbaşı está a planear o trabalho",
   "chat_team_working": "A equipa está a trabalhar · {done} de {total} tarefas concluídas",
   "chat_team_answering": "O Mehterbaşı está a escrever a resposta com base nos resultados",

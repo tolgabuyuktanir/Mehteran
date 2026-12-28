@@ -1270,6 +1270,7 @@
   "chat_task_edits": "می‌تواند فایل‌ها را تغییر دهد",
   "chat_task_changed": "تغییر داد:",
   "chat_task_left": "وارد نشد، چون فایل آنجا هم تغییر کرده بود:",
+  "chat_task_follows": "ادامهٔ وظیفهٔ: {task}",
   "chat_team_planning": "Mehterbaşı در حال برنامه‌ریزی کار است",
   "chat_team_working": "تیم در حال کار است · {done} از {total} وظیفه انجام شد",
   "chat_team_answering": "Mehterbaşı در حال نوشتن پاسخ از روی نتیجه‌هاست",

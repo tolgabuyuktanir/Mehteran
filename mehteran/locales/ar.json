@@ -1270,6 +1270,7 @@
   "chat_task_edits": "يمكنه تغيير الملفات",
   "chat_task_changed": "غيّر:",
   "chat_task_left": "لم يُضَف لأن الملف تغيّر هناك أيضًا:",
+  "chat_task_follows": "متابعة للمهمة: {task}",
   "chat_team_planning": "يخطط Mehterbaşı للعمل",
   "chat_team_working": "الفريق يعمل · اكتملت {done} من {total} مهام",
   "chat_team_answering": "يكتب Mehterbaşı الرد من النتائج",
