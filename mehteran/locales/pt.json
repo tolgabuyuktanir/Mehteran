@@ -1088,6 +1088,7 @@
   "chat_retry_go": "Tentar de novo",
   "chat_cloud_title": "Continuar com um modelo fora deste computador?",
   "chat_cloud_confirm": "As respostas anteriores desta conversa vieram de um modelo neste computador. {provider} não está neste computador: a conversa até aqui será enviada para lá.",
+  "chat_cloud_team": "As respostas anteriores desta conversa vieram de um modelo neste computador. A equipa pode dar tarefas a modelos fora deste computador, por exemplo {provider}: partes da conversa, a memória e os ficheiros anexados podem ser enviados para eles.",
   "chat_cloud_go": "Enviar e continuar",
   "chat_placeholder": "Escreva uma mensagem…",
   "chat_message": "Mensagem",

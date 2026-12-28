@@ -1088,6 +1088,7 @@
   "chat_retry_go": "Provo sërish",
   "chat_cloud_title": "Të vazhdohet me një model jashtë këtij kompjuteri?",
   "chat_cloud_confirm": "Përgjigjet e mëparshme në këtë bisedë erdhën nga një model në këtë kompjuter. {provider} nuk është në këtë kompjuter: biseda deri tani do t'i dërgohet atij.",
+  "chat_cloud_team": "Përgjigjet e mëparshme në këtë bisedë erdhën nga një model në këtë kompjuter. Ekipi mund t'u japë detyra modeleve jashtë këtij kompjuteri, për shembull {provider}: pjesë të bisedës, kujtesa juaj dhe skedarët e bashkëngjitur mund t'u dërgohen atyre.",
   "chat_cloud_go": "Dërgo dhe vazhdo",
   "chat_placeholder": "Shkruani një mesazh…",
   "chat_message": "Mesazhi",

@@ -1088,6 +1088,7 @@
   "chat_retry_go": "Yenidən cəhd et",
   "chat_cloud_title": "Bu kompüterdən kənardakı modellə davam edilsin?",
   "chat_cloud_confirm": "Bu söhbətdəki əvvəlki cavablar bu kompüterdəki modeldən gəlib. {provider} bu kompüterdə deyil: indiyə qədərki söhbət ona göndəriləcək.",
+  "chat_cloud_team": "Bu söhbətdəki əvvəlki cavablar bu kompüterdəki modeldən gəlib. Komanda bu kompüterdə olmayan modellərə tapşırıq verə bilər, məsələn {provider}: söhbətin hissələri, yaddaşınız və əlavə edilmiş fayllar onlara göndərilə bilər.",
   "chat_cloud_go": "Göndər və davam et",
   "chat_placeholder": "Mesaj yazın…",
   "chat_message": "Mesaj",

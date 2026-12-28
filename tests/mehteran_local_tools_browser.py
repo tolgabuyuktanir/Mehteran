@@ -109,6 +109,27 @@ with TemporaryDirectory() as tmp:
             reply.get_by_text("Notes: notes_read").wait_for()
             assert reply.locator(".local-tag").count() == 0, "the connection got a question"
 
+            # a team led by a local model: the other models can be outside this computer, so the page asks first
+            page.locator(".chat-plus").click()
+            page.get_by_role("menuitemcheckbox", name="Team").click()
+            until("chat.ui.team()")
+            question = page.locator("dialog[open]", has_text="The team can give tasks to models outside this computer")
+            page.locator("#chat-composer textarea").fill("Share the work.")
+            page.locator("#chat-composer textarea").press("Enter")
+            question.wait_for()
+            shot("team")
+            question.get_by_role("button", name="Cancel").click()
+            question.wait_for(state="detached")
+            assert page.evaluate("chat.messages.length") == 4 and not page.evaluate("chat.running || chat.sending")
+            assert page.locator("#chat-composer textarea").input_value() == "Share the work."
+            page.locator("#chat-composer textarea").press("Enter")
+            question.get_by_role("button", name="Send and continue").click()
+            until("!chat.running && chat.messages.length === 6")
+            page.locator(".chat-retry .linkish").click()  # the same question for another try of a team's message
+            page.locator(".chat-retry-pick").get_by_role("button").last.click()
+            question.wait_for()
+            question.get_by_role("button", name="Cancel").click()
+
             page.goto(f"http://127.0.0.1:{port}/#setup/models")
             row = page.locator(".model-list li", has_text="qwen:7b")
             row.get_by_text("tools", exact=True).wait_for()

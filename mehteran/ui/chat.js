@@ -1091,7 +1091,8 @@ function chatMarkLast() {
 // text: the last message of the user, edited (chatEdit).
 async function chatRetry(button, model, text) {
   const epoch = chat.epoch;
-  if (!(await chatCloudOk(model)) || epoch !== chat.epoch) return;
+  const asked = [...chat.messages].reverse().find((m) => m.role === "user");
+  if (!(await chatCloudOk(model, Boolean(asked && (asked.ask || asked.team)))) || epoch !== chat.epoch) return;
   // the composer's access, folder and privacy are saved first: the new reply is made with what the user sees
   const body = typeof text === "string" ? {model, text} : {model};
   const sent = await act(button, async () => api("POST", `/api/chat/${await chatEnsure(model, epoch)}/retry`, body));
@@ -1100,14 +1101,19 @@ async function chatRetry(button, model, text) {
   chatReload();
 }
 
-// Earlier turns that stayed on this computer would now go to a cloud model: asked first, as switchBox does.
-async function chatCloudOk(model) {
+// Earlier turns that stayed on this computer would now go to a cloud model: asked first, as switchBox does. team: the
+// chosen model can give tasks to the other models, also when it is a local one itself.
+async function chatCloudOk(model, team) {
   const last = [...chat.messages].reverse().find((m) => m.role === "assistant" && m.status === "ok");
   const before = last && chatProvider(last.model);
   if (!before || !before.local) return true;
   const target = chatTarget(model);
-  if (target.local) return true;
-  return askConfirm(S("chat_cloud_title"), [S("chat_cloud_confirm", {provider: target.label})], S("chat_cloud_go"));
+  if (!target.local) return askConfirm(S("chat_cloud_title"), [S("chat_cloud_confirm", {provider: target.label})], S("chat_cloud_go"));
+  if (!team || (chat.ui && chat.ui.picker.isLocal())) return true;
+  const used = [...(last.asks || []), ...((last.team && last.team.tasks) || [])].map((t) => chatProvider(t.model));
+  if (used.some((p) => p && !p.local)) return true;  // the team of the last reply was outside already
+  const other = ((INFO && INFO.providers) || []).find((p) => !p.local && !(providerInfo(p.name) || {}).problem);
+  return !other || askConfirm(S("chat_cloud_title"), [S("chat_cloud_team", {provider: other.label || other.name})], S("chat_cloud_go"));
 }
 
 // --- a reply that streams -----------------------------------------------------------------------------------------
@@ -1633,7 +1639,7 @@ async function chatSend() {
   const problem = chatFilesProblem();
   if (problem) return ui.say(problem, true);
   const epoch = chat.epoch;
-  if (!(await chatCloudOk(model)) || epoch !== chat.epoch) return;
+  if (!(await chatCloudOk(model, ui.team())) || epoch !== chat.epoch) return;
   chat.sending = true;
   ui.drawSend();
   ui.say("");
