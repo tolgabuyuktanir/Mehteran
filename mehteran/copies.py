@@ -91,12 +91,14 @@ def sweep(home: Path) -> None:
 class Copy:
     def __init__(self, home: Path, folder: str, name: str = "") -> None:
         """name: that of an earlier copy (root.name), dropped by now, whose place this one takes: a tool that goes on with its session
-        finds the files where it knows them."""
+        finds the files where it knows them. The copy is made in a new place and moved there when it is complete: a program that
+        the earlier task left behind could put a link in the way. When the place is not free, the copy stays where it is."""
         self.folder = Path(folder).resolve()
         copies = Path(home).resolve() / "copies"
         copies.mkdir(mode=0o700, exist_ok=True)
-        self.root = copies / (name or secrets.token_hex(6))
-        self.base, self.work = self.root / "before", self.root / "work" / (Path(folder).name or "folder")
+        self.root = copies / secrets.token_hex(6)
+        parts = "before", Path("work", Path(folder).name or "folder")
+        self.base, self.work = (self.root / part for part in parts)
         try:
             self.root.mkdir(mode=0o700)
             self.base.mkdir()
@@ -121,6 +123,13 @@ class Copy:
                         place.write_bytes(data)
                         os.chmod(place, mode if STEPS else mode | stat.S_IWUSR)  # Windows does not delete a read-only file
                         os.utime(place, ns=(info.st_mtime_ns, info.st_mtime_ns))
+            if name:
+                try:
+                    os.rename(self.root, copies / name)
+                except OSError:
+                    return
+                self.root = copies / name
+                self.base, self.work = (self.root / part for part in parts)
         except BaseException:
             self.drop()
             raise
