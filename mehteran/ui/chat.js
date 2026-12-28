@@ -465,6 +465,7 @@ async function chatLoadList() {
   chat.noTools = data.no_tools || [];
   chat.connections = data.connections || [];
   chat.connectors = data.tools || [];
+  chat.skills = data.skills || [];
   chatDrawList();
   const mine = chat.list.find((c) => c.id === chat.id);
   if (mine && chat.conv) {  // the title made from the first message; a schedule made for it
@@ -702,6 +703,7 @@ function chatUserMessage(m) {
         h("span", {class: "chat-chip-name"}, f.name), h("span", {class: "small muted"}, fileSize(f.size || 0))))) : null),
     h("div", {class: "small muted chat-meta"},
       m.team === true || m.ask === true ? h("span", {class: "chat-team-mark"}, icon("tug"), S("chat_team")) : null,
+      (m.skills || []).map((name) => h("span", {class: "chat-team-mark"}, icon("skill"), name)),
       m.source === "schedule" ? h("span", {class: "chat-from-schedule"}, icon("clock"), S("chat_from_schedule")) : null,
       m.edited ? h("span", {}, S("chat_edited")) : null, chatTime(m.created),
       m.text ? chatCopyButton(() => m.text, "chat_message_copied") : null, edit));
@@ -1418,6 +1420,14 @@ function chatDrawComposer(kept) {
     sync();  // the note on where the text goes
   };
 
+  // The skills (skills.py) that the user chose for the message in the field; the models find a fitting one by themselves too.
+  let skills = [];
+  const toggleSkill = (name) => {
+    if (!skills.includes(name) && skills.length >= 3) return say(S("skill_most", {count: 3}), true);
+    skills = skills.includes(name) ? skills.filter((x) => x !== name) : [...skills, name];
+    sync();
+  };
+
   // Offers of workflows and missing tools (offers.py), kept in this browser: on at first, but off for the models on this
   // computer (a small one was measured to name none, and to write about the line instead).
   const suggestKey = () => (chatTarget(picker.read()).local ? "mehteran.chatSuggestLocal" : "mehteran.chatSuggest");
@@ -1440,6 +1450,10 @@ function chatDrawComposer(kept) {
     item("tug", S("chat_team"), toggleTeam, {role: "menuitemcheckbox", checked: teamOn(), why: teamOff() ? S("chat_team_needs_tool") : ""}),
     item("documents", S("chat_suggest"), () => remember(suggestKey(), suggestOn() ? "0" : "1"), {role: "menuitemcheckbox", checked: suggestOn()}),
     item("clock", S("chat_schedule"), chatScheduleForm),
+    h("div", {class: "chat-menu-group chat-menu-skills", role: "group", "aria-label": S("skills_title")},
+      h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("skills_title")),
+      (chat.skills || []).map((s) => item("skill", s.name, () => toggleSkill(s.name), {role: "menuitemcheckbox", checked: skills.includes(s.name)})),
+      item("plus", S("skill_more"), () => go("setup/skills"))),
     allowed.length > 1 ? h("div", {class: "chat-menu-group", role: "group", "aria-label": S("chat_access")},
       h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("chat_access")),
       allowed.map((a) => item(null, accessLabel(a), () => setLevel(a), {role: "menuitemradio", checked: level === a}))) : null,
@@ -1506,7 +1520,8 @@ function chatDrawComposer(kept) {
       level !== "chat" ? pill(project ? "folder" : null, accessLabel(level), () => setLevel("chat"))
         // in a project the files are what the user expects: that they are closed is said, and one press opens them
         : project && allowed.length > 1 ? h("button", {type: "button", class: "chat-pill project-closed", onclick: () => setLevel(allowed[allowed.length - 1])},
-          icon("folder"), h("span", {}, accessLabel("chat"))) : null);
+          icon("folder"), h("span", {}, accessLabel("chat"))) : null,
+      skills.map((name) => pill("skill", name, () => toggleSkill(name))));
     folderRow.hidden = level === "chat" || Boolean(project);
     const own = p && ["ollama", "openai-local"].includes(p.name);  // Mehteran runs the tools of these (local_agent.py)
     folderNote.textContent = level === "edit" ? S(own ? "folder_local_edit" : "chat_access_edit_note") : S(own ? "folder_local_read" : "chat_access_read_note");
@@ -1593,7 +1608,7 @@ function chatDrawComposer(kept) {
   const box = h("div", {class: "chat-box"}, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
     h("div", {class: "chat-acts"}, stop, send), h("div", {class: "chat-more"}, teamNote, folderRow, status), menu);
   // a file dropped on the chat (chatSetUp) is added here
-  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, leads, suggest: suggestOn, box, addFiles,
+  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, leads, suggest: suggestOn, skills: () => skills, clearSkills: () => { skills = []; sync(); }, box, addFiles,
     stop: () => { if (!stop.hidden && !stop.disabled) stop.click(); },
     settings: () => ({access: level, folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",
       tools_off: toolsOff})};
@@ -1642,7 +1657,7 @@ async function chatSend() {
   const ui = chat.ui;
   if (ui && chat.running) return ui.sayWait();  // the message stays in the field
   if (!ui || chat.sending) return;
-  const text = ui.text.value.trim(), model = ui.picker.read(), files = chat.files.slice(), ask = ui.team() && ui.leads(), team = ui.team() && !ask, suggest = ui.suggest();
+  const text = ui.text.value.trim(), model = ui.picker.read(), files = chat.files.slice(), ask = ui.team() && ui.leads(), team = ui.team() && !ask, suggest = ui.suggest(), skills = ui.skills();
   if (!text && !files.length) return;
   const problem = chatFilesProblem();
   if (problem) return ui.say(problem, true);
@@ -1661,11 +1676,12 @@ async function chatSend() {
       if (epoch === chat.epoch) ui.say(S("uploading", {name: file.name}));
       ids.push((await api("PUT", `/api/uploads?file=${encodeURIComponent(file.name)}`, undefined, file)).upload);
     }
-    await api("POST", `/api/chat/${id}/messages`, {text, model, files: ids, team, ask, suggest});
+    await api("POST", `/api/chat/${id}/messages`, {text, model, files: ids, team, ask, suggest, skills});
     remember("mehteran.chatModel", model);
     chat.drafts.delete(id);
     if (epoch !== chat.epoch) return;
     ui.text.value = "";
+    ui.clearSkills();
     ui.grow();
     chat.files = [];
     ui.drawFiles();

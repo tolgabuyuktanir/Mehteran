@@ -1893,5 +1893,8 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .connection h3, .connection p, .rec-card h3, .rec-card p { margin: 0; }
 .connection summary { cursor: pointer; }
 .connection-tools { max-height: 18rem; overflow: auto; margin: 6px 0 0; padding-inline-start: 18px; }
-#connections .rec-card .btn { margin-top: auto; }
-#connections, #connections > .stack { gap: 14px; }
+#connections .rec-card .btn, #skills .rec-card .btn { margin-top: auto; }
+#skills .rec-card p { overflow-wrap: anywhere; }
+.chat-menu-skills { max-height: 15rem; overflow-y: auto; }
+#connections, #connections > .stack, #skills, #skills > .stack { gap: 14px; }
+.skill-text { max-height: 22rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .82rem; margin: 6px 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
