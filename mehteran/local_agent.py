@@ -1,8 +1,8 @@
 """A chat turn of a model that has no tools of its own (Ollama, a local server with an OpenAI-compatible API): Mehteran runs its tools.
 
 run() asks the model, does the calls that it asks for, gives it the results and asks again, until it answers with no call.
-The tools are the files of the chat's folder (folder_tools.py) and the user's connections (connections.Calls, in this process: the
-same checks as for the command-line tools).
+The tools are the files of the chat's folder (folder_tools.py), the tasks for other models (asks.py) and the user's connections
+(connections.Calls, in this process: the same checks as for the command-line tools).
 
 A local model has a small context, so everything has a share of it: the tools a quarter, one result a fifth. When the
 connections have more tools than fit, the model gets those that share most words with the message, and find_tools to look
@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import json
 import re
+
+from .asks import WAIT
 
 MAX_STEPS = 25   # times that the model may ask for tools in one turn
 MAX_PARTS = 200  # of one tool's fields
@@ -70,6 +72,9 @@ class Tools:
     def __init__(self, files, calls, request: str, chars: int) -> None:
         self.files, self.calls, self.limit = files, calls, chars // 5
         self.own = [self._short(tool) for tool in files.listing()] if files else []
+        self.tasks = calls.tasks if calls else None
+        if self.tasks:  # whole: the description names the models
+            self.own += [{**tool, "inputSchema": plain(tool["inputSchema"])} for tool in self.tasks.tools]
         self.all = {tool["name"]: self._short(tool) for tool in calls.listing()} if calls else {}
         self.room = chars // 4 - len(json.dumps(self.own))
         self.shown: list[str] = []
@@ -105,10 +110,10 @@ class Tools:
             return "The call failed: its arguments are not a JSON object."
         if name == FIND["name"] and self.all:
             return self._find(str(arguments.get("words") or ""))
-        if any(tool["name"] == name for tool in self.own):
-            text, _ = self.files.call(name, arguments)
-        elif name in self.all:
+        if name in self.all or self.tasks and name in self.tasks.names:
             text, _ = self.calls.call(name, arguments)
+        elif any(tool["name"] == name for tool in self.own):
+            text, _ = self.files.call(name, arguments)
         else:
             return "There is no such tool. Your tools: " + ", ".join(tool["name"] for tool in self.definitions())
         return text if len(text) <= self.limit + 200 else text[:self.limit] + "\n[The rest was left out: it does not fit your context. Ask for less.]"
@@ -157,7 +162,7 @@ def run(ask, messages: list[dict], tools: Tools, chars: int, on_tool) -> str:
         messages.append({"role": "assistant", "content": text, "calls": calls, "thinking": thinking})
         for call in calls:
             key = json.dumps([call["name"], call["arguments"]], sort_keys=True)
-            seen[key] = seen.get(key, 0) + 1
+            seen[key] = seen.get(key, 0) + (call["name"] != WAIT)  # to wait again is no loop
             on_tool(call["name"])
             messages.append({"role": "tool", "name": call["name"], "id": call["id"], "content": tools.call(call["name"], call["arguments"])})
         if step >= MAX_STEPS - 1 or max(seen.values()) >= REPEATS:

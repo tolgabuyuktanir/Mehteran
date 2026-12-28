@@ -130,6 +130,8 @@ class FilesTests(FileCase):
 
 
 class FakeCalls:
+    tasks = None
+
     def __init__(self, count: int) -> None:
         self.tools = {f"hub__tool_{n}": None for n in range(count)} | {"hub__list_issues": None, "wiki__read_page": None}
         self.asked = []

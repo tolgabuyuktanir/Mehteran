@@ -13,7 +13,7 @@ is not read again. Not looked into: SKIP, and folders that a program marked as a
 Not kept: files over BIG, files that cannot be read, the hooks and the config of a .git (git runs what they name),
 installed packages (PACKAGES, each folder as a whole), and a new cache folder; a change to one is seen and named, but it cannot be undone. folder_guard.py refuses a file tool there.
 
-begin() before the turn, end() after it. A turn whose process ended in between leaves its entry open: the next begin()
+begin() before the turn, end() after it; a task of another model that changes files (asks.py) has an entry of its own. A turn whose process ended in between leaves its entry open: the next begin()
 closes it with what changed since. begin() raises RunError when the folder cannot be kept: the turn must not start then.
 
 Undo of a message: the files that the turns since it changed go back to what they were before it. Files that no turn
@@ -292,8 +292,9 @@ def _entry(kind: str, conversation: str, message: int) -> dict:
 
 
 def _closed(entries: list[dict], before: dict, after: dict) -> list[dict]:
-    """The entries, with one that a crash left open closed."""
-    return [{**e, "open": False, **_compare(before, after)} if e["open"] else e for e in entries]
+    """The entries, with an open one closed (a crash left it, or a task of another model begins): not kept when nothing changed."""
+    out = [{**e, "open": False, **_compare(before, after)} if e["open"] else e for e in entries]
+    return [new for old, new in zip(entries, out) if not old["open"] or new["files"] or any(new["dirs"])]
 
 
 def begin(home: Path, folder: str, conversation: str, message: int) -> str:
@@ -371,6 +372,12 @@ def changes(home: Path, folder: str, conversation: str, message: int, limit: int
         return None
     return {"total": len(found), "files": [{"path": path, "kind": _kind(*pair), "line": _first_line(store, *pair)}
                                            for path, pair in sorted(found.items(), key=_hidden)[:limit]]}
+
+
+def of_entry(home: Path, folder: str, entry_id: str, limit: int = 30) -> list[dict]:
+    """What one entry changed: [{path, kind}]."""
+    entry = next((e for e in _log(_store(home, folder))["entries"] if e["id"] == entry_id), {"files": {}})
+    return [{"path": path, "kind": _kind(*pair)} for path, pair in sorted(entry["files"].items(), key=_hidden)[:limit]]
 
 
 def _hidden(item: tuple) -> bool:

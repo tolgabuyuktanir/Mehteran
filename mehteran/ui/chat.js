@@ -454,7 +454,6 @@ async function chatLoadList() {
   chat.list = data.conversations || [];
   chat.access = data.access || {};
   chat.accessTool = data.access_tool || {};
-  chat.askers = data.ask || [];
   chat.noTools = data.no_tools || [];
   chat.connections = data.connections || [];
   chat.connectors = data.tools || [];
@@ -694,8 +693,7 @@ function chatUserMessage(m) {
       (m.files || []).length ? h("ul", {class: "chat-chips"}, m.files.map((f) => h("li", {class: "chat-chip"},
         h("span", {class: "chat-chip-name"}, f.name), h("span", {class: "small muted"}, fileSize(f.size || 0))))) : null),
     h("div", {class: "small muted chat-meta"},
-      m.ask === true ? h("span", {class: "chat-team-mark"}, icon("ask"), S("chat_ask")) : null,
-      m.team === true ? h("span", {class: "chat-team-mark"}, icon("tug"), S("chat_team")) : null,
+      m.team === true || m.ask === true ? h("span", {class: "chat-team-mark"}, icon("tug"), S("chat_team")) : null,
       m.source === "schedule" ? h("span", {class: "chat-from-schedule"}, icon("clock"), S("chat_from_schedule")) : null,
       m.edited ? h("span", {}, S("chat_edited")) : null, chatTime(m.created),
       m.text ? chatCopyButton(() => m.text, "chat_message_copied") : null, edit));
@@ -762,7 +760,7 @@ function chatReply(m, facts) {
   const body = m.text ? chatCodeBars(Markdown.render(m.text)) : null;
   if (body) body.classList.add("chat-md");
   return h("article", {class: "chat-msg assistant" + (failed ? " failed" : ""), "data-id": m.id},
-    chatWho(m.model, chatTime(m.created), Boolean(team), false, (m.tools || []).some((name) => name.includes(": "))),  // connections.shown
+    chatWho(m.model, chatTime(m.created), Boolean(team) || (m.asks || []).length > 0, false, (m.tools || []).some((name) => name.includes(": "))),  // connections.shown
     // a lead that answered alone, or whose plan failed, has no tasks: the header's mark and one line say it
     team && (team.tasks || []).length ? chatTeamSummary(team, team.status === "done" || Boolean(m.text), true) : null,
     (m.asks || []).length ? chatAsks(m.asks, true) : null,
@@ -975,6 +973,7 @@ function chatTask(task, titles, {number, results, full} = {}) {
     h("span", {class: "chat-task-mark", "aria-hidden": "true"}, number ? String(number) : {ok: "✓", failed: "✕", skipped: "–", stopped: "■"}[st] || ""),
     h("div", {class: "chat-task-main"},
       h("div", {class: "chat-task-head"}, h("span", {class: "chat-task-title", dir: "auto"}, task.title),
+        task.files === "edit" ? h("span", {class: "small chat-task-edits"}, icon("edit"), S("chat_task_edits")) : null,
         label ? h("span", {class: "small chat-task-state"}, label, time ? [" · ", time] : null) : null),
       h("div", {class: "chat-task-sub"}, md ? null : chatWho(task.model),
         after.length ? h("span", {class: "small muted chat-task-after", dir: "auto"}, S("chat_team_after", {tasks: after.join(", ")})) : null),
@@ -982,8 +981,10 @@ function chatTask(task, titles, {number, results, full} = {}) {
       st === "running" && typeof task.written === "number" ? h("div", {class: "small muted chat-task-live"}) : null,  // chatTeamLive fills it
       number && task.instruction ? h("details", {class: "chat-task-more"}, h("summary", {}, S("chat_team_instruction")),
         h("p", {class: "small chat-task-text", dir: "auto"}, task.instruction)) : null,
-      full ? h("details", {class: "chat-task-more", "data-part": "question"}, h("summary", {}, S("chat_ask_question")),
+      full ? h("details", {class: "chat-task-more", "data-part": "question"}, h("summary", {}, S("chat_team_instruction")),
         h("p", {class: "small chat-task-text", dir: "auto"}, full)) : null,
+      (task.changed || []).length ? h("p", {class: "small muted chat-task-changed"}, S("chat_task_changed"), " ", task.changed.map((f) =>
+        h("span", {class: "chip mono", dir: "ltr"}, f.path))) : null,
       (results || st === "failed") && task.error ? h("div", {class: "notice bad small chat-error"}, task.error) : null));
 }
 
@@ -1018,12 +1019,14 @@ function chatTeamSummary(team, answered, results) {
     h("ol", {class: "chat-tasks"}, tasks.map((t) => chatTask(t, titles, {results}))));
 }
 
-// The questions that the model asked other models while it answered, folded over the reply. done: their answers are known.
+// The tasks that the model gave to other models while it answered (asks.py), folded over the reply. done: the reply ended.
+// A question of an older version has no title.
 function chatAsks(asks, done) {
   return h("details", {class: "chat-team-box chat-team-sum"},
-    h("summary", {}, icon("ask"), h("span", {}, S("chat_ask_summary", {count: asks.length}))),
-    h("ol", {class: "chat-tasks"}, asks.map((a) => chatTask({...a, title: a.question.length > 160 ? a.question.slice(0, 160) + "…" : a.question}, new Map(),
-      {results: done, full: a.question.length > 160 ? a.question : ""}))));
+    h("summary", {}, icon("tug"), h("span", {}, S("chat_tasks_summary", {count: asks.length})),
+      done && asks.some((a) => a.status === "failed") ? h("span", {class: "chat-team-bad"}, S("chat_team_count_failed", {count: asks.filter((a) => a.status === "failed").length})) : null),
+    h("ol", {class: "chat-tasks"}, asks.map((a, i) => chatTask({...a, id: i + 1, title: a.title || (a.question.length > 160 ? a.question.slice(0, 160) + "…" : a.question)}, new Map(),
+      {results: done, full: a.question}))));
 }
 
 // "Start the plan" runs it: the server drops the plan's message and answers again, as a retry does, so the thread is
@@ -1158,7 +1161,8 @@ function chatStreamUpdate(st) {
     chat.col.appendChild(chat.stream.el);
   }
   const s = chat.stream;
-  const lead = Boolean(st.phase) && st.phase !== "checkpoint";  // a team's turn: its model is the Mehterbaşı
+  // a team's turn, or one that gave tasks: its model is the Mehterbaşı
+  const lead = (Boolean(st.phase) && st.phase !== "checkpoint") || (st.asks || []).length > 0;
   if (st.model !== s.model || lead !== s.lead) {  // an `auto` choice is known once the turn started
     Object.assign(s, {model: st.model, lead});
     fill(s.who, chatWho(st.model, typeof st.started === "number" ? h("span", {"data-since": st.started}, duration(st.started, Date.now() / 1000)) : null, lead));
@@ -1173,9 +1177,10 @@ function chatStreamUpdate(st) {
     fill(s.asks, asks.length ? chatAsks(asks, false) : null);
     if (asks.length) s.asks.firstChild.open = open;
     chatOpenAgain(s.asks, kept);
-    const last = asks[asks.length - 1];
-    if (last && last.status === "running") $("#chat-live").textContent = S("chat_ask_running", {model: last.model});
+    const works = asks.filter((a) => a.status === "running").map((a) => a.model);
+    if (works.length) $("#chat-live").textContent = S("chat_tasks_running", {model: works.join(", ")});
   }
+  chatTeamLive(s.asks, asks.map((a, i) => ({...a, id: i + 1})));
   const used = (st.activity || []).join(",");
   if (used !== s.used) {
     s.used = used;
@@ -1196,7 +1201,7 @@ function chatStreamUpdate(st) {
 function chatTeamUpdate(s, st) {
   const tasks = (st.team && st.team.tasks) || [], titles = new Map(tasks.map((t) => [t.id, t.title]));
   const key = [st.phase, ...tasks.map((t) => t.status)].join("|");
-  if (key === s.teamKey) { chatTeamLive(s, tasks); return; }
+  if (key === s.teamKey) { chatTeamLive(s.team, tasks); return; }
   s.teamKey = key;
   const done = tasks.filter((t) => t.status !== "waiting" && t.status !== "running").length;
   const line = st.phase === "plan" ? S("chat_team_planning") : st.phase === "tasks" ? S("chat_team_working", {done, total: tasks.length})
@@ -1225,13 +1230,13 @@ function chatTeamUpdate(s, st) {
   fill(s.team, !tasks.length ? null : st.phase === "answer" ? chatTeamSummary(st.team, true, false)
     : h("ol", {class: "chat-team-box chat-tasks"}, tasks.map((t) => chatTask(t, titles))));
   chatOpenAgain(s.team, kept);
-  chatTeamLive(s, tasks);
+  chatTeamLive(s.team, tasks);
 }
 
 // Under each running task: how much it has written and the end of its text; or why there is nothing to see yet.
-function chatTeamLive(s, tasks) {
+function chatTeamLive(box, tasks) {
   for (const task of tasks) {
-    const el = task.status === "running" ? s.team.querySelector(`[data-task="${task.id}"] .chat-task-live`) : null;
+    const el = task.status === "running" ? box.querySelector(`[data-task="${task.id}"] .chat-task-live`) : null;
     if (!el || el.dataset.written === String(task.written)) continue;
     el.dataset.written = String(task.written);
     fill(el, h("span", {}, task.written ? S("chat_team_written", {count: task.written.toLocaleString(LANG)}) : S(task.quiet ? "chat_team_quiet" : "chat_team_no_text")),
@@ -1350,51 +1355,30 @@ function chatDrawComposer(kept) {
   const addon = h("button", {type: "button", class: "linkish small", id: "chat-addon", hidden: true, onclick: (e) => addAddon(e.currentTarget)}, S("install"));
   const hint = usageHint();  // live.js: what is left of the tool's usage limit
 
-  // Team: the chosen model is the Mehterbaşı, and its plan waits for the user (team.py). Kept in this browser. A team
-  // works only with "Chat only": with another access level it stays chosen, says why, and the message goes alone.
+  // Team: the chosen model is the Mehterbaşı. It works at once and gives tasks to other models (asks.py); one that cannot
+  // use tools makes a plan that waits for the user (team.py), and only with "Chat only": elsewhere the team stays chosen,
+  // says why, and the message goes alone. Kept in this browser.
   let teamWanted = recall("mehteran.chatTeam") === "1", teamWhy = false;  // why: chosen while it is off
   const teamNote = h("p", {class: "small chat-team-note", id: "chat-team-note", hidden: true});
-  const teamOff = () => level !== "chat" || Boolean(project);  // a project's chats have no team yet
+  const leads = () => {
+    const target = chatTargetFor(picker.read(), wanted);
+    return Boolean(target.provider) && (chat.connectors || []).includes(target.provider.name) && !chatNoTools(target);
+  };
+  const teamOff = () => !leads() && (level !== "chat" || Boolean(project));
   const teamOn = () => teamWanted && !teamOff();
   const setTeam = (on) => {
     teamWanted = on;
     remember("mehteran.chatTeam", on ? "1" : "");
-    if (on) { askWanted = false; remember("mehteran.chatAsk", ""); }
     sync();
   };
   const toggleTeam = () => {
     if (teamOff()) {
       teamWhy = true;
       sync();
-      $("#chat-live").textContent = S("chat_team_needs_chat");
+      $("#chat-live").textContent = S("chat_team_needs_tool");
       return;
     }
     setTeam(!teamWanted);
-  };
-
-  // Ask: the tool that answers may ask other models (asks.py). Kept in this browser; not together with a team. Where it
-  // cannot work (another access level, another tool) it stays chosen, says why, and the message goes without it.
-  let askWanted = recall("mehteran.chatAsk") === "1" && !teamWanted, askWhy = false;
-  const askNote = h("p", {class: "small chat-team-note", id: "chat-ask-note", hidden: true});
-  const askBlocked = () => {
-    const target = chatTarget(picker.read()).provider;
-    return level !== "chat" ? S("chat_ask_needs_chat") : !target || !(chat.askers || []).includes(target.name) ? S("chat_ask_needs_tool") : "";
-  };
-  const askOn = () => askWanted && !teamOn() && !askBlocked();
-  const setAsk = (on) => {
-    askWanted = on;
-    remember("mehteran.chatAsk", on ? "1" : "");
-    if (on) { teamWanted = false; remember("mehteran.chatTeam", ""); }
-    sync();
-  };
-  const toggleAsk = () => {
-    if (askBlocked()) {
-      askWhy = true;
-      sync();
-      $("#chat-live").textContent = askBlocked();
-      return;
-    }
-    setAsk(!askWanted);
   };
 
   // The connections (connections.py) of this chat: all that are on, without those that the project or this chat left out.
@@ -1418,7 +1402,7 @@ function chatDrawComposer(kept) {
   const suggestKey = () => (chatTarget(picker.read()).local ? "mehteran.chatSuggestLocal" : "mehteran.chatSuggest");
   const suggestOn = () => (recall(suggestKey()) || (suggestKey() === "mehteran.chatSuggest" ? "1" : "0")) === "1";
 
-  // "+": files, the team, ask, a schedule, and what the tool may do (when it may do more than chat). A choice that is
+  // "+": files, the team, a schedule, and what the tool may do (when it may do more than chat). A choice that is
   // on shows as a pill in the composer, with its "×". The menu is fixed over the button: the composer may scroll.
   const native = h("input", {type: "file", multiple: true, class: "file-native", tabindex: "-1", "aria-hidden": "true",
     accept: ((INFO && INFO.file_formats) || []).map((f) => "." + f).join(","), onchange: () => { addFiles(native.files); native.value = ""; }});
@@ -1432,8 +1416,7 @@ function chatDrawComposer(kept) {
   name ? icon(name) : h("span", {class: "chat-menu-space"}), h("span", {}, label), h("span", {class: "chat-menu-check", "aria-hidden": "true"}, "✓"));
   const drawMenu = () => fill(menu,
     item("clip", S("chat_attach"), () => native.click()),
-    item("tug", S("chat_team"), toggleTeam, {role: "menuitemcheckbox", checked: teamOn(), why: teamOff() ? S("chat_team_needs_chat") : ""}),
-    item("ask", S("chat_ask"), toggleAsk, {role: "menuitemcheckbox", checked: askOn(), why: askBlocked()}),
+    item("tug", S("chat_team"), toggleTeam, {role: "menuitemcheckbox", checked: teamOn(), why: teamOff() ? S("chat_team_needs_tool") : ""}),
     item("documents", S("chat_suggest"), () => remember(suggestKey(), suggestOn() ? "0" : "1"), {role: "menuitemcheckbox", checked: suggestOn()}),
     item("clock", S("chat_schedule"), chatScheduleForm),
     allowed.length > 1 ? h("div", {class: "chat-menu-group", role: "group", "aria-label": S("chat_access")},
@@ -1497,14 +1480,8 @@ function chatDrawComposer(kept) {
     teamWhy = teamWhy && blocked;
     teamNote.hidden = !((teamWanted && blocked) || teamWhy);  // why it is off; when on, its pill says it
     teamNote.classList.toggle("warn-text", blocked);
-    fill(teamNote, icon("tug"), h("span", {}, blocked ? S("chat_team_needs_chat") : S("chat_team_hint")));
-    const no = askBlocked();
-    askWhy = askWhy && Boolean(no);
-    askNote.hidden = !((askWanted && no) || askWhy);
-    askNote.classList.toggle("warn-text", Boolean(no));
-    fill(askNote, icon("ask"), h("span", {}, no || S("chat_ask_hint")));
-    fill(pills, teamWanted ? pill("tug", S("chat_team"), () => { teamWhy = false; setTeam(false); }, blocked ? S("chat_team_needs_chat") : "") : null,
-      askWanted && !teamOn() ? pill("ask", S("chat_ask"), () => { askWhy = false; setAsk(false); }, no) : null,
+    fill(teamNote, icon("tug"), h("span", {}, S("chat_team_needs_tool")));
+    fill(pills, teamWanted ? pill("tug", S("chat_team"), () => { teamWhy = false; setTeam(false); }, blocked ? S("chat_team_needs_tool") : "") : null,
       level !== "chat" ? pill(project ? "folder" : null, accessLabel(level), () => setLevel("chat"))
         // in a project the files are what the user expects: that they are closed is said, and one press opens them
         : project && allowed.length > 1 ? h("button", {type: "button", class: "chat-pill project-closed", onclick: () => setLevel(allowed[allowed.length - 1])},
@@ -1519,7 +1496,7 @@ function chatDrawComposer(kept) {
     const asked = target.local && !picker.isLocal() && !toolsBlocked() ? connected().filter((c) => !toolsOff.includes(c.id)).map((c) => c.name) : [];
     picker.setNote([auto && autoChoice(model) ? S("auto_now", {name: target.label}) : "",
       st && !st.problem ? S(st.local ? "sent_to_local" : "sent_to", {vendor: st.vendor}) : "",
-      asked.length ? S("connections_leave", {names: asked.join(", ")}) : ""].filter(Boolean).join(" · "));
+      asked.length ? S("connections_leave", {names: asked.join(", ")}) : "", teamOn() && leads() ? S("chat_team_hint") : ""].filter(Boolean).join(" · "));
     where.textContent = [none ? S(model === "auto:local" ? "auto_none_local_ui" : "auto_none_ui") : "",
       st && st.problem ? S(st.problem) : "",
       project && !project.exists ? S("project_missing") : "",
@@ -1593,9 +1570,9 @@ function chatDrawComposer(kept) {
   text.addEventListener("input", drawSend);
 
   const box = h("div", {class: "chat-box"}, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
-    h("div", {class: "chat-acts"}, stop, send), h("div", {class: "chat-more"}, teamNote, askNote, folderRow, status), menu);
+    h("div", {class: "chat-acts"}, stop, send), h("div", {class: "chat-more"}, teamNote, folderRow, status), menu);
   // a file dropped on the chat (chatSetUp) is added here
-  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, ask: askOn, suggest: suggestOn, box, addFiles,
+  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, leads, suggest: suggestOn, box, addFiles,
     stop: () => { if (!stop.hidden && !stop.disabled) stop.click(); },
     settings: () => ({access: level, folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",
       tools_off: toolsOff})};
@@ -1644,7 +1621,7 @@ async function chatSend() {
   const ui = chat.ui;
   if (ui && chat.running) return ui.sayWait();  // the message stays in the field
   if (!ui || chat.sending) return;
-  const text = ui.text.value.trim(), model = ui.picker.read(), files = chat.files.slice(), team = ui.team(), ask = ui.ask(), suggest = ui.suggest();
+  const text = ui.text.value.trim(), model = ui.picker.read(), files = chat.files.slice(), ask = ui.team() && ui.leads(), team = ui.team() && !ask, suggest = ui.suggest();
   if (!text && !files.length) return;
   const problem = chatFilesProblem();
   if (problem) return ui.say(problem, true);

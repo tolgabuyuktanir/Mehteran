@@ -1,8 +1,10 @@
-"""The MCP server that gives a chat turn the tools of the user's connections: `python -I tool_server.py <tools.json>`.
+"""The MCP server that gives a chat turn the tools of the user's connections, and those for the tasks of other models (asks.py):
+`python -I tool_server.py <tools.json>`.
 
 The command-line tool of the turn (Claude Code, Codex, Antigravity) starts it and speaks MCP over stdio, one JSON-RPC message
 on each line. tools.json (connections.serve) names the data folder, the connections and whether only reading is allowed;
-connections.Calls opens them and checks each call. It ends when stdin ends or the tool stops it.
+connections.Calls opens them and checks each call. A call
+for a task goes through files to Mehteran. It ends when stdin ends or the tool stops it.
 """
 
 import json
@@ -38,8 +40,7 @@ def main() -> int:
     from mehteran.connections import Calls
     for stream in (sys.stdin, sys.stdout):  # a Windows code page would break the JSON
         stream.reconfigure(encoding="utf-8", newline="\n")
-    spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    calls = Calls(Path(spec["home"]), spec["ids"], spec["reading"] is not False)
+    calls = Calls.of(sys.argv[1])
 
     def stop(*_) -> None:
         raise SystemExit(0)
@@ -63,7 +64,7 @@ def main() -> int:
             elif method == "ping":
                 send({"id": request_id, "result": {}})
             elif method == "tools/list":
-                send({"id": request_id, "result": {"tools": calls.listing()}})
+                send({"id": request_id, "result": {"tools": [*(calls.tasks.tools if calls.tasks else []), *calls.listing()]}})
             elif method == "tools/call":
                 threading.Thread(target=call, args=(calls, request_id, params), daemon=True).start()
             else:

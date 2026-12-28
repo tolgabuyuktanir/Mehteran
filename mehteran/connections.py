@@ -29,7 +29,7 @@ import time
 from pathlib import Path
 from urllib.parse import unquote_plus, urlsplit
 
-from . import mcp_client, paths
+from . import asks, mcp_client, paths
 from .engine import RunError
 from .i18n import t
 
@@ -429,18 +429,20 @@ def offered(home: Path, ids: list, reading: bool) -> dict[str, tuple[dict, dict]
     return out
 
 
-def serve(home: Path, folder: Path, found: list[dict], reading: bool) -> dict:
+def serve(home: Path, folder: Path, found: list[dict], reading: bool, tasks: Path | None = None) -> dict:
     """What a command-line tool needs to start tool_server.py: {"server" (for the Agent Client Protocol), "file" (for Claude
-    Code), "list" (tools.json itself, for local_agent.py), "system" (for the model)}."""
+    Code), "list" (tools.json itself, for local_agent.py), "system" (for the model)}. tasks: the folder of asks.Served, when the
+    model may give tasks to other models."""
     folder.mkdir(parents=True, exist_ok=True)
     spec = folder / "tools.json"
-    spec.write_text(json.dumps({"home": str(home), "ids": [c["id"] for c in found], "reading": reading}), encoding="utf-8")
+    spec.write_text(json.dumps({"home": str(home), "ids": [c["id"] for c in found], "reading": reading,
+                                "tasks": str(tasks) if tasks else ""}), encoding="utf-8")
     args = ["-I", str(Path(__file__).with_name("tool_server.py")), str(spec)]
     config = folder / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {SERVER: {"command": sys.executable, "args": args,
                                                          "timeout": (OPEN_SECONDS + CALL_SECONDS) * 1000}}}), encoding="utf-8")
     return {"server": {"name": SERVER, "command": sys.executable, "args": args, "env": []}, "file": str(config), "list": str(spec),
-            "system": SYSTEM.format(names=", ".join(c["name"] for c in found))}
+            "system": SYSTEM.format(names=", ".join(c["name"] for c in found)) if found else ""}
 
 
 def shown(home: Path, name: str) -> str:
@@ -453,13 +455,20 @@ def shown(home: Path, name: str) -> str:
 
 
 class Calls:
-    """The calls of one turn (tool_server.py). A connection is opened at its first call and stays open."""
+    """The calls of one turn (tool_server.py). A connection is opened at its first call and stays open. tasks: asks.Client, when the
+    model may give tasks to other models."""
 
-    def __init__(self, home: Path, ids: list, reading: bool) -> None:
-        self.home, self.reading = Path(home), reading
+    def __init__(self, home: Path, ids: list, reading: bool, tasks: asks.Client | None = None) -> None:
+        self.home, self.reading, self.tasks = Path(home), reading, tasks
         self.tools = offered(self.home, ids, reading)
         self.clients: dict[str, mcp_client.Client] = {}
         self.locks = {connection["id"]: threading.Lock() for connection, _ in self.tools.values()}
+
+    @classmethod
+    def of(cls, spec: str) -> Calls:
+        """The calls that serve() wrote down."""
+        given = json.loads(Path(spec).read_text(encoding="utf-8"))
+        return cls(Path(given["home"]), given["ids"], given["reading"] is not False, asks.Client(given["tasks"]) if given.get("tasks") else None)
 
     def listing(self) -> list[dict]:
         return [{"name": name, "description": f"[{connection['name']}] {tool['description']}", "inputSchema": tool["inputSchema"],
@@ -467,6 +476,8 @@ class Calls:
 
     def call(self, name: str, arguments: dict) -> tuple[str, bool]:
         """(text for the model, is it an error)."""
+        if self.tasks and name in self.tasks.names:
+            return self.tasks.call(name, arguments)
         if name not in self.tools:
             return "Mehteran has no such tool in this chat.", True
         old, tool = self.tools[name]
