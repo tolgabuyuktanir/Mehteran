@@ -44,10 +44,11 @@ class _NoAliasLoader(_StrictSafeLoader):
 
 
 def load_foreign(text: str):
-    """load() for a short text that somebody else wrote: without aliases, and deep nesting is an error too."""
+    """load() for a short text that somebody else wrote: without aliases, and whatever goes wrong is a YAMLError (deep nesting, or a
+    value that the parser itself fails on, as "!!bool x" or "!!int ''")."""
     try:
         return yaml.load(text, Loader=_NoAliasLoader)  # noqa: S506 - a SafeLoader subclass
-    except (yaml.YAMLError, RecursionError, ValueError) as e:
+    except Exception as e:
         raise YAMLError(str(e)) from None
 
 

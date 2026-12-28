@@ -131,6 +131,11 @@ class FindTests(Case):
         self.assertEqual([(s["name"], s["description"], bool(s["problem"])) for s in found["skills"]],
                          [("my-skill", "Use when: a report: is due", False), ("none", "", True)])
 
+    def test_a_strange_skill_never_hides_the_others(self):
+        strange = ("a: !!bool x", "a: !!int ''", "a: !!timestamp x", "a: !!float ''", "? [b]\n: c", "a: !!binary x", "=: 1", "a: 2026-99-99", "<<: 5", "a\r---\rname: other")
+        self.added({f"s{n}/SKILL.md": f"---\nname: s{n}\ndescription: Fine\n{line}\n---\nText." for n, line in enumerate(strange)})
+        self.assertEqual([(s["name"], s["description"]) for s in skills.load(self.home)], [(f"s{n}", "Fine") for n in range(len(strange))])
+
     def test_a_folder_that_is_a_skill_or_has_none(self):
         self.assertEqual(skills.find(self.home, self.put({"SKILL.md": REPORT, "examples/x/SKILL.md": REPORT}))["skills"][0]["files"], ["SKILL.md", "examples/x/SKILL.md"])
         self.refused(lambda: skills.find(self.home, str(self.home / "nowhere")), "could not be read")
