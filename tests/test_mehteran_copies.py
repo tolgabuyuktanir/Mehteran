@@ -242,6 +242,27 @@ class CopyTests(HomeCase):
         self.assertEqual(copy.put_in(), [{"path": "src/a.txt", "diff": ""}])
         self.assertEqual((self.folder / "src" / "a.txt").read_bytes(), TEXT)
 
+    def test_a_copy_takes_the_place_of_an_earlier_one_only_when_it_is_complete(self):
+        first = self.copy()
+        name, work = first.root.name, first.work
+        first.drop()
+        made, rename = [], os.rename
+
+        def look(source, target):
+            made.append((Path(target).exists(), (Path(source) / "work" / "work" / "b.txt").read_bytes()))
+            rename(source, target)
+        with mock.patch.object(copies.os, "rename", look):
+            second = copies.Copy(self.home, str(self.folder), name)
+        self.addCleanup(second.drop)
+        self.assertEqual((made, second.work), ([(False, b"b\n")], work))
+        (second.work / "b.txt").write_bytes(b"new\n")
+        third = copies.Copy(self.home, str(self.folder), name)  # its place is taken
+        self.addCleanup(third.drop)
+        self.assertNotEqual(third.root, second.root)
+        self.assertEqual((third.work / "b.txt").read_bytes(), b"b\n")
+        self.assertEqual(second.put_in(), [])
+        self.assertEqual((self.folder / "b.txt").read_bytes(), b"new\n")
+
     def test_a_large_folder_has_no_copies(self):
         self.assertTrue(copies.fits(self.home, str(self.folder)))
         with mock.patch.object(copies, "MAX_FILES", 2):

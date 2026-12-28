@@ -1326,10 +1326,7 @@ class Chats:
                 if item["files"] != "edit":
                     return work()
                 if apart:
-                    try:
-                        copy = copies.Copy(self.home, turn.where, before.get("copy", ""))
-                    except FileExistsError:  # the earlier copy could not be removed (Windows: a program has a file open)
-                        copy = copies.Copy(self.home, turn.where)
+                    copy = copies.Copy(self.home, turn.where, before.get("copy", ""))
                     text = work()
                     with joining:
                         self._as_entry(turn, item, lambda: item.update(left=copy.put_in()))
