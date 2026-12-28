@@ -264,7 +264,7 @@ def _with_tools(job: dict, spec: dict, prompt: str, model: str, out: toolstream.
         return adapters.ADAPTERS["openai-local"].step(spec.get("url", ""), model, so_far, tools, left, out.text)
 
     def used(name: str) -> None:
-        out.tool(connections.PREFIX + name if calls and (name in calls.tools or calls.tasks and name in calls.tasks.names) else name)
+        out.tool(connections.PREFIX + name if calls and calls.has(name) else name)
         if log:
             livelog.append(log, f"· tool: {name}\n")
 

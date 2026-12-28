@@ -72,9 +72,8 @@ class Tools:
     def __init__(self, files, calls, request: str, chars: int) -> None:
         self.files, self.calls, self.limit = files, calls, chars // 5
         self.own = [self._short(tool) for tool in files.listing()] if files else []
-        self.tasks = calls.tasks if calls else None
-        if self.tasks:  # whole: the description names the models
-            self.own += [{**tool, "inputSchema": plain(tool["inputSchema"])} for tool in self.tasks.tools]
+        if calls:  # whole: a description may name the models
+            self.own += [{**tool, "inputSchema": plain(tool["inputSchema"])} for tool in calls.own_tools()]
         self.all = {tool["name"]: self._short(tool) for tool in calls.listing()} if calls else {}
         self.room = chars // 4 - len(json.dumps(self.own))
         self.shown: list[str] = []
@@ -110,7 +109,7 @@ class Tools:
             return "The call failed: its arguments are not a JSON object."
         if name == FIND["name"] and self.all:
             return self._find(str(arguments.get("words") or ""))
-        if name in self.all or self.tasks and name in self.tasks.names:
+        if self.calls and self.calls.has(name):
             text, _ = self.calls.call(name, arguments)
         elif any(tool["name"] == name for tool in self.own):
             text, _ = self.files.call(name, arguments)

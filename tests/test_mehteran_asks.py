@@ -263,7 +263,7 @@ class ServedTests(HomeCase):
 
     def test_a_local_lead_has_them_beside_its_own_tools(self):
         with self.served(lambda *_: "seen"):
-            calls = connections.Calls(self.home, [], True, self.client())
+            calls = connections.Calls(self.home, [], True, (self.client(),))
             tools = local_agent.Tools(None, calls, "hello", 60_000)
             self.assertEqual([d["name"] for d in tools.definitions()], [asks.GIVE, asks.WAIT])
             self.assertIn("fake/small", tools.definitions()[0]["description"])

@@ -196,7 +196,8 @@ def project_create(app, m, body) -> dict:
 
 
 def project_update(app, m, body) -> dict:
-    changes = {**_fields(body, ("name", "access", "privacy", "model")), **_off(body)}
+    changes = {**_fields(body, ("name", "access", "privacy", "model")), **_off(body),
+               **({"shared_chats": _flag(body, "shared_chats")} if "shared_chats" in body else {})}
     return _project(_checked(lambda: app.chats.project_update(m[1], changes)))
 
 
