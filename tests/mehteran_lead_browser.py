@@ -1,8 +1,8 @@
 """Run with Playwright and local Chrome: python tests/mehteran_lead_browser.py [screenshot folder].
 
 A team in a project: the chosen model starts at once and gives tasks to other models. The page shows who works, how much a task has
-written, who may change files and what each one changed, during the reply and folded under it; one undo takes all of it back. A model
-that cannot lead says so. The model calls are fakes; the tasks go the real way through asks.py.
+written, who may change files and what each one changed, during the reply and folded under it; one undo takes all of it back. Two tasks
+write at the same time, each in a copy; a change of the same line is not put in and is shown. A model that cannot lead says so. The model calls are fakes; the tasks go the real way through asks.py.
 """
 
 import sys
@@ -33,7 +33,8 @@ with TemporaryDirectory() as tmp:
     folder = Path(project["folder"])
     (folder / "prices.py").write_text("RATE = 0.18\n")
     (folder / "names.py").write_text("NAME = ''\n")
-    go = {name: threading.Event() for name in ("read", "edit", "end")}
+    go = {name: threading.Event() for name in ("read", "led", "edit", "end")}
+    meet = threading.Barrier(3)  # the lead and the two tasks that write: passed only when all three are at work
 
     def call(chat_folder, turn, prompt, chat, stem, model="", **more):
         if not model:  # the lead
@@ -43,7 +44,14 @@ with TemporaryDirectory() as tmp:
                 {"model": "claude/haiku", "title": "Find the bug in names.py", "task": "Read names.py and say what is wrong.", "files": "read"}]})[0]
             assert "The rate is old." in first, first
             (folder / "prices.py").write_text("RATE = 0.20\n")
-            calls.call(asks.GIVE, {"tasks": [{"model": "codex", "title": "Correct names.py", "task": "Give NAME a value.", "files": "edit"}]})
+            calls.call(asks.GIVE, {"tasks": [
+                {"model": "codex", "title": "Correct names.py", "task": "Give NAME a value.", "files": "edit"},
+                {"model": "claude/haiku", "title": "Write notes.md", "task": "Write notes.md and raise the rate.", "files": "edit"}], "wait": False})
+            meet.wait(20)
+            (folder / "prices.py").write_text("RATE = 0.21\n")
+            go["led"].set()
+            told = calls.call(asks.WAIT, {})[0]
+            assert "+RATE = 0.22" in told, told
             go["end"].wait(20)
             text = "Both files are correct now. Codex corrected names.py."
             turn.stream.write_text(text, encoding="utf-8")
@@ -51,8 +59,16 @@ with TemporaryDirectory() as tmp:
             return text
         stream = Path(chat["stream"])
         if chat["access"] == "edit":
+            copy = Path(chat["folder"])
+            assert copy != folder and (copy / "prices.py").read_text() == "RATE = 0.20\n"
+            meet.wait(20)
+            go["led"].wait(20)
             go["edit"].wait(20)
-            (folder / "names.py").write_text("NAME = 'Ada'\n")
+            if "notes.md" in prompt:
+                (copy / "notes.md").write_text("The rate is new.\n")
+                (copy / "prices.py").write_text("RATE = 0.22\n")
+                return "The notes are written."
+            (copy / "names.py").write_text("NAME = 'Ada'\n")
             return "NAME has a value now."
         if "prices.py" in prompt:
             return "The rate is old."
@@ -98,11 +114,19 @@ with TemporaryDirectory() as tmp:
             go["read"].set()
             running.locator('[data-task="3"].s-running').wait_for()
             assert "may change files" in running.locator('[data-task="3"]').inner_text()
-            assert running.locator(".chat-task-edits").count() == 1
+            running.locator('[data-task="4"].s-running').wait_for()
+            assert running.locator(".chat-task-edits").count() == 2
             shot("writing")
             go["edit"].set()
             running.locator('[data-task="3"].s-ok').wait_for()
             assert "names.py" in running.locator('[data-task="3"] .chat-task-changed').inner_text()
+            running.locator('[data-task="4"].s-ok').wait_for()
+            assert (folder / "notes.md").exists() and (folder / "prices.py").read_text() == "RATE = 0.21\n"
+            left = running.locator('[data-task="4"] .chat-task-left')
+            left.locator("summary").click()
+            assert "Not put in, because the file changed there too: prices.py" in left.inner_text()
+            assert left.locator(".add", has_text="+RATE = 0.22").count() == 1
+            shot("left")
             go["end"].set()
 
             done = page.locator(".chat-msg.assistant:not(.streaming)")
@@ -125,6 +149,7 @@ with TemporaryDirectory() as tmp:
             page.locator("dialog[open]").get_by_role("button", name="Undo").click()
             page.locator(".chat-changes.undone").wait_for()
             assert (folder / "prices.py").read_text() == "RATE = 0.18\n" and (folder / "names.py").read_text() == "NAME = ''\n"
+            assert not (folder / "notes.md").exists() and not list((home / "copies").iterdir())
 
             # a tool that cannot use tools does not lead in a project: the note says so, and which ones can
             app.chats.tools_of = lambda name: name != "claude"

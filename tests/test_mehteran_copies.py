@@ -1,0 +1,159 @@
+"""A task's copy of the folder (mehteran/copies.py): what is copied, how changes come back, and what is not put in."""
+
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mehteran_support import HomeCase  # noqa: E402
+
+from mehteran import copies  # noqa: E402
+
+TEXT = b"one\ntwo\nthree\nfour\nfive\nsix\nseven\n"
+
+
+class CopyTests(HomeCase):
+    def setUp(self):
+        super().setUp()
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.folder = self.tmp / "work"
+        (self.folder / "src").mkdir(parents=True)
+        (self.folder / "src" / "a.txt").write_bytes(TEXT)
+        (self.folder / "b.txt").write_bytes(b"b\n")
+
+    def copy(self):
+        copy = copies.Copy(self.home, str(self.folder))
+        self.addCleanup(copy.drop)
+        return copy
+
+    def link(self, target, at, **more):
+        try:
+            os.symlink(target, at, **more)
+        except OSError:
+            self.skipTest("this account may not make links")
+
+    def test_the_copy_has_the_files_and_not_the_hidden_parts(self):
+        for name in (".git", "node_modules", "__pycache__"):
+            (self.folder / name).mkdir()
+            (self.folder / name / "x").write_text("x")
+        copy = self.copy()
+        self.assertEqual(copy.work.name, "work")
+        self.assertEqual((copy.work / "src" / "a.txt").read_bytes(), TEXT)
+        self.assertFalse((copy.work / ".git").exists() or (copy.work / "__pycache__").exists())
+        if os.name == "posix":
+            self.assertEqual((copy.work / "node_modules" / "x").read_text(), "x")  # a link, to be read
+            self.assertEqual(copy.root.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(copy.put_in(), [])
+        copy.drop()
+        self.assertFalse(copy.root.exists())
+        self.assertEqual((self.folder / "node_modules" / "x").read_text(), "x")
+
+    def test_new_changed_and_deleted_files_come_into_the_folder(self):
+        copy = self.copy()
+        (copy.work / "src" / "a.txt").write_bytes(b"new\n")
+        (copy.work / "new").mkdir()
+        (copy.work / "new" / "c.txt").write_bytes(b"c\n")
+        (copy.work / "b.txt").unlink()
+        self.assertEqual(copy.put_in(), [])
+        self.assertEqual((self.folder / "src" / "a.txt").read_bytes(), b"new\n")
+        self.assertEqual((self.folder / "new" / "c.txt").read_bytes(), b"c\n")
+        self.assertFalse((self.folder / "b.txt").exists())
+        self.assertEqual([p.name for p in self.folder.rglob("*.tmp")], [])
+
+    def test_changes_in_different_places_are_joined(self):
+        first, second = self.copy(), self.copy()
+        (first.work / "src" / "a.txt").write_bytes(TEXT.replace(b"two\n", b"TWO\nand more\n"))
+        (second.work / "src" / "a.txt").write_bytes(TEXT.replace(b"six\n", b"") + b"eight")
+        self.assertEqual((first.put_in(), second.put_in()), ([], []))
+        self.assertEqual((self.folder / "src" / "a.txt").read_bytes(), b"one\nTWO\nand more\nthree\nfour\nfive\nseven\neight")
+
+    def test_the_same_lines_are_not_put_in_and_the_rest_is(self):
+        copy = self.copy()
+        (self.folder / "src" / "a.txt").write_bytes(TEXT.replace(b"two", b"mine"))
+        (copy.work / "src" / "a.txt").write_bytes(TEXT.replace(b"two", b"other"))
+        (copy.work / "b.txt").write_bytes(b"B\n")
+        left = copy.put_in()
+        self.assertEqual([item["path"] for item in left], ["src/a.txt"])
+        self.assertIn("-two\n+other", left[0]["diff"])
+        self.assertIn(b"mine", (self.folder / "src" / "a.txt").read_bytes())
+        self.assertEqual((self.folder / "b.txt").read_bytes(), b"B\n")
+
+    def test_what_else_is_left_to_the_lead(self):
+        (self.folder / "p.bin").write_bytes(b"\0\1")
+        copy = self.copy()
+        for name, mine, other in (("p.bin", b"\0\2", b"\0\3"), ("b.txt", None, b"x\n"), ("n.txt", b"a\n", b"b\n")):
+            (copy.work / name).write_bytes(other)
+            (self.folder / name).unlink(missing_ok=True)
+            if mine is not None:
+                (self.folder / name).write_bytes(mine)
+        left = {item["path"]: item["diff"] for item in copy.put_in()}
+        self.assertEqual(sorted(left), ["b.txt", "n.txt", "p.bin"])
+        self.assertEqual(left["p.bin"], "")
+        self.assertFalse((self.folder / "b.txt").exists())
+        self.assertEqual((self.folder / "n.txt").read_bytes(), b"a\n")
+
+    def test_the_same_change_twice_is_no_conflict_and_crlf_stays(self):
+        (self.folder / "w.txt").write_bytes(b"a\r\nb\r\nc\r\nd\r\n")
+        first, second = self.copy(), self.copy()
+        (first.work / "w.txt").write_bytes(b"A\r\nb\r\nc\r\nd\r\n")
+        (second.work / "w.txt").write_bytes(b"A\r\nb\r\nc\r\nD\r\n")
+        self.assertEqual((first.put_in(), second.put_in()), ([], []))
+        self.assertEqual((self.folder / "w.txt").read_bytes(), b"A\r\nb\r\nc\r\nD\r\n")
+
+    def test_no_link_leads_a_change_out_of_the_folder(self):
+        out = self.tmp / "out"
+        out.mkdir()
+        (out / "a.txt").write_text("safe")
+        copy = self.copy()
+        self.link(out / "a.txt", copy.work / "link.txt")  # a link that the task made
+        (copy.work / "src" / "a.txt").write_bytes(b"x\n")
+        (copy.work / "b.txt").write_bytes(b"x\n")
+        (self.folder / "src" / "a.txt").unlink()
+        (self.folder / "src").rmdir()
+        self.link(out, self.folder / "src", target_is_directory=True)  # and one that came into the folder meanwhile
+        (self.folder / "b.txt").unlink()
+        self.link(out / "a.txt", self.folder / "b.txt")
+        self.assertEqual([item["path"] for item in copy.put_in()], ["b.txt", "src/a.txt"])
+        self.assertEqual((out / "a.txt").read_text(), "safe")
+        self.assertFalse((self.folder / "link.txt").exists())
+
+    def test_a_file_outside_does_not_come_in_through_a_link_of_the_task(self):
+        out = self.tmp / "out"
+        out.mkdir()
+        (out / "a.txt").write_text("secret")
+        copy = self.copy()
+        (copy.work / "b.txt").unlink()
+        self.link(out / "a.txt", copy.work / "b.txt")  # in the place of a file
+        (copy.work / "src" / "a.txt").unlink()
+        (copy.work / "src").rmdir()
+        self.link(out, copy.work / "src", target_is_directory=True)  # and of a folder
+        self.assertEqual(copy.put_in(), [{"path": "b.txt", "diff": ""}, {"path": "src/a.txt", "diff": ""}])
+        self.assertEqual([(self.folder / "b.txt").read_bytes(), (self.folder / "src" / "a.txt").read_bytes()], [b"b\n", TEXT])
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs named pipes")
+    def test_a_pipe_in_the_place_of_a_file_does_not_hold_the_reply(self):
+        copy = self.copy()
+        (copy.work / "b.txt").unlink()
+        os.mkfifo(copy.work / "b.txt")
+        with mock.patch.object(copies, "_read", side_effect=AssertionError("it would wait for ever")):
+            self.assertEqual(copy.put_in(), [{"path": "b.txt", "diff": ""}])
+
+    def test_a_large_folder_has_no_copies(self):
+        self.assertTrue(copies.fits(self.home, str(self.folder)))
+        with mock.patch.object(copies, "MAX_FILES", 2):
+            self.assertFalse(copies.fits(self.home, str(self.folder)))
+        with mock.patch.object(copies, "MAX_BYTES", 5):
+            self.assertFalse(copies.fits(self.home, str(self.folder)))
+        self.assertFalse(copies.fits(self.home, str(self.tmp / "gone")))
+
+    def test_a_crash_leaves_no_copy(self):
+        from mehteran.chat import Chats
+        self.copy()
+        Chats(self.engine())
+        self.assertFalse((self.home / "copies").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
