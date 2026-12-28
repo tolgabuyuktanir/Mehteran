@@ -144,6 +144,8 @@ class CopyTests(HomeCase):
             (self.folder / name).mkdir()
         copy = self.copy()
         for name in (".GIT", ".Git.", "Node_Modules.", ".git "):
+            if (copy.work / name).exists():  # Windows drops the dot: this is the link to the installed packages, or one made before
+                continue
             try:
                 (copy.work / name / "hooks").mkdir(parents=True)
                 (copy.work / name / "hooks" / "pre-commit").write_text("x")
@@ -156,7 +158,7 @@ class CopyTests(HomeCase):
         for rel in found:
             with self.assertRaises(copies.Refused):
                 copy._one(rel)
-        self.assertEqual([p.name for name in (".git", "node_modules") for p in (self.folder / name).iterdir()], [])
+        self.assertEqual({name: [p.name for p in (self.folder / name).iterdir()] for name in (".git", "node_modules")}, {".git": [], "node_modules": []})
         self.assertEqual({p.name for p in self.folder.iterdir()}, {".git", "node_modules", "src", "b.txt"})
 
     def test_nothing_comes_into_a_cache_folder(self):
