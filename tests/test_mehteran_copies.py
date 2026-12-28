@@ -9,7 +9,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mehteran_support import HomeCase  # noqa: E402
 
-from mehteran import copies  # noqa: E402
+from mehteran import checkpoints, copies  # noqa: E402
 
 TEXT = b"one\ntwo\nthree\nfour\nfive\nsix\nseven\n"
 
@@ -159,6 +159,16 @@ class CopyTests(HomeCase):
         self.assertEqual([p.name for name in (".git", "node_modules") for p in (self.folder / name).iterdir()], [])
         self.assertEqual({p.name for p in self.folder.iterdir()}, {".git", "node_modules", "src", "b.txt"})
 
+    def test_nothing_comes_into_a_cache_folder(self):
+        (self.folder / "target").mkdir()
+        (self.folder / "target" / "CACHEDIR.TAG").write_bytes(checkpoints.CACHE_TAG)
+        copy = self.copy()
+        (copy.work / "target" / "deep").mkdir(parents=True)  # the task does not see that the folder has one
+        (copy.work / "target" / "x.txt").write_text("x")
+        (copy.work / "target" / "deep" / "y.txt").write_text("y")
+        self.assertEqual([item["path"] for item in copy.put_in()], ["target/deep/y.txt", "target/x.txt"])
+        self.assertEqual([p.name for p in (self.folder / "target").iterdir()], ["CACHEDIR.TAG"])
+
     def test_a_name_that_means_another_file_is_refused(self):
         if not (self.folder / "B.TXT").exists():
             self.skipTest("this disk tells B.TXT and b.txt apart")
@@ -185,6 +195,16 @@ class CopyTests(HomeCase):
             copy.put_in()
         self.assertEqual((out / "a.txt").read_bytes(), TEXT)
         self.assertEqual([p.name for p in out.iterdir()], ["a.txt"])
+
+    @unittest.skipUnless(os.name == "nt", "other systems hold the folder with dir_fd")
+    def test_windows_keeps_the_folders_of_a_file_in_their_place(self):
+        with copies._parent(self.folder, "src/a.txt") as (_, name):
+            for held in (self.folder / "src", self.folder):
+                with self.assertRaises(PermissionError):
+                    held.rename(held.with_name("moved"))
+            self.assertTrue(copies._put(None, name, b"new\n", 0o644, TEXT))
+        self.assertEqual((self.folder / "src" / "a.txt").read_bytes(), b"new\n")
+        (self.folder / "src").rename(self.folder / "moved")
 
     @unittest.skipUnless(os.name == "nt", "junctions are a thing of Windows")
     def test_a_junction_is_a_link(self):
