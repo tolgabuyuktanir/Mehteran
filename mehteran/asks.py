@@ -18,6 +18,7 @@ WAIT_SECONDS at the latest, and the lead waits again.
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from pathlib import Path
@@ -112,6 +113,11 @@ def _put(path: Path, value: dict) -> None:
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(json.dumps(value), encoding="utf-8")
     paths.replace(temporary, path)
+
+
+def _name(path: str) -> str:
+    """A file name that a task chose, for a sentence to the lead: one line, in quotes, with nothing that looks like a data tag."""
+    return json.dumps(re.sub(r"[<>\s\x00-\x1f\x7f-\x9f]+", " ", path)[:200], ensure_ascii=False)
 
 
 class Served:
@@ -279,10 +285,10 @@ class Served:
                 continue
             limit = RESULTS_LIMIT // len(ended)
             text = item["text"][:limit] + ("\n[The rest was cut here.]" if len(item["text"]) > limit else "")
-            changed = [f["path"] for f in item.get("changed") or []]
+            changed = [_name(f["path"]) for f in item.get("changed") or []]
             parts.append(f"{head}done." + (f" It changed: {', '.join(changed)}." if changed else " It changed no file." if item["files"] == "edit" else "")
-                         + "".join(f"\nNot put into the folder, because the file changed there too: {f['path']}. Its change:\n"
-                                   + nodes.wrap_data(f"change of {f['path']}", f["diff"] or "(not text)") for f in item.get("left") or [])
+                         + "".join(f"\nNot put into the folder, because the file changed there too or is none that a task may change: {_name(f['path'])}. Its change:\n"
+                                   + nodes.wrap_data(f"change of {f['path']}", f["diff"] or "(no text to show)") for f in item.get("left") or [])
                          + "\n" + nodes.wrap_data(f"result of {item['model']}", text))
         if left:
             parts.append(f"Still at work: {', '.join(str(n + 1) for n in left)}. Call {WAIT} for the results. A task that still runs when you "

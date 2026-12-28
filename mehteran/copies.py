@@ -8,8 +8,10 @@ them and brings the task's changes into the folder, file by file:
   as a diff, and the lead decides.
 
 Not copied: what the undo does not look into (checkpoints.SKIP, caches), files over BIG, and links, except that installed packages are
-linked, so that a program of the task can read them. A link that the task makes is not put in, and nothing is read through it. The copies hold the user's files:
-only the user may read them, and drop() removes them when the task ends (sweep() after a crash).
+linked, so that a program of the task can read them. A link that the task makes is not put in, and nothing is read through it.
+Mehteran has more rights than the tools of the models, and other models work in the folder meanwhile. So a file is reached step by
+step from the folder, never through a link (_parent), and nothing comes into .git and the like, whatever way the name is written.
+The copies hold the user's files: only the user may read them, and drop() removes them when the task ends (sweep() after a crash).
 """
 
 from __future__ import annotations
@@ -20,14 +22,23 @@ import os
 import secrets
 import shutil
 import stat
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import paths
-from .checkpoints import BIG, DIFF_BYTES, DIFF_LINES, MIN_FREE, PACKAGES, SKIP, is_cache
+from .checkpoints import BIG, DIFF_BYTES, DIFF_LINES, MIN_FREE, PACKAGES, is_cache
+from .providers.folder_guard import UNSEEN
 
 MAX_FILES = 20_000
 MAX_BYTES = 500 * 1024 * 1024
 DIFF_CHARS = 6000
+STEPS = os.name == "posix"  # a folder can be held open, and its files reached from there
+_FLAGS = getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+_JUNCTION = 0xA0000003  # Windows: a link to a folder that every account may make
+
+
+class Refused(OSError):
+    """This path is not one that a task may change."""
 
 
 def _walk(folder: Path):
@@ -40,11 +51,12 @@ def _walk(folder: Path):
         for item in items:
             rel = f"{base}/{item.name}" if base else item.name
             try:
-                if item.name in PACKAGES and item.is_dir(follow_symlinks=False):
+                linked = _linked(item.stat(follow_symlinks=False))
+                if item.name.lower() in PACKAGES and not linked and item.is_dir(follow_symlinks=False):
                     yield rel, "package", None
-                elif item.name in SKIP:
+                elif _hidden(item.name):
                     continue
-                elif item.is_symlink():
+                elif linked:
                     yield rel, "link", None
                 elif item.is_dir(follow_symlinks=False):
                     if not is_cache(item.path):
@@ -78,11 +90,11 @@ def sweep(home: Path) -> None:
 
 class Copy:
     def __init__(self, home: Path, folder: str) -> None:
-        self.folder = Path(folder)
+        self.folder = Path(folder).resolve()
         copies = Path(home).resolve() / "copies"
         copies.mkdir(mode=0o700, exist_ok=True)
         self.root = copies / secrets.token_hex(6)
-        self.base, self.work = self.root / "before", self.root / "work" / (self.folder.name or "folder")
+        self.base, self.work = self.root / "before", self.root / "work" / (Path(folder).name or "folder")
         try:
             self.root.mkdir(mode=0o700)
             self.base.mkdir()
@@ -98,11 +110,15 @@ class Copy:
                         pass
                 elif kind == "file" and info.st_size <= BIG:
                     try:
-                        shutil.copy2(self.folder / rel, self.base / rel)
-                    except (FileNotFoundError, PermissionError):
-                        (self.base / rel).unlink(missing_ok=True)
+                        data, mode = _read(self.folder, rel)
+                    except OSError:  # it may not be read, or it is a link now
                         continue
-                    shutil.copy2(self.base / rel, self.work / rel)  # from the first copy: the user may save the file meanwhile
+                    if data is None:
+                        continue
+                    for place in (self.base / rel, self.work / rel):  # read once: the user may save the file meanwhile
+                        place.write_bytes(data)
+                        os.chmod(place, mode if STEPS else mode | stat.S_IWUSR)  # Windows does not delete a read-only file
+                        os.utime(place, ns=(info.st_mtime_ns, info.st_mtime_ns))
         except BaseException:
             self.drop()
             raise
@@ -134,42 +150,29 @@ class Copy:
 
     def _one(self, rel: str) -> bool:
         """One file. False: it was not put in."""
-        if not (_plain(self.folder, rel) and _plain(self.work, rel)):
-            return False
-        target, work = self.folder / rel, self.work / rel
-        before, now, wanted = _read(self.base / rel), _read(target), _read(work)
-        if wanted is not None and len(wanted) > BIG:
-            return False
-        if now == wanted:
-            return True
-        if now != before:
-            wanted = _joined(before, now, wanted)
-            if wanted is None:
-                return False
-        if wanted is None:
-            if _read(target) != now:
-                return False
-            target.unlink()
-            return True
-        target.parent.mkdir(parents=True, exist_ok=True)
-        mode = stat.S_IMODE((target if now is not None else work).stat().st_mode)
-        tmp = target.with_name(f".{secrets.token_hex(6)}.tmp")
+        (before, _), (wanted, mode) = _read(self.base, rel), _read(self.work, rel)
         try:
-            tmp.write_bytes(wanted)
-            os.chmod(tmp, mode)
-            if _read(target) != now:
-                return False
-            paths.replace(tmp, target)
-        finally:
-            tmp.unlink(missing_ok=True)
-        return True
+            with _parent(self.folder, rel, target=True, make=before is None and wanted is not None) as (fd, name):
+                now, own = _content(fd, name)
+                if now == wanted:
+                    return True
+                if now != before:
+                    wanted = _joined(before, now, wanted)
+                    if wanted is None:
+                        return False
+                if wanted is None:
+                    if _content(fd, name)[0] != now:
+                        return False
+                    os.unlink(name, dir_fd=fd)
+                    return True
+                return _put(fd, name, wanted, mode if now is None else own, now)
+        except FileNotFoundError:  # its folder is gone
+            return wanted is None
 
     def _diff(self, rel: str) -> str:
         """The task's change of one file, for the lead; "" when it is not text or cannot be read."""
-        if not _plain(self.work, rel):
-            return ""
         try:
-            before, after = _lines(_read(self.base / rel) or b""), _lines(_read(self.work / rel) or b"")
+            before, after = _lines(_read(self.base, rel)[0] or b""), _lines(_read(self.work, rel)[0] or b"")
         except OSError:
             return ""
         if before is None or after is None:
@@ -179,21 +182,104 @@ class Copy:
         return text if len(text) <= DIFF_CHARS else text[:DIFF_CHARS] + "\n[The rest was cut here.]"
 
 
-def _plain(root: Path, rel: str) -> bool:
-    """Is it a file or nothing, with no link on the way? A link would lead out of the folder, and a pipe would never end."""
-    at = root
-    for part in rel.split("/"):
-        at = at / part
-        if at.is_symlink():
-            return False
-    return at.is_file() or not at.exists()
+def _linked(info: os.stat_result) -> bool:
+    return stat.S_ISLNK(info.st_mode) or getattr(info, "st_reparse_tag", 0) == _JUNCTION
 
 
-def _read(path: Path) -> bytes | None:
+def _hidden(name: str) -> bool:
+    """A name that the undo does not look into. Without case, and without the dots and spaces that Windows drops at the end."""
+    return name.rstrip(". ").lower() in UNSEEN
+
+
+def _check_name(fd: int | None, at: str, name: str) -> None:
+    """Refuses .git and the like, and a name that means a file with another name (.GIT on macOS, GIT~1 on Windows)."""
+    if _hidden(name):
+        raise Refused(name)
     try:
-        return path.read_bytes()
+        os.stat(name if fd is not None else os.path.join(at, name), dir_fd=fd, follow_symlinks=False)
     except FileNotFoundError:
-        return None
+        return
+    if name not in os.listdir(at if fd is None else fd):
+        raise Refused(name)
+
+
+@contextmanager
+def _parent(root: Path, rel: str, target: bool = False, make: bool = False):
+    """(dir_fd, name) for the file rel. Each folder on the way is opened from the one before it and must not be a link, so that
+    nobody can lead the way out of root between the check and the use. Windows has no dir_fd: the check comes right before the
+    use, and name is the whole path. target: the names are checked too (_check_name). make: missing folders are made."""
+    *parts, last = rel.split("/")
+    fd, at = None, str(root)
+    try:
+        if STEPS:
+            fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        for part in parts:
+            if target:
+                _check_name(fd, at, part)
+            here = part if STEPS else os.path.join(at, part)
+            if make:
+                try:
+                    os.mkdir(here, dir_fd=fd)
+                except FileExistsError:
+                    pass
+            if STEPS:
+                inner = os.open(here, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                os.close(fd)
+                fd = inner
+            elif _linked(os.lstat(here)):
+                raise Refused(rel)
+            at = os.path.join(at, part)
+        if target:
+            _check_name(fd, at, last)
+        yield fd, last if STEPS else os.path.join(at, last)
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def _content(fd: int | None, name: str) -> tuple[bytes | None, int]:
+    """The bytes and the mode of a file, or None when there is none. A link, a folder, a pipe and a file over BIG are refused."""
+    try:
+        info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+        if _linked(info) or not stat.S_ISREG(info.st_mode):
+            raise Refused(name)
+        with os.fdopen(os.open(name, os.O_RDONLY | _FLAGS, dir_fd=fd), "rb") as file:
+            info = os.fstat(file.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size > BIG:
+                raise Refused(name)
+            return file.read(), info.st_mode & 0o777
+    except FileNotFoundError:
+        return None, 0
+
+
+def _read(root: Path, rel: str) -> tuple[bytes | None, int]:
+    try:
+        with _parent(root, rel) as (fd, name):
+            return _content(fd, name)
+    except FileNotFoundError:
+        return None, 0
+
+
+def _put(fd: int | None, name: str, data: bytes, mode: int, now: bytes | None) -> bool:
+    """Writes the file in one step. False when it is no longer `now`."""
+    tmp = os.path.join(os.path.dirname(name), f".{secrets.token_hex(6)}.tmp")
+    try:
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _FLAGS, 0o600, dir_fd=fd), "wb") as file:
+            file.write(data)
+            if STEPS:
+                os.fchmod(file.fileno(), mode)
+        if _content(fd, name)[0] != now:
+            return False
+        if STEPS:
+            os.replace(tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
+        else:
+            paths.replace(Path(tmp), Path(name))
+        return True
+    finally:
+        try:
+            os.unlink(tmp, dir_fd=fd)
+        except FileNotFoundError:
+            pass
 
 
 def _lines(data: bytes) -> list[str] | None:
