@@ -40,7 +40,8 @@ with TemporaryDirectory() as tmp:
         if not model:  # the lead
             calls = Calls.of(chat["tools"]["list"])
             first = calls.call(asks.GIVE, {"tasks": [
-                {"model": "codex", "title": "Find the bug in prices.py", "task": "Read prices.py and say what is wrong.", "files": "read"},
+                {"model": "codex", "title": "Find the bug in prices.py", "task": "Read prices.py and say what is wrong.", "files": "read",
+                 "attachments": ["rates.txt"]},
                 {"model": "claude/haiku", "title": "Find the bug in names.py", "task": "Read names.py and say what is wrong.", "files": "read"}]})[0]
             assert "The rate is old." in first, first
             (folder / "prices.py").write_text("RATE = 0.20\n")
@@ -75,7 +76,9 @@ with TemporaryDirectory() as tmp:
             assert chat["access"] == "read" and "The rate is old." in prompt, prompt  # this fake keeps no session: it is told
             return "Old."
         if "prices.py" in prompt:
+            assert "The rate is 0.20 from May on." in prompt, prompt
             return "The rate is old."
+        assert "from May on" not in prompt
         stream.write_text("I read names.py now", encoding="utf-8")
         go["read"].wait(20)
         return "NAME is empty."
@@ -106,10 +109,13 @@ with TemporaryDirectory() as tmp:
             assert page.locator("#chat-head .chat-pick-btn").get_attribute("aria-label").startswith("Mehterbaşı:")
             shot("composer")
 
+            page.locator("input.file-native").set_input_files({"name": "rates.txt", "mimeType": "text/plain", "buffer": b"The rate is 0.20 from May on."})
+            page.locator(".chat-files", has_text="rates.txt").wait_for()
             page.locator("#chat-input").fill("Correct both files.")
             page.keyboard.press("Enter")
             running = page.locator(".chat-msg.streaming")
             running.locator(".chat-task.s-ok").wait_for()
+            assert "Attached files: rates.txt" in " ".join(running.locator('[data-task="1"]').inner_text().split())
             assert running.locator(".chat-plan").count() == 0  # no plan, nothing to start
             assert "Tasks of other models: 2" in running.inner_text()
             running.locator(".chat-task-tail").wait_for()
