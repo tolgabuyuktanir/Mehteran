@@ -51,6 +51,14 @@ function chatProvider(model) {
   return ((INFO && INFO.providers) || []).find((p) => p.name === name) || null;
 }
 
+// Ollama runs a model named "…:cloud" or "…-cloud" on its own servers (providers/ollama.py is_cloud).
+const chatCloudName = (model) => /(^|-)cloud$/.test(String(model || "").split("@")[0].split(":").slice(1).pop() || "");
+function chatIsLocal(model) {
+  const p = chatProvider(model);
+  // without a model it is the tool's default one, which the server knows
+  return Boolean(p && p.local) && !chatCloudName(model) && (String(model).includes("/") || (providerInfo(p.name) || p).local);
+}
+
 // Where a choice of the picker goes now: {provider, local, label}. An `auto` kind is the model it would use now.
 function chatTarget(model) {
   if (AUTO_KINDS.includes(model)) {
@@ -60,7 +68,7 @@ function chatTarget(model) {
     return {provider: chatProvider(chosen.name), local: Boolean(chosen.local), label: chosen.name, name: chosen.name};
   }
   const provider = chatProvider(model);
-  return {provider, local: Boolean(provider && provider.local), label: provider ? provider.label || provider.name : String(model), name: String(model || "")};
+  return {provider, local: chatIsLocal(model), label: provider && !(provider.local && chatCloudName(model)) ? provider.label || provider.name : String(model), name: String(model || "")};
 }
 
 // A local model that cannot call tools (chat.py can_use_tools) only chats: its name, or "" for any other choice.
@@ -1105,14 +1113,14 @@ async function chatRetry(button, model, text) {
 // chosen model can give tasks to the other models, also when it is a local one itself.
 async function chatCloudOk(model, team) {
   const last = [...chat.messages].reverse().find((m) => m.role === "assistant" && m.status === "ok");
-  const before = last && chatProvider(last.model);
-  if (!before || !before.local) return true;
+  if (!last || !chatIsLocal(last.model)) return true;
   const target = chatTarget(model);
   if (!target.local) return askConfirm(S("chat_cloud_title"), [S("chat_cloud_confirm", {provider: target.label})], S("chat_cloud_go"));
   if (!team || (chat.ui && chat.ui.picker.isLocal())) return true;
-  const used = [...(last.asks || []), ...((last.team && last.team.tasks) || [])].map((t) => chatProvider(t.model));
-  if (used.some((p) => p && !p.local)) return true;  // the team of the last reply was outside already
-  const other = ((INFO && INFO.providers) || []).find((p) => !p.local && !(providerInfo(p.name) || {}).problem);
+  // the team of the last reply was outside already: only a task that ended well was surely sent
+  if ([...(last.asks || []), ...((last.team && last.team.tasks) || [])].some((t) => t.status === "ok" && !chatIsLocal(t.model))) return true;
+  const outside = (p) => !(providerInfo(p.name) || {}).problem && (!p.local || (p.models || []).some(chatCloudName));
+  const other = ((INFO && INFO.providers) || []).find(outside);
   return !other || askConfirm(S("chat_cloud_title"), [S("chat_cloud_team", {provider: other.label || other.name})], S("chat_cloud_go"));
 }
 
