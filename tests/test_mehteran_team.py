@@ -304,7 +304,7 @@ class TeamTests(TeamCase):
         docs = self.tmp / "docs"  # outside the data folder
         docs.mkdir()
         self.chats.update(self.conv, {"access": "read", "folder": str(docs)})
-        self.refused(send, "only with \"Chat only\"")
+        self.refused(send, "cannot lead a team in a folder")
         self.chats.update(self.conv, {"access": "chat", "privacy": "local"})
         with self.assertRaises(RunError):  # no model of the fake tools is on this computer
             send()

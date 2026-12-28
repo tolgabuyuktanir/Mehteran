@@ -66,7 +66,6 @@ class Adapter:
     access_tool = ""         # the local tool (Setup) that opens folders to a chat of this tool, when it is not there yet
     slow_forget = False       # forget() starts a program
     chat_tools = False        # a chat turn of this tool may use the user's connections (mehteran/connections.py)
-    chat_ask = False          # a chat turn of this tool may ask other models (mehteran/asks.py)
     chat_access: tuple = ("chat",)  # the access levels of a chat turn that this tool can do ("chat", "read", "edit")
 
     # --- the call ---

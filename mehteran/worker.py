@@ -251,8 +251,7 @@ def _with_tools(job: dict, spec: dict, prompt: str, model: str, out: toolstream.
     chars = context * ollama.CHARS_PER_TOKEN
     calls = None
     if chat.get("tools"):
-        given = json.loads(Path(chat["tools"]["list"]).read_text(encoding="utf-8"))
-        calls = connections.Calls(Path(given["home"]), given["ids"], given["reading"] is not False)
+        calls = connections.Calls.of(chat["tools"]["list"])
     files = Files(chat["folder"], chat["access"] == "edit", chars // 5) if chat["access"] != "chat" else None
     asked = " ".join([m["content"] for m in messages if m["role"] == "user"][-3:-1] + [prompt])
 
@@ -265,7 +264,7 @@ def _with_tools(job: dict, spec: dict, prompt: str, model: str, out: toolstream.
         return adapters.ADAPTERS["openai-local"].step(spec.get("url", ""), model, so_far, tools, left, out.text)
 
     def used(name: str) -> None:
-        out.tool(connections.PREFIX + name if calls and name in calls.tools else name)
+        out.tool(connections.PREFIX + name if calls and (name in calls.tools or calls.tasks and name in calls.tasks.names) else name)
         if log:
             livelog.append(log, f"· tool: {name}\n")
 

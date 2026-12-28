@@ -304,8 +304,6 @@ class ToolTests(ConnectionCase):
             rules = argv[argv.index("--allowedTools") + 1:]
             self.assertIn("mcp__mehteran", rules[:next(i for i, a in enumerate(rules) if a.startswith("--"))])
             self.assertNotIn("--mcp-config", claude.chat_argv("", "", Path("o"), {**chat, "tools": None}))
-        both = claude.chat_argv("", "", Path("o"), {"access": "chat", "tools": given, "ask": "/x/ask.json"})
-        self.assertEqual(both[both.index("--mcp-config") + 1:both.index("--tools")], ["/x/mcp.json", "/x/ask.json"])
 
     def test_codex_and_antigravity_open_only_the_chats_own_folder(self):
         chat = {"access": "chat", "folder": "", "cwd": str(self.home / "own"), "system": "S", "tools": {"server": {"name": "mehteran"}}}

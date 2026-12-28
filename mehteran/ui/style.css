@@ -1662,6 +1662,9 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .chat-task-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
 .chat-task-title { font-weight: 600; overflow-wrap: anywhere; }
 .chat-task-state { color: var(--muted); white-space: nowrap; }
+.chat-task-edits { display: inline-flex; align-items: center; gap: 4px; margin-inline-end: auto; color: var(--muted); }
+.chat-task-edits svg { width: 13px; height: 13px; }
+.chat-task-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
 .chat-task.s-running .chat-task-state { color: var(--gold); font-weight: 600; }
 .chat-task.s-ok .chat-task-state { color: var(--good); }
 .chat-task.s-failed .chat-task-state { color: var(--bad); font-weight: 600; }

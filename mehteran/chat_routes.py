@@ -50,11 +50,10 @@ def _conversation(conv: dict) -> dict:
 
 def chat_list(app, m, body) -> dict:
     """The conversations, newest first, the access levels each provider's tool offers in a chat, what is to be installed
-    before a provider's tool offers more of them, the providers whose tool may ask other models, those whose tool may use
-    connections, the connections that are on, and the local models that cannot use tools (they only chat)."""
+    before a provider's tool offers more of them, the providers whose tool may use connections
+    and give tasks to other models, the connections that are on, and the local models that cannot use tools (they only chat)."""
     found = {name: adapters.ADAPTERS.get(spec.get("adapter") or "") for name, spec in app.engine.provider_cfg["providers"].items()}
     return {"conversations": app.chats.listing(),
-            "ask": [name for name in app.engine.provider_cfg["providers"] if app.chats.asks_of(name)],
             "tools": [name for name in app.engine.provider_cfg["providers"] if app.chats.tools_of(name)],
             "connections": [{"id": c["id"], "name": c["name"]} for c in connections.load(app.home) if c.get("enabled") is True],
             "no_tools": [f"{name}/{model}" for name, a in found.items() if a and a.id == "ollama" for model in adapters.status("ollama").get("no_tools") or []],
