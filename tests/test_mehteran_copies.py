@@ -137,8 +137,69 @@ class CopyTests(HomeCase):
         copy = self.copy()
         (copy.work / "b.txt").unlink()
         os.mkfifo(copy.work / "b.txt")
-        with mock.patch.object(copies, "_read", side_effect=AssertionError("it would wait for ever")):
-            self.assertEqual(copy.put_in(), [{"path": "b.txt", "diff": ""}])
+        self.assertEqual(copy.put_in(), [{"path": "b.txt", "diff": ""}])
+
+    def test_nothing_comes_into_git_or_the_packages_however_the_name_is_written(self):
+        for name in (".git", "node_modules"):
+            (self.folder / name).mkdir()
+        copy = self.copy()
+        for name in (".GIT", ".Git.", "Node_Modules.", ".git "):
+            try:
+                (copy.work / name / "hooks").mkdir(parents=True)
+                (copy.work / name / "hooks" / "pre-commit").write_text("x")
+            except OSError:
+                continue
+        with mock.patch.object(copies, "_hidden", lambda name: False):  # also when the first look misses it
+            found = copy._changed()
+        self.assertTrue(found)
+        self.assertEqual(copy.put_in(), [])
+        for rel in found:
+            with self.assertRaises(copies.Refused):
+                copy._one(rel)
+        self.assertEqual([p.name for name in (".git", "node_modules") for p in (self.folder / name).iterdir()], [])
+        self.assertEqual({p.name for p in self.folder.iterdir()}, {".git", "node_modules", "src", "b.txt"})
+
+    def test_a_name_that_means_another_file_is_refused(self):
+        if not (self.folder / "B.TXT").exists():
+            self.skipTest("this disk tells B.TXT and b.txt apart")
+        copy = self.copy()
+        (copy.work / "b.txt").rename(copy.work / "B.TXT")
+        (copy.work / "B.TXT").write_bytes(b"new\n")
+        self.assertEqual([item["path"] for item in copy.put_in()], ["B.TXT"])
+        self.assertEqual([p.name for p in self.folder.iterdir() if p.is_file()], ["b.txt"])
+
+    @unittest.skipUnless(copies.STEPS, "Windows has no dir_fd")
+    def test_a_folder_that_becomes_a_link_during_the_write_leads_nowhere(self):
+        out = self.tmp / "out"
+        out.mkdir()
+        (out / "a.txt").write_bytes(TEXT)
+        copy = self.copy()
+        (copy.work / "src" / "a.txt").write_bytes(b"new\n")
+        put = copies._put
+
+        def swap(*args):
+            (self.folder / "src").rename(self.folder / "moved")
+            os.symlink(out, self.folder / "src")
+            return put(*args)
+        with mock.patch.object(copies, "_put", swap):
+            copy.put_in()
+        self.assertEqual((out / "a.txt").read_bytes(), TEXT)
+        self.assertEqual([p.name for p in out.iterdir()], ["a.txt"])
+
+    @unittest.skipUnless(os.name == "nt", "junctions are a thing of Windows")
+    def test_a_junction_is_a_link(self):
+        import _winapi
+        out = self.tmp / "out"
+        out.mkdir()
+        (out / "a.txt").write_bytes(b"secret")
+        _winapi.CreateJunction(str(out), str(self.folder / "there"))
+        copy = self.copy()
+        self.assertFalse((copy.work / "there").exists())
+        (copy.work / "src" / "a.txt").unlink()
+        (copy.work / "src").rmdir()
+        _winapi.CreateJunction(str(out), str(copy.work / "src"))
+        self.assertEqual(copy.put_in(), [{"path": "src/a.txt", "diff": ""}])
+        self.assertEqual((self.folder / "src" / "a.txt").read_bytes(), TEXT)
 
     def test_a_large_folder_has_no_copies(self):
         self.assertTrue(copies.fits(self.home, str(self.folder)))
