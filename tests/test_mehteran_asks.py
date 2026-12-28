@@ -19,7 +19,7 @@ from mehteran.engine import RunError  # noqa: E402
 MODELS = [{"name": "fake/small", "label": "Fake", "note": "the fastest", "local": False}, {"name": "fake", "label": "Fake", "note": "", "local": False}]
 
 # The lead, and the model of a task that works in the folder. Lines of the prompt: "GIVE <tasks as JSON>", "WAIT", "WRITE <file> <text>",
-# "SLEEP <seconds>", "FAIL".
+# "SLEEP <seconds>", "FAIL", "LOST" (a session that goes on is not known any more).
 TOOL = r'''
 import json, os, subprocess, sys, time
 prompt, argv = sys.stdin.read(), sys.argv
@@ -55,6 +55,11 @@ for line in prompt.split("New message")[-1].splitlines():
         said.append("sees " + open(os.path.join(folder, rest)).read().replace("\n", " "))
     elif word == "FAIL":
         sys.exit("it broke")
+    elif word == "LOST" and "--resume" in argv:
+        print(json.dumps({"type": "result", "subtype": "error_during_execution", "is_error": True, "num_turns": 0, "errors": ["No conversation found with session ID: x"]}))
+        sys.exit(1)
+    elif word == "You" and "did this task before" in rest:
+        said.append("told")
 if server:
     server.stdin.close()
     server.wait(10)
@@ -159,6 +164,49 @@ class ServedTests(HomeCase):
             self.assertEqual(self.items, [])
             self.assertFalse(client.call(asks.GIVE, {"tasks": json.dumps(task())})[1])  # a small model: one task, as text
             self.assertIn("7 are left", client.call(asks.GIVE, {"tasks": [task()] * 8})[0])
+
+    def test_a_follow_up_goes_to_the_model_of_an_earlier_task(self):
+        def run(item, *_):
+            if item["question"] == "bad":
+                raise nodes.NodeError("it broke")
+            return "x"
+        with self.served(run):
+            client = self.client()
+            give = lambda *tasks: client.call(asks.GIVE, {"tasks": list(tasks)})  # noqa: E731
+            for number, part in ((1, "there is none yet"), ("x", "there is none yet")):
+                self.assertIn(part, give(task(continues=number))[0])
+            give(task("look", "fake/small", files="edit"), task("bad"))
+            for given, part in ((task(continues=3), "1 to 2"), (task(continues=-1), "1 to 2"), (task(continues=2), "no result to go on from"),
+                                (task(continues=1), "only that model")):
+                text, failed = give(given)
+                self.assertEqual((failed, part in text), (True, True), text)
+            follow = {"title": "More", "task": "go on", "continues": "1"}  # no model, no files: those of the task; a small model gives text
+            self.assertIn("one follow-up at a time", give(follow, follow)[0])
+            self.assertFalse(give(follow)[1])
+            self.assertEqual([self.items[2][key] for key in ("model", "files", "continues", "status")], ["fake/small", "edit", 1, "ok"])
+            self.assertIn("goes on in task 3", give(follow)[0])
+            self.assertFalse(give({**follow, "continues": 0, "model": "fake"})[1])  # a small model fills in every field: a new task
+            self.assertNotIn("continues", self.items[3])
+
+    def test_a_follow_up_waits_for_the_end_of_the_task(self):
+        go = threading.Event()
+        with self.served(lambda *_: go.wait(20) and "x"):
+            client = self.client()
+            client.call(asks.GIVE, {"tasks": [task()], "wait": False})
+            self.assertIn("still runs", client.call(asks.GIVE, {"tasks": [task(continues=1)]})[0])
+            go.set()
+
+    def test_what_a_follow_up_is_told(self):
+        old = {"title": "First", "question": "q" * 50, "text": "r" * 5000, "files": "edit", "left": [{"path": "a.txt", "diff": "+x"}]}
+        now = {"title": "Second", "question": "Correct it.", "files": "edit"}
+        self.assertEqual(asks.prompt(now, [], False, 100), "Your task: Second\nCorrect it.")
+        known = asks.prompt(now, [old], True, 1000)
+        self.assertNotIn("rrr", known)
+        self.assertIn('were not put in, because they had changed there too: "a.txt".', known)
+        told = asks.prompt(now, [old], False, 1000)
+        self.assertIn("You did this task before: First\n" + "q" * 50, told)
+        self.assertIn('<data source="your result">\n' + "r" * 500 + "\n[The rest was cut here.]", told)
+        self.assertNotIn(asks.CHANGED, asks.prompt({**now, "files": "none"}, [old], False, 1000))
 
     def test_at_most_four_at_the_same_time(self):
         now, most, lock = [0], [0], threading.Lock()
@@ -304,6 +352,27 @@ class TurnTests(HomeCase):
         user = self.chats.messages(self.conv)[0]["id"]
         self.chats.undo(self.conv, user, self.chats.undo_plan(self.conv, user, False)["mark"], False)
         self.assertEqual([p.name for p in self.folder.iterdir()], ["a.txt"])
+
+    def test_a_follow_up_goes_on_with_the_session(self):
+        self.in_folder("edit")
+        (self.folder / "a.txt").write_text("start\n")
+        with mock.patch.object(self.chats, "_drop_session") as drop:
+            reply = self.send(self.give(task("WRITE a.txt one\nPWD .", "other", files="edit"), task("PWD .", "other", files="read")),
+                              "WRITE a.txt lead",
+                              self.give(task("READ a.txt\nWRITE a.txt two\nPWD .", "other", continues=1), task("Say more", "other", continues=2)),
+                              self.give(task("READ a.txt\nLOST", "other", continues=3), task("PWD .", "other", files="edit", continues=4)))
+        self.assertEqual([i["status"] for i in reply["asks"]], ["ok"] * 6, reply["text"])
+        first, _, third, fourth, lost, wider = [i["text"] for i in reply["asks"]]
+        self.assertTrue(third.startswith("resumed | edit | sees start one lead "), third)  # the folder as it is now
+        self.assertEqual(first.split("in ")[1], third.split("in ")[1])  # in the same place: what the session knows about it holds
+        self.assertEqual(fourth, "resumed | read")
+        self.assertTrue(lost.startswith("new | edit | told"), lost)  # the tool does not know the session: the earlier tasks as text
+        self.assertTrue(wider.startswith("new | edit | told"), wider)  # no session gets more access than it began with
+        self.assertEqual([i.get("continues") for i in reply["asks"]], [None, None, 1, 2, 3, 4])
+        self.assertEqual((self.folder / "a.txt").read_text(), "start\none\nlead\ntwo\n" + "one\ntwo\n")  # LOST: the script does the lines of the text again
+        dropped = [call.args[1] for call in drop.call_args_list if call.args[0] == "other"]
+        self.assertEqual(len(dropped), len(set(dropped)))
+        self.assertEqual(list((self.home / "copies").iterdir()), [])
 
     def test_a_large_folder_is_changed_in_place(self):
         from mehteran import copies

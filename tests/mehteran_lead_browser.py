@@ -52,6 +52,7 @@ with TemporaryDirectory() as tmp:
             go["led"].set()
             told = calls.call(asks.WAIT, {})[0]
             assert "+RATE = 0.22" in told, told
+            calls.call(asks.GIVE, {"tasks": [{"title": "Say it shorter", "task": "In one word.", "continues": 1}]})
             go["end"].wait(20)
             text = "Both files are correct now. Codex corrected names.py."
             turn.stream.write_text(text, encoding="utf-8")
@@ -70,6 +71,9 @@ with TemporaryDirectory() as tmp:
                 return "The notes are written."
             (copy / "names.py").write_text("NAME = 'Ada'\n")
             return "NAME has a value now."
+        if "In one word." in prompt:
+            assert chat["access"] == "read" and "The rate is old." in prompt, prompt  # this fake keeps no session: it is told
+            return "Old."
         if "prices.py" in prompt:
             return "The rate is old."
         stream.write_text("I read names.py now", encoding="utf-8")
@@ -140,6 +144,7 @@ with TemporaryDirectory() as tmp:
             assert "NAME has a value now." in task.inner_text()
             task.get_by_text("Instruction").click()
             assert "Give NAME a value." in task.inner_text()
+            assert "follow-up to: Find the bug in prices.py" in done.locator('[data-task="5"]').inner_text()
             shot("done")
 
             # one undo for the files of the lead and of the task

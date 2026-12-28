@@ -1270,6 +1270,7 @@
   "chat_task_edits": "può modificare file",
   "chat_task_changed": "Modificati:",
   "chat_task_left": "Non inserito, perché il file è cambiato anche lì:",
+  "chat_task_follows": "seguito di: {task}",
   "chat_team_planning": "Il Mehterbaşı sta pianificando il lavoro",
   "chat_team_working": "Il team sta lavorando · {done} attività su {total} completate",
   "chat_team_answering": "Il Mehterbaşı sta scrivendo la risposta dai risultati",

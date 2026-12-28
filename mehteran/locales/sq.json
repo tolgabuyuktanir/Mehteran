@@ -1270,6 +1270,7 @@
   "chat_task_edits": "mund të ndryshojë skedarë",
   "chat_task_changed": "Ndryshoi:",
   "chat_task_left": "Nuk u fut, sepse skedari ndryshoi edhe atje:",
+  "chat_task_follows": "vazhdim i: {task}",
   "chat_team_planning": "Mehterbaşı po planifikon punën",
   "chat_team_working": "Ekipi po punon · {done} nga {total} detyra të kryera",
   "chat_team_answering": "Mehterbaşı po shkruan përgjigjen nga rezultatet",

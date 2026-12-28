@@ -499,7 +499,8 @@ class ProjectChatTests(Case):
 
     def test_automatic_takes_a_tool_that_can_use_the_folder(self):
         conv = self.chats.create(project=self.project["id"])
-        with mock.patch("mehteran.providers.candidates", lambda *a, **k: ["codex", "claude"]):
+        with mock.patch("mehteran.providers.candidates", lambda *a, **k: ["codex", "claude"]), \
+                mock.patch("mehteran.codex_acp.ready", lambda: False):  # whatever is installed on this computer
             self.assertEqual(self.chats.check(conv, "auto", False), "claude")
             self.assertEqual(self.chats.check({**conv, "access": "chat"}, "auto", False), "codex")
 

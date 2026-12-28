@@ -89,11 +89,13 @@ def sweep(home: Path) -> None:
 
 
 class Copy:
-    def __init__(self, home: Path, folder: str) -> None:
+    def __init__(self, home: Path, folder: str, name: str = "") -> None:
+        """name: that of an earlier copy (root.name), dropped by now, whose place this one takes: a tool that goes on with its session
+        finds the files where it knows them."""
         self.folder = Path(folder).resolve()
         copies = Path(home).resolve() / "copies"
         copies.mkdir(mode=0o700, exist_ok=True)
-        self.root = copies / secrets.token_hex(6)
+        self.root = copies / (name or secrets.token_hex(6))
         self.base, self.work = self.root / "before", self.root / "work" / (Path(folder).name or "folder")
         try:
             self.root.mkdir(mode=0o700)

@@ -1270,6 +1270,7 @@
   "chat_task_edits": "ファイルを変更可",
   "chat_task_changed": "変更:",
   "chat_task_left": "ファイルがそちらでも変更されたため、取り込みませんでした:",
+  "chat_task_follows": "次のタスクの続き: {task}",
   "chat_team_planning": "Mehterbaşıが作業を計画しています",
   "chat_team_working": "チームが作業中 · {total}件中{done}件のタスクが完了",
   "chat_team_answering": "Mehterbaşıが結果から回答を作成しています",

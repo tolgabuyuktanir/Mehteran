@@ -1270,6 +1270,7 @@
   "chat_task_edits": "darf Dateien ändern",
   "chat_task_changed": "Geändert:",
   "chat_task_left": "Nicht übernommen, weil die Datei dort auch geändert wurde:",
+  "chat_task_follows": "Fortsetzung von: {task}",
   "chat_team_planning": "Der Mehterbaşı plant die Arbeit",
   "chat_team_working": "Das Team arbeitet · {done} von {total} Aufgaben erledigt",
   "chat_team_answering": "Der Mehterbaşı schreibt die Antwort aus den Ergebnissen",

@@ -1270,6 +1270,7 @@
   "chat_task_edits": "može mijenjati datoteke",
   "chat_task_changed": "Promijenio:",
   "chat_task_left": "Nije uneseno jer se datoteka i tamo promijenila:",
+  "chat_task_follows": "nastavak zadatka: {task}",
   "chat_team_planning": "Mehterbaşı planira posao",
   "chat_team_working": "Tim radi · završeno {done} od {total} zadataka",
   "chat_team_answering": "Mehterbaşı piše odgovor na osnovu rezultata",

@@ -1270,6 +1270,7 @@
   "chat_task_edits": "فائلیں بدل سکتا ہے",
   "chat_task_changed": "تبدیل کیا:",
   "chat_task_left": "شامل نہیں کیا گیا، کیونکہ فائل وہاں بھی بدل گئی تھی:",
+  "chat_task_follows": "اس کام کا تسلسل: {task}",
   "chat_team_planning": "Mehterbaşı کام کی منصوبہ بندی کر رہا ہے",
   "chat_team_working": "ٹیم کام کر رہی ہے · {total} میں سے {done} کام مکمل",
   "chat_team_answering": "Mehterbaşı نتائج سے جواب لکھ رہا ہے",
