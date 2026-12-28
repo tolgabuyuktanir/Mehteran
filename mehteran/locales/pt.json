@@ -1839,6 +1839,7 @@
   "skill_repo_large": "O repositório tem mais de {limit} MB. Transfira-o e escolha a pasta.",
   "skill_repo_failed": "Não foi possível ler o GitHub: {error}",
   "skill_repo_missing": "Este repositório não foi encontrado no GitHub ou é privado.",
+  "skill_ref_missing": "O GitHub não tem nenhum ramo nem etiqueta \"{ref}\" neste repositório, ou o repositório é privado. O endereço de um único commit não pode ser usado.",
   "skill_folder_bad": "Não foi possível ler a pasta: {error}",
   "skill_too_large": "Demasiado grande: uma competência pode ter no máximo {files} ficheiros e {limit} MB.",
   "skill_too_long": "As instruções têm mais de {limit} caracteres.",

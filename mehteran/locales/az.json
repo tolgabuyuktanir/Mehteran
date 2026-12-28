@@ -1839,6 +1839,7 @@
   "skill_repo_large": "Repozitoriya {limit} MB-dan böyükdür. Özünüz endirin və qovluğu seçin.",
   "skill_repo_failed": "GitHub oxunmadı: {error}",
   "skill_repo_missing": "Bu repozitoriya GitHub-da tapılmadı və ya bağlıdır.",
+  "skill_ref_missing": "GitHub-da bu repozitoriyada \"{ref}\" adlı budaq və ya etiket tapılmadı, yaxud repozitoriya bağlıdır. Tək bir commit-in ünvanı istifadə edilə bilməz.",
   "skill_folder_bad": "Qovluq oxunmadı: {error}",
   "skill_too_large": "Çox böyükdür: bacarıqda ən çoxu {files} fayl və {limit} MB ola bilər.",
   "skill_too_long": "Təlimatları {limit} simvoldan uzundur.",

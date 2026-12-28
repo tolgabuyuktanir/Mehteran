@@ -1839,6 +1839,7 @@
   "skill_repo_large": "仓库超过 {limit} MB。请自行下载并选择文件夹。",
   "skill_repo_failed": "无法读取 GitHub：{error}",
   "skill_repo_missing": "在 GitHub 上找不到此仓库，或它是私有的。",
+  "skill_ref_missing": "此仓库在 GitHub 上没有名为“{ref}”的分支或标签，或者仓库是私有的。不能使用单个提交的地址。",
   "skill_folder_bad": "无法读取文件夹：{error}",
   "skill_too_large": "太大：一个技能最多 {files} 个文件、{limit} MB。",
   "skill_too_long": "它的说明超过 {limit} 个字符。",

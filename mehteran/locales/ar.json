@@ -1839,6 +1839,7 @@
   "skill_repo_large": "المستودع أكبر من {limit} ميغابايت. نزّله بنفسك واختر المجلد.",
   "skill_repo_failed": "تعذرت قراءة GitHub: {error}",
   "skill_repo_missing": "لم يُعثر على هذا المستودع في GitHub أو أنه خاص.",
+  "skill_ref_missing": "لم يُعثر في GitHub على فرع أو وسم باسم \"{ref}\" في هذا المستودع، أو أن المستودع خاص. لا يمكن استخدام عنوان التزام واحد (commit).",
   "skill_folder_bad": "تعذرت قراءة المجلد: {error}",
   "skill_too_large": "كبيرة جدًا: يمكن أن تحتوي المهارة على {files} ملف و{limit} ميغابايت على الأكثر.",
   "skill_too_long": "تعليماتها أطول من {limit} حرف.",

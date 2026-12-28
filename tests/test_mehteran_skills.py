@@ -5,6 +5,7 @@ import json
 import shutil
 import stat
 import sys
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -81,6 +82,29 @@ class FindTests(Case):
             self.refused(lambda: skills.find(self.home, "https://github.com/a/b/tree/v1%2F..?"), "address")
             self.refused(lambda: skills.find(self.home, "a/b"), "larger")
         self.assertEqual(opener.open.call_args.args[0].full_url, "https://codeload.github.com/a/b/zip/HEAD")
+
+    def test_a_branch_or_a_tag_and_never_a_commit(self):
+        asked = []
+
+        def fetch(url):
+            asked.append(url.rpartition("/zip/")[2])
+            return archive({"r/x/SKILL.md": REPORT}) if url.endswith("refs/tags/v1") else None
+        with mock.patch.object(skills, "_fetch", fetch):
+            found = skills.find(self.home, "https://github.com/a/b/tree/v1/x")
+            self.assertEqual(found["source"], "https://github.com/a/b/tree/v1/x", "where it really came from")
+            self.refused(lambda: skills.find(self.home, f"https://github.com/a/b/tree/{'a1' * 20}"), "single commit")
+            self.refused(lambda: skills.find(self.home, "a/b"), "not found")
+        self.assertEqual(asked, ["refs/heads/v1", "refs/tags/v1", f"refs/heads/{'a1' * 20}", f"refs/tags/{'a1' * 20}", "HEAD"])
+
+    def test_a_head_that_would_grow_or_nest_without_end(self):
+        lines = ["a: &a [x, x, x, x, x, x, x, x, x]"] + [f"{b}: &{b} [{', '.join([f'*{a}'] * 9)}]" for a, b in zip("abcdefgh", "bcdefghi")]
+        deep = "z: " + "[" * 5000
+        start = time.monotonic()
+        for head in ("\n".join([*lines, "name: *i"]), "\n".join([*lines, "description: *i"]), deep, "name: [a, b]", "x" * 5_000_000):
+            fields = skills.split(f"---\nname: ok\ndescription: Fine\n{head}\n---\nText.")[0]
+            self.assertTrue(all(isinstance(fields.get(key) or "", str) for key in ("name", "description")) or head.startswith("name: ["))
+        self.assertEqual(skills._name({"name": ["a", "b"]}, "folder"), "folder")
+        self.assertLess(time.monotonic() - start, 5)
 
     def test_nothing_leaves_the_skills_folder(self):
         found, _ = self.zip(archive({"r/s/SKILL.md": REPORT, "r/s/../../up.txt": "x", "r/s/a\\..\\b.txt": "x", "r/s/C:/x.txt": "x", "r/s/.git/hooks/x": "x",
@@ -187,7 +211,7 @@ class ReadTests(Case):
         self.assertFalse(failed)
         self.assertIn("Three headings", text)
         self.assertNotIn("description:", text)
-        self.assertIn("references/tone.md, scripts/make.py", text)
+        self.assertTrue(text.endswith('<data source="files of the skill: weekly-report">\nreferences/tone.md\nscripts/make.py\n</data>'), text)
         self.assertIn("Be short.", client.call(skills.READ, {"name": "weekly-report", "file": "./references/tone.md"})[0])
         for bad in ("../../configurations/skills.json", "/etc/passwd", "none"):
             self.assertTrue(client.call(skills.READ, {"skill": "weekly-report", "file": bad})[1])
@@ -248,6 +272,10 @@ class TurnTests(Case):
         about = self.say(conv)[1]
         self.assertTrue(about["session"]["resume"])
         self.assertIn("my-tone: Tone", about["prompt"])
+        for change in (lambda: skills.write_own(self.home, "my-tone", "Tone", "Be brief.", False), lambda: skills.switch(self.home, "my-tone", False)):
+            change()
+            self.assertFalse(self.say(conv)[1]["session"]["resume"], "the session may have read the old text")
+            self.assertTrue(self.say(conv)[1]["session"]["resume"])
 
     def test_the_user_gives_a_skill_to_any_model(self):
         self.added()

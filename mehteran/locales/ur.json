@@ -1839,6 +1839,7 @@
   "skill_repo_large": "ریپوزٹری {limit} MB سے بڑی ہے۔ اسے خود ڈاؤن لوڈ کر کے فولڈر منتخب کریں۔",
   "skill_repo_failed": "GitHub پڑھا نہ جا سکا: {error}",
   "skill_repo_missing": "یہ ریپوزٹری GitHub پر نہیں ملی، یا نجی ہے۔",
+  "skill_ref_missing": "GitHub پر اس ریپوزٹری میں \"{ref}\" نام کی کوئی برانچ یا ٹیگ نہیں، یا ریپوزٹری نجی ہے۔ کسی ایک commit کا پتا استعمال نہیں ہو سکتا۔",
   "skill_folder_bad": "فولڈر پڑھا نہ جا سکا: {error}",
   "skill_too_large": "بہت بڑی: ایک مہارت میں زیادہ سے زیادہ {files} فائلیں اور {limit} MB ہو سکتے ہیں۔",
   "skill_too_long": "اس کی ہدایات {limit} حروف سے لمبی ہیں۔",

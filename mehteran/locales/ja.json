@@ -1839,6 +1839,7 @@
   "skill_repo_large": "リポジトリが{limit} MBを超えています。自分でダウンロードしてフォルダーを選んでください。",
   "skill_repo_failed": "GitHubを読めませんでした: {error}",
   "skill_repo_missing": "このリポジトリはGitHubで見つからないか、非公開です。",
+  "skill_ref_missing": "このリポジトリにはGitHub上でブランチまたはタグ「{ref}」がないか、リポジトリが非公開です。単一のコミットのアドレスは使えません。",
   "skill_folder_bad": "フォルダーを読めませんでした: {error}",
   "skill_too_large": "大きすぎます。スキルは{files}ファイル、{limit} MBまでです。",
   "skill_too_long": "指示が{limit}文字を超えています。",

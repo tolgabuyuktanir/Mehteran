@@ -1839,6 +1839,7 @@
   "skill_repo_large": "Depoja është më e madhe se {limit} MB. Shkarkojeni vetë dhe zgjidhni dosjen.",
   "skill_repo_failed": "GitHub nuk u lexua: {error}",
   "skill_repo_missing": "Kjo depo nuk u gjet në GitHub, ose është private.",
+  "skill_ref_missing": "GitHub nuk ka degë ose etiketë \"{ref}\" në këtë depo, ose depoja është private. Adresa e një commit-i të vetëm nuk mund të përdoret.",
   "skill_folder_bad": "Dosja nuk u lexua: {error}",
   "skill_too_large": "Shumë e madhe: një aftësi mund të ketë më së shumti {files} skedarë dhe {limit} MB.",
   "skill_too_long": "Udhëzimet janë më të gjata se {limit} karaktere.",
