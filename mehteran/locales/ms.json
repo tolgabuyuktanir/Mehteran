@@ -1088,6 +1088,7 @@
   "chat_retry_go": "Cuba lagi",
   "chat_cloud_title": "Teruskan dengan model di luar komputer ini?",
   "chat_cloud_confirm": "Balasan terdahulu dalam perbualan ini datang daripada model pada komputer ini. {provider} tidak berada pada komputer ini: perbualan setakat ini akan dihantar kepadanya.",
+  "chat_cloud_team": "Balasan terdahulu dalam perbualan ini datang daripada model pada komputer ini. Pasukan boleh memberikan tugasan kepada model di luar komputer ini, contohnya {provider}: bahagian perbualan, memori anda dan fail lampiran boleh dihantar kepada mereka.",
   "chat_cloud_go": "Hantar dan teruskan",
   "chat_placeholder": "Tulis mesej…",
   "chat_message": "Mesej",

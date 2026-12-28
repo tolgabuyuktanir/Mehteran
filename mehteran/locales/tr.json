@@ -1088,6 +1088,7 @@
   "chat_retry_go": "Yeniden dene",
   "chat_cloud_title": "Bu bilgisayarın dışındaki bir modelle devam edilsin mi?",
   "chat_cloud_confirm": "Bu sohbetteki önceki yanıtları bu bilgisayardaki bir model yazdı. {provider} bu bilgisayarda çalışmıyor: sohbetin şimdiye kadarki bölümü ona gönderilecek.",
+  "chat_cloud_team": "Bu sohbetteki önceki yanıtları bu bilgisayardaki bir model yazdı. Takım, bu bilgisayarda çalışmayan modellere görev verebilir, örneğin {provider}: sohbetin bölümleri, belleğiniz ve ekli dosyalar onlara gönderilebilir.",
   "chat_cloud_go": "Gönder ve devam et",
   "chat_placeholder": "Bir mesaj yazın…",
   "chat_message": "Mesaj",

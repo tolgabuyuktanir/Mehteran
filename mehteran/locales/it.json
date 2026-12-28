@@ -1088,6 +1088,7 @@
   "chat_retry_go": "Riprova",
   "chat_cloud_title": "Continuare con un modello esterno a questo computer?",
   "chat_cloud_confirm": "Le risposte precedenti di questa conversazione provenivano da un modello su questo computer. {provider} non è su questo computer: la conversazione fin qui gli verrà inviata.",
+  "chat_cloud_team": "Le risposte precedenti di questa conversazione provenivano da un modello su questo computer. Il team può affidare compiti a modelli fuori da questo computer, per esempio {provider}: parti della conversazione, i dati della Memoria e i file allegati possono essere inviati loro.",
   "chat_cloud_go": "Invia e continua",
   "chat_placeholder": "Scrivi un messaggio…",
   "chat_message": "Messaggio",

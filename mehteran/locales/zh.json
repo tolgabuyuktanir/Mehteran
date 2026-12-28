@@ -1088,6 +1088,7 @@
   "chat_retry_go": "重试",
   "chat_cloud_title": "改用这台电脑之外的模型继续？",
   "chat_cloud_confirm": "此对话中之前的回复来自这台电脑上的模型。{provider} 不在这台电脑上：到目前为止的对话内容会发送给它。",
+  "chat_cloud_team": "此对话中之前的回复来自这台电脑上的模型。团队可以把任务交给这台电脑以外的模型，例如 {provider}：对话的部分内容、您的记忆和附件可能会发送给它们。",
   "chat_cloud_go": "发送并继续",
   "chat_placeholder": "输入消息…",
   "chat_message": "消息",

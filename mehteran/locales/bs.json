@@ -1088,6 +1088,7 @@
   "chat_retry_go": "Pokušaj ponovo",
   "chat_cloud_title": "Nastaviti s modelom izvan ovog računara?",
   "chat_cloud_confirm": "Raniji odgovori u ovom razgovoru došli su od modela na ovom računaru. {provider} nije na ovom računaru: dosadašnji razgovor će mu biti poslan.",
+  "chat_cloud_team": "Raniji odgovori u ovom razgovoru došli su od modela na ovom računaru. Tim može davati zadatke modelima izvan ovog računara, na primjer {provider}: dijelovi razgovora, vaša memorija i priložene datoteke mogu im biti poslani.",
   "chat_cloud_go": "Pošalji i nastavi",
   "chat_placeholder": "Napišite poruku…",
   "chat_message": "Poruka",

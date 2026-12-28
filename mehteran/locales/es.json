@@ -1088,6 +1088,7 @@
   "chat_retry_go": "Reintentar",
   "chat_cloud_title": "¿Continuar con un modelo de fuera de este equipo?",
   "chat_cloud_confirm": "Las respuestas anteriores de esta conversación venían de un modelo de este equipo. {provider} no está en este equipo: se le enviará la conversación hasta ahora.",
+  "chat_cloud_team": "Las respuestas anteriores de esta conversación venían de un modelo de este equipo. El equipo de modelos puede dar tareas a modelos que no están en este equipo, por ejemplo {provider}: se les pueden enviar partes de la conversación, los datos de la Memoria y los archivos adjuntos.",
   "chat_cloud_go": "Enviar y continuar",
   "chat_placeholder": "Escriba un mensaje…",
   "chat_message": "Mensaje",

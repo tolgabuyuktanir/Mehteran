@@ -1088,6 +1088,7 @@
   "chat_retry_go": "Réessayer",
   "chat_cloud_title": "Continuer avec un modèle extérieur à cet ordinateur ?",
   "chat_cloud_confirm": "Les réponses précédentes de cette conversation venaient d’un modèle de cet ordinateur. {provider} n’est pas sur cet ordinateur : la conversation jusqu’ici lui sera envoyée.",
+  "chat_cloud_team": "Les réponses précédentes de cette conversation venaient d’un modèle de cet ordinateur. L’équipe peut confier des tâches à des modèles hors de cet ordinateur, par exemple {provider} : des parties de la conversation, votre mémoire et les fichiers joints peuvent leur être envoyés.",
   "chat_cloud_go": "Envoyer et continuer",
   "chat_placeholder": "Écrivez un message…",
   "chat_message": "Message",
