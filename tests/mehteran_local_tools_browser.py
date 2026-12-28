@@ -130,6 +130,14 @@ with TemporaryDirectory() as tmp:
             question.wait_for()
             question.get_by_role("button", name="Cancel").click()
 
+            assert page.evaluate("[chatIsLocal('ollama/qwen:7b'), chatIsLocal('ollama/big:120b-cloud'), chatIsLocal('ollama/big:cloud'), chatIsLocal('claude')]") == [True, False, False, False]
+            for status, asked in (("waiting", True), ("ok", False)):  # a task that was planned and not done sent nothing
+                page.evaluate("""(status) => { chat.messages = [{id: 1, role: "assistant", status: "ok", model: "ollama/qwen:7b", asks: [{status, model: "claude"}]}];
+                    window.answer = null; chatCloudOk("ollama/qwen:7b", true).then((ok) => { window.answer = ok; }); }""", status)
+                if asked:
+                    question.get_by_role("button", name="Cancel").click()
+                until(f"window.answer === {str(not asked).lower()}")
+
             page.goto(f"http://127.0.0.1:{port}/#setup/models")
             row = page.locator(".model-list li", has_text="qwen:7b")
             row.get_by_text("tools", exact=True).wait_for()
