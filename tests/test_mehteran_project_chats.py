@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from mehteran import project_chats, projects
+from mehteran import codex_acp, project_chats, projects
 from mehteran.chat import Chats
 from mehteran.connections import Calls
 from mehteran.engine import Engine
@@ -204,7 +204,8 @@ class TurnTests(Case):
     def test_a_changed_message_names_the_model_that_gets_it(self):
         conv = self.chats.create(project=self.project)
         self.say(conv)
-        self.chats.retry(conv["id"], "codex", "changed")
+        with mock.patch.object(codex_acp, "ready", return_value=True):  # whatever is installed on this computer
+            self.chats.retry(conv["id"], "codex", "changed")
         self.wait_for(lambda: not self.chats.busy(conv["id"]), 30)
         self.assertEqual([m["model"] for m in self.chats.messages(conv["id"])], ["codex", "codex"])
 
