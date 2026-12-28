@@ -1839,6 +1839,7 @@
   "skill_repo_large": "Repositori lebih besar daripada {limit} MB. Muat turun sendiri dan pilih foldernya.",
   "skill_repo_failed": "GitHub tidak dapat dibaca: {error}",
   "skill_repo_missing": "Repositori ini tidak ditemui di GitHub, atau ia peribadi.",
+  "skill_ref_missing": "GitHub tiada cawangan atau tag \"{ref}\" dalam repositori ini, atau repositori itu peribadi. Alamat satu commit tidak boleh digunakan.",
   "skill_folder_bad": "Folder tidak dapat dibaca: {error}",
   "skill_too_large": "Terlalu besar: satu kemahiran paling banyak {files} fail dan {limit} MB.",
   "skill_too_long": "Arahannya lebih panjang daripada {limit} aksara.",

@@ -1247,6 +1247,9 @@ class Chats:
         # The tool's own session continues only with the same access, folder and connections: it was started with those rights.
         resume = style == "text" and bool(known.get("id")) and known.get("access") == access and known.get("folder") == where \
             and bool(known.get("ask")) == turn.ask and known.get("tools", "") == tools_mark
+        skill_marks = skills.marks(self.home)
+        if not set(known.get("skill_marks") or []) <= set(skill_marks):
+            resume = False  # the session may have read a skill that is deleted, switched off or changed now
         work = folder / "work" / provider
         work.mkdir(parents=True, exist_ok=True)
         context = whole = model_context(spec, model)
@@ -1310,7 +1313,8 @@ class Chats:
                                 **({"tools": tools_mark} if tools_mark else {}),
                                 "memory_rev": -1 if turn.unattended else facts["rev"], "memory_sent": given,
                                 **({"project": projects.mark(about)} if about else {}),
-                                **({"skills": projects.mark(known_skills)} if known_skills else {}), **({"offers": told} if told else {})}
+                                **({"skills": projects.mark(known_skills)} if known_skills else {}), **({"skill_marks": skill_marks} if skill_marks else {}),
+                                **({"offers": told} if told else {})}
 
     def _serve_asks(self, folder: Path, turn: Turn, conv: dict, attempt: int, timeout: float) -> asks.Served:
         models = self._ask_check(conv, turn.model, turn.unattended)

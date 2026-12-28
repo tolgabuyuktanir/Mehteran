@@ -1839,6 +1839,7 @@
   "skill_repo_large": "Le dépôt dépasse {limit} Mo. Téléchargez-le vous-même et choisissez le dossier.",
   "skill_repo_failed": "GitHub n’a pas pu être lu : {error}",
   "skill_repo_missing": "Ce dépôt est introuvable sur GitHub, ou il est privé.",
+  "skill_ref_missing": "GitHub n’a ni branche ni tag « {ref} » dans ce dépôt, ou le dépôt est privé. L’adresse d’un commit seul ne peut pas être utilisée.",
   "skill_folder_bad": "Le dossier n’a pas pu être lu : {error}",
   "skill_too_large": "Trop grande : une compétence peut avoir au plus {files} fichiers et {limit} Mo.",
   "skill_too_long": "Ses instructions dépassent {limit} caractères.",

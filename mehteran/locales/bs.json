@@ -1839,6 +1839,7 @@
   "skill_repo_large": "Repozitorij je veći od {limit} MB. Preuzmite ga sami i odaberite mapu.",
   "skill_repo_failed": "GitHub se nije mogao pročitati: {error}",
   "skill_repo_missing": "Ovaj repozitorij nije pronađen na GitHubu ili je privatan.",
+  "skill_ref_missing": "Na GitHubu u ovom repozitoriju nema grane ni oznake \"{ref}\", ili je repozitorij privatan. Adresa pojedinačnog commita ne može se koristiti.",
   "skill_folder_bad": "Mapa se nije mogla pročitati: {error}",
   "skill_too_large": "Prevelika: vještina može imati najviše {files} datoteka i {limit} MB.",
   "skill_too_long": "Upute su duže od {limit} znakova.",

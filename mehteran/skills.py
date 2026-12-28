@@ -42,6 +42,7 @@ TEXT_CHARS = 100_000              # of SKILL.md, and of one file that a model re
 DOWNLOAD_BYTES = 60 * 1024 * 1024
 DOWNLOAD_SECONDS = 90
 DESCRIPTION = 1024
+HEAD_CHARS = 20_000               # of the fields at the top of SKILL.md
 LISTED_CHARS = 8000               # the names and descriptions in a prompt
 CHOSEN = 3                        # skills of one message
 KEEP_FOUND = 3                    # answers of find() that wait for add()
@@ -120,9 +121,9 @@ def split(text: str) -> tuple[dict, str]:
     found = re.match(r"\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)(.*)", text, re.S)
     if not found:
         return {}, text.strip()
-    head, body = found.groups()
+    head, body = found[1][:HEAD_CHARS], found[2]
     try:
-        fields = yamlio.load(head)
+        fields = yamlio.load_foreign(head)
     except yamlio.YAMLError:
         fields = {key: value.strip().strip("\"'") for key, value in re.findall(r"^(name|description):[ \t]*(.+)$", head, re.M)}
     return fields if isinstance(fields, dict) else {}, body.strip()
@@ -295,7 +296,16 @@ def _part_ok(part: str) -> bool:
 
 
 def _download(owner: str, repo: str, ref: str) -> zipfile.ZipFile:
-    url = f"https://codeload.github.com/{owner}/{repo}/zip/{urllib.request.quote(ref or 'HEAD', safe='')}"
+    """ref: a branch or a tag. Not a commit: GitHub also gives the commits of a fork, of anybody, under the name of this repository."""
+    for kind in ("refs/heads/", "refs/tags/") if ref else ("",):
+        found = _fetch(f"https://codeload.github.com/{owner}/{repo}/zip/{kind}{urllib.request.quote(ref or 'HEAD', safe='')}")
+        if found:
+            return found
+    raise RunError([t("skill_ref_missing", ref=ref) if ref else t("skill_repo_missing")])
+
+
+def _fetch(url: str) -> zipfile.ZipFile | None:
+    """The archive at the address; None: there is none."""
     end = time.monotonic() + DOWNLOAD_SECONDS
     try:  # urlfetch's opener: only a public address, no proxy, and a redirect is an error
         with urlfetch._opener().open(urllib.request.Request(url, headers={"User-Agent": "Mehteran/1"}), timeout=20) as res:
@@ -309,7 +319,9 @@ def _download(owner: str, repo: str, ref: str) -> zipfile.ZipFile:
         return zipfile.ZipFile(data)
     except urllib.error.HTTPError as e:
         with e:
-            raise RunError([t("skill_repo_missing") if e.code == 404 else t("skill_repo_failed", error=f"HTTP {e.code}")]) from None
+            if e.code == 404:
+                return None
+            raise RunError([t("skill_repo_failed", error=f"HTTP {e.code}")]) from None
     except urllib.error.URLError as e:
         raise RunError([t("skill_repo_failed", error=e.reason)]) from None
     except (OSError, http.client.HTTPException, zipfile.BadZipFile, urlfetch.FetchError) as e:
@@ -350,7 +362,7 @@ def _of_folder(folder: Path) -> dict:
 
 def _name(fields: dict, folder: str) -> str:
     for value in (fields.get("name"), folder):
-        name = re.sub(r"[^a-z0-9]+", "-", str(value or "").lower()).strip("-")[:64].strip("-")
+        name = re.sub(r"[^a-z0-9]+", "-", value[:200].lower() if isinstance(value, str) else "").strip("-")[:64].strip("-")
         if NAME_RE.match(name) and not RESERVED.match(name):
             return name
     return ""
@@ -372,7 +384,7 @@ def _read_one(all_files: dict, base: str, fallback: str, most: int) -> dict:
             problem, files = t("skill_too_large", files=MAX_FILES, limit=MAX_BYTES // 1024 // 1024), {MAIN: files.get(MAIN, b"")}
             break
     text = files[MAIN].decode("utf-8", "replace")
-    fields, body = split(text)
+    fields, body = split(text[:TEXT_CHARS])
     if not problem and len(text) > TEXT_CHARS:
         problem = t("skill_too_long", limit=TEXT_CHARS)
     if not problem and not (_description(fields) and body):
@@ -390,7 +402,7 @@ def find(home: Path, source) -> dict:
         inner = github[4].strip("/").removesuffix(MAIN).strip("/")
         with _download(github[1], github[2], github[3] or "") as archive:
             found, name = _skills(_of_zip(archive, inner), (inner or github[2]).rpartition("/")[2])
-        origin = f"https://github.com/{github[1]}/{github[2]}"
+        origin = f"https://github.com/{github[1]}/{github[2]}" + (f"/tree/{'/'.join(filter(None, [github[3] or 'HEAD', inner]))}" if github[3] or inner else "")
     elif path and path.is_absolute():
         if not path.is_dir():
             raise RunError([t("skill_folder_bad", error=str(path)[:300])])
@@ -452,6 +464,13 @@ def enabled(home: Path) -> list[dict]:
     return [item for item in load(home) if item["enabled"]]
 
 
+def marks(home: Path) -> list[str]:
+    """One for each skill that is on, another one after it was written again: a session that knows a skill which is no longer
+    there or was changed does not go on (chat.py)."""
+    state = _state(home)
+    return [f"{item['name']} {state[item['name']].get('added')}" for item in enabled(home) if item["name"] in state]
+
+
 def block(home: Path, chars: int) -> str:
     """The skills for a prompt: their names and when to use them; "" when there are none."""
     lines, room = [], min(LISTED_CHARS, chars // 4)
@@ -490,6 +509,11 @@ def given(home: Path, names: list[str], chars: int) -> str:
     return "\n\n".join([*parts, RIGHTS]) if parts else ""
 
 
+def _listed(name: str, files: list[str]) -> str:
+    """The names of files as data: somebody else chose them."""
+    return nodes.wrap_data(f"files of the skill: {name}", "\n".join(files))
+
+
 class Client:
     """The tool for one turn (connections.Calls)."""
     tools = TOOLS
@@ -506,10 +530,10 @@ class Client:
         files, file = _files(_root(self.home) / wanted), str(arguments.get("file") or arguments.get("path") or "").strip().removeprefix("./")
         if not file or file == MAIN:
             others = [name for name in files if name != MAIN]
-            more = "\n\nIts other files: " + ", ".join(others) if others else ""
+            more = f"\n\nIts other files:\n{_listed(wanted, others)}" if others else ""
             return nodes.wrap_data(f"skill: {wanted}", split(_main(self.home, wanted))[1]) + more, False
         if file not in files:
-            return f'The skill has no file "{file[:200]}". It has: {", ".join(files)}.', True
+            return f'The skill has no file "{file[:200]}". It has:\n{_listed(wanted, files)}', True
         try:
             text = _as_text(_stored(self.home, wanted, file))
         except OSError:

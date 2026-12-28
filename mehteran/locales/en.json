@@ -1840,6 +1840,7 @@
   "skill_repo_large": "The repository is larger than {limit} MB. Download it yourself and choose the folder.",
   "skill_repo_failed": "GitHub could not be read: {error}",
   "skill_repo_missing": "This repository was not found on GitHub, or it is private.",
+  "skill_ref_missing": "GitHub has no branch or tag \"{ref}\" in this repository, or the repository is private. The address of a single commit cannot be used.",
   "skill_folder_bad": "The folder could not be read: {error}",
   "skill_too_large": "Too large: a skill can have at most {files} files and {limit} MB.",
   "skill_too_long": "Its instructions are longer than {limit} characters.",

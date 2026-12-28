@@ -34,6 +34,23 @@ class _StrictSafeLoader(yaml.SafeLoader):
         return super().construct_mapping(node, deep)
 
 
+class _NoAliasLoader(_StrictSafeLoader):
+    """For a text of somebody else: an alias makes a few lines stand for a very large value."""
+
+    def compose_node(self, parent, index):
+        if self.check_event(yaml.events.AliasEvent):
+            raise yaml.composer.ComposerError(None, None, "an alias is not allowed here", self.peek_event().start_mark)
+        return super().compose_node(parent, index)
+
+
+def load_foreign(text: str):
+    """load() for a short text that somebody else wrote: without aliases, and deep nesting is an error too."""
+    try:
+        return yaml.load(text, Loader=_NoAliasLoader)  # noqa: S506 - a SafeLoader subclass
+    except (yaml.YAMLError, RecursionError, ValueError) as e:
+        raise YAMLError(str(e)) from None
+
+
 def load(text: str):
     try:
         return yaml.load(text, Loader=_StrictSafeLoader)  # noqa: S506 - a SafeLoader subclass

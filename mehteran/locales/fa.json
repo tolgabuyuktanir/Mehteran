@@ -1839,6 +1839,7 @@
   "skill_repo_large": "مخزن بزرگ‌تر از {limit} مگابایت است. خودتان آن را بارگیری و پوشه را انتخاب کنید.",
   "skill_repo_failed": "GitHub خوانده نشد: {error}",
   "skill_repo_missing": "این مخزن در GitHub پیدا نشد یا خصوصی است.",
+  "skill_ref_missing": "در GitHub هیچ شاخه یا برچسبی با نام \"{ref}\" در این مخزن پیدا نشد یا مخزن خصوصی است. نشانی یک commit تنها قابل استفاده نیست.",
   "skill_folder_bad": "پوشه خوانده نشد: {error}",
   "skill_too_large": "خیلی بزرگ است: یک مهارت حداکثر {files} فایل و {limit} مگابایت می‌تواند داشته باشد.",
   "skill_too_long": "دستورهایش بیش از {limit} نویسه است.",
