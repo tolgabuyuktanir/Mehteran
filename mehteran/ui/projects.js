@@ -80,12 +80,12 @@ function projectDialog(title, ok, body, submit, extra) {
     e.preventDefault();
     status.textContent = "";
     button.disabled = true;
-    try { await submit(); dialog.close(); }
+    try { if ((await submit()) !== false) dialog.close(); }  // false: the window shows something else now
     catch (err) { status.textContent = err.message; }
     finally { button.disabled = false; }
   }}, h("div", {class: "dialog-head"}, h("h3", {id: "confirm-title"}, title)), h("div", {class: "layout-body stack"}, body, status),
   h("div", {class: "dialog-foot row"}, extra || null, h("button", {type: "button", class: "btn", onclick: () => dialog.close()}, S("cancel_action")), button)));
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
   return dialog;
 }
 

@@ -3,7 +3,7 @@
 // --- setup: its parts ------------------------------------------------------------------------------------
 // The page shows one part at a time (#setup/<part>; #setup is the first). The menu shows each part's state, so that
 // what is missing is in sight without opening it.
-const SETUP_PARTS = {accounts: "setup_accounts", models: "models_title", connections: "connections_title", tools: "local_title", workflows: "setup_workflows",
+const SETUP_PARTS = {accounts: "setup_accounts", models: "models_title", connections: "connections_title", skills: "skills_title", tools: "local_title", workflows: "setup_workflows",
   keys: "video_settings_title"};
 const setupStates = {};  // part -> {text, warn}
 

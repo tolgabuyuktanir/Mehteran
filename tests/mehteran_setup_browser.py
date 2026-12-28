@@ -77,8 +77,8 @@ with TemporaryDirectory() as folder:
                     page.goto(f"http://127.0.0.1:{port}/#setup/unknown")  # an address nobody knows: the first part
                     nav, parts = page.locator("#setup-nav a"), page.locator("#setup .setup-part")
                     page.locator("#onboarding").wait_for()
-                    assert nav.count() == parts.count() == 6
-                    for i, part in enumerate(("accounts", "models", "connections", "tools", "workflows", "keys")):
+                    assert nav.count() == parts.count() == 7
+                    for i, part in enumerate(("accounts", "models", "connections", "skills", "tools", "workflows", "keys")):
                         nav.nth(i).click()
                         page.locator(f"#setup .setup-part[data-part={part}]").wait_for()
                         assert page.locator("#setup .setup-part:visible").count() == 1, "one part at a time"

@@ -29,7 +29,7 @@ import time
 from pathlib import Path
 from urllib.parse import unquote_plus, urlsplit
 
-from . import asks, mcp_client, paths, project_chats
+from . import asks, mcp_client, paths, project_chats, skills
 from .engine import RunError
 from .i18n import t
 
@@ -430,15 +430,15 @@ def offered(home: Path, ids: list, reading: bool) -> dict[str, tuple[dict, dict]
 
 
 def serve(home: Path, folder: Path, found: list[dict], reading: bool, tasks: Path | None = None,
-          chats: dict | None = None) -> dict:
+          chats: dict | None = None, own_skills: bool = False) -> dict:
     """What a command-line tool needs to start tool_server.py: {"server" (for the Agent Client Protocol), "file" (for Claude
     Code), "list" (tools.json itself, for local_agent.py), "system" (for the model)}. tasks: the folder of asks.Served, when the
     model may give tasks to other models. chats: {"project", "chat", "only", "chats"} of project_chats.Client, when it may read
-    the project's other chats."""
+    the project's other chats. own_skills: it may read the user's skills (skills.py)."""
     folder.mkdir(parents=True, exist_ok=True)
     spec = folder / "tools.json"
     spec.write_text(json.dumps({"home": str(home), "ids": [c["id"] for c in found], "reading": reading,
-                                "tasks": str(tasks) if tasks else "", "chats": chats}), encoding="utf-8")
+                                "tasks": str(tasks) if tasks else "", "chats": chats, "skills": own_skills}), encoding="utf-8")
     args = ["-I", str(Path(__file__).with_name("tool_server.py")), str(spec)]
     config = folder / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {SERVER: {"command": sys.executable, "args": args,
@@ -453,6 +453,8 @@ def shown(home: Path, name: str) -> str:
         return name
     if name.removeprefix(PREFIX) in project_chats.Client.names:
         return t("project_chats_used")
+    if name.removeprefix(PREFIX) in skills.Client.names:
+        return t("skills_used")
     connection, _, tool = name.removeprefix(PREFIX).partition("__")
     label = next((c["name"] for c in load(home) if c["id"] == connection), connection)
     return f"{label}: {tool}" if tool else name
@@ -460,7 +462,7 @@ def shown(home: Path, name: str) -> str:
 
 class Calls:
     """The calls of one turn (tool_server.py). A connection is opened at its first call and stays open. own: Mehteran's own
-    tools, each a client with `tools`, `names` and `call`: asks.Client, project_chats.Client."""
+    tools, each a client with `tools`, `names` and `call`: asks.Client, project_chats.Client, skills.Client."""
 
     def __init__(self, home: Path, ids: list, reading: bool, own: tuple = ()) -> None:
         self.home, self.reading, self.own = Path(home), reading, own
@@ -477,6 +479,8 @@ class Calls:
             own.append(asks.Client(given["tasks"]))
         if given.get("chats"):
             own.append(project_chats.Client(home, **given["chats"]))
+        if given.get("skills"):
+            own.append(skills.Client(home))
         return cls(home, given["ids"], given["reading"] is not False, tuple(own))
 
     def own_tools(self) -> list[dict]:

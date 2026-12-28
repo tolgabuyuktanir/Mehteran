@@ -1,5 +1,5 @@
 """HTTP endpoints of the Chat tab: the conversations and their turns (chat.py), the projects (projects.py) and the
-memory (memory.py), and the connections (connections.py).
+memory (memory.py), the connections (connections.py) and the skills (skills.py).
 
 Every route goes through the route table of web.py, so the Host and token checks and the JSON limit apply. Replies
 stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the next piece of the reply.
@@ -7,7 +7,7 @@ stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the 
 
 from pathlib import Path
 
-from . import chat, checkpoints, connections, folders, memory, projects
+from . import chat, checkpoints, connections, folders, memory, projects, skills
 from . import providers as adapters
 from .http_errors import HTTPError
 from .i18n import t
@@ -19,7 +19,7 @@ def _checked(work):
     """work() with a missing conversation or fact as 404 and a running turn as 409 (any other RunError: 400)."""
     try:
         return work()
-    except (chat.NotFound, connections.Missing, memory.Missing, projects.Missing) as e:
+    except (chat.NotFound, connections.Missing, memory.Missing, projects.Missing, skills.Missing) as e:
         raise HTTPError(404, e.messages[0]) from None
     except (chat.Busy, checkpoints.Changed) as e:
         raise HTTPError(409, e.messages[0]) from None
@@ -51,11 +51,12 @@ def _conversation(conv: dict) -> dict:
 def chat_list(app, m, body) -> dict:
     """The conversations, newest first, the access levels each provider's tool offers in a chat, what is to be installed
     before a provider's tool offers more of them, the providers whose tool may use connections
-    and give tasks to other models, the connections that are on, and the local models that cannot use tools (they only chat)."""
+    and give tasks to other models, the connections and the skills that are on, and the local models that cannot use tools (they only chat)."""
     found = {name: adapters.ADAPTERS.get(spec.get("adapter") or "") for name, spec in app.engine.provider_cfg["providers"].items()}
     return {"conversations": app.chats.listing(),
             "tools": [name for name in app.engine.provider_cfg["providers"] if app.chats.tools_of(name)],
             "connections": [{"id": c["id"], "name": c["name"]} for c in connections.load(app.home) if c.get("enabled") is True],
+            "skills": [{"name": s["name"], "description": s["description"]} for s in skills.enabled(app.home)],
             "no_tools": [f"{name}/{model}" for name, a in found.items() if a and a.id == "ollama" for model in adapters.status("ollama").get("no_tools") or []],
             "access": {name: list(app.chats.access_of(name)) for name in app.engine.provider_cfg["providers"]},
             "access_tool": {name: adapter.access_tool for name, adapter in found.items() if adapter and adapter.access_tool}}
@@ -99,7 +100,8 @@ def chat_send(app, m, body) -> dict:
     suggest = body.get("suggest", False)
     if not all(isinstance(value, bool) for value in (team, ask, suggest)):
         raise HTTPError(400, t("bad_request"))
-    return _checked(lambda: {"id": app.chats.send(m[1], body.get("text", ""), body.get("model", ""), files, team_mode=team, ask=ask, suggest=suggest)})
+    return _checked(lambda: {"id": app.chats.send(m[1], body.get("text", ""), body.get("model", ""), files, team_mode=team, ask=ask, suggest=suggest,
+                                                 chosen=body.get("skills", []))})
 
 
 def chat_team(app, m, body) -> dict:
@@ -242,6 +244,44 @@ def connection_remove(app, m, body) -> dict:
     return {"ok": True}
 
 
+def skill_list(app, m, body) -> dict:
+    return skills.listing(app.home)
+
+
+def skill_get(app, m, body) -> dict:
+    return _checked(lambda: skills.detail(app.home, m[1]))
+
+
+def skill_create(app, m, body) -> dict:
+    return skills.write_own(app.home, body.get("name"), body.get("description"), body.get("text"), True)
+
+
+def skill_update(app, m, body) -> dict:
+    """{"enabled"}, or {"description", "text"} for a skill that the user wrote."""
+    if "enabled" in body:
+        return _checked(lambda: skills.switch(app.home, m[1], body["enabled"]))
+    return _checked(lambda: skills.write_own(app.home, m[1], body.get("description"), body.get("text"), False))
+
+
+def skill_remove(app, m, body) -> dict:
+    _checked(lambda: skills.remove(app.home, m[1]))
+    return {"ok": True}
+
+
+def skill_find(app, m, body) -> dict:
+    """{"source"}: a public repository on GitHub or a folder; nothing is kept yet."""
+    return skills.find(app.home, body.get("source"))
+
+
+def skill_file(app, m, body) -> dict:
+    """{"skill", "file"}: one file as a model would read it; with "token", of a skill that skill_find showed."""
+    return _checked(lambda: {"text": skills.file_text(app.home, body.get("skill"), body.get("file"), body.get("token"))})
+
+
+def skill_add(app, m, body) -> dict:
+    return {"skills": skills.add(app.home, body.get("token"), body.get("names"))}
+
+
 def memory_get(app, m, body) -> dict:
     return memory.listing(app.home)
 
@@ -269,6 +309,7 @@ def memory_delete(app, m, body) -> dict:
 
 
 CONNECTION = r"([a-z0-9][a-z0-9-]{0,19})"
+SKILL = r"([a-z0-9][a-z0-9-]{0,63})"
 
 
 def routes(conv: str) -> list:
@@ -299,6 +340,14 @@ def routes(conv: str) -> list:
         ("PUT", rf"/api/connections/{CONNECTION}", connection_update),
         ("POST", rf"/api/connections/{CONNECTION}/check", connection_check),
         ("DELETE", rf"/api/connections/{CONNECTION}", connection_remove),
+        ("GET", r"/api/skills", skill_list),
+        ("POST", r"/api/skills", skill_create),
+        ("POST", r"/api/skill-find", skill_find),
+        ("POST", r"/api/skill-file", skill_file),
+        ("POST", r"/api/skill-add", skill_add),
+        ("GET", rf"/api/skills/{SKILL}", skill_get),
+        ("PUT", rf"/api/skills/{SKILL}", skill_update),
+        ("DELETE", rf"/api/skills/{SKILL}", skill_remove),
         ("GET", r"/api/memory", memory_get),
         ("POST", r"/api/memory", memory_add),
         ("PUT", r"/api/memory", memory_set),

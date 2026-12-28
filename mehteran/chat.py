@@ -52,6 +52,9 @@ tool is kept until the turn ends: a follow-up of the lead (`continues`: the numb
 lead's own session continues only with the same `ask`: it was started with those tools. A retry with a model that cannot lead answers alone. The page sends team=True only for a model that cannot
 lead in this way.
 
+Skills (skills.py): the model gets the names of the user's skills and reads one with a tool; a message sent with `skills`
+carries the text of those to the model.
+
 Offers (offers.py): a message sent with suggest=True lets the model name a workflow or a missing tool in a SUGGEST:
 line; the reply carries `offers`: [{kind: "workflow" | "tool" | "connection", id}]. The same offer comes once in a conversation.
 """
@@ -70,7 +73,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import asks, checkpoints, connections, copies, folder_tools, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, schema, team
+from . import asks, checkpoints, connections, copies, folder_tools, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, schema, skills, team
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -250,7 +253,7 @@ def _message(role: str, **fields) -> dict:
     return {"id": 0, "role": role, "text": "", "model": "", "created": time.time(), "status": "ok", "error": "",
             "error_key": None, "error_params": None, "until": None, "files": [], "source": "", "seconds": None,
             "tools": [], "memory": [], "memory_left": 0, "team": None, "ask": False, "asks": [],
-            "suggest": False, "offers": [], "changes": None, **fields}
+            "skills": [], "suggest": False, "offers": [], "changes": None, **fields}
 
 
 def _error(error) -> dict:
@@ -793,11 +796,12 @@ class Chats:
 
     # --- turns ---
     def send(self, conv_id: str, text: str, model: str, files=(), source: str = "", unattended: bool = False,
-             team_mode: bool = False, ask: bool = False, suggest: bool = False) -> int:
+             team_mode: bool = False, ask: bool = False, suggest: bool = False, chosen=()) -> int:
         """Adds the user's message and starts the reply in a thread. Returns the id of the user message.
         files: upload ids. team_mode: `model` is the lead of a team and its first turn is a plan (team.py). ask: the
         model that answers may give tasks to other models (asks.py). suggest: the model may offer a workflow or a missing tool
         under its reply (offers.py); not for a team or a schedule, where nobody reads along.
+        chosen: the names of the skills that the user chose for this message (skills.py).
         Raises RunError when the turn is refused (Busy while a turn runs)."""
         folder = self._dir(conv_id)
         self._reserve(conv_id)
@@ -815,6 +819,7 @@ class Chats:
         resolved = self.check(checked, model, unattended)
         if ask:
             self._ask_check(checked, resolved, unattended)
+        chosen = skills.chosen(self.home, chosen)
         uploads = [self._upload(upload_id) for upload_id in files]  # all found before anything changes
         with self.lock:
             self._reserve(conv_id)
@@ -828,7 +833,7 @@ class Chats:
             if conv["access"] == "edit":
                 self._folder_free(conv["folder"], edits_only=True)
             message = _message("user", text=text, model=resolved, source="schedule" if source == "schedule" else "",
-                               team=True if team_mode else None, ask=ask, suggest=suggest and not team_mode and not unattended)
+                               team=True if team_mode else None, ask=ask, skills=chosen, suggest=suggest and not team_mode and not unattended)
             message["id"] = self._next_id(folder, conv)
             message["files"] = self._attach(folder, message["id"], uploads)
             if not conv["title"]:
@@ -1207,7 +1212,7 @@ class Chats:
         self._extract(folder, new, turn)
         messages = [{**m, "content": self._text(folder, m) + (f"\n\n{UNDONE}" if self._undo_state(folder.name, m).get("undone") else "")}
                     for m in messages]
-        new = messages[-1]
+        new = messages[-1] = self._with_skills(messages[-1], turn.model)
         project = projects.find(self.home, conv["project"]) if conv["project"] else None
         style = "messages" if spec.get("api") == "ollama" or spec.get("adapter") == "openai-local" else "text"
         access = conv["access"]
@@ -1236,13 +1241,16 @@ class Chats:
             if project and able and self.tools_of(provider) and not turn.unattended else []
         if chats:
             tools_mark = f"{tools_mark} chats".strip()
+        may_read = able and self.tools_of(provider) and bool(skills.enabled(self.home))
+        if may_read:
+            tools_mark = f"{tools_mark} skills".strip()
         # The tool's own session continues only with the same access, folder and connections: it was started with those rights.
         resume = style == "text" and bool(known.get("id")) and known.get("access") == access and known.get("folder") == where \
             and bool(known.get("ask")) == turn.ask and known.get("tools", "") == tools_mark
         work = folder / "work" / provider
         work.mkdir(parents=True, exist_ok=True)
         context = whole = model_context(spec, model)
-        runs_tools = style == "messages" and bool(tools or chats or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
+        runs_tools = style == "messages" and bool(tools or chats or may_read or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
         if runs_tools:
             context //= 2
         timeout = self.engine.provider_cfg["general"].get("timeout", 1200) * (LEAD_TIME if turn.ask else 1)
@@ -1261,7 +1269,10 @@ class Chats:
             offer_seen = resume and known.get("offers") == offers.mark(offer)
             about = "\n\n".join([projects.block(project, access, chars), *([project_chats.SYSTEM] if chats else [])]) if project else ""
             about_seen = resume and known.get("project") == projects.mark(about)
-            before = "\n\n".join(part for part in ("" if seen else block, "" if about_seen else about, "" if offer_seen else offer) if part)
+            known_skills = skills.block(self.home, chars) if may_read else ""
+            skills_seen = resume and known.get("skills") == projects.mark(known_skills)
+            before = "\n\n".join(part for part in ("" if seen else block, "" if about_seen else about, "" if skills_seen else known_skills,
+                                                   "" if offer_seen else offer) if part)
             built = build_prompt(messages, new, style=style, memory_text=before,
                                  upto=int(known.get("upto") or 0) if resume else 0, context=context)
             session_id = known["id"] if resume else str(uuid.uuid4()) if spec.get("adapter") == "claude" else ""
@@ -1269,9 +1280,9 @@ class Chats:
                     "session": {"id": session_id, "resume": resume}, "stream": str(turn.stream), "result": str(turn.result),
                     "unattended": turn.unattended}
             served = self._serve_asks(folder, turn, conv, attempt, timeout) if turn.ask else None
-            if tools or served or chats:
+            if tools or served or chats or may_read:
                 chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder,
-                                                  {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None)
+                                                  {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None, may_read)
                 leading = asks.SYSTEM + (("" if access != "edit" else asks.SYSTEM_APART if served.apart else asks.SYSTEM_ALONE) + asks.SYSTEM_END) if served else ""
                 chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], leading) if part)
             if built["messages"] is not None:
@@ -1298,7 +1309,8 @@ class Chats:
         return answer, result, {"id": str(result.get("session") or ""), "access": access, "folder": where, **({"ask": True} if turn.ask else {}),
                                 **({"tools": tools_mark} if tools_mark else {}),
                                 "memory_rev": -1 if turn.unattended else facts["rev"], "memory_sent": given,
-                                **({"project": projects.mark(about)} if about else {}), **({"offers": told} if told else {})}
+                                **({"project": projects.mark(about)} if about else {}),
+                                **({"skills": projects.mark(known_skills)} if known_skills else {}), **({"offers": told} if told else {})}
 
     def _serve_asks(self, folder: Path, turn: Turn, conv: dict, attempt: int, timeout: float) -> asks.Served:
         models = self._ask_check(conv, turn.model, turn.unattended)
@@ -1462,6 +1474,7 @@ class Chats:
         messages = [m for m in self._read(folder) if m["id"] <= turn.message_id]
         self._extract(folder, messages[-1], turn)
         messages = [{**m, "content": self._text(folder, m)} for m in messages]
+        messages[-1] = self._with_skills(messages[-1], turn.model)
         style = "messages" if spec.get("api") == "ollama" or spec.get("adapter") == "openai-local" else "text"
         if spec.get("api") == "ollama":
             from . import ollama
@@ -1515,7 +1528,8 @@ class Chats:
         all fails the turn. team_answer's turn has no task that waits."""
         tasks = turn.team["tasks"]
         seconds = min(team.TASK_SECONDS, self.engine.provider_cfg["general"].get("timeout", 1200))
-        request = self._text(folder, next(m for m in self._read(folder) if m["id"] == turn.message_id))
+        asked = next(m for m in self._read(folder) if m["id"] == turn.message_id)
+        request = self._with_skills({**asked, "content": self._text(folder, asked)}, turn.model)["content"]
         done = {task["id"]: threading.Event() for task in tasks}
         by_id = {task["id"]: task for task in tasks}
 
@@ -1603,6 +1617,14 @@ class Chats:
             if path is None or not path.is_file() or path.is_symlink():
                 raise nodes.NodeError(t("file_not_found"))
             kept.write_text(nodes.read_file(path, schema.TEXT_LIMIT, "auto", abort=turn.abort), encoding="utf-8")
+
+    def _with_skills(self, message: dict, model: str) -> dict:
+        """The message that is answered now, with the skills that the user chose for it."""
+        if not message.get("skills"):
+            return message
+        provider, name, _ = adapters.split(model)
+        chars = memory.limit(model_context(self.engine.provider_cfg["providers"][provider], name))
+        return {**message, "content": f"{message['content']}\n\n{skills.given(self.home, message['skills'], chars)}"}
 
     @staticmethod
     def _text(folder: Path, message: dict) -> str:
