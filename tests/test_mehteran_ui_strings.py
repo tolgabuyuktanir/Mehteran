@@ -76,6 +76,13 @@ class LocaleTests(unittest.TestCase):
         self.assertIn("no such key in English", found[1])
         self.assertEqual(i18n_tools.placeholders("{a} and {{literal}} and {b_2}"), {"a", "b_2"})
 
+    @mock.patch.object(i18n.os, "name", "posix")
+    def test_the_terminal_speaks_the_language_of_the_computer(self):
+        for env, lang in (({"LANG": "tr_TR.UTF-8"}, "tr"), ({"LANG": "de_DE.UTF-8", "LC_ALL": "fr_FR"}, "fr"),
+                          ({"LANG": "tr_TR.UTF-8", "MEHTERAN_LANG": "en"}, "en"), ({"LANG": "C.UTF-8"}, "en"),
+                          ({"LANG": "xx_XX", "MEHTERAN_LANG": "zz"}, "en"), ({}, "en")):
+            self.assertEqual(i18n.system_language(env), lang, env)
+
     def test_a_missing_text_falls_back_to_english(self):
         i18n.set_request("de")
         self.addCleanup(i18n.set_request, None)

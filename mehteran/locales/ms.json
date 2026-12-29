@@ -1048,7 +1048,7 @@
   "step_model": "Muat turun model",
   "step_model_done": "Ada model pada komputer ini",
   "step_model_none": "Belum ada model",
-  "step_model_hint": "Model dimuat turun sekali sahaja (1–5 GB); selepas itu ia berfungsi tanpa internet.",
+  "step_model_hint": "Model dimuat turun sekali sahaja; selepas itu ia berfungsi tanpa internet.",
   "pull_recommended": "Muat turun model yang disyorkan ({name})",
   "config_details": "Butiran konfigurasi",
   "welcome_sample": "Cuba dengan dokumen contoh",
@@ -1550,7 +1550,8 @@
   "chat_hooks": "Cangkuk: {count}",
   "chat_hook_runs": "Cangkuk \"{name}\" sedang berjalan",
   "hook_model_stopped": "Selepas satu semakan, model tidak dapat meneruskan: {error}",
-  "addon_hook": "Cangkuk"
+  "addon_hook": "Cangkuk",
+  "side_toggle": "Tunjukkan atau sembunyikan panel sisi"
  },
  "messages": {
   "video_settings_invalid": "Semak kunci atau ID suara. Tampal nilai sahaja, tanpa ruang.",

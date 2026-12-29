@@ -1048,7 +1048,7 @@
   "step_model": "モデルをダウンロード",
   "step_model_done": "このコンピューターにモデルがあります",
   "step_model_none": "モデルはまだありません",
-  "step_model_hint": "モデルのダウンロードは1回だけです（1～5GB）。その後はインターネットなしで動きます。",
+  "step_model_hint": "モデルのダウンロードは1回だけです。その後はインターネットなしで動きます。",
   "pull_recommended": "おすすめのモデルをダウンロード（{name}）",
   "config_details": "設定の詳細",
   "welcome_sample": "サンプル文書で試す",
@@ -1550,7 +1550,8 @@
   "chat_hooks": "フック: {count}",
   "chat_hook_runs": "フック「{name}」を実行中",
   "hook_model_stopped": "チェックの後、モデルは続行できませんでした: {error}",
-  "addon_hook": "フック"
+  "addon_hook": "フック",
+  "side_toggle": "サイドパネルの表示／非表示"
  },
  "messages": {
   "video_settings_invalid": "キーまたは音声 ID を確認してください。空白を含めず、値だけを貼り付けてください。",

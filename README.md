@@ -193,7 +193,7 @@ Mehteran uses an AI tool that you already have, and there is no Mehteran account
 | LM Studio, llama.cpp or vLLM | **Local server (OpenAI-compatible)** | Stays on this computer |
 | A Gemini API key | **Gemini CLI** (billed by the key) | Google |
 
-Each tool's card on the Setup tab shows how much of its usage limit is left; the header shows the same on every tab. With `auto` as a step's model, Mehteran picks the first tool of your model order that is installed, signed in and not billed by an API key. A step can also use a different model than the others: for example, Claude writes and Codex checks.
+Each tool's card on the Setup tab shows how much of its usage limit is left; the bottom of the side panel shows the same on every tab. With `auto` as a step's model, Mehteran picks the first tool of your model order that is installed, signed in and not billed by an API key. A step can also use a different model than the others: for example, Claude writes and Codex checks.
 
 The optional local tools (Ollama, Tesseract OCR, Typst for PDF, Pandoc, whisper.cpp for speech to text, qpdf) are installed only when you ask, as pinned versions checked against SHA-256 sums.
 
@@ -323,7 +323,7 @@ The book translation app is no longer part of Mehteran. A computer that used it 
 
 ## Documentation
 
-The documentation is the same in three places: on the [website](https://tolgabuyuktanir.github.io/Mehteran/docs/) (with a search), in [docs/en](docs/en/README.md) on GitHub, and in Mehteran itself, where **User guide** at the bottom of the page opens it without the internet.
+The documentation is the same in three places: on the [website](https://tolgabuyuktanir.github.io/Mehteran/docs/) (with a search), in [docs/en](docs/en/README.md) on GitHub, and in Mehteran itself, where **User guide** at the bottom of the side panel opens it without the internet.
 
 | | |
 |---|---|

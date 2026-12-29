@@ -21,7 +21,8 @@ async function loadHooks() {
   catch (err) { return fill(box, problemsBox(err), h("button", {type: "button", class: "btn", onclick: loadHooks}, S("retry"))); }
   const card = (id, title, about, run) => h("article", {class: "rec-card", "data-hook-from": id}, h("h3", {}, title), h("p", {class: "small muted"}, about),
     h("button", {type: "button", class: "btn small", "aria-label": `${S("skill_write")}: ${title}`, onclick: run}, S("skill_write")));
-  setupStatus("hooks", data.hooks.length ? S("hooks_on", {on: data.hooks.filter((one) => one.enabled).length, count: data.hooks.length}) : S("connections_none"));
+  setupStatus("hooks", data.hooks.length ? S("hooks_on", {on: data.hooks.filter((one) => one.enabled).length, count: data.hooks.length}) : S("connections_none"),
+    false, data.hooks.length && `${data.hooks.filter((one) => one.enabled).length}/${data.hooks.length}`);
   fill(box, h("p", {class: "muted"}, S("hooks_intro")),
     data.hooks.length ? h("div", {class: "stack"}, data.hooks.map(hookCard)) : null,
     h("div", {class: "rec-grid"}, card("own", S("hook_new"), S("hook_new_about"), () => hookWrite(null)),

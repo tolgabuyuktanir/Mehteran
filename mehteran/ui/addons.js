@@ -57,6 +57,15 @@ function drawSetupFind() {
     h("p", {class: "small muted"}, S("addon_intro")));
 }
 
+// Under it: what can be added at once, from the lists on this computer (the catalogue of the connections, the local tools).
+function drawSetupList() {
+  const data = state.connectionData;
+  if (!data || state.setupPart) return;
+  const items = data.catalogue.map((e) => ({id: "connection/" + e.id, kind: "connection", title: e.name, installed: data.connections.some((c) => c.id === e.id)}));
+  fill($("#setup-list"), h("h3", {}, S("connections_title")), addonResults({tools: [], items}, loadConnections),
+    state.localTools ? [h("h3", {}, S("local_title")), addonResults({tools: addonTools(state.localTools, "", ""), items: []})] : null);
+}
+
 const addonInput = (id) => h("input", {type: "search", id, autocomplete: "off", spellcheck: "false", maxlength: 4000, dir: "auto", placeholder: S("addon_placeholder")});
 
 function loadAddons() {
@@ -128,21 +137,22 @@ function addonPager(found, back, turnPage) {
 
 function addonResults(found, again) {
   const card = (e) => {
+    const about = e.id.startsWith("connection/") ? connectionText(e.id.slice(11)) : e.description;
     const look = async (event) => {
       const button = event.currentTarget;
       button.textContent = S("plugin_looking");
       await act(button, () => addonOpen({id: e.id}, again));
       button.textContent = S("skill_look");
     };
-    return h("article", {class: "rec-card", "data-addon": e.id}, h("h3", {dir: "auto"}, e.title, " ", h("span", {class: "chip"}, addonKind(e.kind))),
-      h("div", {}, addonBy(e.by), e.list ? h("p", {class: "small muted"}, S("plugin_listed", {source: e.list})) : null, h("p", {class: "small muted addon-about", dir: "auto"}, e.id.startsWith("connection/") ? connectionText(e.id.slice(11)) : e.description)),
-      e.installed ? h("span", {class: "small btn-place"}, "✓ " + S("addon_there"))
+    return h("article", {class: "rec-card", "data-addon": e.id}, kindTile(e.kind + "s"), h("h3", {dir: "auto"}, e.title, " ", h("span", {class: "chip"}, addonKind(e.kind))),
+      h("div", {}, addonBy(e.by), e.list ? h("p", {class: "small muted"}, S("plugin_listed", {source: e.list})) : null, h("p", {class: "small muted addon-about", dir: "auto", title: about}, about)),
+      e.installed ? h("span", {class: "badge good btn-place"}, S("addon_there"))
         : h("button", {type: "button", class: "btn small", "aria-label": `${S("skill_look")}: ${e.title}`, onclick: look}, S("skill_look")));
   };
-  const toolCard = ({tool, title, name, about}) => h("article", {class: "rec-card", "data-addon": "tool/" + tool.id},
+  const toolCard = ({tool, title, name, about}) => h("article", {class: "rec-card", "data-addon": "tool/" + tool.id}, toolTile(tool.id),  // setup.js
     h("h3", {dir: "auto"}, title, " ", h("span", {class: "chip"}, S("local_title"))),
-    h("div", {}, name === title ? null : h("p", {class: "small muted"}, name), h("p", {class: "small muted addon-about"}, about)),
-    tool.installed ? h("span", {class: "small btn-place"}, "✓ " + S("installed"))
+    h("div", {}, name === title ? null : h("p", {class: "small muted"}, name), h("p", {class: "small muted addon-about", title: about}, about)),
+    tool.installed ? h("span", {class: "badge good btn-place"}, S("installed"))
       : h("button", {type: "button", class: "btn small", "aria-label": `${S("install")}: ${title}`, onclick: async (e) => {
         if (await installLocalTool(tool, e.currentTarget)) go("setup/tools");  // the progress is there
       }}, S("install")));

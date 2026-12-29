@@ -1048,7 +1048,7 @@
   "step_model": "Model yüklə",
   "step_model_done": "Bu kompüterdə model var",
   "step_model_none": "Hələ model yoxdur",
-  "step_model_hint": "Model bir dəfə yüklənir (1–5 GB); sonra internetsiz işləyir.",
+  "step_model_hint": "Model bir dəfə yüklənir; sonra internetsiz işləyir.",
   "pull_recommended": "Tövsiyə olunan modeli yüklə ({name})",
   "config_details": "Konfiqurasiya təfərrüatları",
   "welcome_sample": "Nümunə sənədlə sınayın",
@@ -1550,7 +1550,8 @@
   "chat_hooks": "Qarmaqlar: {count}",
   "chat_hook_runs": "\"{name}\" qarmağı işləyir",
   "hook_model_stopped": "Yoxlamadan sonra model davam edə bilmədi: {error}",
-  "addon_hook": "Qarmaq"
+  "addon_hook": "Qarmaq",
+  "side_toggle": "Yan paneli göstər və ya gizlət"
  },
  "messages": {
   "video_settings_invalid": "Açarı və ya səs ID-sini yoxlayın. Yalnız dəyəri, boşluqsuz yapışdırın.",

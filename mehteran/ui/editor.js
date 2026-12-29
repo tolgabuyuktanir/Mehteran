@@ -1838,7 +1838,7 @@ const Drafter = (() => {
     const area = h("textarea", {id: "describe-box-text", rows: 2, maxlength: 4000, placeholder: S("describe_placeholder"), "aria-labelledby": "describe-box-title"});
     area.value = st.boxText || "";
     area.addEventListener("input", () => { st.boxText = area.value; clearTimeout(st.hintTimer); st.hintTimer = setTimeout(hints, 200); });
-    const auto = h("p", {class: "small muted describe-auto"});
+    const auto = h("span", {class: "describe-auto"});
     const showAuto = () => {
       const chosen = autoChoice(provider());
       auto.textContent = chosen ? S("describe_auto_line", {name: (providerInfo(chosen.name.split("@")[0].split("/")[0]) || {}).label || chosen.name}) : "";
@@ -1868,13 +1868,12 @@ const Drafter = (() => {
       });
     };
     const form = h("form", {class: "describe-box-form", onsubmit: (e) => { e.preventDefault(); start(); }},
-      h("div", {class: "describe-box-head"}, h("h2", {id: "describe-box-title"}, S("welcome_title")), h("p", {class: "small muted"}, S("describe_lib_intro"))),
-      h("div", {class: "describe-row"}, area, h("button", {type: "submit", class: "btn primary"}, "✦ " + S("describe_build"))),
+      h("div", {class: "describe-box-head"}, h("h2", {id: "describe-box-title"}, S("welcome_title")),
+        h("button", {type: "button", class: "btn", onclick: () => go("workflows/import")}, S("import"))),
+      h("div", {class: "describe-field"}, h("div", {class: "describe-row"}, area, h("button", {type: "submit", class: "btn primary"}, "✦ " + S("describe_build"))),
       h("div", {id: "describe-hints", class: "describe-hints"}),
-      h("div", {id: "welcome-line", class: "describe-chips"}),
-      h("div", {class: "describe-foot"}, auto, h("div", {class: "row"},
-        h("button", {type: "button", class: "linkish small", onclick: () => go("workflows/new")}, S("new_workflow")),
-        h("button", {type: "button", class: "linkish small", onclick: () => go("workflows/import")}, S("import")))));
+      h("div", {id: "welcome-line", class: "describe-chips"})),
+      h("p", {class: "small muted describe-foot"}, S("describe_lib_intro"), " ", auto));
     fill(el, form, work);
   }
 

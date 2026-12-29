@@ -76,16 +76,19 @@ with TemporaryDirectory() as folder:
 
                     page.goto(f"http://127.0.0.1:{port}/#setup")
                     foot = page.locator("#footer")
-                    foot.locator(".foot-links a").first.wait_for()
+                    page.locator("#setup-find").wait_for()
+                    if width < 861:  # the foot of the side panel, which is a drawer
+                        page.locator("#side-toggle").click()
+                    foot.locator("#about-open").click()
+                    foot.locator(".about-links a").first.wait_for()
                     language = "tr" if locale == "tr-TR" else "en"
                     site = SITE + ("tr/" if language == "tr" else "")
-                    assert foot.locator(".foot-links a").evaluate_all("(all) => all.map((a) => a.href)") == [site, REPO, REPO + "/issues/new/choose"]
+                    assert foot.locator(".about-links a").evaluate_all("(all) => all.map((a) => a.href)") == [site, REPO, REPO + "/issues/new/choose"]
                     assert folder in foot.locator(".foot-path").inner_text()
-                    foot.scroll_into_view_if_needed()
                     shot("footer")
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "no sideways scrolling"
 
-                    foot.locator(".foot-links .linkish").click()
+                    foot.locator(".about-links .linkish").click()
                     pane = page.locator("#guide-page")
                     pane.locator("h1").wait_for()
                     assert page.locator("#reader-tools a").get_attribute("href") == site + "docs/"

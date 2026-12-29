@@ -195,6 +195,12 @@ with TemporaryDirectory() as tmp:
             assert opened == [["/bin/code", str(folder), "-g", f"{folder / 'AGENTS.md'}:1"],
                               ["/bin/code", str(folder), "-g", f"{folder / 'chapter-1.md'}:1"]], opened
 
+            # a project that was made in another tab opens too, and not a plain chat in its place
+            other = projects.create(home, "Songs", folder=str(Path(tmp) / "Old songs"), docs=False)
+            page.goto(f"http://127.0.0.1:{port}/#chat/project/{other['id']}")
+            page.locator(".project-start h2", has_text="Songs").wait_for()
+            projects.remove(home, other["id"])
+
             # a plain chat that may read a folder asks for it at once; the results of a run too. Both pick, none types
             page.goto(f"http://127.0.0.1:{port}/#chat")
             page.locator("#chat-head-pick .chat-pick").wait_for()

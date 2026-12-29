@@ -1048,7 +1048,7 @@
   "step_model": "Modell herunterladen",
   "step_model_done": "Ein Modell ist auf diesem Computer",
   "step_model_none": "Noch kein Modell",
-  "step_model_hint": "Das Modell wird einmal heruntergeladen (1–5 GB); danach funktioniert es ohne Internet.",
+  "step_model_hint": "Das Modell wird einmal heruntergeladen; danach funktioniert es ohne Internet.",
   "pull_recommended": "Empfohlenes Modell herunterladen ({name})",
   "config_details": "Konfigurationsdetails",
   "welcome_sample": "Mit einem Beispieldokument ausprobieren",
@@ -1550,7 +1550,8 @@
   "chat_hooks": "Hooks: {count}",
   "chat_hook_runs": "Der Hook „{name}“ läuft",
   "hook_model_stopped": "Nach einer Prüfung konnte das Modell nicht weitermachen: {error}",
-  "addon_hook": "Hook"
+  "addon_hook": "Hook",
+  "side_toggle": "Seitenleiste ein- oder ausblenden"
  },
  "messages": {
   "video_settings_invalid": "Prüfen Sie den Schlüssel oder die Stimmen-ID. Fügen Sie nur den Wert ein, ohne Leerzeichen.",

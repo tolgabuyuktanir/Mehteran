@@ -21,7 +21,7 @@ async function loadSkills() {
   catch (err) { return fill(box, problemsBox(err), h("button", {type: "button", class: "btn", onclick: loadSkills}, S("retry"))); }
   const found = data.skills, card = (id, title, about, label, run) => h("article", {class: "rec-card", "data-skill-from": id}, h("h3", {}, title),
     h("p", {class: "small muted"}, about), h("button", {type: "button", class: "btn small", "aria-label": `${label}: ${title}`, onclick: run}, label));
-  setupStatus("skills", found.length ? skillCount(found.length) : S("connections_none"));
+  setupStatus("skills", found.length ? skillCount(found.length) : S("connections_none"), false, found.length);
   fill(box, h("p", {class: "muted"}, S("skills_intro")),
     found.length ? h("div", {class: "stack"}, found.map(skillCard)) : null,
     h("div", {class: "rec-grid"}, card("own", S("skill_new"), S("skill_new_about"), S("skill_write"), () => skillWrite(null)),

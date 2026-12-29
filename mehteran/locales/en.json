@@ -1048,7 +1048,7 @@
   "step_model": "Download a model",
   "step_model_done": "A model is on this computer",
   "step_model_none": "No model yet",
-  "step_model_hint": "The model is downloaded once (1–5 GB); then it works without the internet.",
+  "step_model_hint": "The model is downloaded once; then it works without the internet.",
   "pull_recommended": "Download the recommended model ({name})",
   "config_details": "Configuration details",
   "welcome_sample": "Try with a sample document",
@@ -1550,7 +1550,8 @@
   "chat_hooks": "Hooks: {count}",
   "chat_hook_runs": "The hook \"{name}\" is running",
   "hook_model_stopped": "After a check the model could not go on: {error}",
-  "addon_hook": "Hook"
+  "addon_hook": "Hook",
+  "side_toggle": "Show or hide the side panel"
  },
  "messages": {
   "video_settings_invalid": "Check the key or voice ID. Paste only the value, without spaces.",

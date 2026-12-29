@@ -1048,7 +1048,7 @@
   "step_model": "Shkarko një model",
   "step_model_done": "Ka një model në këtë kompjuter",
   "step_model_none": "Ende pa model",
-  "step_model_hint": "Modeli shkarkohet vetëm një herë (1–5 GB); pastaj punon pa internet.",
+  "step_model_hint": "Modeli shkarkohet vetëm një herë; pastaj punon pa internet.",
   "pull_recommended": "Shkarko modelin e rekomanduar ({name})",
   "config_details": "Detajet e konfigurimit",
   "welcome_sample": "Provo me një dokument shembull",
@@ -1550,7 +1550,8 @@
   "chat_hooks": "Hook-et: {count}",
   "chat_hook_runs": "Hook-u \"{name}\" po punon",
   "hook_model_stopped": "Pas një kontrolli modeli nuk mundi të vazhdonte: {error}",
-  "addon_hook": "Hook"
+  "addon_hook": "Hook",
+  "side_toggle": "Shfaq ose fshih panelin anësor"
  },
  "messages": {
   "video_settings_invalid": "Kontrolloni çelësin ose ID-në e zërit. Ngjitni vetëm vlerën, pa hapësira.",

@@ -7,7 +7,7 @@ A text added here with MESSAGES.update({...}) or UI.update({key: {"tr": ..., "en
 into the loaded texts; "python3 -m mehteran.i18n_tools absorb" moves such blocks into the locale files.
 
 The language is chosen per web request or engine thread (set_request) or once per process (set_default: the
-command line, or MEHTERAN_LANG). Code and identifiers stay in English. Prompts given to the models are not
+command line, MEHTERAN_LANG, or the computer's language). Code and identifiers stay in English. Prompts given to the models are not
 translated; a workflow passes the output language to them as an input.
 """
 
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 from pathlib import Path
 
@@ -23,7 +24,20 @@ from . import languages
 LANGUAGES = languages.UI_CODES
 FALLBACK = "en"
 LOCALES = Path(__file__).resolve().parent / "locales"
-_default = os.environ.get("MEHTERAN_LANG") if os.environ.get("MEHTERAN_LANG") in LANGUAGES else "tr"
+
+
+def system_language(env=os.environ) -> str:
+    """The language of the messages in the terminal: MEHTERAN_LANG, else the computer's, else English."""
+    names = [env.get("MEHTERAN_LANG")] + [env.get(name) for name in ("LC_ALL", "LC_MESSAGES", "LANG")]
+    if os.name == "nt":
+        import ctypes
+        import locale
+        names.append(locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage()))
+    codes = [re.split(r"[_.@-]", name)[0].lower() for name in names if name]
+    return next((code for code in codes if code in LANGUAGES), FALLBACK)
+
+
+_default = system_language()
 _local = threading.local()
 
 

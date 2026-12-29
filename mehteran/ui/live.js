@@ -1,12 +1,13 @@
 // Mehteran web interface: what runs now and what the AI tools have used. Loaded before app.js and called by it; it
 // uses app.js's helpers (S, h, fill, api, act, toast, fmtTime, duration, go, state, INFO) when its functions run.
-//   - usage of each tool (GET /api/usage, POST /api/usage/probe/<provider>): the header's remaining-usage chip,
+//   - usage of each tool (GET /api/usage, POST /api/usage/probe/<provider>): the remaining usage in the side panel's foot,
 //     Setup cards and the tool table, hints next to model pickers
 //   - switching the model of a step (POST /api/runs/<run>/nodes/<node>/switch)
 //   - a step's live log (GET /api/runs/<run>/log?node=&offset=), elapsed timers
 //   - the header's activity indicator (GET /api/activity): workflow runs and chat replies
 //   - favorites and the run form's last values
 //   - stopping a workflow run, and the cards' icons
+//   - the side panel (at the end of this file)
 "use strict";
 
 // --- icons: one line drawing (24x24, stroked) per name, in the hand of the mark (icon.svg): the mehter band's world
@@ -65,6 +66,20 @@ const ICONS = {
   boru: ["M3 10.5h1.5", "M4.5 9v3", "M4.5 10.5h9.5", "M14 10.5l6.5-4.2v10.4l-6.5-4.2", "M7 10.5v4c0 1.1.9 2 2 2h4.5"],
   kos: ["M3.5 12c0-1.4 3.8-2.5 8.5-2.5s8.5 1.1 8.5 2.5-3.8 2.5-8.5 2.5S3.5 13.4 3.5 12Z", "M3.5 12c.4 4.8 4 8.5 8.5 8.5s8.1-3.7 8.5-8.5",
     "M8.2 14.3l1.3 5.6", "M15.8 14.3l-1.3 5.6", "M6.5 3.5l3.8 6", "M17.5 3.5l-3.8 6"],
+  // the side panel (live.js): the four areas, the parts of Setup, the guide, the version
+  flow: ["M3.5 4.5h6v5h-6Z", "M14.5 14.5h6v5h-6Z", "M9.5 7h4a2 2 0 0 1 2 2v5.5"],
+  runs: ["M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z", "M10 8.5v7l5.5-3.5Z"],
+  chat: ["M4 5h16v11.5h-9L6.5 20v-3.5H4Z"],
+  sliders: ["M4 7h9", "M17 7h3", "M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z", "M4 17h3", "M11 17h9", "M9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"],
+  chip: ["M7 7h10v10H7Z", "M10 3.5V7", "M14 3.5V7", "M10 17v3.5", "M14 17v3.5", "M3.5 10H7", "M3.5 14H7", "M17 10h3.5", "M17 14h3.5"],
+  order: ["M9 6h11", "M9 12h11", "M9 18h11", "M4 6h1", "M4 12h1", "M4 18h1"],
+  media: ["M4 5h16v14H4Z", "M4 16l4.5-4.5 4 4 2.5-2.5 5 5", "M15.5 8.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Z"],
+  puzzle: ["M4 8.5h4.2a2.1 2.1 0 1 1 3.6 0H16v4.2a2.1 2.1 0 1 1 0 3.6v4.2H4Z"],
+  wrench: ["M20 7.5a4.7 4.7 0 0 1-6.2 4.4L7 18.8a2 2 0 0 1-2.8-2.8l6.9-6.8A4.7 4.7 0 0 1 15.5 3l-2.4 2.6.5 2.3 2.3.5Z"],
+  key: ["M8 11.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M11 12.7 19.5 4", "M16 7.5l2.7 2.7"],
+  gauge: ["M4 17a8.5 8.5 0 1 1 16 0", "M12 15.5l3.8-5"],
+  info: ["M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z", "M12 11v5", "M12 7.8h.01"],
+  book: ["M5 5.5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0-2 2Z", "M5 19.5a2 2 0 0 0 2 1.5h12v-3.5"],
   skill: ["M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z", "M12 6.5V20"],  // an open book
   // the team of a chat (its lead, the Mehterbaşı, is a player: band.js): a tuğ, the horsetail standard carried before the band
   tug: ["M12 2v2.2", "M12 4.2a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2Z", "M12 7.4v14.1", "M12 7.6c-2.8 2.1-4.9 5.3-6 9.6",
@@ -419,7 +434,10 @@ async function pollActivity() {
   try { activity.data = await api("GET", "/api/activity"); } catch { /* keeps the last answer */ }
   drawActivity();
   const busy = activity.data && activity.data.runs.length + (activity.data.chats || []).length;
-  if (activity.data) chatActivity(activity.data.chats || [], !busy);  // chat.js: the "writing…" marks of its list
+  if (activity.data) {
+    chatActivity(activity.data.chats || [], !busy);  // chat.js: the "writing…" marks of its list
+    sideActivity(activity.data.runs);  // live.js
+  }
   // Often while something works; rarely when nothing does; slower again while the window is hidden.
   activity.timer = setTimeout(pollActivity, (busy ? 4000 : 20000) * (document.hidden ? 4 : 1));
 }
@@ -439,7 +457,7 @@ function drawActivity() {
   const waiting = runs.some((r) => r.waiting_quota);
   button.hidden = !count;
   button.className = "activity-btn" + (waiting ? " warn" : "");
-  fill(button, h("span", {class: "dot", "aria-hidden": "true"}), S("activity_count", {count}));
+  fill(button, h("span", {class: "dot", "aria-hidden": "true"}), h("span", {class: "activity-name"}, S("activity_count", {count})), h("span", {class: "activity-count", "aria-hidden": "true"}, String(count)));
   button.setAttribute("aria-label", S("activity_label", {count}));
   if (!count) pop.hidden = true;
   const now = Date.now() / 1000;
@@ -462,20 +480,21 @@ function drawActivity() {
       : h("p", {class: "small muted"}, S("activity_none")));
 }
 
-function setUpActivity() {
-  const button = document.getElementById("activity");
-  const pop = document.getElementById("activity-pop");
+// A small window that a button opens; a click elsewhere or Escape closes it. Returns the function that closes it.
+function popover(button, pop, onOpen) {
+  const close = () => { pop.hidden = true; button.setAttribute("aria-expanded", "false"); };
   button.addEventListener("click", () => {
     pop.hidden = !pop.hidden;
     button.setAttribute("aria-expanded", String(!pop.hidden));
-    if (!pop.hidden) pollActivity();
+    if (!pop.hidden && onOpen) onOpen();
   });
-  document.addEventListener("click", (e) => {
-    if (!pop.hidden && !pop.contains(e.target) && !button.contains(e.target)) { pop.hidden = true; button.setAttribute("aria-expanded", "false"); }
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !pop.hidden) { pop.hidden = true; button.setAttribute("aria-expanded", "false"); button.focus(); }
-  });
+  document.addEventListener("click", (e) => { if (!pop.hidden && !pop.contains(e.target) && !button.contains(e.target)) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) { e.preventDefault(); close(); button.focus(); } });
+  return close;
+}
+
+function setUpActivity() {
+  popover(document.getElementById("activity"), document.getElementById("activity-pop"), pollActivity);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pollActivity(); });
   pollActivity();
 }
@@ -507,14 +526,19 @@ function drawUsageChip() {
   if (!tools.length) { pop.hidden = true; return; }
   const levels = tools.map((t) => usageLevel(t.entry));
   button.className = "activity-btn usage-chip " + (levels.includes("bad") ? "bad" : levels.includes("warn") ? "warn" : "");
-  // "Claude %31 · 5 saat": each share with its window, so that a 5-hour and a weekly share are not read as one scale.
-  const short = tools.filter((t) => t.live.length || t.limited).map((t) => {
-    const top = tightest(t.live);
-    return h("span", {class: "usage-chip-tool " + usageLevel(t.entry)}, t.name.replace(/ \(.*\)$/, "").replace(/ (Code|CLI)$/, "") + " ",
-      h("b", {}, t.limited || !top ? "0%" : percentText(100 - top.percent)),
-      top && !t.limited ? h("span", {class: "usage-chip-window"}, " · " + top.label) : null);
+  // A row per tool: its colour, its name, what is left of its tightest window as a bar and a number. The window ("weekly")
+  // is beside the title when it is the same for all: a 5-hour and a weekly share are not one scale.
+  const rows = tools.filter((t) => t.live.length || t.limited).map((t) => {
+    const top = tightest(t.live), left = t.limited || !top ? 0 : 100 - top.percent;
+    const bar = h("span", {class: "fill"});
+    bar.style.width = left + "%";
+    return h("span", {class: "usage-chip-tool " + usageLevel(t.entry)}, h("span", {class: "tool-mark " + toolFamily(t.entry.provider), "aria-hidden": "true"}),
+      h("span", {class: "usage-chip-name"}, t.name.replace(/ \(.*\)$/, "").replace(/ (Code|CLI)$/, "") + " "),
+      h("span", {class: "track", "aria-hidden": "true"}, bar), h("b", {}, percentText(left)),
+      top && !t.limited ? h("span", {class: "visually-hidden"}, ` · ${top.label} `) : null);
   });
-  fill(button, h("span", {class: "usage-chip-title"}, S("usage_left_short")), short.length ? short : h("span", {}, "–"));
+  const labels = [...new Set(tools.filter((t) => t.live.length && !t.limited).map((t) => tightest(t.live).label))];
+  fill(button, h("span", {class: "usage-chip-title"}, h("span", {}, S("usage_left_short")), labels.length === 1 ? h("span", {"aria-hidden": "true"}, labels[0]) : null), rows);
   button.setAttribute("aria-label", S("usage_left_title") + ": " + button.textContent);
   fill(pop, h("div", {class: "activity-head"}, h("h3", {}, S("usage_left_title")),
     h("button", {type: "button", class: "btn small", onclick: (e) => refreshUsage(e.currentTarget)}, S("usage_refresh"))),
@@ -525,17 +549,7 @@ function drawUsageChip() {
 }
 
 function setUpUsageChip() {
-  const button = document.getElementById("usage-chip");
-  const pop = document.getElementById("usage-pop");
-  if (!button) return;
-  const close = () => { pop.hidden = true; button.setAttribute("aria-expanded", "false"); };
-  button.addEventListener("click", () => {
-    pop.hidden = !pop.hidden;
-    button.setAttribute("aria-expanded", String(!pop.hidden));
-    if (!pop.hidden) pollUsage();
-  });
-  document.addEventListener("click", (e) => { if (!pop.hidden && !pop.contains(e.target) && !button.contains(e.target)) close(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) { close(); button.focus(); } });
+  popover(document.getElementById("usage-chip"), document.getElementById("usage-pop"), pollUsage);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pollUsage(); });
   loadProviderStates().catch(() => null).then(pollUsage);  // app.js: the tools' names
 }
@@ -651,10 +665,11 @@ function confirmPop(button) {
   setTimeout(() => button.classList.remove("did"), 1300);
 }
 
-// --- the footer ------------------------------------------------------------------------------------------------
+// --- the guide and the version ------------------------------------------------------------------------------------------------
 const footerState = {stamp: "", stale: false};
 
-async function drawFooter() {
+// Two buttons in the foot of the side panel: the guide, and a small window with the links, the data folder and the version.
+function drawFooter() {
   const foot = document.getElementById("footer");
   if (!foot || !INFO) return;
   const path = h("code", {class: "foot-path"}, INFO.home || "");
@@ -663,17 +678,17 @@ async function drawFooter() {
     try { await navigator.clipboard.writeText(INFO.home || ""); confirmPop(b); toast(S("footer_path_copied")); }
     catch { getSelection().selectAllChildren(path); toast(S("copy_select")); }
   }}, S("copy"));
-  const out = (href, text) => h("a", {href, target: "_blank", rel: "noopener noreferrer"}, text);
-  fill(foot, h("div", {class: "foot-inner"},
-    h("div", {class: "foot-row"},
-      h("div", {class: "foot-brand"}, h("img", {src: "/icon.svg", alt: "", width: "28", height: "28"}), h("b", {}, S("app_title")),
-        h("span", {class: "small muted", title: [S("footer_version"), footerState.stamp].filter(Boolean).join(" · ")}, `v${INFO.version}`)),
-      h("nav", {class: "foot-links", "aria-label": S("footer_links")},
-        h("button", {type: "button", class: "linkish", onclick: () => openDocs()}, S("footer_docs")),
-        out(siteUrl(), S("footer_website")), out(REPO_URL, "GitHub"), out(`${REPO_URL}/issues/new/choose`, S("footer_report")))),
-    h("div", {class: "foot-row foot-facts"},
-      h("div", {class: "foot-data"}, h("span", {title: S("footer_local")}, S("footer_data")), path, copy),
-      h("p", {class: footerState.stale ? "warn-text" : null}, S(footerState.stale ? "footer_stale" : "footer_updates")))));
+  const link = (name, href) => h("li", {}, h("a", {href, target: "_blank", rel: "noopener noreferrer"}, name + " ↗"));
+  const pop = h("div", {class: "activity-pop card about-pop", id: "about-pop", hidden: true},
+    h("ul", {class: "about-links"}, h("li", {}, h("button", {type: "button", class: "linkish", onclick: () => { close(); openDocs(); }}, S("footer_docs"))),
+      link(S("footer_website"), siteUrl("")), link("GitHub", REPO_URL), link(S("footer_report"), `${REPO_URL}/issues/new/choose`)),  // guide.js
+    h("h3", {}, S("footer_data")), path, h("div", {class: "row"}, copy), h("p", {class: "small muted"}, S("footer_local")),
+    h("h3", {}, S("footer_version")), h("p", {class: "small"}, `v${INFO.version}`, footerState.stamp ? h("code", {}, footerState.stamp) : null),
+    h("p", {class: "small " + (footerState.stale ? "warn-text" : "muted")}, S(footerState.stale ? "footer_stale" : "footer_updates")));
+  const button = h("button", {type: "button", class: "chat-icon", id: "about-open", "aria-label": S("footer_version") + ", " + S("footer_data"), title: `v${INFO.version}`,
+    "aria-expanded": "false", "aria-controls": "about-pop"}, `v${INFO.version}`, footerState.stale ? h("span", {class: "warn-dot", "aria-hidden": "true"}) : null);
+  const close = popover(button, pop);
+  fill(foot, h("button", {type: "button", class: "chat-icon", id: "docs-open", "aria-label": S("footer_docs"), title: S("footer_docs"), onclick: () => openDocs()}, icon("book"), h("span", {}, S("footer_docs"))), button, pop);
 }
 
 async function setUpFooter() {
@@ -681,8 +696,131 @@ async function setUpFooter() {
     const v = await (await fetch("/api/version", {cache: "no-store"})).json();
     footerState.stamp = v.stamp || "";
     footerState.stale = Boolean(v.stale);
-  } catch { /* the footer without them */ }
+  } catch { /* shown without them */ }
   drawFooter();
-  // A new language: the footer's texts again (the page sets <html lang>).
+  // A new language: the texts again (the page sets <html lang>).
   new MutationObserver(drawFooter).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
+}
+
+// ===== the side panel ============================================================================================
+// At the same place on every screen, with what belongs to the open area: the search, the views and the favorites of
+// Workflows, the newest runs, the conversations (chat.js), the parts of Setup. Its foot has the usage, the guide and the
+// version (above).
+// - The button in the top bar closes and opens it (kept in this browser). The editor starts without it.
+// - Up to 860px, and in the editor, it is a drawer over the page.
+const side = {tab: "", runsKey: "", activityKey: ""};
+const sideNarrow = matchMedia("(max-width: 860px)");
+const sideOver = () => sideNarrow.matches || document.body.classList.contains("editing");  // it opens over the page
+
+// Open or close the panel where it lies over the page.
+function sideDrawer(open, refocus) {
+  const was = document.body.classList.contains("side-open");
+  document.body.classList.toggle("side-open", open);
+  $("#side-scrim").hidden = !open;
+  $("main").inert = open;
+  sideExpanded();
+  if (open) $("#side-panel [data-side]:not([hidden]) :is(button, a, input)").focus();
+  else if (was && refocus) $("#side-toggle").focus();
+}
+
+function sideExpanded() {
+  const body = document.body.classList;
+  $("#side-toggle").setAttribute("aria-expanded", String(sideOver() ? body.contains("side-open") : !body.contains("side-closed")));
+}
+
+function setUpSide() {
+  document.body.classList.toggle("side-closed", recall("mehteran.side") === "closed");
+  const toggle = $("#side-toggle");
+  toggle.append(icon("sidebar"));
+  toggle.addEventListener("click", () => {
+    if (sideOver()) return sideDrawer(!document.body.classList.contains("side-open"), true);
+    remember("mehteran.side", document.body.classList.toggle("side-closed") ? "closed" : "");
+    sideExpanded();
+  });
+  $("#side-scrim").addEventListener("click", () => sideDrawer(false, true));
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || !document.body.classList.contains("side-open") || document.querySelector("dialog[open]")) return;
+    e.preventDefault();  // the Escape closed the panel: it does not also stop a reply (chatKeys)
+    sideDrawer(false, true);
+  });
+  sideNarrow.addEventListener("change", () => sideDrawer(false));
+  sideExpanded();
+}
+
+// route() calls it on every change of the address.
+function sideShow(tab) {
+  side.tab = tab;
+  document.querySelectorAll("[data-side]").forEach((el) => (el.hidden = el.dataset.side !== tab));
+  sideDrawer(false);
+  if (tab === "runs") sideRuns();
+  if (tab === "setup") sideSetup();
+}
+
+// One row: an icon or a mark, the name, and on the other end a short state.
+const sideRow = (mark, name, attrs, end) => h("a", {class: "side-row", ...attrs}, mark, h("span", {class: "side-name", dir: "auto"}, name), end || null);
+
+// The colour of an AI tool, by its provider's name (chat.js).
+const toolFamily = (name) => chatTone(chatProvider(name)) || "local";
+
+// --- Workflows: the favorites -------------------------------------------------------------------------------------
+function sideFavorites() {
+  const open = state.hash.split("/").slice(1, 3).join("/");
+  const list = state.templates.filter((t) => t.favorite);
+  fill($("#side-favorites"), !list.length ? null : [h("h3", {class: "side-label"}, S("favorites")),
+    h("ul", {class: "side-list"}, list.map((t) => h("li", {}, sideRow(iconTile(t.source === "user" ? "mine" : t.category || "other"), L(t.name) || t.id,
+      {href: `#workflows/${t.source}/${t.id}`, "aria-current": open === `${t.source}/${t.id}` ? "page" : null}))))]);
+}
+
+// --- Runs: the newest ones under their day ------------------------------------------------------------------------
+// The mark of a state: its form says it too, not the colour alone.
+const RUN_MARKS = {succeeded: "✓", failed: "✕", rejected: "✕", waiting_approval: "Ⅱ", waiting_quota: "Ⅱ", cancelled: "–", interrupted: "–"};
+const runMark = (status) => h("span", {class: "run-mark s-" + status, title: capital(S("status_" + status))},
+  h("span", {"aria-hidden": "true"}, RUN_MARKS[status] || ""), h("span", {class: "visually-hidden"}, capital(S("status_" + status)) + " "));
+
+async function sideRuns() {
+  let runs;
+  try { runs = await api("GET", "/api/runs"); } catch { return; }
+  if (side.tab !== "runs") return;
+  const open = state.hash.split("/")[1] || "", shown = runs.slice(0, 40);
+  const key = [LANG, open, ...shown.map((r) => [r.id, r.status, r.waiting_quota ? 1 : 0, r.label].join(":"))].join("|");
+  if (key === side.runsKey) return;
+  side.runsKey = key;
+  let last = "";
+  fill($("#side-runs"), shown.map((r) => {
+    const day = chatGroup(r.created), head = day !== last;  // chat.js
+    last = day;
+    const name = r.label || r.main_input || r.workflow_name;
+    return [head ? h("li", {}, h("h3", {class: "side-label"}, S("chat_group_" + day))) : null,
+      h("li", {}, h("a", {class: "side-row two", href: "#runs/" + r.id, "aria-current": r.id === open ? "page" : null}, runMark(r.waiting_quota ? "waiting_quota" : r.status),
+        h("span", {class: "side-name"}, h("span", {class: "side-line", dir: "auto"}, name),
+          h("span", {class: "side-line side-sub"}, [name === r.workflow_name ? "" : r.workflow_name, fmtTime(r.created)].filter(Boolean).join(" · ")))))];
+  }));
+}
+
+// pollActivity (live.js) gives what works now: a run that started, went on or ended draws the list again.
+function sideActivity(runs) {
+  const key = runs.map((r) => r.id + r.status).join();
+  if (key !== side.activityKey && side.tab === "runs") sideRuns();
+  side.activityKey = key;
+}
+
+// --- Setup: its parts, each with a short state ----------------------------------------------------------------------
+const SETUP_ICONS = {accounts: ["mine", "cobalt"], models: ["chip", "cobalt"], workflows: ["order", "cobalt"], connections: ["plug", "teal"],
+  plugins: ["puzzle", "violet"], skills: ["skill", "rose"], hooks: ["hook", "olive"], tools: ["wrench", "slate"], background: ["clock", "slate"], keys: ["key", "slate"]};
+const kindTile = (part) => h("span", {class: "kind-tile hue-" + SETUP_ICONS[part][1]}, icon(SETUP_ICONS[part][0]));
+
+function sideSetup() {
+  const row = (hash, mark, name, part) => sideRow(mark, name, {href: "#" + hash, "data-side-part": part, "aria-current": state.hash === hash || !part && state.hash === "setup/add" ? "page" : null,
+    onclick: (e) => setupOpen(e, hash)}, h("span", {class: "side-state"}));
+  fill($("#side-setup"), h("ul", {class: "side-list"}, h("li", {}, row("setup", h("span", {class: "kind-tile"}, icon("other")), S("tab_setup"), ""))),
+  SETUP_GROUPS.map(([group, ids]) => [h("h3", {class: "side-label"}, S(group)),
+    h("ul", {class: "side-list"}, ids.map((id) => h("li", {}, row("setup/" + id, kindTile(id), S(SETUP_PARTS[id]), id))))]));
+  Object.keys(setupStates).forEach(sideSetupState);
+}
+
+function sideSetupState(part) {
+  const el = $(`#side-setup [data-side-part="${part}"] .side-state`), {text, warn, short} = setupStates[part];
+  if (!el) return;
+  fill(el, warn ? h("span", {class: "warn-dot", "aria-hidden": "true"}) : null, h("span", {"aria-hidden": "true"}, short), h("span", {class: "visually-hidden"}, text));
+  el.title = text;
 }
