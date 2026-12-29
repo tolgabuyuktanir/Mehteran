@@ -9,7 +9,8 @@
 - Own hooks are written by the user, or drafted by a model (addons.py) and saved by the user. Hooks of a plugin (plugins.py) come in the
   format of Claude Code and Codex: SessionStart, UserPromptSubmit, PostToolUse for Write and Edit, Stop; the rest is left out and named.
 - A hook gets JSON on its stdin (the fields of Claude Code, and "files"), the folder of the chat as its working folder, and the environment
-  that the program of a connection gets: no key that stands in the environment of Mehteran. What it leaves running is ended.
+  that the program of a connection gets: no key that stands in the environment of Mehteran. What it leaves running is
+  ended (on Windows only when the hook itself is stopped).
 - Not for a schedule, where nobody reads along, and not for a team without tools. A plugin's hook does not run in a chat with "Only
   models on this computer", as its connections do not: it could send the text out.
 - What an own command prints is data for the model. What a plugin's hook says is an instruction, as its skills are.

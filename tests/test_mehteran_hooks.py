@@ -95,7 +95,7 @@ class ConsentTests(Case):
 
 class RunTests(Case):
     def test_a_command_gets_its_input_and_not_the_keys(self):
-        command = self.program("import json, os, sys\nd = json.load(sys.stdin)\nprint(d['prompt'], os.getcwd(), sorted(k for k in os.environ if 'KEY' in k or 'TOKEN' in k))")
+        command = self.program("import json, os, sys\nd = json.load(sys.stdin)\nprint(d['prompt'], os.path.realpath(os.getcwd()), sorted(k for k in os.environ if 'KEY' in k or 'TOKEN' in k))")
         self.hook("start", command)
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "GH_TOKEN": "x"}):
             turn = self.turn()
@@ -111,7 +111,7 @@ class RunTests(Case):
 
     def test_a_program_that_does_not_end_is_ended_with_its_children(self):
         child = self.tmp / "child.txt"
-        code = (f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', \"import time\\nfor n in range(300):\\n open({str(child)!r}, 'a').write('x')\\n time.sleep(0.05)\"])\n")
+        code = (f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', \"import time\\nfor n in range(300):\\n open({child.as_posix()!r}, 'a').write('x')\\n time.sleep(0.05)\"])\n")
         self.hook("end", self.program(code + "time.sleep(60)", "slow.py"), feedback=True)
         with mock.patch.object(hooks, "SECONDS", 2):
             turn, started = self.turn(), time.monotonic()
