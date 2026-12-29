@@ -119,8 +119,11 @@ class FindTests(Case):
         self.assertEqual((one["id"], one["description"], one["listed"], [s["name"] for s in one["skills"]]), ("one", "First", str(self.folder), ["weekly-report"]))
         with mock.patch.object(skills, "_download", side_effect=lambda *a: archive({"r-1/skills/weekly-report/SKILL.md": REPORT, "r-1/in/x/readme.md": "x"})) as asked:
             two, three = (plugins.pick(self.home, found["token"], i)["plugin"] for i in (1, 2))
-        self.assertEqual([c.args for c in asked.call_args_list], [("o", "r", COMMIT, COMMIT), ("o", "r", "v1", "")])
-        self.assertEqual((two["id"], two["source"]), ("two", f"https://github.com/o/r/tree/{COMMIT}"))
+        self.assertEqual([c.args for c in asked.call_args_list], [("o", "r", "", ""), ("o", "r", "v1", "")], "the commit of an unknown directory is not used")
+        self.assertEqual((two["id"], two["source"]), ("two", "https://github.com/o/r/tree/HEAD"))
+        with mock.patch.object(plugins, "DIRECTORY", str(self.folder)), mock.patch.object(skills, "_download", return_value=archive({"r-1/skills/weekly-report/SKILL.md": REPORT})) as asked:
+            two = plugins.pick(self.home, plugins.find(self.home, str(self.folder))["token"], 1)["plugin"]
+        self.assertEqual((asked.call_args.args, two["source"]), (("o", "r", COMMIT, COMMIT), f"https://github.com/o/r/tree/{COMMIT}"))
         self.assertEqual((three["servers"][0]["name"], three["source"]), ("z", "https://github.com/o/r/tree/v1/in/x"))
         for bad in (-1, 3, "0", True, None):
             self.refused(lambda bad=bad: plugins.pick(self.home, found["token"], bad), "")
@@ -183,6 +186,30 @@ class StoreTests(Case):
         self.assertEqual((connections.load(self.home), self.names()), ([], []))
         self.refused(lambda: plugins.add(self.home, found["token"], []), "Look inside again")
 
+    def test_another_program_does_not_get_the_connection(self):
+        self.install()
+        self.connect(**{"user_config.team": "Blue"})
+        found = self.find({**parts(self.home), "helper.py": "x"})
+        self.assertEqual(found["plugin"]["servers"][0]["connected"], "", "its files changed")
+        self.assertEqual(plugins.add(self.home, found["token"], [])["servers"][0]["connected"], "")
+        self.assertEqual((connections.load(self.home), connections._keys(self.home)), ([], {}))
+        self.connect(**{"user_config.team": "Blue"})
+        elsewhere = self.folder.with_name("elsewhere")
+        self.folder.rename(elsewhere)
+        found = plugins.find(self.home, str(elsewhere))
+        self.assertTrue(found["plugin"]["exists"])
+        self.assertEqual(plugins.add(self.home, found["token"], [])["servers"][0]["connected"], "", "the same name from another place")
+
+    def test_all_places_of_a_manifest_share_one_limit(self):
+        real, read = skills._read_one, []
+        with mock.patch.object(skills, "_read_one", side_effect=lambda *a: read.append(a) or real(*a)):
+            self.find({".claude-plugin/plugin.json": manifest(skills=["./more", "./more/", "more/a", "more/b", *["./more"] * 90]),
+                       **{f"more/{n}/SKILL.md": REPORT for n in "abcdefgh"}})
+            self.assertEqual(len(read), 10)  # the same place is read once
+            read.clear()
+            self.find({".claude-plugin/plugin.json": manifest(skills=[f"./more/{n}" for n in range(100)]), **{f"more/{n}/SKILL.md": REPORT for n in range(100)}})
+        self.assertEqual(len(read), skills.MAX_FOUND)
+
     def test_a_skill_that_the_user_has_is_never_replaced(self):
         skills.write_own(self.home, "send", "Mine", "My own.", True)
         found = self.find(parts(self.home))
@@ -200,7 +227,7 @@ class StoreTests(Case):
         def slow(*a, **k):
             made = real(*a, **k)
             plugins.remove(self.home, "report-kit")
-            with connections._lock:  # it was not there yet when the plugin was removed
+            with connections._locks["connection-keys"]:  # it was not there yet when the plugin was removed
                 connections._write(self.home, "connections.json", [made])
             return made
         with mock.patch.object(connections, "add", slow), self.assertRaises(plugins.Missing):

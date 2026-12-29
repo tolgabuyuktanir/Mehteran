@@ -447,25 +447,27 @@ def find(home: Path, source) -> dict:
          "exists": n in known, "problem": item["problem"], "kind": item.get("kind", ""), "always": item.get("always") is True} for n, item in found.items()]}
 
 
-def _skills(all_files: dict, fallback: str) -> dict[str, dict]:
-    """{name: skill}. fallback: the name of the place. A folder inside a skill belongs to that skill."""
+def _skills(all_files: dict, fallback: str, room: dict | None = None) -> dict[str, dict]:
+    """{name: skill}. fallback: the name of the place. A folder inside a skill belongs to that skill. room: what may still be read
+    ({"bytes", "skills"}), for a caller that reads several places."""
+    room = {"bytes": ALL_BYTES, "skills": MAX_FOUND} if room is None else room
     bases = sorted((rel[:-len(MAIN)] for rel in all_files if rel.rpartition("/")[2] == MAIN and rel.count("/") <= DEPTH), key=lambda b: (b.count("/"), b))
     out: dict[str, dict] = {}
     kept: list[str] = []
-    left = ALL_BYTES
     for base in bases:
+        if room["skills"] <= 0:
+            break
         if any(base.startswith(other) for other in kept):
             continue
         kept.append(base)
+        room["skills"] -= 1
         try:
-            item = _read_one(all_files, base, fallback, left)
+            item = _read_one(all_files, base, fallback, room["bytes"])
         except UNREADABLE:
             continue
-        left = max(0, left - sum(map(len, item["files"].values())))
+        room["bytes"] = max(0, room["bytes"] - sum(map(len, item["files"].values())))
         if item["name"] and item["name"] not in out:
             out[item["name"]] = item
-        if len(out) >= MAX_FOUND:
-            break
     return out
 
 

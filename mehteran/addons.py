@@ -48,6 +48,7 @@ MAX_OFFERS = 3
 SOURCE_CHARS = 4000
 DRAFT_CHARS = 40_000
 SAID_CHARS = 60_000           # of the user's messages, for the check of an address
+BETWEEN = "\0"                # between two messages of the user
 ID = re.compile(r"([a-z-]{1,20})/([^\s/]{1,80})\Z")
 # Words of a message that may ask for one of these, in the languages of the web interface. With them a chat that has no tools yet gets these.
 WANTED = re.compile(r"skill|plug-?\s?in|\bmcp\b|add-?on|extension|marketplace|\bnpx\b|\buvx\b|connector|\bconnect|github\.com|sub-?agent|\bagents?\b"
@@ -340,7 +341,7 @@ def look(home: Path, addon_id=None, source=None) -> dict:
 
 def said(messages: list[dict]) -> str:
     """The user's own words, the latest: an address that a model offers must stand here."""
-    return "\n".join(m["text"] for m in messages if m.get("role") == "user" and isinstance(m.get("text"), str))[-SAID_CHARS:]
+    return BETWEEN.join(m["text"] for m in messages if m.get("role") == "user" and isinstance(m.get("text"), str))[-SAID_CHARS:]
 
 
 def taken(folder: Path, answer: str = "") -> list[dict]:
@@ -361,8 +362,12 @@ def taken(folder: Path, answer: str = "") -> list[dict]:
     return out[:MAX_OFFERS]
 
 
-def _plain(text: str) -> str:
-    return re.sub(r"\s+", "", text)
+def _wrote(said: str, source: str) -> bool:
+    """The user wrote this address or command, as whole words of one message: not a part of a longer one, and not words of two messages.
+    Arabic and East Asian letters may stand beside it: there a sentence has no space around an address."""
+    one_line = lambda text: re.sub(r"(?:\\?\s)+", " ", text).strip()  # noqa: E731 - a command may go on after a "\\" at the end of a line
+    found = rf"(?:(?<=[\s\"'`“”‘’«»(\[<>:\u0600-\uffef])|\A){re.escape(one_line(source))}(?=[.,;:!?…。،]*(?:[\s\"'`“”‘’«»)\]<>\u0600-\uffef]|\Z))"
+    return any(re.search(found, one_line(message)) for message in said.split(BETWEEN))
 
 
 class Client:
@@ -408,7 +413,7 @@ class Client:
     def _offer(self, given: dict) -> tuple[str, bool]:
         source, addon_id = str(given.get("source") or "").strip(), str(given.get("id") or "").strip()
         if source and not addon_id:
-            if len(source) > SOURCE_CHARS or _plain(source) not in _plain(self.said):
+            if len(source) > SOURCE_CHARS or not _wrote(self.said, source):
                 return ("Only an address or a command that stands in a message of the user can be offered, exactly as it stands there. "
                         f"Use {FIND}, or ask the user to write it.", True)
             card(self.home, source=source)
