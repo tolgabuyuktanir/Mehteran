@@ -1164,7 +1164,7 @@ function drawProviders(data, save) {
 }
 
 // Scheduled and batch runs: only local models and API keys, unless the user allows subscriptions (Engine.unattended_problem).
-const TERMS_URL = (lang) => `https://tolgabuyuktanir.github.io/Mehteran/docs.html?lang=${lang === "tr" ? "tr#tr-kosullar" : "en#terms"}`;
+const TERMS_URL = (lang) => siteUrl("docs/start/provider-terms/", lang);
 
 function unattendedForm(data, save) {
   return h("div", {class: "stack"}, h("h3", {}, S("unattended_title")),

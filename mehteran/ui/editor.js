@@ -4,7 +4,7 @@
 // never decides validity on its own: every change is sent to the server check (/api/editor/check), whose
 // problems carry their place ("nodes.review.config.prompt"); the editor marks that node and field.
 //
-// Rules the editor keeps (see docs/mehteran.md):
+// Rules the editor keeps (see docs/en/reference/building-workflows.md):
 // - References and connections: inserting {{nodes.a.x}} for a node that is not connected yet adds the
 //   connection a.x -> this node. The editor never changes text the user wrote: deleting a connection (or a node)
 //   leaves the references to it, says so, and the check marks them until they are reconnected or removed.

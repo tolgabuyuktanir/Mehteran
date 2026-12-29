@@ -9,7 +9,7 @@
   <img src="docs/assets/readme/banner-tr.png" width="880" alt="Yapay zekâ iş akışlarınız, kendi bilgisayarınızda. Oku: PDF, Word, web, tarama. Sor: Claude, Codex, Gemini, yerel. Denetle: ikinci bir model. Onayla: karar sizde. Kaydet: Word, PDF, HTML ve fazlası. Ücretsiz ve açık kaynak, ek fatura yok, dosyalarınız sizde kalır, adımlar sırayla ya da paralel çalışır.">
 </picture>
 
-✍️ **Yeni: [Değişikliği anlatın](#tek-uygulama-üç-yol).** Bir iş akışında neyin değişmesini istediğinizi tek cümleyle yazın; hiçbir şey kaydedilmeden önce yeni adımları görün.
+🧰 **Yeni: [bütün modelleriniz için tek araç kutusu](docs/tr/reference/adding.md).** Bir bağlantıyı, beceriyi ya da eklentiyi bir kez ekleyin. Claude Code, Codex, Antigravity CLI ve araç çağırabilen yerel modeller onu birlikte kullanır.
 
 <a href="https://github.com/tolgabuyuktanir/Mehteran/actions/workflows/checks.yml"><img src="https://github.com/tolgabuyuktanir/Mehteran/actions/workflows/checks.yml/badge.svg" alt="Kontroller"></a>
 <a href="https://www.npmjs.com/package/mehteran"><img src="https://img.shields.io/npm/v/mehteran?color=2151af&label=npm" alt="npm sürümü"></a>
@@ -20,11 +20,11 @@
 
 [English](README.md) · **Türkçe**
 
-**Verin:** PDF · Word · EPUB · Excel · web sayfaları · haber akışları · taranmış belgeler (OCR) · ses kayıtları (yazıya dökme)<br>
-**Alın:** Word · PDF · HTML · Markdown · EPUB · e-posta taslağı · JSON · CSV<br>
+**Verin:** PDF · Word · PowerPoint · Excel · EPUB · web sayfaları · haber akışları · taranmış belgeler (OCR) · ses kayıtları (yazıya dökme)<br>
+**Alın:** Word · PDF · Excel · PowerPoint · HTML · Markdown · EPUB · e-posta taslağı · JSON · CSV<br>
 **Birlikte çalıştığı araçlar:** [Claude Code · Codex · Antigravity CLI · Ollama · LM Studio](#yapay-zekânızı-bağlayın)
 
-**[Hızlı başlangıç ↓](#hızlı-başlangıç)** · [50 saniyelik videoyu izleyin ▶](https://tolgabuyuktanir.github.io/Mehteran/assets/video/literature-tr.mp4) · [Belgeler](https://tolgabuyuktanir.github.io/Mehteran/docs.html?lang=tr) · [Yenilikler ↓](#yenilikler)
+**[Hızlı başlangıç ↓](#hızlı-başlangıç)** · [50 saniyelik videoyu izleyin ▶](https://tolgabuyuktanir.github.io/Mehteran/assets/video/literature-tr.mp4) · [Belgeler](https://tolgabuyuktanir.github.io/Mehteran/tr/docs/) · [Yenilikler ↓](#yenilikler)
 
 </div>
 
@@ -64,11 +64,11 @@ Bir iş akışı birkaç adımdan oluşur. Her adımı okuyabilirsiniz; her yapa
 | <img src="docs/assets/band/nakkareci.svg" width="48" alt="Nakkareci"> | **Denetle** | cevabı kaynakla karşılaştırır, yanlış ya da eksik olanı listeler | ikinci bir model (ya da aynısı) |
 | <img src="docs/assets/band/cevgenci.svg" width="48" alt="Çevgenci"> | **Dallan** | bir kurala göre ya da bir modele sorarak iki yoldan birini seçer | Mehteran ya da model |
 | <img src="docs/assets/band/mehterbasi.svg" width="48" alt="Mehterbaşı"> | **Onayla** | siz metni kabul edene kadar bekler | siz |
-| <img src="docs/assets/band/borucu.svg" width="48" alt="Borucu"> | **Kaydet** | Word, PDF, HTML, Markdown, EPUB, e-posta taslağı, JSON ya da CSV yazar | Mehteran, bu bilgisayarda |
+| <img src="docs/assets/band/borucu.svg" width="48" alt="Borucu"> | **Kaydet** | Word, PDF, Excel, PowerPoint, HTML, Markdown, EPUB, e-posta taslağı, JSON ya da CSV yazar | Mehteran, bu bilgisayarda |
 
 Bir adım, ihtiyaç duyduğu adımlar bitince başlar. Birbirine bağlı olmayan adımlar aynı anda çalışır.
 
-**Mehteran bir takımdır.** *Mehteran*, Osmanlı'nın askerî bandosu mehterin çalgıcılarıdır. Her adım türünün bir çalanı vardır; onu düzenleyicide, talimatlarda ve çalıştırmada adımın üzerinde görürsünüz. [Bütün takımla tanışın](docs/mehteran.tr.md#mehter-takımı-her-adım-türünün-bir-çalanı).
+**Mehteran bir takımdır.** *Mehteran*, Osmanlı'nın askerî bandosu mehterin çalgıcılarıdır. Her adım türünün bir çalanı vardır; onu düzenleyicide, talimatlarda ve çalıştırmada adımın üzerinde görürsünüz. [Bütün takımla tanışın](docs/tr/reference/the-band.md).
 
 ### Bir örnek: Literatür sentezi
 
@@ -105,6 +105,9 @@ flowchart LR
 - ⏳ **Kullanım sınırları çalıştırmayı bozmaz.** Adım sınırın sıfırlanmasını bekler ya da model sıranızdaki bir sonraki modelle devam eder.
 - 🔎 **Sizin için sitelerde arar.** Ev ya da araba ilanı, tarihlerinize uygun otel; bağlantılarıyla tek bir tabloda karşılaştırılır. Bunu yalnızca okuyan bir tarayıcı yapar; rezervasyon yapmaz, kimseyle iletişime geçmez.
 - 💬 **Modellerinizin hepsiyle sohbet.** Sohbet sekmesi sohbetlerinizi bu bilgisayarda saklar. Modeli her mesajda değiştirin: yeni model önceki mesajları da alır. Ortak bellek, orada tuttuğunuz sizinle ilgili bilgileri her modele verir; bir mesaj zamanlanarak da gönderilebilir. "Takım" açıkken seçtiğiniz model Mehterbaşı olur: işe hemen başlar ve çalışırken diğer modellerinize görev verir, proje klasöründe de. Modeller aynı anda okur ve yazar; yazanların her biri klasörün kendi kopyasında çalışır, değişiklikleri Mehteran birleştirir ve tek bir "Geri al" her şeyi geri alır.
+- 📁 **Kendi klasörlerinizde projeler.** Proje, diskinizdeki bir klasör ve onun sohbetleridir. Modeller klasörün dosyalarını okuyup düzenleyebilir, belgelerinde arayabilir ve projenin öteki sohbetlerini okuyabilir. Her yanıt değişen dosyaları listeler; "Geri al" onları eski hâline getirir. [Projeler](docs/tr/reference/projects.md)
+- 🧰 **Bütün modelleriniz için tek araç kutusu.** Kurulum'da [bağlantıları](docs/tr/reference/connections.md) (MCP sunucuları), [becerileri](docs/tr/reference/skills.md) ve [eklentileri](docs/tr/reference/plugins.md) arayın, her birini bir kez ekleyin. [Kancalar](docs/tr/reference/hooks.md), siz komutu görüp izin verdikten sonra biçimlendiricinizi ya da testlerinizi kendiliğinden çalıştırır.
+- 🧮 **Kesin işler için Python.** Toplamlar, tablolar ve grafikler modelin tahmininden değil, koddan gelir. Kod, internete erişemeyen korumalı bir alanda çalışır: iş akışı adımında da sohbette de. [Python kodu](docs/tr/reference/python-steps.md)
 - 🗂️ **Her çalıştırma saklanır.** Canlı izleyin, durdurup devam ettirin, aynı değerlerle yeniden çalıştırın.
 - 🌍 **Sizin diliniz.** Arayüz 18 dilde; yapay zekâ seçtiğiniz dilde cevap verir.
 
@@ -175,7 +178,7 @@ Windows ya da Mac bir bilgisayar ve internet bağlantısı yeterlidir. Önceden 
 > [!TIP]
 > Mehteran'ı sonra yeniden başlatmak için aynı dosyaya çift tıklayın (`Open Mehteran.bat` ya da `Open Mehteran.command`). Mehteran'ın penceresini kapatmak Mehteran'ı durdurur. Başka bir yapay zekâ hesabı kullanmak için **Kurulum** sekmesinde **Değiştir**'e tıklayın.
 
-Ayarlar, yerel modeller, zamanlamalar ve komut satırı gibi diğer her şey [belgelerde](https://tolgabuyuktanir.github.io/Mehteran/docs.html?lang=tr) anlatılır.
+Ayarlar, yerel modeller, zamanlamalar ve komut satırı gibi diğer her şey [belgelerde](https://tolgabuyuktanir.github.io/Mehteran/tr/docs/) anlatılır.
 
 ## Yapay zekânızı bağlayın
 
@@ -198,7 +201,7 @@ Kurulum sekmesindeki her araç kartı, o aracın kullanım sınırından ne kada
 
 Mehteran, sağlayıcıların kendi değiştirilmemiş komut satırı araçlarını bilgisayarınızda, kendi hesabınızla açılmış oturumla başlatır. Oturum bilgilerinizi hiçbir zaman okumaz, saklamaz ya da başka bir yere iletmez.
 
-**Mehteran'ın varsayılan davranışı:** zamanlanmış ve toplu çalıştırmalar yalnızca yerel modelleri ve API anahtarlı araçları kullanır. Abonelik ya da ücretsiz hesap kullanacak bir adım, zamanlama oluşturulurken ya da toplu çalıştırma başlarken nedeni söylenerek reddedilir; model `auto` ise bu araçlar atlanır. Bu çalıştırmalarda aboneliklere izin vermek için Kurulum → İş akışlarının yapay zekâ araçları → Zamanlanmış ve toplu çalıştırmalar altında "Zamanlanmış ve toplu çalıştırmalarda aboneliklere ve ücretsiz hesaplara izin ver" seçeneğini açın. Kendi başlattığınız bir çalıştırma bundan etkilenmez.
+**Mehteran'ın varsayılan davranışı:** zamanlanmış ve toplu çalıştırmalar yalnızca yerel modelleri ve API anahtarlı araçları kullanır. Abonelik ya da ücretsiz hesap kullanacak bir adım, zamanlama oluşturulurken ya da toplu çalıştırma başlarken nedeni söylenerek reddedilir; model `auto` ise bu araçlar atlanır. Bu çalıştırmalarda aboneliklere izin vermek için Kurulum → Sıra ve izinler → Zamanlanmış ve toplu çalıştırmalar altında "Zamanlanmış ve toplu çalıştırmalarda aboneliklere ve ücretsiz hesaplara izin ver" seçeneğini açın. Kendi başlattığınız bir çalıştırma bundan etkilenmez.
 
 <details>
 <summary><b>Sağlayıcıların koşulları ne diyor</b></summary>
@@ -208,7 +211,7 @@ Mehteran, sağlayıcıların kendi değiştirilmemiş komut satırı araçların
 - OpenAI, `codex exec` komutunu "repeatable workflows and pipelines" (tekrarlanabilir iş akışları ve işlem hatları) için belgeler ([Codex CLI](https://developers.openai.com/codex/cli)). [ChatGPT planıyla Codex](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) makalesi otomasyondan söz etmez.
 - Google'ın [Gemini CLI koşullar sayfası](https://google-gemini.github.io/gemini-cli/docs/tos-privacy.html), her oturum açma türüne hangi koşulların uygulandığını söyler. Otomasyondan söz etmez.
 
-Bu yüzden tüketici aboneliğiyle zamanlanmış, toplu ya da arka planda çalıştırmalara izin verilip verilmediği açıkça belli değildir. Hesabınızın kullanımından siz sorumlusunuz. Yoğun ya da gözetimsiz kullanım için (zamanlamalar, toplu çalıştırmalar, arka plan) sağlayıcıların önerdiği yol API anahtarıdır: Kurulum → İş akışlarının yapay zekâ araçları → Araç başına ayarlar altında o araç için "API anahtarına izin ver (ücretli)" seçeneğini açın. Yerel bir modelin (Ollama, LM Studio) böyle koşulları yoktur.
+Bu yüzden tüketici aboneliğiyle zamanlanmış, toplu ya da arka planda çalıştırmalara izin verilip verilmediği açıkça belli değildir. Hesabınızın kullanımından siz sorumlusunuz. Yoğun ya da gözetimsiz kullanım için (zamanlamalar, toplu çalıştırmalar, arka plan) sağlayıcıların önerdiği yol API anahtarıdır: Kurulum → Sıra ve izinler → Araç başına ayarlar altında o araç için "API anahtarına izin ver (ücretli)" seçeneğini açın. Yerel bir modelin (Ollama, LM Studio) böyle koşulları yoktur.
 
 Bu bir hukuki tavsiye değildir. 24 Kasım 2026'da denetlendi; koşullar değişebilir.
 
@@ -320,8 +323,15 @@ Kitap çevirisi uygulaması artık Mehteran'ın bir parçası değildir. Onu kul
 
 ## Belgeler
 
-- [Web sitesi](https://tolgabuyuktanir.github.io/Mehteran/?lang=tr) ve [belgeler](https://tolgabuyuktanir.github.io/Mehteran/docs.html?lang=tr): kurulum, yapay zekâ araçlarını bağlama, iş akışı çalıştırma ve oluşturma, yerel modeller, iş akışı dosyası, sorun giderme.
-- [Mehteran ayrıntılı başvuru](docs/mehteran.tr.md): her ekran, ayar, API yolu ve sınır.
+Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolgabuyuktanir.github.io/Mehteran/tr/docs/), GitHub'da [docs/tr](docs/tr/README.md) klasöründe ve Mehteran'ın kendisinde. Sayfanın altındaki **Kullanım kılavuzu** onları internet olmadan açar.
+
+| | |
+|---|---|
+| **Başlangıç** | [Hızlı başlangıç](docs/tr/start/quick-start.md) · [Kurulum](docs/tr/start/install.md) · [Yapay zekâ araçlarını bağlama](docs/tr/start/connect-ai.md) · [Sağlayıcı koşulları](docs/tr/start/provider-terms.md) |
+| **Kullanım** | [İş akışı çalıştırma](docs/tr/use/run-a-workflow.md) · [Sonuçlar](docs/tr/use/results.md) · [Sohbet](docs/tr/use/chat.md) · [Kullanım sınırları](docs/tr/use/usage-limits.md) · [Yerel modeller](docs/tr/use/local-models.md) |
+| **Oluşturma** | [İş akışı oluşturma](docs/tr/build/build-a-workflow.md) · [Adım türleri](docs/tr/build/step-types.md) · [İş akışı dosyası](docs/tr/build/workflow-file.md) |
+| **Yardım** | [Sorun giderme](docs/tr/help/troubleshooting.md) · [Verileriniz](docs/tr/help/your-data.md) · [Güvenlik](docs/tr/help/security.md) · [Komut satırı](docs/tr/help/command-line.md) |
+| **Başvuru** | Her ekran, ayar, API yolu ve sınır: [web arayüzü](docs/tr/reference/web-interface.md) ve [öteki başvuru sayfaları](docs/tr/README.md) |
 
 ## Geliştirme
 
@@ -332,12 +342,20 @@ Kitap çevirisi uygulaması artık Mehteran'ın bir parçası değildir. Onu kul
 - Testler: `python3 -m unittest discover tests`. Sahte bir yapay zekâ aracı kullanır, ağa bağlanmaz. CI onları Ubuntu (Python 3.11 ve 3.14), macOS ve Windows (Python 3.12) üzerinde çalıştırır.
 - Değerlendirme seti (`evals/`, `mehter eval`) gerçek model çağrıları yapar. CI onu çalıştırmaz.
 - npm paketi (`npx mehteran`) `npm/` klasöründedir: bağımlılığı olmayan tek bir Node betiğidir; kod klasörünü kurar ve başlatıcısını çalıştırır. Yeni sürüm için `npm/package.json` içindeki `version` değerini artırın ve değişikliği commit edin. `npm pack` mevcut commit'in arşivini pakete koyar. Paketi kontrol ettikten sonra yayımlayın.
-- Web sitesi `docs/` içindeki statik HTML'dir (`index.html`, `docs.html`, `assets/`); başka sunuculardan hiçbir şey yüklemez.
+- Belgeler `docs/en/` ve `docs/tr/` içindeki Markdown dosyalarıdır; sıraları `docs/sidebar.json` dosyasındadır. Web sitesi `website/` klasöründedir ([Docusaurus](https://docusaurus.io)); başka sunuculardan hiçbir şey yüklemez. [Geliştirme](docs/tr/reference/development.md#belgeler-ve-web-sitesi) sayfasına bakın.
 
 </details>
 
 ## Yenilikler
 
+- **29 Aralık 2026:** yeni belgeler: her konu için ayrı bir sayfa ve arama; [web sitesinde](https://tolgabuyuktanir.github.io/Mehteran/tr/docs/), GitHub'da ve Mehteran'ın içinde.
+- **29 Aralık 2026:** [kancalar](docs/tr/reference/hooks.md): biçimlendirici ya da testler gibi bir komut, siz izin verdikten sonra sohbette kendiliğinden ve her modelle çalışır.
+- **29 Aralık 2026:** korumalı alanda [Python kodu](docs/tr/reference/python-steps.md), iş akışı adımı olarak ve sohbette; yapay zekâ adımları [bağlantıları ve becerileri](docs/tr/reference/step-connections.md) kullanabilir.
+- **29 Aralık 2026:** Kurulum artık bağlantılar, eklentiler, beceriler ve yerel araçlar için [tek bir aramayla](docs/tr/reference/adding.md) başlar; modeller bir projenin kod haritasını kullanabilir.
+- **28 Aralık 2026:** [takım](docs/tr/reference/team.md) işe hemen başlar; birkaç model aynı anda yazar, her biri klasörün kendi kopyasında.
+- **27 Aralık 2026:** geri alınabilen [projeler](docs/tr/reference/projects.md); Codex, Antigravity CLI ve yerel modeller de bir klasörde çalışır.
+- **22 Aralık 2026:** video adımı resimlerden sesli ve altyazılı bir MP4 yapar; resim adımı resimleri OpenAI ya da Gemini ile, modelin kendi çizdiği bir diyagram olarak ya da bu bilgisayarda oluşturur.
+- **21 Aralık 2026:** Excel ve PowerPoint olarak sonuçlar, girdi olarak PowerPoint dosyaları.
 - **22 Aralık 2026:** mehter takımı: metni getiren sancaktardan onayınızı bekleyen Mehterbaşına kadar her adım türünün kendi çalanı var.
 - **15 Aralık 2026:** bu bilgisayardaki bir model, JSON adımlarında ve takım planında JSON şemasını cevap biçimi olarak alıyor.
 - **15 Aralık 2026:** önündeki yapay zekâ adımı okuduğu satırı yazmadığında bir koşul artık sessizce bir dal seçmiyor.
@@ -357,8 +375,8 @@ Kitap çevirisi uygulaması artık Mehteran'ın bir parçası değildir. Onu kul
 - **15 Aralık 2026: yerel modellerden JSON.** Bu bilgisayardaki bir model (Ollama) artık JSON şemasını cevap biçimi olarak alıyor (Ollama'nın `format` ayarı): cevap biçimi JSON olan bir yapay zekâ adımında ve takım planını yazan Mehterbaşı olduğunda. Böylece yalnızca bu biçimde JSON yazabiliyor. qwen2.5 (7B) ile takım planı denemesinde, bu ayar olmadan 7 cevaptan 1'i bozuk JSON'du; ayarla 7 cevabın 7'si geçerliydi. Mehteran her cevabı yine denetliyor.
 - **15 Aralık 2026: sessiz dal seçimi yok.** Dört hazır şablon (cevap anahtarı denetimi, AP açık uçlu soru notlama, SAT matematik çözümü, talep önceliklendirme) dalı bir yapay zekâ adımının yazdığı bir satırdan seçer, örneğin `Disagreements: 2`. Model bu satırı yazmadığında ya da çevirdiğinde koşul "sorun yok" dalını seçiyor ve çalıştırma uyarı vermeden bitiyordu. Artık böyle bir adımda **Cevapta olması gereken** denetimi (`must_match`) var: satır yoksa model bir kez daha sorulur, sonra adım başarısız olur. "Cevap evet ise" koşulu, ne evet ne hayır olan bir cevabı hayır saymak yerine başarısız olur.
 - **13 Aralık 2026: takım kipinde daha kısa bekleme.** Takım çalışırken biten her görev sonucunu gösterir. Bir görevin sonucu olunca **Şimdi yanıtla** hâlâ çalışan ya da bekleyen görevleri durdurur; Mehterbaşı o ana kadarki sonuçlardan yanıtlar. Bazı görevler bittikten sonra durdurulan ya da başarısız olan bir takım yanıtı **Bu sonuçlardan yanıtı yaz** seçeneğini sunar: yalnızca Mehterbaşının yanıtı yeniden çağrılır, hiçbir görev yeniden çalışmaz. Durdurulan ya da süresi dolan bir Antigravity çağrısı artık sakladığı konuşmayı bırakmaz (Windows'ta durdurulan bir çağrı hâlâ bırakır). Testler Windows'ta yeniden geçiyor ve yeni bir veri klasörünü aynı anda açan iki işlem artık hata vermiyor.
-- **5 Aralık 2026: diğer modellere danışma.** Mesaj kutusunda **Danış** açıkken Claude Code, yanıtını yazarken diğer modellerinize en çok 4 soru sorabilir; örneğin ikinci bir görüş ya da bir gözden geçirme için. Sorular ve cevaplar yanıtın üstünde görünür. Sorulan model yalnızca soruyu görür: sohbeti, belleği ve dosyalarınızı görmez. Danış "Yalnızca sohbet" düzeyinde çalışır; takımla ve zamanlanmış mesajlarda çalışmaz. Her soru ayrı bir model çağrısıdır. Bellek de değişti: kendi oturumunu sürdüren bir araç (Claude Code, Antigravity), kendisine verilmiş bir bilgiyi silince, kapatınca ya da düzenleyince yeni bir oturum başlatır; böylece eski bilgiyi artık hatırlamaz. Bilgiler bir modelin bağlamının en çok dörtte birini kaplar; dolu bir bellek küçük bir yerel modelde sohbeti artık dışarıda bırakmaz. Yanıt, kaç bilginin dışarıda kaldığını söyler. [Diğer modellere danışma](docs/mehteran.tr.md#sohbet-bellek-ve-zamanlanmış-mesajlar)
-- **30 Kasım 2026: Sohbet sekmesi.** Dördüncü bir sekmede modellerle yaptığınız sohbetler durur. Her sohbeti Mehteran kendisi saklar; bu yüzden modeli her mesajda değiştirebilirsiniz ve yeni model önceki mesajları da alır. **Bellek**, sohbet ettiğiniz her modele gönderilen, sizinle ilgili bilgileri tutar; bilgi ekleyebilir, düzenleyebilir, kapatabilir ve silebilirsiniz, izin verirseniz bir model de bilgi önerebilir; siz kaydedene kadar hiçbir model onu almaz. Mesaj kutusundaki saat, bir mesajı sohbete zamanlayarak gönderir: belirli günlerde bir saatte, birkaç saatte bir ya da bir kez. Zamanlanmış mesaj, zamanlanmış çalıştırmayla aynı kurala uyar: aboneliği yalnızca Kurulum sekmesinde izin verdiyseniz kullanır. Claude Code ve Antigravity CLI ile bir sohbet, seçtiğiniz tek bir klasörü okuyabilir ya da düzenleyebilir; Codex CLI, Gemini CLI ve yerel modeller bir klasöre erişmeden sohbet eder. Silinen sohbet hemen kaldırılır: Çöp kutusu, **Eski çalıştırmaları sil…** ve depolama sınırı sohbetleri kapsamaz. [Sohbet, bellek ve zamanlanmış mesajlar](docs/mehteran.tr.md#sohbet-bellek-ve-zamanlanmış-mesajlar)
+- **5 Aralık 2026: diğer modellere danışma.** Mesaj kutusunda **Danış** açıkken Claude Code, yanıtını yazarken diğer modellerinize en çok 4 soru sorabilir; örneğin ikinci bir görüş ya da bir gözden geçirme için. Sorular ve cevaplar yanıtın üstünde görünür. Sorulan model yalnızca soruyu görür: sohbeti, belleği ve dosyalarınızı görmez. Danış "Yalnızca sohbet" düzeyinde çalışır; takımla ve zamanlanmış mesajlarda çalışmaz. Her soru ayrı bir model çağrısıdır. Bellek de değişti: kendi oturumunu sürdüren bir araç (Claude Code, Antigravity), kendisine verilmiş bir bilgiyi silince, kapatınca ya da düzenleyince yeni bir oturum başlatır; böylece eski bilgiyi artık hatırlamaz. Bilgiler bir modelin bağlamının en çok dörtte birini kaplar; dolu bir bellek küçük bir yerel modelde sohbeti artık dışarıda bırakmaz. Yanıt, kaç bilginin dışarıda kaldığını söyler. [Sohbet](docs/tr/reference/chat.md)
+- **30 Kasım 2026: Sohbet sekmesi.** Dördüncü bir sekmede modellerle yaptığınız sohbetler durur. Her sohbeti Mehteran kendisi saklar; bu yüzden modeli her mesajda değiştirebilirsiniz ve yeni model önceki mesajları da alır. **Bellek**, sohbet ettiğiniz her modele gönderilen, sizinle ilgili bilgileri tutar; bilgi ekleyebilir, düzenleyebilir, kapatabilir ve silebilirsiniz, izin verirseniz bir model de bilgi önerebilir; siz kaydedene kadar hiçbir model onu almaz. Mesaj kutusundaki saat, bir mesajı sohbete zamanlayarak gönderir: belirli günlerde bir saatte, birkaç saatte bir ya da bir kez. Zamanlanmış mesaj, zamanlanmış çalıştırmayla aynı kurala uyar: aboneliği yalnızca Kurulum sekmesinde izin verdiyseniz kullanır. Claude Code ve Antigravity CLI ile bir sohbet, seçtiğiniz tek bir klasörü okuyabilir ya da düzenleyebilir; Codex CLI, Gemini CLI ve yerel modeller bir klasöre erişmeden sohbet eder. Silinen sohbet hemen kaldırılır: Çöp kutusu, **Eski çalıştırmaları sil…** ve depolama sınırı sohbetleri kapsamaz. [Sohbet, bellek ve zamanlanmış mesajlar](docs/tr/use/chat.md)
 - **26 Kasım 2026: değişikliği anlatın.** Bir iş akışının **Talimatlar** sekmesinde neyin değişmesi gerektiğini bir cümleyle yazın. Bir model, iş akışını dosyasından ve cümlenizden yeniden yazar. Önce yeni adımlar görünür: "Yeni" ve "Değişti" olarak işaretlenir, kaldırılan adımların adı yazılır. **Değişikliği kaydet** (kendi iş akışınız) ya da **Kopyam olarak kaydet** (hiç değişmeyen hazır bir şablon) seçilene kadar hiçbir şey kaydedilmez. Bir değişiklik, istemediğiniz şeyleri korur: her adım kendi modelini, talimatlar dillerini, tuval de düzenini tutar. Şablon kartlarında bir **Görsel düzenleyici** düğmesi var. Kullanım sınırını bekleyen bir adım artık nedeni önce log'una yazar.
 - **25 Kasım 2026: sonuçlarda şekiller.** Bir model bir grafiği ya da geometrik şekli veri olarak tarif edebilir; Mehteran onu sayfada ve HTML çıktısında çizer, model çizim kodu yazmaz. Sınav alıştırma seti grafikli, zor sorular yazar; her soruyu cevap anahtarına bakmadan çözer ve ikisinin uyuşmadığı soruları düzeltir. Metin girdilerinin her dil için bir varsayılanı olabilir. [@Daytonrad](https://github.com/Daytonrad)'a teşekkürler.
 - **24 Kasım 2026: 0.2.0 sürümü.** Kurulum sekmesi tek bir soruyla başlar: **Hangi yapay zekâ hesabınız var?** Ardından tek bir oturum düğmesi gelir. İznik çinilerinden esinlenen yeni renkler. 18 arayüz dilinin hepsi tamam (16'sı yapay zekâ araçlarıyla çevrildi; [kendi dilinizi gözden geçirin](ROADMAP.md)). `mehter doctor` kurulu yapay zekâ araçlarını model çağrısı yapmadan denetler; `mehter eval` bir değerlendirme setini çalıştırır. Testler Windows'ta da çalışır.
@@ -415,7 +433,7 @@ Mehteran'ı araştırmanızda ya da derslerinizde kullanırsanız lütfen şöyl
 
 <sub>[PyYAML](https://pyyaml.org) (kodun içinde) ve, siz kurduğunuzda, şu araçlarla çalışır: tarayıcı adımlarını yürüten [Playwright MCP](https://github.com/microsoft/playwright-mcp), PDF metnini okuyan [Poppler](https://poppler.freedesktop.org), bozuk bir PDF'i onaran [qpdf](https://qpdf.sourceforge.io), taranmış belgeleri okuyan [Tesseract](https://github.com/tesseract-ocr/tesseract), ses kayıtlarını yazıya döken [whisper.cpp](https://github.com/ggml-org/whisper.cpp), PDF üreten [Typst](https://typst.app), EPUB ve Word denklemleri üreten [Pandoc](https://pandoc.org), yerel modelleri çalıştıran [Ollama](https://ollama.com), bir projenin kodunun haritasını çıkaran [graphify](https://github.com/Graphify-Labs/graphify) ve bilgisayarda Python yoksa onu getiren [uv](https://github.com/astral-sh/uv). Yazarlarına teşekkürler.</sub>
 
-[MIT](LICENSE) © 2026 Tolga Büyüktanır · [Belgeler](https://tolgabuyuktanir.github.io/Mehteran/docs.html?lang=tr) · [Ayrıntılı başvuru](docs/mehteran.tr.md) · [Yol haritası](ROADMAP.md) · [Katkı](CONTRIBUTING.tr.md) · [Güvenlik](SECURITY.md) · [Discussions](https://github.com/tolgabuyuktanir/Mehteran/discussions)
+[MIT](LICENSE) © 2026 Tolga Büyüktanır · [Web sitesi](https://tolgabuyuktanir.github.io/Mehteran/tr/) · [Belgeler](https://tolgabuyuktanir.github.io/Mehteran/tr/docs/) · [Yol haritası](ROADMAP.md) · [Katkı](CONTRIBUTING.tr.md) · [Güvenlik](SECURITY.md) · [Discussions](https://github.com/tolgabuyuktanir/Mehteran/discussions)
 
 <sub>Mehteran bağımsız bir projedir. Anthropic, OpenAI ya da Google ile bağlantılı değildir; bu şirketler tarafından onaylanmamış ya da desteklenmemiştir. Claude ve Claude Code, Anthropic'in; Codex ve ChatGPT, OpenAI'ın; Gemini ve Antigravity, Google'ın ticari markalarıdır. Diğer adlar sahiplerinin ticari markalarıdır.</sub>
 

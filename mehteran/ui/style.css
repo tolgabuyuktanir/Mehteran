@@ -1,5 +1,5 @@
 /* The base styles and the palette's tokens come from /base.css, loaded before this sheet. */
-/* This sheet adds the provider tints and the shadows. The site (docs/assets/site.css) uses the same palette. */
+/* This sheet adds the provider tints and the shadows. The site (website/src/css/custom.css) uses the same palette. */
 :root {
   --good-ink: #ffffff;
   --gemini-soft: #ece9f5;
@@ -779,23 +779,22 @@ details.advanced > .node-settings { gap: 12px; }
 .gedge.feeding .gedge-line { stroke: var(--gold); opacity: 1; stroke-width: 2.5; stroke-dasharray: 7 6; }
 .tpl-card { transition: none; }
 
-/* the footer: a quiet, light band under the page; not in the editor or a full-screen view */
+/* the footer: two quiet lines under the page (the links; the data folder and the updates); not in the editor or a full-screen view */
 .site-footer { border-top: 1px solid var(--line); background: var(--surface); margin-top: 48px; }
-@media (prefers-color-scheme: dark) { .foot-brand img { background: var(--ink); border-radius: 8px; } }
-.foot-inner { max-width: 1280px; margin: 0 auto; padding: 28px 24px 34px; display: grid; gap: 28px;
-  grid-template-columns: minmax(220px, 1.3fr) repeat(3, minmax(160px, 1fr)); }
-.foot-brand { display: flex; gap: 12px; align-items: flex-start; }
-.foot-brand b { font: 600 19px var(--serif); }
-.foot-brand p { margin: 2px 0 0; }
-.foot-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.foot-col h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.foot-col a, .foot-col .linkish { color: var(--ink); text-decoration: none; font-size: 14px; }
-.foot-col a:hover, .foot-col .linkish:hover { color: var(--link); text-decoration: underline; }
-.foot-col p { margin: 0; }
-.foot-path { font-size: 12px; word-break: break-all; background: var(--surface-2); padding: 4px 6px; border-radius: 6px; }
+.foot-inner { max-width: 1280px; margin: 0 auto; padding: 14px 24px 16px; }
+.foot-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; }
+.foot-facts { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.foot-facts p { margin: 0; }
+.foot-brand { display: flex; gap: 8px; align-items: center; }
+.foot-brand b { font: 600 17px var(--serif); }
+@media (prefers-color-scheme: dark) { .foot-brand img { background: var(--ink); border-radius: 6px; } }
+.foot-links { display: flex; flex-wrap: wrap; gap: 2px 20px; }
+.foot-links a, .foot-links .linkish { padding: 4px 0; color: var(--ink); text-decoration: none; font-size: 14px; }
+.foot-links a:hover, .foot-links .linkish:hover { color: var(--link); text-decoration: underline; }
+.foot-data { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.foot-path { font-size: 12px; overflow-wrap: anywhere; background: var(--surface-2); padding: 3px 6px; border-radius: 6px; }
 body.fill .site-footer { display: none; }
-@media (max-width: 860px) { .foot-inner { grid-template-columns: 1fr 1fr; } .foot-brand { grid-column: 1 / -1; } }
-@media (max-width: 520px) { .foot-inner { grid-template-columns: 1fr; } .sk-cols { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .sk-cols { grid-template-columns: 1fr; } }
 
 @media (prefers-reduced-motion: no-preference) {
   @keyframes mh-sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
@@ -1997,4 +1996,33 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 #run .welcome::before { margin-inline: auto; }
 #run .welcome .row { justify-content: center; flex-wrap: wrap; }
 
-.foot-inner { padding-block: 20px 24px; }
+
+/* the guide */
+#reader:has(.guide) { height: calc(100vh - 48px); }
+.reader-body:has(> .guide) { overflow: hidden; }
+.guide { flex: 1; min-height: 0; display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.guide-side { min-height: 0; overflow: auto; padding: 14px 12px 24px; border-inline-end: 1px solid var(--line); background: var(--surface-2); }
+.guide-side > summary { display: none; }
+.guide-side input { width: 100%; }
+.guide-side h4 { margin: 18px 8px 4px; font-size: 12px; font-weight: 600; font-family: inherit; color: var(--muted); }
+.guide-link { display: block; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--ink);
+  font: inherit; font-size: 13.5px; line-height: 1.4; text-align: start; cursor: pointer; }
+.guide-side input + nav > .guide-link:first-child { margin-top: 10px; }
+.guide-link:hover { background: var(--surface); }
+.guide-link[aria-current] { background: var(--accent-soft); font-weight: 600; }
+.guide-link small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.guide-page { min-width: 0; overflow: auto; padding: 24px clamp(18px, 4vw, 48px) 48px; outline-offset: -2px; }
+.guide-page > * { max-width: 760px; margin-inline: auto; }
+.guide-page .docs-page { font-size: 15px; line-height: 1.65; }
+.guide-page .docs-page :is(h1, h2, h3) { scroll-margin-top: 12px; }
+.guide-page .linkish { display: inline; padding: 0; min-height: 0; font: inherit; color: var(--link); text-decoration: underline; text-align: start; }
+.guide-page td strong { overflow-wrap: break-word; }  /* a name keeps its column wide enough */
+.guide-player { display: block; width: 48px; height: 48px; color: var(--link); }
+.guide-player svg { width: 100%; height: 100%; }
+.guide-steps { display: flex; justify-content: space-between; gap: 12px; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .guide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .guide-side { max-height: 45vh; padding: 8px 12px; border-inline-end: 0; border-bottom: 1px solid var(--line); }
+  .guide-side > summary { display: list-item; padding: 6px 4px; font-weight: 600; cursor: pointer; }
+  .guide-steps { flex-direction: column; }
+}

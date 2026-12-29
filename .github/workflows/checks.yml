@@ -2,9 +2,9 @@ name: Checks
 
 on:
   push:
-    paths-ignore: ["docs/**"]  # the website and the reference; no test reads them
+    paths-ignore: ["docs/**", "website/**"]  # website.yml checks the documentation and the website
   pull_request:
-    paths-ignore: ["docs/**"]
+    paths-ignore: ["docs/**", "website/**"]
 
 permissions:
   contents: read

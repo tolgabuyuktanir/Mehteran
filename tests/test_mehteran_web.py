@@ -253,6 +253,25 @@ class WebTests(HomeCase):
         self.assertIn({"code": "ar", "native": "العربية", "english": "Arabic", "flag": "sa", "dir": "rtl", "ui": True}, registry["languages"])
         self.assertEqual(registry["ui"][:2], ["tr", "en"])
 
+    def test_the_guide_has_every_page_in_both_languages(self):
+        import re
+        docs = Path(web.__file__).resolve().parents[1] / "docs"
+        ids = {}
+        for lang in ("en", "tr", "de"):
+            status, guide = self.json("GET", "/api/docs", lang=lang)
+            self.assertEqual((status, guide["lang"]), (200, "tr" if lang == "tr" else "en"))
+            pages = [guide["home"]] + [page for group in guide["groups"] for page in group["pages"]]
+            ids[lang] = [page["id"] for page in pages]
+            folder = docs / guide["lang"]
+            self.assertEqual(sorted(ids[lang]), sorted(f.relative_to(folder).with_suffix("").as_posix() for f in folder.rglob("*.md")),
+                             "docs/sidebar.json names every page once")
+            for page in pages:
+                self.assertTrue(page["title"] and page["text"].startswith(f"# {page['title']}\n"), page["id"])
+                for target in re.findall(r"\]\(([\w./-]+\.(?:md|jpg|png))[#)]", page["text"]):
+                    self.assertTrue((folder / page["id"]).parent.joinpath(target).is_file(), f"{lang}/{page['id']}: {target}")
+        self.assertEqual(ids["en"], ids["tr"])
+        self.assertEqual(self.json("GET", "/api/docs", token=False)[0], 403)
+
 
 if __name__ == "__main__":
     unittest.main()

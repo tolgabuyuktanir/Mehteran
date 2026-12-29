@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- The old address of the documentation (one page, both languages). Old links and installed copies of Mehteran still use it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mehteran documentation</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://tolgabuyuktanir.github.io/Mehteran/docs/">
+<script>
+var PAGES = {
+  "quick-start": "docs/start/quick-start/",
+  "install": "docs/start/install/",
+  "setup": "docs/start/connect-ai/",
+  "terms": "docs/start/provider-terms/",
+  "run": "docs/use/run-a-workflow/",
+  "results": "docs/use/results/",
+  "chat": "docs/use/chat/",
+  "build": "docs/build/build-a-workflow/",
+  "steps": "docs/build/step-types/",
+  "yaml": "docs/build/workflow-file/",
+  "limits": "docs/use/usage-limits/",
+  "local": "docs/use/local-models/",
+  "video": "docs/use/video-series/",
+  "cli": "docs/help/command-line/",
+  "languages": "docs/use/languages/",
+  "data": "docs/help/your-data/",
+  "security": "docs/help/security/",
+  "troubleshooting": "docs/help/troubleshooting/",
+  "overview": "docs/",
+  "reference": "docs/reference/web-interface/",
+  "translation": "docs/reference/book-translation/",
+  "install-other": "docs/start/install/#other-ways-to-install",
+  "install-updates": "docs/start/install/#updates",
+  "tr-hizli-baslangic": "tr/docs/start/quick-start/",
+  "tr-kurulum": "tr/docs/start/install/",
+  "tr-araclar": "tr/docs/start/connect-ai/",
+  "tr-kosullar": "tr/docs/start/provider-terms/",
+  "tr-calistir": "tr/docs/use/run-a-workflow/",
+  "tr-sonuclar": "tr/docs/use/results/",
+  "tr-sohbet": "tr/docs/use/chat/",
+  "tr-olustur": "tr/docs/build/build-a-workflow/",
+  "tr-adimlar": "tr/docs/build/step-types/",
+  "tr-yaml": "tr/docs/build/workflow-file/",
+  "tr-sinirlar": "tr/docs/use/usage-limits/",
+  "tr-yerel": "tr/docs/use/local-models/",
+  "tr-video": "tr/docs/use/video-series/",
+  "tr-komut": "tr/docs/help/command-line/",
+  "tr-diller": "tr/docs/use/languages/",
+  "tr-veri": "tr/docs/help/your-data/",
+  "tr-guvenlik": "tr/docs/help/security/",
+  "tr-sorunlar": "tr/docs/help/troubleshooting/",
+  "tr-genel": "tr/docs/",
+  "tr-basvuru": "tr/docs/reference/web-interface/",
+  "tr-ceviri": "tr/docs/reference/book-translation/",
+  "tr-diger-kurulum": "tr/docs/start/install/#diğer-kurulum-yolları",
+  "tr-guncellemeler": "tr/docs/start/install/#güncellemeler"
+};
+var hash = location.hash.slice(1), lang = new URLSearchParams(location.search).get("lang");
+location.replace(PAGES[hash] || (lang === "tr" || hash.indexOf("tr-") === 0 ? "tr/docs/" : "docs/"));
+</script>
+</head>
+<body>
+<p><a href="docs/">Documentation</a> · <a href="tr/docs/">Belgeler</a></p>
+</body>
+</html>

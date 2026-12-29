@@ -1,0 +1,5 @@
+/node_modules/
+/build/
+/.docusaurus/
+# copied from docs/assets by scripts/assets.mjs
+/static/assets/

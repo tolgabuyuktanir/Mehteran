@@ -42,7 +42,7 @@ The tests use a fake AI tool and make no network calls. A bug fix needs a test t
 - Write code, comments, names and commit messages in English.
 - Use only the Python standard library. The interface is plain JavaScript in `mehteran/ui/`; do not add a framework or a build step.
 - Match the style of the code around your change. Keep the change small: no features that nobody asked for.
-- The reference ([docs/mehteran.md](docs/mehteran.md) and [docs/mehteran.tr.md](docs/mehteran.tr.md)) describes every screen, setting and API route. When you change one of them, update both files.
+- The documentation ([docs/en](docs/en/README.md) and [docs/tr](docs/tr/README.md)) describes every screen, setting and API route. When you change one of them, update its page in both languages. The website and Mehteran's own guide show the same files; [Development](docs/en/reference/development.md#the-documentation-and-the-website) says how to see them.
 
 ## AI tools
 

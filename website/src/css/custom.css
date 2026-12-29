@@ -1,0 +1,72 @@
+/* The website. "Çini", after İznik tiles, as in the app (mehteran/ui/base.css): navy ink on warm paper, cobalt (--accent)
+   where the reader moves forward. Infima's variables (--ifm-*) take these values. Nothing is loaded from other servers. */
+:root {
+  --bg: #f9f6f2; --paper: #f3efe9; --surface: #fefdfb; --surface-2: #f0ece5; --line: #ddd9d0; --edge: #778193;
+  --ink: #161f30; --muted: #5a6475; --accent: #2151af; --accent-ink: #fcfcfc; --accent-soft: #dbe9ff; --link: #1a469d;
+  --good: #1c6d51; --good-soft: #d3f0e2; --warn: #915c08; --warn-soft: #fae9ce;
+  --gold: var(--warn); --gold-soft: var(--warn-soft); --pen: var(--ink);
+  --tide: #11213e; --tide-ink: #e1e8f6; --tide-muted: #a4aec2; --tide-line: rgb(225 232 246 / .18); --glow: #57b6b6;  /* the dark bands */
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.5l2.6 2.5L13 6.5' fill='none' stroke='%231c6d51' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --radius: 12px;
+  --shadow: 0 1px 2px rgb(22 31 48 / .06), 0 12px 32px -18px rgb(22 31 48 / .3);
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --ifm-color-primary: var(--accent);
+  --ifm-color-primary-dark: #1e499e; --ifm-color-primary-darker: #1c4595; --ifm-color-primary-darkest: #17397b;
+  --ifm-color-primary-light: #2459c1; --ifm-color-primary-lighter: #265dc9; --ifm-color-primary-lightest: #3d71db;
+  --ifm-background-color: var(--bg); --ifm-background-surface-color: var(--surface);
+  --ifm-font-color-base: var(--ink); --ifm-font-color-secondary: var(--muted); --ifm-heading-color: var(--ink);
+  --ifm-link-color: var(--link); --ifm-toc-link-color: var(--muted); --ifm-toc-border-color: var(--line);
+  --ifm-font-family-base: var(--sans); --ifm-font-family-monospace: var(--mono);
+  --ifm-heading-font-family: var(--serif); --ifm-heading-font-weight: 600; --ifm-heading-line-height: 1.25; --ifm-line-height-base: 1.65;
+  --ifm-h1-font-size: 2.4rem; --ifm-h2-font-size: 1.6rem; --ifm-h3-font-size: 1.25rem;
+  --ifm-code-font-size: 87%; --ifm-code-background: var(--surface-2); --ifm-code-border-radius: 4px;
+  --ifm-global-radius: 6px; --ifm-card-border-radius: var(--radius);
+  --ifm-navbar-height: 60px; --ifm-navbar-shadow: none; --ifm-navbar-background-color: var(--surface);
+  --ifm-navbar-search-input-background-color: var(--surface-2);
+  --ifm-menu-color: var(--ink); --ifm-menu-color-active: var(--link); --ifm-menu-color-background-active: var(--accent-soft);
+  --ifm-menu-color-background-hover: var(--surface-2); --ifm-menu-link-padding-vertical: .32rem;
+  --ifm-table-border-color: var(--line); --ifm-table-stripe-background: transparent; --ifm-table-head-background: var(--surface-2);
+  --ifm-hr-border-color: var(--line); --ifm-blockquote-border-color: var(--accent); --ifm-blockquote-font-color: var(--ink);
+  --docusaurus-highlighted-code-line-bg: rgb(31 79 181 / .1);
+  --search-local-highlight-color: var(--link); --search-local-hit-active-color: var(--accent-ink);
+}
+[data-theme="dark"] {
+  --bg: #0b0f18; --paper: #0f141e; --surface: #121824; --surface-2: #1a2230; --line: #283040; --edge: #687284;
+  --ink: #e4e8ef; --muted: #9aa5b8; --accent: #81aaf7; --accent-ink: #0b0f18; --accent-soft: #1d2d4c; --link: #9bbeff;
+  --good: #6cc29e; --good-soft: #193429; --warn: #e4ac59; --warn-soft: #3a2b16;
+  --tide: #03060d; --tide-muted: #949fb2; --tide-line: rgb(225 232 246 / .14); --glow: #56a8a7;
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.5l2.6 2.5L13 6.5' fill='none' stroke='%236cc29e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 12px 32px -20px rgb(0 0 0 / .6);
+  --ifm-color-primary-dark: #5b91f6; --ifm-color-primary-darker: #4a85f5; --ifm-color-primary-darkest: #1562f1;
+  --ifm-color-primary-light: #a1bffa; --ifm-color-primary-lighter: #b2cbfb; --ifm-color-primary-lightest: #e6eefe;
+  --ifm-background-color: var(--bg); --ifm-background-surface-color: var(--surface); --ifm-navbar-background-color: var(--surface);
+  --docusaurus-highlighted-code-line-bg: rgb(126 168 248 / .16);
+}
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* the bar at the top */
+.navbar { border-bottom: 1px solid var(--line); }
+.navbar__title { font: 600 20px/1 var(--serif); }
+[data-theme="dark"] .navbar__logo img { background: var(--ink); border-radius: 6px; }
+.navbar__logo { height: 34px; }
+
+/* the documentation */
+.theme-doc-markdown { max-width: 760px; }
+.theme-doc-markdown a:not(.hash-link) { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
+.theme-doc-markdown a:hover { text-decoration-color: currentColor; }
+.theme-doc-markdown h2 { margin-top: 2.4rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
+.theme-doc-markdown img { display: block; border: 1px solid var(--line); border-radius: var(--radius); }
+.theme-doc-markdown td img { max-width: none; border: 0; border-radius: 0; }
+.theme-doc-markdown p:has(> img, > a > img) > em { display: block; margin-top: 8px; font-style: normal; font-size: .875rem; color: var(--muted); }
+.theme-doc-markdown code { border: 0; overflow-wrap: anywhere; }
+.theme-doc-markdown table { display: block; overflow-x: auto; font-size: .92rem; }
+.theme-doc-markdown :is(th, td) code { overflow-wrap: normal; }
+.theme-doc-markdown th { text-align: start; }
+.menu__link { font-size: .9rem; }
+.menu__list-item-collapsible .menu__link { font-weight: 600; }
+.table-of-contents { font-size: .82rem; }

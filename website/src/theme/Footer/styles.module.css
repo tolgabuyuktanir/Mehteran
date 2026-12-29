@@ -1,0 +1,42 @@
+.footer { margin-top: auto; background: var(--tide); color: var(--tide-muted); font-size: 14px; line-height: 1.5; }
+.footer > * { width: min(1120px, 100% - 32px); margin-inline: auto; }
+.footer a { color: var(--tide-ink); }
+.footer a:focus-visible { outline-color: var(--glow); }
+
+.top { display: grid; grid-template-columns: minmax(220px, 1.7fr) repeat(4, minmax(0, 1fr)); gap: 40px 28px; padding-block: 64px 48px; }
+.lead p { margin: 0; max-width: 15ch; font: 600 27px/1.2 var(--serif); color: var(--tide-ink); text-wrap: balance; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.actions a { padding: 8px 14px; border: 1px solid transparent; border-radius: 6px; font-weight: 600; text-decoration: none; }
+.actions .primary { background: var(--tide-ink); color: var(--tide); }
+.actions .primary:hover { background: #ffffff; }
+.actions .secondary { border-color: var(--tide-line); }
+.actions .secondary:hover { border-color: var(--tide-muted); }
+.top h2 { margin: 0 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--tide-line); font: 600 13px/1.4 var(--sans); color: var(--tide-muted); }
+.top ul { margin: 0; padding: 0; list-style: none; }
+.top li a { display: inline-block; padding: 4px 0; text-decoration: none; }
+.top li a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-block: 14px; border-block: 1px solid var(--tide-line); }
+.line div { display: flex; gap: 4px; }
+.line div a { padding: 4px 10px; border-radius: 6px; text-decoration: none; }
+.line div a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.line div a[aria-current] { background: var(--tide-line); }
+
+.name { padding-top: 36px; user-select: none; }
+.band { display: flex; justify-content: space-between; padding-inline: 1%; margin-bottom: 1.2%; }
+.band i { width: 5.2%; aspect-ratio: 1; background: var(--glow); mask: var(--player) center / contain no-repeat; -webkit-mask: var(--player) center / contain no-repeat; }
+.name svg { display: block; width: 100%; height: auto; overflow: visible; }
+.name text { font: 600 250px var(--serif); fill: var(--tide-ink); }
+
+.legal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding-block: 28px 32px; font-size: 12.5px; }
+.legal p { margin: 0; max-width: 78ch; }
+
+@media (max-width: 996px) {
+  .top { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-top: 48px; }
+  .lead { grid-column: 1 / -1; }
+  .lead p { max-width: none; }
+}
+@media (max-width: 640px) {
+  .top { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; padding-block: 40px 32px; }
+  .top li a { padding: 6px 0; }
+}
