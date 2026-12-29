@@ -375,6 +375,8 @@ class Turn:
             command = _with_files(command, files)
         try:
             for given in inputs:
+                if out and hook not in self.at(hook["when"]):  # _each() looked before the first one
+                    break
                 out.append(execute(command, Path(self.folder), env, {"session_id": self.chat, "transcript_path": "", "cwd": self.folder, "permission_mode": "default", **given},
                                    hook.get("seconds") or SECONDS, self.abort))
         except OSError as e:

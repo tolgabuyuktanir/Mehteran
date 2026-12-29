@@ -295,6 +295,18 @@ class PluginTests(test_mehteran_plugins.Case):
             self.install(files)
         self.assertEqual(len(turn.at("end")), 1, "nothing changed: it is still allowed")
 
+    def test_it_stops_between_two_files_when_the_yes_is_gone(self):
+        turn, run = self.on(self.kit({"PostToolUse": [{"matcher": "Write", "hooks": [self.run_py("pass")]}]})), hooks.execute
+        for name in ("a.txt", "b.txt"):
+            Path(turn.folder, name).write_text("x", encoding="utf-8")
+
+        def during(*given):
+            hooks.stop(self.home, hooks.load(self.home)[0]["id"])
+            return run(*given)
+        with mock.patch.object(hooks, "execute", during):
+            turn.changed([{"path": "a.txt", "kind": "added"}, {"path": "b.txt", "kind": "added"}])
+        self.assertEqual([Path(one["tool_input"]["file_path"]).name for one in self.inputs()], ["a.txt"])
+
     def test_a_changed_file_and_the_end(self):
         turn = self.on(self.kit({"PostToolUse": [{"matcher": "Edit|Write", "hooks": [self.run_py("sys.exit(2 if 'eval' in d['tool_input']['content'] else 1) if not print('no eval', file=sys.stderr) else 0")]}],
                                  "Stop": [{"hooks": [self.run_py("print(json.dumps({'decision': 'block', 'reason': 'Go on'} if not d['stop_hook_active'] else {}))")]}]}))
