@@ -2,6 +2,8 @@
 
 ## Bir çalıştırmayı zamanlamak
 
+Bir iş akışı kendiliğinden, otomatik olarak çalışabilir: örneğin her sabah 08.00'de.
+
 Bir iş akışı sayfasının Çalıştır bölümünde girdileri doldurun ve "Şimdi değil, zamanlayarak çalıştır"ı seçin. Sonra günleri ve bir saati (yerel saat), "Birkaç saatte bir"i (1 ile 168 arası) ya da "Bir kez, şu zamanda" ile ileri bir tarih ve saati seçip "Zamanlamayı kaydet"e basın. Tek seferlik zamanlama bir kez başlar, sonra "Sürdür" olmadan "bitti" olarak gösterilir (zamanında başlamadıysa "zamanı geçti"); "Düzenle" ona yeni bir zaman verir. Mehteran kapalıyken zamanı geçtiyse Mehteran açılınca başlar. "Arka planda çalıştır" kapalıyken zamanlama formu bunu söyler ve tek tıkla açar. Girdiler, model seçimleri, "yalnızca bu bilgisayardaki modeller" ve "sonuçları bir klasöre de kaydet" zamanlamayla birlikte saklanır.
 
 - Zamanlamalar Çalıştırmalar sekmesinde, "Zamanlanmış" grubundadır; bir iş akışının zamanlamaları kendi sayfasının Çalıştırmalar bölümünde de görünür: kural, sonraki zaman ve son çalıştırmanın durumu. Her birinde Duraklat/Sürdür, "Şimdi çalıştır", Düzenle (ad ve kural; zamanlanmış mesajda metni ve modeli de) ve Sil vardır. Bir zamanlamaya tıklamak son çalıştırmasını açar; zamanlanmış bir mesaj ([Sohbet, bellek ve zamanlanmış mesajlar](chat.md) bölümüne bakın) sohbetini açar.

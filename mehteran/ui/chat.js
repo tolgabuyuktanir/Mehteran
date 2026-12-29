@@ -1548,6 +1548,10 @@ function chatDrawComposer(kept) {
   menu.addEventListener("focusout", (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget) && e.relatedTarget !== plus) closeMenu(false); });
 
   const pills = h("div", {class: "chat-pills"});
+  // A question about Mehteran: the model gets the parts of the user guide that fit (guide_help.py).
+  let guided = false;
+  const setGuide = (on) => { guided = on; sync(); };
+
   const pill = (name, label, off, why) => h("span", {class: "chat-pill" + (why ? " off" : ""), title: why || null},
     name ? icon(name) : null, h("span", {}, label),
     h("button", {type: "button", class: "chat-pill-x", "aria-label": `${S("remove")}: ${label}`, title: S("remove"),
@@ -1572,6 +1576,7 @@ function chatDrawComposer(kept) {
         : project && allowed.length > 1 ? h("button", {type: "button", class: "chat-pill project-closed", onclick: () => setLevel(allowed[allowed.length - 1])},
           icon("folder"), h("span", {}, accessLabel("chat"))) : null,
       skills.map((name) => pill("skill", name, () => toggleSkill(name))));
+      guided ? pill("book", S("chat_start_guide"), () => setGuide(false)) : null,
     folderRow.hidden = level === "chat" || Boolean(project);
     const own = p && ["ollama", "openai-local"].includes(p.name);  // Mehteran runs the tools of these (local_agent.py)
     folderNote.textContent = level === "edit" ? S(own ? "folder_local_edit" : "chat_access_edit_note") : S(own ? "folder_local_read" : "chat_access_read_note");
@@ -1658,7 +1663,7 @@ function chatDrawComposer(kept) {
   const box = h("div", {class: "chat-box"}, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
     h("div", {class: "chat-acts"}, h("span", {class: "chat-box-pick", id: "chat-head-pick"}, picker), stop, send), h("div", {class: "chat-more"}, teamNote, folderRow, status), menu);
   // a file dropped on the chat (chatSetUp) is added here
-  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, leads, suggest: suggestOn, skills: () => skills, clearSkills: () => { skills = []; sync(); }, box, addFiles,
+  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles,
     stop: () => { if (!stop.hidden && !stop.disabled) stop.click(); },
     settings: () => ({access: level, folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",
       tools_off: toolsOff})};
@@ -1669,7 +1674,8 @@ function chatDrawComposer(kept) {
     text.focus();
     if (attach) native.click();
   }}, S(key));
-  const starters = project ? null : h("div", {class: "chat-starters"}, starter("chat_start_summary", true), starter("chat_start_fix"), starter("chat_start_mail"));
+  const starters = project ? null : h("div", {class: "chat-starters"}, starter("chat_start_summary", true), starter("chat_start_fix"), starter("chat_start_mail"),
+    h("button", {type: "button", class: "btn small guide-start", onclick: chatAskGuide}, S("chat_start_guide")));
   fill($("#chat-composer"), box, starters, h("div", {class: "chat-foot"}, where, addon, setup, hint),
     INFO && !(INFO.providers || []).length ? h("p", {class: "small warn-text"}, S("no_providers"), " ", h("button", {type: "button", class: "btn small", onclick: () => go("setup")}, S("go_setup"))) : null);
   sync();
@@ -1679,6 +1685,18 @@ function chatDrawComposer(kept) {
 }
 
 function chatFilesProblem() {
+// "Ask about Mehteran", under an empty chat and in the guide: the message in the field is about the app itself.
+async function chatAskGuide() {
+  if (sideOver()) sideDrawer(false);  // the guide was opened from the panel over the page
+  if (state.tab !== "chat") {
+    location.hash = "chat";
+    for (let n = 0; n < 40 && !(state.tab === "chat" && chat.ui?.text.isConnected); n++) await new Promise((done) => setTimeout(done, 100));
+  }
+  if (!chat.ui) return;
+  chat.ui.setGuide(true);
+  chat.ui.text.focus();
+}
+
   const max = Math.min(CHAT_MAX_FILES, INFO.max_files);
   if (chat.files.length > max) return S("files_too_many", {max});
   const big = chat.files.find((f) => f.size > INFO.upload_limit_mb * 1024 * 1024);
@@ -1714,7 +1732,7 @@ async function chatSend() {
   const ui = chat.ui;
   if (ui && chat.running) return ui.sayWait();  // the message stays in the field
   if (!ui || chat.sending) return;
-  const text = ui.text.value.trim(), model = ui.picker.read(), files = chat.files.slice(), ask = ui.team() && ui.leads(), team = ui.team() && !ask, suggest = ui.suggest(), skills = ui.skills();
+  const text = ui.text.value.trim(), model = ui.picker.read(), files = chat.files.slice(), ask = ui.team() && ui.leads(), team = ui.team() && !ask, suggest = ui.suggest(), skills = ui.skills(), guide = ui.guide();
   if (!text && !files.length) return;
   const problem = chatFilesProblem();
   if (problem) return ui.say(problem, true);
@@ -1742,7 +1760,7 @@ async function chatSend() {
       if (epoch === chat.epoch) ui.say(S("uploading", {name: file.name}));
       ids.push((await api("PUT", `/api/uploads?file=${encodeURIComponent(file.name)}`, undefined, file)).upload);
     }
-    await api("POST", `/api/chat/${id}/messages`, {text, model, files: ids, team, ask, suggest, skills});
+    await api("POST", `/api/chat/${id}/messages`, {text, model, files: ids, team, ask, suggest, skills, guide});
     remember("mehteran.chatModel", model);
     chat.drafts.delete(id);
     if (epoch !== chat.epoch) return;

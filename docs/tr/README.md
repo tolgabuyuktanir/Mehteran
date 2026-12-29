@@ -48,6 +48,7 @@ Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **�
 - [İş akışı çalıştırma](use/run-a-workflow.md)
 - [Sonuçlar ve geçmiş](use/results.md)
 - [Sohbet](use/chat.md)
+- [Ortak bellek](use/memory.md)
 - [Kullanım sınırları ve model değiştirme](use/usage-limits.md)
 - [Yerel modeller ve araçlar](use/local-models.md)
 - [Sosyal medya video serisi](use/video-series.md)

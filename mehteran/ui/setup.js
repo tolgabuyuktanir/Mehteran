@@ -125,10 +125,12 @@ const toolsReady = (data) => data.tools.every((tool) => !tool.required || tool.i
   && (data.primary !== "ollama" || Boolean(data.local && data.local.installed && data.local.models));
 
 function setReady(ready) {
+  const news = state.ready !== ready;
   state.ready = ready;
   remember("mehteran.ready", ready ? "1" : "");
   placeOnboarding();
   $("#setup-banner").hidden = ready || !(state.tab === "runs" || (state.tab === "workflows" && !isEditorHash(state.hash)));
+  if (news && typeof tourScreen === "function") tourScreen();  // tour.js: the first answer comes after the screen is shown
 }
 
 // Setup's first question: the account decides which tool is installed and signed in. Names people know, not tools.

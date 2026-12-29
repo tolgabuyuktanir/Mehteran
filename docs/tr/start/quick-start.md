@@ -25,6 +25,8 @@ Windows ya da Mac bir bilgisayar ve internet bağlantısı yeterlidir. Önceden 
    - Kendi dosyanızı kullanmak için **Belge seç ve başla**'ya, sonra **Dosya seç**'e tıklayın ve bir PDF ya da Word dosyası seçin (örneğin bir resmî yazı ya da bir sözleşme).
 
    Ardından **Çalıştırmayı başlat**'a tıklayın.
+
+   Yolu Mehteran'ın göstermesini isterseniz **İlk iş akışınızı birlikte çalıştıralım mı?** altındaki **Başlayalım**'a tıklayın. Örnek bir belgeyle altı kısa adımdır ve gerçek düğmelere siz basarsınız. Çalıştırma yapay zekâ aracınıza birkaç çağrı yapar. Abonelikte bunlar kullanım sınırınızdan düşer. Sonra yeniden açmak için yan panelin altındaki **Birlikte ilk çalıştırma**'ya tıklayın.
 7. **Sonucu alın.** Mehteran çalışırken her adımı gösterir. Çalıştırma bitince anlatım **Sonuçlar** altında görünür. Word dosyası olarak kaydetmek için **↓ Anlatım (Word)** düğmesine tıklayın.
 
 Mehteran'ı sonra yeniden başlatmak için aynı dosyaya çift tıklayın (`Open Mehteran.bat` ya da `Open Mehteran.command`). Mehteran'ın penceresini kapatmak Mehteran'ı durdurur. Başka bir yapay zekâ hesabı kullanmak için **Kurulum** sekmesinde **Değiştir**'e tıklayın.

@@ -25,6 +25,8 @@ You need a Windows or Mac computer and an internet connection. You do not need t
    - To use your own file, click **Choose a document**, then **Choose a file**, and pick a PDF or Word file (for example a letter or a contract).
 
    Then click **Start the run**.
+
+   Or let Mehteran show you the way: click **Begin** under **Shall we run your first workflow together?** It takes six short steps with a sample document, and you press the real buttons. The run makes a few calls to your AI tool. With a subscription, they count against its usage limit. To open it again later, click **Guided first run** at the bottom of the side panel.
 7. **Get the result.** Mehteran shows each step while it works. When the run is finished, the explanation appears under **Results**. To save it as a Word file, click **↓ Explanation (Word)**.
 
 To start Mehteran again later, double-click the same file (`Open Mehteran.bat` or `Open Mehteran.command`). Closing Mehteran's window stops Mehteran. To use another AI account, click **Change** on the **Setup** tab.

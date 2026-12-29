@@ -62,7 +62,7 @@ STATIC_TYPES = {"index.html": "text/html", "app.js": "text/javascript", "style.c
                 "icon.svg": "image/svg+xml", "langpicker.js": "text/javascript", "markdown.js": "text/javascript",
                 "history.js": "text/javascript", "runs.js": "text/javascript", "setup.js": "text/javascript",
                 "chat.js": "text/javascript", "projects.js": "text/javascript",
-                "folders.js": "text/javascript", "needs.js": "text/javascript", "connections.js": "text/javascript", "skills.js": "text/javascript", "plugins.js": "text/javascript", "hooks.js": "text/javascript", "addons.js": "text/javascript",
+                "folders.js": "text/javascript", "needs.js": "text/javascript", "connections.js": "text/javascript", "skills.js": "text/javascript", "plugins.js": "text/javascript", "hooks.js": "text/javascript", "addons.js": "text/javascript", "tour.js": "text/javascript",
                 # the sample document of "Try with a sample document" (the library's first panel)
                 "sample-tr.md": "text/markdown; charset=utf-8", "sample-en.md": "text/markdown; charset=utf-8"}
 FLAG_RE = re.compile(r"/flags/([a-z]{2}(?:-[a-z]{2})?)\.svg\Z")  # the flags of the language picker (ui/flags)

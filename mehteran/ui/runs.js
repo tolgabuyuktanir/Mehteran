@@ -98,6 +98,7 @@ async function showRun(runId, keep) {
   try { run = await api("GET", `/api/runs/${runId}`); }
   catch (err) { if (state.hash === "runs/" + runId) fill($("#run"), problemsBox(err)); return; }
   if (state.tab !== "runs" || state.hash !== "runs/" + runId) return;
+  state.runStatus = run.status;  // tour.js waits for it
   const statuses = Object.fromEntries(Object.entries(run.nodes).map(([k, v]) => [k, v.status]));
   const live = run.active || (!FINAL.has(run.status) && run.status !== "waiting_approval");
   const refresh = () => showRun(runId, true);

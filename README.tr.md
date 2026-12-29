@@ -348,6 +348,7 @@ Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolga
 
 ## Yenilikler
 
+- **29 Aralık 2026:** [Mehteran'ın nasıl kullanıldığını](docs/tr/use/chat.md) sohbete sorun: model, kullanım kılavuzundan yanıtlar. Örnek belgeyle birlikte ilk çalıştırma, web sitesinde bir [ürün turu](https://tolgabuyuktanir.github.io/Mehteran/tr/#tour) ve [ortak belleği](docs/tr/use/memory.md) anlatan yeni bir sayfa.
 - **29 Aralık 2026:** yeni belgeler: her konu için ayrı bir sayfa ve arama; [web sitesinde](https://tolgabuyuktanir.github.io/Mehteran/tr/docs/), GitHub'da ve Mehteran'ın içinde.
 - **29 Aralık 2026:** [kancalar](docs/tr/reference/hooks.md): biçimlendirici ya da testler gibi bir komut, siz izin verdikten sonra sohbette kendiliğinden ve her modelle çalışır.
 - **29 Aralık 2026:** korumalı alanda [Python kodu](docs/tr/reference/python-steps.md), iş akışı adımı olarak ve sohbette; yapay zekâ adımları [bağlantıları ve becerileri](docs/tr/reference/step-connections.md) kullanabilir.

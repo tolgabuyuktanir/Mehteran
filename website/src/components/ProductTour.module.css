@@ -1,0 +1,21 @@
+/* The product tour (ProductTour.js); the colours are in custom.css, the buttons and the frame of a picture in home.css. */
+.tabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 28px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.tabs button { display: inline-flex; align-items: center; gap: 9px; flex: none; min-height: 48px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px;
+  background: none; color: var(--muted); font: 600 15px/1.2 var(--sans); cursor: pointer; }
+.tabs button span { font: italic 600 18px/1 var(--serif); color: var(--gold); }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--gold); }
+.tabs button:focus-visible { outline: 2px solid var(--link); outline-offset: -3px; border-radius: 6px; }
+
+.stop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: clamp(24px, 4vw, 48px); align-items: center; }
+.stop[hidden] { display: none; }
+.words h3 { font-size: 27px; text-wrap: balance; }
+.words p { margin: 12px 0 16px; color: var(--muted); font-size: 17px; }
+.steps { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 28px; }
+.steps button { cursor: pointer; }
+.steps button:disabled { opacity: .45; cursor: default; transform: none; box-shadow: none; }
+.count { font-size: 14px; color: var(--muted); }
+@media (max-width: 860px) {
+  .stop { grid-template-columns: minmax(0, 1fr); }
+  .stop figure { order: -1; }  /* the picture first: the words and the buttons stay under the thumb */
+}

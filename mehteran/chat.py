@@ -81,7 +81,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import addons, asks, chat_code, checkpoints, code_map, connections, copies, doc_search, folder_tools, hooks, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team
+from . import addons, asks, chat_code, checkpoints, code_map, connections, copies, doc_search, folder_tools, guide_help, hooks, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -261,7 +261,7 @@ def _message(role: str, **fields) -> dict:
     return {"id": 0, "role": role, "text": "", "model": "", "created": time.time(), "status": "ok", "error": "",
             "error_key": None, "error_params": None, "until": None, "files": [], "source": "", "seconds": None,
             "tools": [], "memory": [], "memory_left": 0, "team": None, "ask": False, "asks": [],
-            "skills": [], "suggest": False, "offers": [], "hooks": [], "changes": None, **fields}
+            "skills": [], "suggest": False, "guide": False, "offers": [], "hooks": [], "changes": None, **fields}
 
 
 def _error(error) -> dict:
@@ -813,12 +813,13 @@ class Chats:
 
     # --- turns ---
     def send(self, conv_id: str, text: str, model: str, files=(), source: str = "", unattended: bool = False,
-             team_mode: bool = False, ask: bool = False, suggest: bool = False, chosen=()) -> int:
+             team_mode: bool = False, ask: bool = False, suggest: bool = False, chosen=(), guide: bool = False) -> int:
         """Adds the user's message and starts the reply in a thread. Returns the id of the user message.
         files: upload ids. team_mode: `model` is the lead of a team and its first turn is a plan (team.py). ask: the
         model that answers may give tasks to other models (asks.py). suggest: the model may offer a workflow or a missing tool
         under its reply (offers.py); not for a team or a schedule, where nobody reads along.
-        chosen: the names of the skills that the user chose for this message (skills.py).
+        chosen: the names of the skills that the user chose for this message (skills.py). guide: the message is a question about
+        Mehteran, so the model gets the parts of the user guide that fit (guide_help.py).
         Raises RunError when the turn is refused (Busy while a turn runs)."""
         folder = self._dir(conv_id)
         self._reserve(conv_id)
@@ -850,7 +851,8 @@ class Chats:
             if conv["access"] == "edit":
                 self._folder_free(conv["folder"], edits_only=True)
             message = _message("user", text=text, model=resolved, source="schedule" if source == "schedule" else "",
-                               team=True if team_mode else None, ask=ask, skills=chosen, suggest=suggest and not team_mode and not unattended)
+                               team=True if team_mode else None, ask=ask, skills=chosen, guide=guide,
+                               suggest=suggest and not team_mode and not unattended)
             message["id"] = self._next_id(folder, conv)
             message["files"] = self._attach(folder, message["id"], uploads)
             if not conv["title"]:
@@ -1388,6 +1390,9 @@ class Chats:
         for attempt in (1, 2):
             facts = memory.load(self.home)
             chars = memory.limit(context)
+            guide = guide_help.given(messages, bool(where or project), chars // 2) if not more else ""
+            if not more:  # else what the first pass used stands (hooks.py)
+                turn.given = [t("guide_used")] if guide else []
             given, turn.memory_left = memory.sent(facts, local_model, chars)
             given = memory.marks(given)
             known_marks = known.get("memory_sent")
@@ -1404,7 +1409,7 @@ class Chats:
             known_skills = skills.block(self.home, chars, may_read)
             skills_seen = resume and known.get("skills") == projects.mark(known_skills)
             before = "\n\n".join(part for part in ("" if seen else block, "" if about_seen else about, "" if skills_seen else known_skills,
-                                                   "" if offer_seen else offer) if part)
+                                                   "" if offer_seen else offer, guide if style == "text" else "") if part)
             built = build_prompt(rounds, new, style=style, memory_text=before,
                                  upto=known.get("upto") or 0 if resume else 0, context=context)
             session_id = known["id"] if resume else str(uuid.uuid4()) if spec.get("adapter") == "claude" else ""
@@ -1425,10 +1430,11 @@ class Chats:
                     parts.append(folder_tools.system(access, where, chars // 4))
                 chat["messages"] = [{**first, "content": "\n\n".join(parts)}, *others]
                 found = doc_search.given(self.home, project, messages, chars // 2) if documents and not more else ""
-                if found:  # right before the question: a small model uses it best there
+                if found:
+                    turn.given.append(t("documents_used"))
+                if looked_up := "\n\n".join(part for part in (found, guide) if part):  # right before the question: a small model uses it best there
                     last = chat["messages"][-1]
-                    chat["messages"][-1] = {**last, "content": f"{found}\n\n{last['content']}"}
-                    turn.given = [t("documents_used")]
+                    chat["messages"][-1] = {**last, "content": f"{looked_up}\n\n{last['content']}"}
                 chat.update({"context": whole} if runs_tools else {})
             try:
                 with served or contextlib.nullcontext():
