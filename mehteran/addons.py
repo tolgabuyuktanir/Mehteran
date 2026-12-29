@@ -1,9 +1,10 @@
-"""Skills, plugins and connections from the chat: the user writes what they want, a model looks for it or drafts it, and a card under
+"""Skills, plugins, connections and hooks from the chat: the user writes what they want, a model looks for it or drafts it, and a card under
 the reply lets the user look and confirm. A model installs nothing.
 
-- Client gives a model four tools of the MCP server "mehteran". find_addons searches the lists of LISTS, the catalogue of connections and
+- Client gives a model five tools of the MCP server "mehteran". find_addons searches the lists of LISTS, the catalogue of connections and
   the public registry of MCP servers (registry.py); offer_addon names one of them, or an address or a command that the user wrote;
-  offer_skill gives the draft of a skill; offer_removal names one that the user has. Each offer is a file in the turn's folder; chat.py
+  offer_skill gives the draft of a skill, offer_hook that of a hook (hooks.py: the user sees the whole command twice, in the form and before it is
+  switched on); offer_removal names one that the user has. Each offer is a file in the turn's folder; chat.py
   puts them into the reply (taken()).
 - An address or a command that a model offers must stand in a message of the user: what a page or a file says cannot become a card.
 - The lists are read from GitHub, at most once in KEEP_SECONDS, and searched here. The registry gets the few words that are searched for,
@@ -25,11 +26,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
-from . import connections, nodes, paths, plugins, project_chats, registry, skills
+from . import connections, hooks, nodes, paths, plugins, project_chats, registry, skills
 from .engine import RunError
 from .i18n import t
 
-FIND, OFFER, DRAFT, REMOVE = "find_addons", "offer_addon", "offer_skill", "offer_removal"
+FIND, OFFER, DRAFT, HOOK, REMOVE = "find_addons", "offer_addon", "offer_skill", "offer_hook", "offer_removal"
 # raw: the marketplace.json, read alone; without it the whole repository is read once for its skills.
 LISTS = {
     "claude": {"title": "Claude Code", "source": plugins.DIRECTORY,
@@ -51,7 +52,7 @@ SAID_CHARS = 60_000           # of the user's messages, for the check of an addr
 BETWEEN = "\0"                # between two messages of the user
 ID = re.compile(r"([a-z-]{1,20})/(\S{1,250})\Z")   # "claude/notion", "registry/com.notion/mcp"
 # Words of a message that may ask for one of these, in the languages of the web interface. With them a chat that has no tools yet gets these.
-WANTED = re.compile(r"skill|plug-?\s?in|\bmcp\b|add-?on|extension|marketplace|\bnpx\b|\buvx\b|connector|\bconnect|github\.com|sub-?agent|\bagents?\b"
+WANTED = re.compile(r"\bhooks?\b|kanca|qarmaq|gancho|\bkuk|grep(?:in|om)|\bpengait|\bcangkuk|хук|هوک|خطاف|ہک|フック|钩子|\bautomat|otomatik|авто(?:мат|запуск)|自动|自動|skill|plug-?\s?in|\bmcp\b|add-?on|extension|marketplace|\bnpx\b|\buvx\b|connector|\bconnect|github\.com|sub-?agent|\bagents?\b"
                     r"|eklenti|beceri|bağlantı|yetenek|araç|ajan|bacarıq|əlavə|bağlantı|erweiterung|fähigkeit|verbind|werkzeug|habilidad|complemento|extensi|conector|conect"
                     r"|compétence|connecteur|connect|habilidade|estens|competenz|connett|conness|vještin|dodat|proširenj|pove[zž]|aftësi|shtojc|lidh"
                     r"|kemahiran|sambung|pemalam|keterampilan|ekstensi|koneksi|навык|плагин|расширен|подключ|коннектор|مهارة|مهارات|إضافة|ملحق|اتصال|موصل"
@@ -59,7 +60,8 @@ WANTED = re.compile(r"skill|plug-?\s?in|\bmcp\b|add-?on|extension|marketplace|\b
 SYSTEM = (f"The user can add skills (instructions for a kind of work), plugins and connections (MCP servers) to Mehteran from this chat. Use these "
           f'tools only when the user asks for that. To look for one: {FIND} {{"words": "a few English words"}}, then {OFFER} {{"id": "its id"}} for '
           f'the one that fits best. For an address or a command that the user wrote: {OFFER} {{"source": "exactly as the user wrote it"}}. To save '
-          f'something as a skill, or to change a skill that the user wrote: {DRAFT} {{"name", "description", "text"}}. To remove one that the '
+          f'something as a skill, or to change a skill that the user wrote: {DRAFT} {{"name", "description", "text"}}. For a command that runs by itself '
+          f'at each message, after each change of files or after each reply (a formatter, the tests): {HOOK} {{"name", "when", "command"}}. To remove one that the '
           f'user has: {REMOVE} {{"name"}}. Each offer becomes a card '
           "under your reply, where the user looks at it and confirms. Nothing is installed, saved or removed before that: never say that it is, and do "
           "not change the settings of a command-line tool instead. Tell the user in a sentence or two what you offer and why.")
@@ -73,7 +75,7 @@ TOOLS = [
          "id": {"type": "string", "description": f"The id that {FIND} gave."},
          "source": {"type": "string", "description": "Instead of an id: the GitHub address, the server address, the command or the JSON that the user wrote, unchanged."}}},
      "annotations": {"readOnlyHint": True}},
-    {"name": REMOVE, "description": "Offers the user to remove a plugin, a skill or a connection that they have. The user sees a card and decides; nothing is removed by this.",
+    {"name": REMOVE, "description": "Offers the user to remove a plugin, a skill, a connection or a hook that they have. The user sees a card and decides; nothing is removed by this.",
      "inputSchema": {"type": "object", "properties": {
          "name": {"type": "string", "description": "Its name. Without a name: the answer lists what the user has."}}},
      "annotations": {"readOnlyHint": True}},
@@ -82,6 +84,16 @@ TOOLS = [
          "name": {"type": "string", "description": "Lower-case letters a-z, digits and hyphens, for example weekly-report."},
          "description": {"type": "string", "description": "What it does and when to use it, in one or two sentences: a model decides by it."},
          "text": {"type": "string", "description": "The instructions, in Markdown: complete, so that a model that has not seen this chat can follow them."}}},
+     "annotations": {"readOnlyHint": True}},
+    {"name": HOOK, "description": "Gives the user the draft of a hook: a shell command that Mehteran runs by itself at a moment of a chat, in the chat's folder. "
+     "The user reads it, saves it and allows it; nothing runs by this.",
+     "inputSchema": {"type": "object", "required": ["name", "when", "command"], "properties": {
+         "name": {"type": "string", "description": "A few words, in the user's language."},
+         "when": {"type": "string", "enum": list(hooks.WHEN), "description": "start: before each message, and what it prints is given to the model. changed: after the model "
+                  "changed files. end: after each reply."},
+         "command": {"type": "string", "description": f'One line. With "changed", {hooks.FILES}, outside quotation marks, stands for the changed files, for example: npx prettier --write {hooks.FILES}'},
+         "files": {"type": "string", "description": 'Only with "changed": the files that it is for, for example: *.py *.pyi'},
+         "feedback": {"type": "boolean", "description": 'With "changed" or "end": when the command fails, the model gets its output and corrects its work. For tests and checks.'}}},
      "annotations": {"readOnlyHint": True}}]
 _lock = threading.Lock()
 
@@ -354,7 +366,8 @@ def installed(home: Path) -> list[dict]:
     """[{what, id, title}] of all that the user added. One that came with a plugin goes with the plugin."""
     return [*({"what": "plugin", "id": i, "title": p["title"]} for i, p in sorted(plugins._state(home).items())),
             *({"what": "connection", "id": c["id"], "title": c["name"]} for c in connections.load(home) if not c.get("plugin")),
-            *({"what": "skill", "id": s["name"], "title": s["name"]} for s in skills.load(home) if not s["plugin"])]
+            *({"what": "skill", "id": s["name"], "title": s["name"]} for s in skills.load(home) if not s["plugin"]),
+            *({"what": "hook", "id": h["id"], "title": h["name"]} for h in hooks.load(home) if not h.get("plugin"))]
 
 
 # --- a chat turn ------------------------------------------------------------------------------------------------------------
@@ -393,7 +406,7 @@ def _wrote(said: str, source: str) -> bool:
 class Client:
     """The tools for one turn (connections.Calls). folder: of the turn's tools; said: what said() gave."""
     tools = TOOLS
-    names = {FIND, OFFER, DRAFT, REMOVE}
+    names = {FIND, OFFER, DRAFT, HOOK, REMOVE}
 
     def __init__(self, home: Path, folder: str, said: str, outside: bool = True) -> None:
         """outside: the words of a search may go to the registry."""
@@ -401,7 +414,7 @@ class Client:
 
     def call(self, name: str, arguments: dict) -> tuple[str, bool]:
         try:
-            return {FIND: self._find, OFFER: self._offer, DRAFT: self._draft, REMOVE: self._remove}[name](arguments)
+            return {FIND: self._find, OFFER: self._offer, DRAFT: self._draft, HOOK: self._hook, REMOVE: self._remove}[name](arguments)
         except RunError as e:
             return str(e), True
 
@@ -435,7 +448,7 @@ class Client:
         with _lock:
             self.folder.mkdir(parents=True, exist_ok=True)
             there = taken(self.folder.parent)
-            again = next((n for n, one in enumerate(there) if offer["kind"] == "skill" and one.get("name") == offer.get("name")), None)
+            again = next((n for n, one in enumerate(there) if offer["kind"] in ("skill", "hook") and one["kind"] == offer["kind"] and one.get("name") == offer.get("name")), None)
             if offer in there:
                 return "The user sees this card already.", False
             if again is None and len(there) >= MAX_OFFERS:
@@ -470,6 +483,10 @@ class Client:
         if known and known["source"] != "own":
             return f'The user has a skill "{name}" of somebody else. Choose another name.', True
         return self._keep({"kind": "skill", "name": name, "description": description, "text": text})
+
+    def _hook(self, given: dict) -> tuple[str, bool]:
+        found = hooks.checked(self.home, {**{key: str(given.get(key) or "") for key in ("name", "when", "command", "files")}, "feedback": str(given.get("feedback")).lower() == "true"})
+        return self._keep({"kind": "hook", **{key: value for key, value in found.items() if key != "project"}})
 
     def _remove(self, given: dict) -> tuple[str, bool]:
         there, name = installed(self.home), project_chats.plain(str(given.get("name") or "").strip())

@@ -61,6 +61,10 @@ What a model offers with the tools of addons.py is there too: {kind: "addon", id
 
 Python (chat_code.py): with the sandbox of pycode.py installed, the model can run code. What the code saves is in the `files` of the reply; for packages
 that are not there the reply offers {kind: "packages", names}.
+
+Hooks (hooks.py): commands that the user allowed run before the model gets the message, after it changed files and when its reply is
+ready. What they print before it is in hooks.txt of the turn and stays a part of that message, for every model that answers later. A check that fails sends the
+model back to work in the same turn (_reply): its texts together are the reply. The reply carries `hooks`: hooks.Turn.ran.
 """
 
 from __future__ import annotations
@@ -77,7 +81,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import addons, asks, chat_code, checkpoints, code_map, connections, copies, doc_search, folder_tools, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team
+from . import addons, asks, chat_code, checkpoints, code_map, connections, copies, doc_search, folder_tools, hooks, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -257,7 +261,7 @@ def _message(role: str, **fields) -> dict:
     return {"id": 0, "role": role, "text": "", "model": "", "created": time.time(), "status": "ok", "error": "",
             "error_key": None, "error_params": None, "until": None, "files": [], "source": "", "seconds": None,
             "tools": [], "memory": [], "memory_left": 0, "team": None, "ask": False, "asks": [],
-            "skills": [], "suggest": False, "offers": [], "changes": None, **fields}
+            "skills": [], "suggest": False, "offers": [], "hooks": [], "changes": None, **fields}
 
 
 def _error(error) -> dict:
@@ -304,6 +308,7 @@ class Turn:
         self.where = ""              # the folder that the tool works in ("" for the access level "chat")
         self.edits = False           # it may change that folder
         self.entry = ""              # the checkpoint before it (checkpoints.py)
+        self.hooks: hooks.Turn | None = None
         self.team: dict | None = None  # a "team" turn: {lead, note, tasks}; the tasks change under Chats.lock
 
 
@@ -1052,7 +1057,7 @@ class Chats:
         if conv and conv["access"] != "chat":
             turn.where, turn.edits = conv["folder"], conv["access"] == "edit"
         turn.folder.mkdir(parents=True, exist_ok=True)
-        for old in (turn.stream, turn.result):  # a retry: the earlier attempt's reply
+        for old in (turn.stream, turn.result, turn.folder / "hooks.txt"):  # a retry: the earlier attempt's reply
             old.unlink(missing_ok=True)
         shutil.rmtree(turn.folder / "tools", ignore_errors=True)  # and its offers and files
         self.turns[folder.name] = turn
@@ -1098,7 +1103,7 @@ class Chats:
             messages = [m for m in self._read(folder) if m["id"] > after]
         messages = self._shown(folder, messages)
         out = {"running": turn is not None, "text": "", "offset": max(0, offset), "activity": [], "model": "",
-               "started": None, "messages": messages, "phase": "", "phase_started": None, "quiet": False, "team": None, "asks": []}
+               "started": None, "messages": messages, "phase": "", "phase_started": None, "quiet": False, "team": None, "asks": [], "hooks": []}
         if turn is not None:
             try:  # the turn started again (a session that could not be resumed): its text from the start
                 offset = offset if offset <= turn.stream.stat().st_size else 0
@@ -1107,6 +1112,7 @@ class Chats:
             text, next_offset = livelog.read(turn.stream, offset)
             out.update(text=text, offset=next_offset, activity=self._tools(turn), model=turn.model, started=turn.started,
                        phase=turn.phase, phase_started=turn.phase_started, quiet=self._quiet(turn.model, turn.where))
+            out["hooks"] = [dict(item) for item in turn.hooks.ran] if turn.hooks else []
             with self.lock:
                 out["asks"] = [dict(item) for item in turn.asks]  # a result is shown as soon as it is there
             for number, item in enumerate(out["asks"], 1):
@@ -1160,16 +1166,7 @@ class Chats:
                 reply["text"] = self._team(folder, turn)
             else:
                 self._keep(folder, turn)
-                answer, result, session = self._answer(folder, turn)
-                answer, offered = split_offer(answer)
-                reply["text"], facts = split_memory(answer)
-                reply["tools"] = self._tools(turn)
-                reply["memory"] = self._remember(turn, facts, session)
-                own = addons.taken(turn.folder / "tools", answer) + chat_code.offer(turn.folder / "tools")
-                if own:
-                    reply["offers"] = own
-                elif offered and turn.suggest:
-                    reply["offers"] = offers.checked(self.home, offered, [o for m in self._read(folder) for o in m.get("offers") or []])
+                session = self._reply(folder, turn, reply)
         except nodes.Aborted:
             reply.update(status="stopped", text=cut_memory(self._streamed(turn)))  # a stopped reply proposes nothing
         except nodes.QuotaWait as e:
@@ -1180,6 +1177,7 @@ class Chats:
             print(f"[mehteran chat] {type(e).__name__}: {e}", flush=True)
             reply.update(status="failed", error=f"{type(e).__name__}: {e}"[:2000])
         reply["seconds"] = round(time.time() - turn.started, 1)
+        reply["hooks"] = turn.hooks.ran if turn.hooks else []
         if turn.entry:  # also when the turn failed or was stopped
             reply["changes"] = self._changed(turn)
         reply["memory_left"] = turn.memory_left
@@ -1235,8 +1233,81 @@ class Chats:
             out.append({"name": path.name, "size": size})
         return out
 
-    def _answer(self, folder: Path, turn: Turn) -> tuple[str, dict, dict]:
-        """(the model's answer, the worker's result.json, the tool session to remember)."""
+    def _reply(self, folder: Path, turn: Turn, reply: dict) -> dict:
+        """Fills the reply with the model's answer, and with the ones after it when hooks send the model back to work. Returns the
+        tool session to remember. A model that cannot go on (a usage limit) does not take back what it answered before: the reply says why."""
+        conv = self._load(folder)
+        asked = [m for m in self._read(folder) if m["id"] <= turn.message_id and m["role"] == "user"]
+        work = folder / "work" / "hooks"  # the working folder of a hook in a chat without a folder
+        if not turn.unattended:
+            work.mkdir(parents=True, exist_ok=True)
+            turn.hooks = hooks.Turn(self.home, conv["id"], conv["project"], turn.where or conv["project"] and conv["folder"] or str(work), turn.abort, len(asked) == 1, conv["privacy"] != "local")
+            given = turn.hooks.before(asked[-1]["text"])
+            if given:
+                (turn.folder / "hooks.txt").write_text(given, encoding="utf-8")
+        texts, facts, offered, more, session = [], [], "", [], None
+        while True:
+            try:
+                answer, _, session = self._answer(folder, turn, more, session)
+            except nodes.NodeError as e:
+                if not more:
+                    raise
+                reply.update(_error(e))
+                break
+            answer, line = split_offer(answer)
+            text, found = split_memory(answer)
+            texts.append(text)
+            reply["text"], facts, offered = "\n\n".join(filter(None, texts)), facts + found, line or offered
+            try:
+                told = hooks.ask(self._checks(turn, text, bool(more))) if turn.hooks else ""
+            except nodes.Aborted:  # the user stopped a check: the answer stands
+                break
+            except RunError as e:
+                reply.update(_error(e))
+                break
+            if not told or len(more) >= 2 * hooks.ROUNDS:
+                break
+            turn.given, turn.tools = self._tools(turn), []
+            turn.result.unlink(missing_ok=True)
+            turn.stream.write_text(f"{reply['text']}\n\n", encoding="utf-8")
+            at = turn.message_id + len(more) / 100  # between this message and the reply: these two are not kept
+            more = [*more, _message("assistant", id=at + 0.01, model=turn.model, content=text), _message("user", id=at + 0.02, content=told)]
+            session = {**session, "upto": at + 0.01}
+        reply["tools"] = self._tools(turn)
+        reply["memory"] = self._remember(turn, facts, session)
+        own = addons.taken(turn.folder / "tools", reply["text"]) + chat_code.offer(turn.folder / "tools")
+        if own:
+            reply["offers"] = own
+        elif offered and turn.suggest:
+            reply["offers"] = offers.checked(self.home, offered, [o for m in self._read(folder) for o in m.get("offers") or []])
+        return {key: value for key, value in session.items() if key != "upto"}
+
+    def _checks(self, turn: Turn, answer: str, again: bool) -> list[str]:
+        """Runs the hooks after an answer. What they change in the folder is an entry of its own, so that it does not count as the
+        model's change after the next answer; the undo of the message takes all."""
+        told, files = [], []
+        if turn.entry and turn.hooks.at("changed"):
+            entry = self._next_entry(turn)
+            files = checkpoints.of_entry(self.home, turn.where, entry, checkpoints.MAX_FILES)
+            if not again and turn.asks:  # tasks of other models have entries of their own
+                files = (checkpoints.changes(self.home, turn.where, turn.conv_id, turn.message_id, checkpoints.MAX_FILES) or {"files": []})["files"]
+        if files:
+            told = turn.hooks.changed(files)
+        told += turn.hooks.end(answer, again)
+        if told and turn.entry:
+            self._next_entry(turn)
+        return told
+
+    def _next_entry(self, turn: Turn) -> str:
+        """Closes the entry of the undo that is open, and begins the next one. Returns the closed one."""
+        entry = turn.entry
+        checkpoints.end(self.home, turn.where, entry)
+        turn.entry = checkpoints.begin(self.home, turn.where, turn.conv_id, turn.message_id)
+        return entry
+
+    def _answer(self, folder: Path, turn: Turn, more: list[dict], session: dict | None) -> tuple[str, dict, dict]:
+        """(the model's answer, the worker's result.json, the tool session to remember). more: the answers of this turn so far, each with
+        what hooks said to it; session: the one after them, else that of the conversation."""
         conv = self._load(folder)
         provider, model, _ = adapters.split(turn.model)
         spec = self.engine.provider_cfg["providers"][provider]
@@ -1246,7 +1317,9 @@ class Chats:
         self._extract(folder, new, turn)
         messages = [{**m, "content": self._text(folder, m) + (f"\n\n{UNDONE}" if self._undo_state(folder.name, m).get("undone") else "")}
                     for m in messages]
-        new = messages[-1] = self._with_skills(messages[-1], turn.model)
+        messages[-1] = self._with_skills(messages[-1], turn.model)
+        rounds = [*messages, *more]
+        new = rounds[-1]
         project = projects.find(self.home, conv["project"]) if conv["project"] else None
         style = "messages" if spec.get("api") == "ollama" or spec.get("adapter") == "openai-local" else "text"
         access = conv["access"]
@@ -1260,7 +1333,7 @@ class Chats:
         if access != "chat" and not able:
             raise nodes.NodeError(t("chat_model_no_tools", name=turn.model))
         where = conv["folder"] if access != "chat" else ""
-        known = conv["sessions"].get(provider) or {}
+        known = session or conv["sessions"].get(provider) or {}
         off = {*conv["tools_off"], *((project or {}).get("tools_off") or [])}
         # Nobody reads along with a schedule: a file of its folder could make the model send text out through a tool that opens
         # addresses (as WebFetch, providers/claude.py), so it has the tools or a folder, not both.
@@ -1311,6 +1384,7 @@ class Chats:
         if runs_tools:
             context //= 2
         timeout = self.engine.provider_cfg["general"].get("timeout", 1200) * (LEAD_TIME if turn.ask else 1)
+        written = turn.stream.read_text(encoding="utf-8") if more else ""
         for attempt in (1, 2):
             facts = memory.load(self.home)
             chars = memory.limit(context)
@@ -1331,13 +1405,13 @@ class Chats:
             skills_seen = resume and known.get("skills") == projects.mark(known_skills)
             before = "\n\n".join(part for part in ("" if seen else block, "" if about_seen else about, "" if skills_seen else known_skills,
                                                    "" if offer_seen else offer) if part)
-            built = build_prompt(messages, new, style=style, memory_text=before,
-                                 upto=int(known.get("upto") or 0) if resume else 0, context=context)
+            built = build_prompt(rounds, new, style=style, memory_text=before,
+                                 upto=known.get("upto") or 0 if resume else 0, context=context)
             session_id = known["id"] if resume else str(uuid.uuid4()) if spec.get("adapter") == "claude" else ""
             chat = {"system": CHAT_SYSTEM if together else f"{CHAT_SYSTEM} {connections.ALONE}", "access": access, "folder": where, "cwd": str(work),
                     "session": {"id": session_id, "resume": resume}, "stream": str(turn.stream), "result": str(turn.result),
                     "unattended": turn.unattended}
-            served = self._serve_asks(folder, turn, conv, attempt, timeout) if turn.ask else None
+            served = self._serve_asks(folder, turn, conv, attempt, timeout) if turn.ask and not more else None
             if tools or served or chats or documents or code or may_read or said is not None or python is not None:
                 chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder,
                                                   {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None, may_read, said, not turn.local_only and not local_model,  # it may know what stays here: no word of it goes to the registry
@@ -1350,7 +1424,7 @@ class Chats:
                 if access != "chat":
                     parts.append(folder_tools.system(access, where, chars // 4))
                 chat["messages"] = [{**first, "content": "\n\n".join(parts)}, *others]
-                found = doc_search.given(self.home, project, messages, chars // 2) if documents else ""
+                found = doc_search.given(self.home, project, messages, chars // 2) if documents and not more else ""
                 if found:  # right before the question: a small model uses it best there
                     last = chat["messages"][-1]
                     chat["messages"][-1] = {**last, "content": f"{found}\n\n{last['content']}"}
@@ -1358,7 +1432,7 @@ class Chats:
                 chat.update({"context": whole} if runs_tools else {})
             try:
                 with served or contextlib.nullcontext():
-                    answer = self._call(folder, turn, built["prompt"], chat, f"turn-{attempt}", timeout=timeout)
+                    answer = self._call(folder, turn, built["prompt"], chat, f"turn-{attempt}" + (f"-{len(more) // 2}" if more else ""), timeout=timeout)
                 break
             except nodes.NodeError:
                 if not (resume and attempt == 1 and self._outcome(turn.result).get("resume_failed") is True):
@@ -1367,6 +1441,8 @@ class Chats:
                 for old in (turn.result, turn.stream):  # what the first attempt wrote is not part of the reply
                     old.unlink(missing_ok=True)
                 turn.tools = []
+                if more:
+                    turn.stream.write_text(written, encoding="utf-8")
         if documents:
             doc_search.go_on(self.home, project["id"])
         result = self._outcome(turn.result)
@@ -1705,6 +1781,9 @@ class Chats:
                     parts.append(f"[attached file: {item['name']}]")  # its text could not be read in that turn
                 continue
             parts.append(nodes.wrap_data(f"file: {item['name']}", text))
+        if message["role"] == "user":
+            with contextlib.suppress(OSError):
+                parts.append((folder / "turns" / str(message["id"]) / "hooks.txt").read_text(encoding="utf-8"))
         return "\n\n".join(parts)
 
     def _remember(self, turn: Turn, facts: list[str], session: dict) -> list[dict]:

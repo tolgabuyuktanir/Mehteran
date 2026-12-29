@@ -44,6 +44,7 @@ const ICONS = {
   kalkan: ["M12 3 19 5.8v5.4c0 4.6-3 8-7 9.8-4-1.8-7-5.2-7-9.8V5.8Z", "M12 9.8a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z"],
   // the small buttons of a row: rename or edit (a pencil), delete (a bin), close or take out of a list (a cross)
   edit: ["M15.8 4.2a2 2 0 0 1 2.9 0l1.1 1.1a2 2 0 0 1 0 2.9L8.5 19.5 3.8 20.2l.7-4.7Z", "M14 6l4 4"],
+  hook: ["M12 3.2a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z", "M12 7v9a4 4 0 0 1-8 0v-2.5", "M2 15.5l2-2.5 2.3 2.3"],
   trash: ["M4.5 6.5h15", "M9.5 6.5V4h5v2.5", "M6.5 6.5l.9 13.5h9.2l.9-13.5", "M10.2 10.5v6", "M13.8 10.5v6"],
   close: ["M6.5 6.5l11 11", "M17.5 6.5l-11 11"],
   // a conversation saved as a file (an arrow into a tray)

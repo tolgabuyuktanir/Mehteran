@@ -4,9 +4,9 @@
 // #setup is the overview: the search (addons.js: drawSetupFind) and every part with its state, so that what is missing is in
 // sight without opening it. #setup/<part> shows that part alone, with a link back.
 const SETUP_PARTS = {accounts: "setup_accounts", models: "models_title", workflows: "setup_workflows", add: "addon_add", connections: "connections_title",
-  skills: "skills_title", plugins: "plugins_title", tools: "local_title", background: "setup_background", keys: "video_settings_title"};
+  skills: "skills_title", plugins: "plugins_title", hooks: "hooks_title", tools: "local_title", background: "setup_background", keys: "video_settings_title"};
 // "add" is not here: the search opens it.
-const SETUP_GROUPS = [["setup_group_models", ["accounts", "models", "workflows"]], ["setup_group_abilities", ["connections", "skills", "plugins"]],
+const SETUP_GROUPS = [["setup_group_models", ["accounts", "models", "workflows"]], ["setup_group_abilities", ["connections", "skills", "plugins", "hooks"]],
   ["setup_group_computer", ["tools", "background", "keys"]]];
 const setupStates = {};  // part -> {text, warn}
 

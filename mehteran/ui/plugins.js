@@ -25,7 +25,7 @@ async function loadPlugins() {
 // What a change of a plugin also changes.
 function pluginsChanged(done) {
   if (done) done();
-  if (state.tab === "setup") { loadPlugins(); loadSkills(); loadConnections(); }
+  if (state.tab === "setup") { loadPlugins(); loadSkills(); loadConnections(); loadHooks(); }
 }
 
 function pluginShow(found, done) { if (found.directory) pluginDirectory(found, done); else pluginPick(found, done); }
@@ -106,6 +106,10 @@ async function pluginConnect(plugin, server, given, status) {
   } catch (err) { pluginErrors[at] = err.message; throw err; }
 }
 
+// The hooks of a plugin: when each runs, and its command. on: the plugin is installed, so each says whether it runs.
+const pluginHooks = (p, on) => p.hooks.map((one) => h("div", {class: "plugin-server", "data-plugin-hook": one.id}, h("div", {class: "row"}, h("span", {class: "chip"}, hookWhen(one.when)),
+  on ? h("span", {class: "small muted"}, one.enabled ? "✓ " + S("hook_runs") : S("hook_off")) : null), h("p", {class: "mono small muted plugin-where", dir: "ltr"}, one.command)));
+
 // The files that a program of the plugin uses, each read when it is opened.
 function pluginFiles(p, ask) {
   if (!p.files.length) return null;
@@ -134,7 +138,8 @@ function pluginPick(found, done) {
     h("p", {class: "mono small muted plugin-where", dir: "ltr"}, [p.source, p.version].filter(Boolean).join(" · ")), p.listed && !p.source.startsWith(p.listed) ? h("p", {class: "small muted plugin-where"}, S("plugin_listed", {source: p.listed})) : null, addonBy(p.by),
     h("p", {class: "small"}, S("plugin_warn")),
     p.left ? h("p", {class: "small muted"}, S("plugin_left", {what: p.left})) : null,
-    servers.length ? [h("h4", {}, S("connections_title")), h("div", {class: "stack"}, servers.map((s) => s.el)), pluginFiles(p, {token: found.token})] : null,
+    servers.length ? [h("h4", {}, S("connections_title")), h("div", {class: "stack"}, servers.map((s) => s.el))] : null,
+    p.hooks.length ? [h("h4", {}, S("hooks_title")), h("p", {class: "small"}, S("plugin_hooks_note")), pluginHooks(p)] : null, pluginFiles(p, {token: found.token}),
     own.length ? [h("h4", {}, S("skills_title")), h("div", {class: "stack"}, own.map((s) => s.el))] : null, status], async () => {
     const chosen = own.filter((s) => s.box.checked).map((s) => s.box.value), wanted = servers.filter((s) => s.box.checked && !s.box.disabled);
     status.textContent = S("plugin_installing");
@@ -173,6 +178,7 @@ function pluginCard(p) {
   return h("article", {class: "card box connection", "data-plugin": p.id}, h("h3", {dir: "auto"}, p.title), h("p", {class: "small", dir: "auto"}, p.description),
     h("p", {class: "mono small muted plugin-where", dir: "ltr"}, [p.source, p.version].filter(Boolean).join(" · ")),
     p.skills.length ? h("p", {class: "small"}, S("skills_title"), ": ", h("span", {class: "mono", dir: "ltr"}, p.skills.join(", "))) : null, p.servers.map(server),
+    pluginHooks(p, true), p.hooks.length ? h("div", {class: "row"}, h("button", {type: "button", class: "btn small", onclick: () => go("setup/hooks")}, S("hooks_title"))) : null,
     p.left ? h("p", {class: "small muted"}, S("plugin_left", {what: p.left})) : null, pluginFiles(p, {plugin: p.id}),
     h("div", {class: "row"}, h("button", {type: "button", class: "btn small danger", "aria-label": `${S("remove")}: ${p.title}`, onclick: remove}, S("remove"))));
 }
