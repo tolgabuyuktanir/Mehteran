@@ -193,7 +193,8 @@ def chat_open(app, m, body) -> dict:
 
 def _project(item: dict) -> dict:
     folder = Path(item["folder"])
-    return {**item, "exists": folder.is_dir(), "code_map_ready": code_map.ready(), "docs": [rel for rel in (projects.RULES, projects.STATUS) if (folder / rel).is_file()]}
+    return {**item, "exists": folder.is_dir(), "code_map_ready": code_map.ready(), "docs": [rel for rel in (projects.RULES, projects.STATUS) if (folder / rel).is_file()],
+            "memory": projects.memory(item["folder"])}
 
 
 def project_list(app, m, body) -> dict:

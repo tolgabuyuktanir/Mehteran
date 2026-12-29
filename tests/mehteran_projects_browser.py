@@ -37,7 +37,9 @@ with TemporaryDirectory() as tmp:
     (Path(tmp) / "Old songs" / "list.txt").write_text("x", encoding="utf-8")
 
     def call(where, turn, prompt, about, stem, **more):  # the fake tools change no files
-        if "change" in prompt:
+        if "Bring docs/status.md" in prompt.rsplit("chapter", 1)[-1]:
+            (folder / "docs" / "status.md").write_text("# Status\n\n## Now\n\nThe first chapter is written.\n", encoding="utf-8")
+        elif "change" in prompt:
             (folder / "chapter-1.md").write_text("# The drum\n\nIt is loud.\n", encoding="utf-8")
             rules = folder / "AGENTS.md"
             rules.write_text(rules.read_text(encoding="utf-8").replace("- Write the rules", "- Never use a dash. Write the rules"), encoding="utf-8")
@@ -120,6 +122,13 @@ with TemporaryDirectory() as tmp:
             assert (folder / "docs" / "status.md").is_file()
             assert page.locator(".project-start h2").inner_text().strip() == "Davul Kitabı"
             page.locator(".project-start").get_by_role("button", name="Rules (AGENTS.md)").click()
+            # what the project's memory has; the rules are prepared with a request that the user sends
+            assert page.locator(".project-memory").inner_text() == "No rules yet · No status yet"
+            prepare = page.get_by_role("button", name="Prepare the rules")
+            prepare.click()
+            prepare.click()
+            assert page.locator("#chat-input").input_value().count("Prepare the AGENTS.md") == 1
+            page.locator("#chat-input").fill("")
             assert "Edits the project files" in page.locator(".chat-pills").inner_text()
             shot("start")
 
@@ -156,6 +165,21 @@ with TemporaryDirectory() as tmp:
             dialog.get_by_role("button", name="Do it again").click()
             page.locator(".chat-changes:not(.undone)").wait_for()
             assert (folder / "chapter-1.md").is_file()
+
+            # "Update the status" sends its request; what stands in the field stays, and the button goes with the next reply
+            page.locator("#chat-input").fill("A draft")
+            card.get_by_role("button", name="Update the status").click()
+            page.locator(".chat-changes").nth(1).wait_for()
+            assert "Bring docs/status.md up to date" in page.locator(".chat-msg.user").nth(1).inner_text()
+            assert page.locator("#chat-input").input_value() == "A draft"
+            assert page.locator(".chat-changes").nth(1).locator(".change-path").all_inner_texts() == ["docs/status.md"]
+            assert page.locator(".change-status:visible").count() == 0
+            page.locator("#chat-input").fill("")
+            page.locator(".project-chip").click()
+            page.locator(".project-memory", has_text="The rules are written · Status changed today").wait_for()
+            assert page.get_by_role("button", name="Prepare the rules").count() == 0
+            shot("memory")
+            page.locator(".chat-row.in-project .chat-row-open").click()
 
             # a tool that cannot open the folder says so
             page.locator("#chat-head-pick .chat-pick-btn").click()

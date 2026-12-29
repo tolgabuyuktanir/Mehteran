@@ -463,6 +463,11 @@ async function chatLoadList() {
   chat.skills = data.skills || [];
   document.querySelectorAll(".chat-skill-draft").forEach((row) => row.look());  // a card can be drawn before this list comes
   chatDrawList();
+  const start = $(".project-start"), project = projectNow();  // its files may have changed since the projects were read
+  if (start && project) {
+    const now = projectStart(project);
+    if (now.outerHTML !== start.outerHTML) start.replaceWith(now);
+  }
   const mine = chat.list.find((c) => c.id === chat.id);
   if (mine && chat.conv) {  // the title made from the first message; a schedule made for it
     Object.assign(chat.conv, {title: mine.title, schedule: mine.schedule});
@@ -1123,6 +1128,10 @@ function chatMarkLast() {
   for (const button of chat.col ? chat.col.querySelectorAll(".chat-edit") : []) {
     button.hidden = !(want && mine && button.closest(".chat-msg").dataset.id === String(mine.id));
   }
+  // "Update the status" of the project, where the chat may write it
+  for (const button of chat.col ? chat.col.querySelectorAll(".change-status") : []) {
+    button.hidden = !(want && button.closest(".chat-msg").dataset.id === want && chat.ui && chat.ui.settings().access === "edit");
+  }
   const old = $(".chat-retry", chat.col);
   if (old && old.dataset.forId === want) return;  // nothing changed: the focus in it stays
   if (old) old.remove();
@@ -1776,6 +1785,15 @@ function chatDrain() {
     files = combinedFiles;
   }
   chatSend({entries, body: {...first.body, text}, files, settings: first.settings});
+}
+
+// A message from a button: it goes as a waiting one does, and what the user has written stays in the field.
+function chatAsk(text) {
+  const ui = chat.ui, queue = chat.queues.get(chat.id) || [];
+  queue.push({body: {text, model: ui.picker.read(), team: false, ask: false, suggest: false, skills: [], guide: false}, files: [], settings: ui.settings()});
+  chat.queues.set(chat.id, queue);
+  ui.drawQueue();
+  chatDrain();
 }
 
 async function chatSteer() {
