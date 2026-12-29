@@ -4,7 +4,8 @@
   (missing()), and the window of ui/needs.js offers it; nothing is added by itself.
 - Nobody reads along with a run, so a step has only the tools that read. The model of a step sees the workflow's own texts too, and a text
   could make it send them out by a service: the user allows the connections of a workflow once (allow()). The permission is for the workflow's
-  id and these connections: one more asks again, and so does an imported file (forget()).
+  id and these connections: one more asks again, and so does an imported file (forget()). It is checked again at each step.
+- A step has one connection, or only such as hold nothing of the user's own (connections.apart): the same rule as for a scheduled chat.
 - The call is a chat turn of one message (worker.py, chat): the same tool server, and the same checks at each call.
 """
 
@@ -25,7 +26,8 @@ ABOUT = {"github": "repositories, issues and pull requests of GitHub", "exa": "s
 DRAFT = """\
 - An ai.cli step can read from services: config.connections is a list of ids, config.skills a list of skills that say how to do the work.
   Leave both out unless the task needs one, for example current facts from the web or the issues of a repository. The model only reads
-  there and changes nothing. Tell it in the prompt what to look up and to name its sources. Only ids of these lists:
+  there and changes nothing. Give a step one connection. Only these may be together in one step: {own}.
+  Tell it in the prompt what to look up and to name its sources. Only ids of these lists:
   connections: {connections}
   skills: {skills}
 """
@@ -35,7 +37,7 @@ def for_draft(home: Path) -> str:
     """The rule for a model that writes a workflow (drafting.py): what a step can name, also the catalogue, which the start offers to add."""
     have = {i: ABOUT.get(i) or ", ".join(tool["name"] for tool in c["tools"] if tool["read"])[:120] for i, c in usable(home).items()}
     known = [f"{item['name']} ({' '.join(item['description'].split())[:120]})" for item in skills.enabled(home)[:20]]
-    return DRAFT.format(connections="; ".join(f"{i} ({about})" for i, about in {**ABOUT, **have}.items()), skills="; ".join(known) or "(none)")
+    return DRAFT.format(own=", ".join(i for i in ABOUT if i != "github"), connections="; ".join(f"{i} ({about})" for i, about in {**ABOUT, **have}.items()), skills="; ".join(known) or "(none)")
 
 
 def wanted(wf: schema.Workflow, kind: str) -> dict[str, list[str]]:
@@ -104,12 +106,21 @@ def problems(home: Path, wf: schema.Workflow, models: dict[str, str], cfg: dict,
     out += [t("step_connection_missing", name=row["name"]) for row in found["connections"]]
     out += [t("step_skill_missing", name=row["id"]) for row in found["skills"]]
     out += [t("step_connections_ask", names=", ".join(found["allow"]))] if found["allow"] else []
+    there = usable(home)
     for node_id in dict.fromkeys(n for steps in wanted(wf, "connections").values() for n in steps):
+        if together := _together(home, there, wf.nodes[node_id]["config"]["connections"]):
+            out.append(f"nodes.{node_id}: {together}")
         if local_only:
             out.append(f"nodes.{node_id}: {t('step_connections_local')}")
         elif models.get(node_id) and not takes_tools(cfg, models[node_id]):
             out.append(f"nodes.{node_id}: {t('step_connections_model', name=models[node_id])}")
     return out
+
+
+def _together(home: Path, there: dict[str, dict], names: list[str]) -> str:
+    """Why one step cannot have these connections together, or ""."""
+    found = [there[name] for name in names if name in there]
+    return "" if connections.apart(home, found) else t("step_connections_apart", names=", ".join(c["name"] for c in found))
 
 
 def skill_part(ctx: nodes.Ctx) -> str:
@@ -137,6 +148,12 @@ def chat(ctx: nodes.Ctx, prompt: str, stem: str) -> dict | None:
     there = usable(home)
     if gone := [name for name in names if name not in there]:
         raise nodes.NodeError(t("step_connection_missing", name=", ".join(gone)))
+    # Again after the start: a run that goes on later, or a connection that has a token or belongs to something else since.
+    workflow = schema.parse((ctx.run_dir / "workflow.yaml").read_text(encoding="utf-8")).id
+    if not set(names) <= set(_allowed(home).get(workflow) or []):
+        raise nodes.NodeError(t("step_connections_ask", names=", ".join(there[name]["name"] for name in names)))
+    if together := _together(home, there, names):
+        raise nodes.NodeError(together)
     if not takes_tools(ctx.provider_cfg, ctx.provider):  # also after another model took over
         raise nodes.NodeError(t("step_connections_model", name=ctx.provider))
     provider, model, _ = adapters.split(ctx.provider)

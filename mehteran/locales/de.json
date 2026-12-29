@@ -2032,6 +2032,7 @@
   "step_connections_local": "Ein Schritt mit Verbindungen sendet Anfragen an Dienste außerhalb dieses Computers und kann daher nicht mit „Nur Modelle auf diesem Computer“ laufen",
   "step_connections_model": "{name} kann in einem Schritt keine Verbindungen nutzen. Wählen Sie ein anderes Modell.",
   "step_connections_changed": "Der Workflow oder die Verbindungen haben sich inzwischen geändert. Sehen Sie sich die Liste noch einmal an.",
+  "step_connections_apart": "die Verbindungen {names} können nicht zusammen in einem Schritt stehen: Eine davon kann Ihre eigenen Daten enthalten, und was die andere liefert, könnte das Modell dazu bringen, sie nach außen zu senden. Verteilen Sie sie auf getrennte Schritte",
   "step_tools_used": "Verwendet: {names}",
   "step_tools_unused": "Das Modell hat keine seiner Verbindungen verwendet."
  }

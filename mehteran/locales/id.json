@@ -2032,6 +2032,7 @@
   "step_connections_local": "langkah dengan koneksi mengirim permintaan ke layanan di luar komputer ini, jadi tidak dapat berjalan dengan \"Hanya model di komputer ini\"",
   "step_connections_model": "{name} tidak dapat memakai koneksi dalam sebuah langkah. Pilih model lain.",
   "step_connections_changed": "Alur kerja atau koneksi telah berubah. Lihat lagi daftarnya.",
+  "step_connections_apart": "koneksi {names} tidak dapat berada bersama dalam satu langkah: salah satunya mungkin berisi data Anda sendiri, dan apa yang dikembalikan koneksi lain dapat membuat model mengirimkannya ke luar. Letakkan di langkah terpisah",
   "step_tools_used": "Dipakai: {names}",
   "step_tools_unused": "Model tidak memakai satu pun koneksinya."
  }

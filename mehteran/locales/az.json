@@ -2032,6 +2032,7 @@
   "step_connections_local": "bağlantı işlədən addım bu kompüterdən kənardakı xidmətlərə sorğu göndərir, ona görə \"Yalnız bu kompüterdəki modellər\" seçimi ilə işləyə bilməz",
   "step_connections_model": "{name} addımda bağlantı işlədə bilmir. Başqa model seçin.",
   "step_connections_changed": "İş axını və ya bağlantılar bu arada dəyişib. Siyahıya yenidən baxın.",
+  "step_connections_apart": "{names} bağlantıları bir addımda birlikdə ola bilməz: onlardan birində öz məlumatlarınız ola bilər, digərindən gələn mətn isə modelə bunları kənara göndərtdirə bilər. Onları ayrı addımlara qoyun",
   "step_tools_used": "İstifadə olunanlar: {names}",
   "step_tools_unused": "Model bağlantılarının heç birini istifadə etmədi."
  }
