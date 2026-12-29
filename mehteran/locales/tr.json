@@ -1250,6 +1250,7 @@
   "addon_add": "Ekle",
   "addon_intro": "Listeden seçin ya da arayın. Eklediğinizi her model kullanır. Buraya bir adres ya da kurulum komutu da yapıştırabilirsiniz.",
   "addon_field": "Ne eklemek istiyorsunuz?",
+  "addon_placeholder": "Örneğin: GitHub, PDF, Excel",
   "addon_search": "Ara",
   "addon_by": "Yayımlayan: {name}",
   "addon_there": "Sizde var",

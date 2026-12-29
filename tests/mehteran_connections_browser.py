@@ -111,7 +111,7 @@ with TemporaryDirectory() as tmp:
             assert connections.get(home, "notes")["writes"] is True
             notes.locator("summary").click()
             notes.get_by_text("notes_write").wait_for()
-            page.locator('#setup-nav [data-part="connections"]').get_by_text("2 connected").wait_for()
+            page.locator('#setup-nav [data-part="connections"]').get_by_text("2 connected").wait_for(state="attached")  # on the overview
             shot("two")
 
             # its program is missing, and it works in the folder of the chat

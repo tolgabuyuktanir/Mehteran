@@ -1250,6 +1250,7 @@
   "addon_add": "Adicionar",
   "addon_intro": "Escolha na lista ou pesquise. O que você adiciona funciona com todos os modelos. Você também pode colar aqui um endereço ou um comando de instalação.",
   "addon_field": "O que você quer adicionar?",
+  "addon_placeholder": "Por exemplo: GitHub, PDF, Excel",
   "addon_search": "Pesquisar",
   "addon_by": "Publicado por {name}",
   "addon_there": "Você já tem",

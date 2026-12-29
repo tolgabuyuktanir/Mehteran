@@ -1250,6 +1250,7 @@
   "addon_add": "Tambah",
   "addon_intro": "Pilih dari daftar atau cari. Yang Anda tambahkan berfungsi dengan semua model. Anda juga dapat menempelkan alamat atau perintah pemasangan di sini.",
   "addon_field": "Apa yang ingin Anda tambahkan?",
+  "addon_placeholder": "Misalnya: GitHub, PDF, Excel",
   "addon_search": "Cari",
   "addon_by": "Diterbitkan oleh {name}",
   "addon_there": "Sudah ada",

@@ -2,8 +2,8 @@
 
 The Setup tab's "Local models": the installed models, a download from Ollama and one from Hugging Face (a link, search
 words, a model that cannot be downloaded), its progress in the row, the chat with the new model, the delete question, and
-and every part of the Setup tab with its state in the menu and without sideways scrolling, on a wide screen (the menu at the
-side) and on a phone (the menu is its own list, a part links back to it). Ollama and huggingface.co are fakes.
+the overview of the Setup tab (the search, and every part with its state) and each part with its link back, without sideways
+scrolling, on a wide screen and on a phone. Ollama and huggingface.co are fakes.
 """
 
 import os
@@ -75,41 +75,34 @@ with TemporaryDirectory() as folder:
                     # The chat was open before, with something unsent: "Chat" on a model must still choose that model.
                     page.goto(f"http://127.0.0.1:{port}/#chat")
                     page.locator("#chat-input").fill("my draft")
-                    page.goto(f"http://127.0.0.1:{port}/#setup/unknown")  # an address nobody knows: the first part
+                    page.goto(f"http://127.0.0.1:{port}/#setup/unknown")  # an address nobody knows: the overview
                     nav, parts = page.locator("#setup-nav a"), page.locator("#setup .setup-part")
-                    back, narrow = page.locator("#setup-back"), width <= 860
+                    back, find = page.locator("#setup-back"), page.locator("#setup-find input")
                     nav.first.wait_for()
-                    assert nav.count() == parts.count() == 10
-                    assert page.locator("#setup .setup-part:visible").count() == (0 if narrow else 1), "a phone shows the list first"
-                    for i, part in enumerate(("accounts", "models", "workflows", "add", "connections", "skills", "plugins", "tools", "background", "keys")):
-                        if narrow and back.is_visible():
-                            back.click()
+                    assert nav.count() == 9 and parts.count() == 10, "the search opens the tenth part"
+                    assert find.is_visible() and not back.is_visible() and page.locator("#setup .setup-part:visible").count() == 0
+                    page.wait_for_function("() => [...document.querySelectorAll('#setup-nav .setup-state')].every(e => e.textContent.trim())", timeout=15000)
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the overview scrolls the page sideways"
+                    if SHOTS:
+                        SHOTS.mkdir(parents=True, exist_ok=True)
+                        page.screenshot(path=SHOTS / f"setup-{width}-{locale}-overview.png", full_page=True)
+                    for i, part in enumerate(("accounts", "models", "workflows", "connections", "skills", "plugins", "tools", "background", "keys")):
                         nav.nth(i).click()
                         page.locator(f"#setup .setup-part[data-part={part}]").wait_for()
-                        assert page.locator("#setup .setup-part:visible").count() == 1, "one part at a time"
-                        assert nav.nth(i).get_attribute("aria-current") == "page"
-                        if part != "add":  # a search has no state
-                            page.wait_for_function("i => document.querySelectorAll('#setup-nav .setup-state')[i].textContent.trim()", arg=i, timeout=15000)
+                        assert page.locator("#setup .setup-part:visible").count() == 1 and not find.is_visible(), "one part at a time"
                         if part == "tools":
                             page.locator(".tool-list .local-tool[data-id=browser]").wait_for()
                             assert page.locator(".tool-list .local-tool").count() == 12, "the PDF reader and the eleven small tools"
                             assert page.locator(".tool-list .local-tool[data-id=ollama]").count() == 0
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{part} scrolls the page sideways"
-                    if narrow:
                         back.click()  # the focus goes to the link of the part that was open
-                        page.wait_for_function("() => document.activeElement.matches('#setup-nav [data-part=keys]')")
-                        nav.nth(0).focus()
-                        page.keyboard.press("Enter")
-                        page.wait_for_function("() => location.hash === '#setup/accounts' && document.activeElement.matches('[data-part=accounts] > h2')")
-                        back.focus()
-                        page.keyboard.press("Enter")
-                        page.wait_for_function("() => location.hash === '#setup' && document.activeElement.matches('#setup-nav [data-part=accounts]')")
-                    else:
-                        nav.nth(0).focus()
-                        for _ in range(2):  # also on the part that is open: the page stays at its top, the focus on the link
-                            page.keyboard.press("Enter")
-                            page.wait_for_function("() => location.hash === '#setup/accounts' && scrollY === 0")
-                            page.wait_for_function("() => document.activeElement.dataset.part === 'accounts'")
+                        page.wait_for_function("part => document.activeElement.matches(`#setup-nav [data-part=${part}]`)", arg=part)
+                    nav.nth(0).focus()
+                    page.keyboard.press("Enter")
+                    page.wait_for_function("() => location.hash === '#setup/accounts' && scrollY === 0 && document.activeElement.matches('[data-part=accounts] > h2')")
+                    back.focus()
+                    page.keyboard.press("Enter")
+                    page.wait_for_function("() => location.hash === '#setup' && document.activeElement.matches('#setup-nav [data-part=accounts]')")
                     page.goto(f"http://127.0.0.1:{port}/#setup/models")
                     folds = page.locator("#local-models .setup-tab")
                     tab = page.locator("#local-models .setup-seg button")
@@ -185,6 +178,27 @@ with TemporaryDirectory() as folder:
                     fake.models.pop(f"hf.co/{REPO}:Q4_K_M")
                     page.close()
                     print(f"{width}px {locale} OK")
+
+                # A new copy: the first question stands on the overview, before the search; it leaves when all is ready.
+                page = browser.new_page(viewport={"width": 1280, "height": 850}, locale="en-US")
+                ready = page.request.get(f"http://127.0.0.1:{port}/api/tools", headers={"X-Token": app.token}).json()
+                answer = [{**ready, "primary": "", "tools": [{**tool, "signed_in": False} for tool in ready["tools"]]}]
+                page.route("**/api/tools", lambda route: route.fulfill(json=answer[0]))
+                page.goto(f"http://127.0.0.1:{port}/")
+                page.locator("#setup-start .primary-choice").first.wait_for()
+                assert page.url.endswith("#setup") and page.locator(".primary-choice").count() == 4
+                assert page.locator("#setup-start").bounding_box()["y"] < page.locator("#setup-find").bounding_box()["y"]
+                if SHOTS:
+                    page.screenshot(path=SHOTS / "setup-first.png", full_page=True)
+                page.locator("#setup-nav [data-part=accounts]").click()
+                page.locator("[data-part=accounts] .primary-choice").first.wait_for()  # the part is not empty then
+                page.locator("#setup-back").click()
+                page.locator("#setup-start .primary-choice").first.wait_for()
+                answer[0] = ready
+                page.locator("#tools-refresh").click()
+                page.locator("#setup-start:empty").wait_for(state="attached")
+                page.close()
+                print("first start OK")
                 browser.close()
         finally:
             server.shutdown()

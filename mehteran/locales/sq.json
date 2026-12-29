@@ -1250,6 +1250,7 @@
   "addon_add": "Shto",
   "addon_intro": "Zgjidhni nga lista ose kërkoni. Ajo që shtoni punon me çdo model. Këtu mund të ngjitni edhe një adresë ose një komandë instalimi.",
   "addon_field": "Çfarë doni të shtoni?",
+  "addon_placeholder": "Për shembull: GitHub, PDF, Excel",
   "addon_search": "Kërko",
   "addon_by": "Botuar nga {name}",
   "addon_there": "E keni",
