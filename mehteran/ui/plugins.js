@@ -131,7 +131,7 @@ function pluginPick(found, done) {
   });
   const status = h("p", {class: "small muted", role: "status"});
   projectDialog(p.title, S(p.exists ? "plugin_again" : "plugin_install"), [h("p", {dir: "auto"}, p.description),
-    h("p", {class: "mono small muted plugin-where", dir: "ltr"}, [p.source, p.version].filter(Boolean).join(" · ")), p.listed && !p.source.startsWith(p.listed) ? h("p", {class: "small muted plugin-where"}, S("plugin_listed", {source: p.listed})) : null,
+    h("p", {class: "mono small muted plugin-where", dir: "ltr"}, [p.source, p.version].filter(Boolean).join(" · ")), p.listed && !p.source.startsWith(p.listed) ? h("p", {class: "small muted plugin-where"}, S("plugin_listed", {source: p.listed})) : null, addonBy(p.by),
     h("p", {class: "small"}, S("plugin_warn")),
     p.left ? h("p", {class: "small muted"}, S("plugin_left", {what: p.left})) : null,
     servers.length ? [h("h4", {}, S("connections_title")), h("div", {class: "stack"}, servers.map((s) => s.el)), pluginFiles(p, {token: found.token})] : null,

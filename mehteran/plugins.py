@@ -300,7 +300,8 @@ def _same_server(before: dict, plugin: dict, server: dict) -> dict | None:
     return next((s for s in before.get("servers") or [] if s["name"] == server["name"] and s["raw"] == server["raw"]), None)
 
 
-def _view(home: Path, plugin: dict) -> dict:
+def show(home: Path, plugin: dict) -> dict:
+    """{token, plugin}: what the user sees before it is installed."""
     before = _state(home).get(plugin["id"]) or {}
     there = connections.load(home)
     same = {c["url"].partition("?")[0]: c["name"] for c in there if c.get("url") and c.get("plugin") != plugin["id"]}
@@ -308,7 +309,7 @@ def _view(home: Path, plugin: dict) -> dict:
     kept = {s["name"]: names.get((_same_server(before, plugin, s) or {}).get("connection"), "") for s in plugin["servers"]}
     free = _free_names(home, plugin["id"], plugin["skills"])
     return {"token": _keep({"plugin": plugin}), "plugin": {
-        **{key: plugin[key] for key in ("id", "title", "description", "version", "source", "listed", "left")}, "exists": bool(before),
+        **{key: plugin[key] for key in ("id", "title", "description", "version", "source", "listed", "left")}, "by": plugin.get("by", ""), "exists": bool(before),
         "skills": [{"key": key, "name": free[key], "description": item["description"], "text": item["text"], "files": item["listed"],
                     "scripts": skills._scripts(item["listed"]), "problem": item["problem"], "kind": item.get("kind", ""), "always": item.get("always") is True} for key, item in plugin["skills"].items()],
         "servers": [_server_view(s, kept.get(s["name"]) or same.get(str(s["raw"].get("url")).partition("?")[0], "")) for s in plugin["servers"]],
@@ -355,7 +356,7 @@ def find(home: Path, source) -> dict:
             "title": _line(data.get("name"), 80) or name, "source": origin, "count": len(data["plugins"]), "plugins": [
                 {"index": i, "title": _line(e.get("displayName"), 80) or _line(e["name"], 80), "description": _line(e.get("description"), 400),
                  "category": _line(e.get("category"), 40)} for i, e in enumerate(entries)]}}
-    return _view(home, _read(home, files, name, origin, "", {}))
+    return show(home, _read(home, files, name, origin, "", {}))
 
 
 def pick(home: Path, token, index) -> dict:
@@ -369,9 +370,9 @@ def pick(home: Path, token, index) -> dict:
         origin = found["source"]
         if entry["at"]:
             origin += ("/tree/HEAD/" if origin.startswith("https://") and "/tree/" not in origin else "/") + entry["at"]
-        return _view(home, _read(home, files, name, origin, found["source"], entry))
+        return show(home, _read(home, files, name, origin, found["source"], entry))
     files, name, origin = skills.place(entry["at"][0], HIDDEN, entry["at"][1])
-    return _view(home, _read(home, files, name, origin, found["source"], entry))
+    return show(home, _read(home, files, name, origin, found["source"], entry))
 
 
 def file_text(home: Path, file, token=None, plugin_id=None, skill=None) -> str:
@@ -533,7 +534,7 @@ def connect(home: Path, plugin_id: str, name, values, key="", oauth: dict | None
         raise RunError([t("connection_exists", name=server["name"])])
     config = _filled(home, plugin_id, server, values)
     connection = connections.add(home, server=json.dumps({"mcpServers": {server["name"]: config}}), key=key, oauth=oauth, plugin={
-        "plugin": plugin_id, "shown": _where(server["raw"]), "cwd": str(Path(home).resolve() / "plugins" / plugin_id / "files" / server["raw"]["cwd"]) if "cwd" in server["raw"] else "", "hidden": [values[n["key"]].strip() for n in server["needs"] if n["secret"] and values.get(n["key"], "").strip()]})
+        "plugin": plugin_id, "shown": _where(server["raw"]), "reads": server.get("reads") or [], "cwd": str(Path(home).resolve() / "plugins" / plugin_id / "files" / server["raw"]["cwd"]) if "cwd" in server["raw"] else "", "hidden": [values[n["key"]].strip() for n in server["needs"] if n["secret"] and values.get(n["key"], "").strip()]})
     with _lock:
         state = _state(home)
         now = next((s for s in (state.get(plugin_id) or {}).get("servers") or [] if s["name"] == name and s["raw"] == server["raw"]), None)

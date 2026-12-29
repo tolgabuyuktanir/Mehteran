@@ -66,9 +66,9 @@ RECOMMENDED = [
      "notes": {"tr": "Çok küçük; yalnızca denemek için. Türkçesi zayıf.", "en": "Very small; for a quick test only. Weak Turkish."}},
     {"name": "bge-m3:567m", "size": int(1.16 * GB), "ram": 2 * GB, "languages": ["en", "tr"], "kind": "embedding",
      "notes": {"tr": "Gömme (embedding) modeli: metni arama için sayılara çevirir, çok dilli. Sohbet etmez; bir adımda model olarak "
-                     "kullanılamaz, ileride belge arama için.",
+                     "kullanılamaz. Projelerin belgelerinde arama bununla anlama göre de bulur.",
                "en": "Embedding model: turns text into numbers for search, multilingual. It does not chat; it cannot be a "
-                     "step's model, for document search later."}},
+                     "step's model. With it the search in a project's documents also finds by meaning."}},
     {"name": "llama3.2:3b", "size": int(2.02 * GB), "ram": 4 * GB, "languages": ["en"], "tools": True,
      "notes": {"tr": "Küçük ve hızlı; İngilizce için.", "en": "Small and fast; for English."}},
     {"name": "qwen3:4b", "size": int(2.50 * GB), "ram": 5 * GB, "languages": ["en", "tr"], "tools": True,

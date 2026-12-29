@@ -779,7 +779,7 @@ function chatReply(m, facts) {
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
     chatChanges(m),
-    (m.offers || []).map((o) => (o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : o.kind === "addon" ? chatAddonOffer(o) : o.kind === "skill" ? chatSkillOffer(o) : chatWorkflowOffer(o.id, m.id))),
+    (m.offers || []).map((o) => (o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : o.kind === "addon" ? chatAddonOffer(o) : o.kind === "skill" ? chatSkillOffer(o) : o.kind === "remove" ? chatRemoveOffer(o) : chatWorkflowOffer(o.id, m.id))),
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
     m.memory_left > 0 ? h("p", {class: "small muted chat-memory-left"}, S("chat_memory_left", {count: m.memory_left})) : null,
     h("div", {class: "small muted chat-meta"}, copy,
@@ -1452,14 +1452,14 @@ function chatDrawComposer(kept) {
     h("div", {class: "chat-menu-group chat-menu-skills", role: "group", "aria-label": S("skills_title")},
       h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("skills_title")),
       (chat.skills || []).map((s) => item("skill", s.name, () => toggleSkill(s.name), {role: "menuitemcheckbox", checked: skills.includes(s.name)})),
-      item("plus", S("skill_more"), () => go("setup/skills"))),
+      item("plus", S("skill_more"), () => go("setup/add"))),
     allowed.length > 1 ? h("div", {class: "chat-menu-group", role: "group", "aria-label": S("chat_access")},
       h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("chat_access")),
       allowed.map((a) => item(null, accessLabel(a), () => setLevel(a), {role: "menuitemradio", checked: level === a}))) : null,
     h("div", {class: "chat-menu-group", role: "group", "aria-label": S("connections_title")},
       h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("connections_title")),
       connected().map((c) => item("plug", c.name, () => toggleTool(c.id), {role: "menuitemcheckbox", checked: !toolsBlocked() && !toolsOff.includes(c.id), why: toolsBlocked()})),
-      item("plus", S("connection_more"), () => go("setup/connections"))),
+      item("plus", S("connection_more"), () => go("setup/add"))),
     addonOf(chatTargetFor(picker.read(), wanted).provider) ? item("folder", S("codex_acp_menu"), () => addAddon(addon)) : null);
   const items = () => [...menu.querySelectorAll(".chat-menu-item")];
   const outside = (e) => { if (!menu.contains(e.target) && !plus.contains(e.target)) closeMenu(false); };

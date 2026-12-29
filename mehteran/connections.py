@@ -38,7 +38,8 @@ from .engine import RunError
 from .i18n import t
 
 SERVER = "mehteran"
-ADDON_TOOLS = {"find_addons", "offer_addon", "offer_skill"}  # addons.py, which imports this module
+ADDON_TOOLS = {"find_addons", "offer_addon", "offer_skill", "offer_removal"}  # addons.py, which imports this module
+DOCUMENT_TOOLS = {"search_documents", "read_document"}  # doc_search.py, which does too
 PREFIX = f"mcp__{SERVER}__"
 NAME_CHARS = 64 - len(PREFIX)  # the tools take names of at most 64 characters
 MAX_CONNECTIONS = 30
@@ -334,7 +335,7 @@ def _listed(connection: dict, tools: list[dict]) -> list[dict]:
         schema = tool.get("inputSchema") if isinstance(tool.get("inputSchema"), dict) else {"type": "object"}
         one = {"name": name, "title": str(tool.get("title") or marks.get("title") or "")[:120],
                "description": str(tool.get("description") or "")[:8000], "inputSchema": schema,
-               "read": known or marks.get("readOnlyHint") is True}
+               "read": known or marks.get("readOnlyHint") is True or name in (connection.get("reads") or [])}
         if isinstance(name, str) and TOOL_RE.match(name) and len(json.dumps(one)) <= TOOL_BYTES:
             out.append(one)
     return out
@@ -370,7 +371,7 @@ def _new_id(name: str, taken: set) -> str:
 
 
 def add(home: Path, catalogue="", server="", name="", key="", gh: bool = False, plugin: dict | None = None, oauth: dict | None = None) -> dict:
-    """Opens the server, and keeps it when it answered with its tools. plugin: {"plugin", "shown", "hidden", "cwd"} of one that came with a plugin.
+    """Opens the server, and keeps it when it answered with its tools. plugin: {"plugin", "shown", "hidden", "cwd", "reads"} of one that came with a plugin.
     oauth: the sign-in that the user did in the browser (sign_in())."""
     token = _token(key)
     if catalogue:
@@ -389,7 +390,7 @@ def add(home: Path, catalogue="", server="", name="", key="", gh: bool = False, 
         taken = {c["id"] for c in load(home)} | {e["id"] for e in CATALOGUE}
         connection = {"id": _new_id(name, taken), "name": name, "source": "custom", **found}
         if plugin:
-            connection |= {"plugin": plugin["plugin"], "shown": plugin["shown"], **({"cwd": plugin["cwd"]} if plugin.get("cwd") else {})}
+            connection |= {"plugin": plugin["plugin"], "shown": plugin["shown"], **{key: plugin[key] for key in ("cwd", "reads") if plugin.get(key)}}
             secret |= {"hidden": plugin["hidden"]} if plugin["hidden"] else {}
     if token:
         secret = {**secret, "token": token}
@@ -541,16 +542,17 @@ def offered(home: Path, ids: list, reading: bool) -> dict[str, tuple[dict, dict]
 
 
 def serve(home: Path, folder: Path, found: list[dict], reading: bool, tasks: Path | None = None,
-          chats: dict | None = None, own_skills: bool = False, said: str | None = None) -> dict:
+          chats: dict | None = None, own_skills: bool = False, said: str | None = None, outside: bool = True, documents: str = "") -> dict:
     """What a command-line tool needs to start tool_server.py: {"server" (for the Agent Client Protocol), "file" (for Claude
     Code), "list" (tools.json itself, for local_agent.py), "system" (for the model)}. tasks: the folder of asks.Served, when the
     model may give tasks to other models. chats: {"project", "chat", "only", "chats"} of project_chats.Client, when it may read
     the project's other chats. own_skills: it may read the user's skills (skills.py). said: the user's words, when it may offer
-    skills, plugins and connections (addons.py)."""
+    skills, plugins and connections (addons.py); outside: a search for them may ask the public registry. documents: the project
+    whose documents it may search (doc_search.py)."""
     folder.mkdir(parents=True, exist_ok=True)
     spec = folder / "tools.json"
     spec.write_text(json.dumps({"home": str(home), "ids": [c["id"] for c in found], "reading": reading,
-                                "tasks": str(tasks) if tasks else "", "chats": chats, "skills": own_skills, "said": said}), encoding="utf-8")
+                                "tasks": str(tasks) if tasks else "", "chats": chats, "skills": own_skills, "said": said, "outside": outside, "documents": documents}), encoding="utf-8")
     args = ["-I", str(Path(__file__).with_name("tool_server.py")), str(spec)]
     config = folder / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {SERVER: {"command": sys.executable, "args": args,
@@ -569,6 +571,8 @@ def shown(home: Path, name: str) -> str:
         return t("skills_used")
     if name.removeprefix(PREFIX) in ADDON_TOOLS:
         return t("addons_used")
+    if name.removeprefix(PREFIX) in DOCUMENT_TOOLS:
+        return t("documents_used")
     connection, _, tool = name.removeprefix(PREFIX).partition("__")
     label = next((c["name"] for c in load(home) if c["id"] == connection), connection)
     return f"{label}: {tool}" if tool else name
@@ -576,7 +580,8 @@ def shown(home: Path, name: str) -> str:
 
 class Calls:
     """The calls of one turn (tool_server.py). A connection is opened at its first call and stays open. own: Mehteran's own
-    tools, each a client with `tools`, `names` and `call`: asks.Client, project_chats.Client, skills.Client, addons.Client."""
+    tools, each a client with `tools`, `names` and `call`: asks.Client, project_chats.Client, doc_search.Client, skills.Client,
+    addons.Client."""
 
     def __init__(self, home: Path, ids: list, reading: bool, own: tuple = ()) -> None:
         self.home, self.reading, self.own = Path(home), reading, own
@@ -593,11 +598,14 @@ class Calls:
             own.append(asks.Client(given["tasks"]))
         if given.get("chats"):
             own.append(project_chats.Client(home, **given["chats"]))
+        if given.get("documents"):
+            from . import doc_search
+            own.append(doc_search.Client(home, given["documents"]))
         if given.get("skills"):
             own.append(skills.Client(home))
         if given.get("said") is not None:
             from . import addons
-            own.append(addons.Client(home, str(Path(spec).parent), given["said"]))
+            own.append(addons.Client(home, str(Path(spec).parent), given["said"], given.get("outside") is not False))
         return cls(home, given["ids"], given["reading"] is not False, tuple(own))
 
     def own_tools(self) -> list[dict]:
@@ -650,5 +658,6 @@ class Calls:
         client.close()
 
     def close(self) -> None:
-        for client in list(self.clients.values()):
-            client.close()
+        for client in (*self.own, *self.clients.values()):
+            if hasattr(client, "close"):
+                client.close()

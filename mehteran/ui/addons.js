@@ -1,7 +1,7 @@
 "use strict";
 
-// Skills, plugins and connections from the chat (addons.py): the card under a reply that offers one or gives the draft of a skill, an
-// install command that the user writes into the message field, and the window of a sign-in in the browser (mcp_signin.py).
+// Skills, plugins and connections in one place (addons.py): the search in Setup, the card under a reply that offers one, gives the draft of
+// a skill or removes one, an install command that the user writes into the message field, and the window of a sign-in (mcp_signin.py).
 
 // Opens what a card or a command names. body: {id}, {source} or {command}. done(): it is there now. Gives false when a command is none.
 async function addonOpen(body, done) {
@@ -16,6 +16,58 @@ async function addonOpen(body, done) {
   return true;
 }
 
+const addonKind = (kind) => ({plugin: S("addon_plugin"), skill: S("addon_skill"), connection: S("addon_connection")})[kind];
+const addonBy = (by) => (by ? h("p", {class: "small muted plugin-where"}, S("addon_by", {name: by})) : null);
+
+// "Add" in Setup: one search for all of them, and the same field takes an address, an install command or the JSON of a server.
+const ADDON_SOURCE = /:\/\/|^\s*\{|^\s*[\w.-]+\/[\w.-]+\s*$|^\s*(?:uvx|docker|node|python3?|deno|bun)\s+\S/;
+const ADDON_EXAMPLES = ["Notion", "GitHub", "Excel", "PDF", "Postgres"];
+
+function loadAddons() {
+  const box = $("#addons");
+  if (box.children.length && box.dataset.lang === LANG) return;  // the results stay while the user looks at another part
+  box.dataset.lang = LANG;
+  const input = h("input", {type: "search", id: "addon-words", autocomplete: "off", spellcheck: "false", maxlength: 4000, dir: "auto"});
+  const button = h("button", {type: "submit", class: "btn primary"}, S("addon_search"));
+  const status = h("p", {class: "small muted", role: "status"}), results = h("div", {class: "stack"});
+  let turn = 0;
+  const run = async () => {
+    const text = input.value.trim(), mine = ++turn;
+    if (!text) return;
+    status.textContent = S("plugin_looking");
+    fill(results);
+    await act(button, async () => {
+      if (ADDON_COMMAND.test(text) || ADDON_SOURCE.test(text)) return addonOpen({source: text});
+      const found = await api("POST", "/api/addon-find", {words: text});
+      if (mine === turn) fill(results, addonResults(found, run));
+    });
+    if (mine === turn) status.textContent = "";
+  };
+  fill(box, h("p", {class: "muted"}, S("addon_intro")),
+    h("form", {class: "row addon-search", onsubmit: (e) => { e.preventDefault(); run(); }}, h("label", {class: "visually-hidden", for: "addon-words"}, S("addon_field")), input, button),
+    h("div", {class: "row"}, h("span", {class: "small muted"}, S("addon_examples")), ADDON_EXAMPLES.map((word) =>
+      h("button", {type: "button", class: "btn small", onclick: () => { input.value = word; run(); }}, word))), status, results);
+}
+
+function addonResults(found, again) {
+  const card = (e) => {
+    const look = async (event) => {
+      const button = event.currentTarget;
+      button.textContent = S("plugin_looking");
+      await act(button, () => addonOpen({id: e.id}, again));
+      button.textContent = S("skill_look");
+    };
+    return h("article", {class: "rec-card", "data-addon": e.id}, h("h3", {dir: "auto"}, e.title, " ", h("span", {class: "chip"}, addonKind(e.kind))),
+      h("div", {}, addonBy(e.by), e.list ? h("p", {class: "small muted"}, S("plugin_listed", {source: e.list})) : null, h("p", {class: "small muted", dir: "auto"}, e.id.startsWith("connection/") ? connectionText(e.id.slice(11)) : e.description)),
+      e.installed ? h("span", {class: "small btn-place"}, "✓ " + S("addon_there"))
+        : h("button", {type: "button", class: "btn small", "aria-label": `${S("skill_look")}: ${e.title}`, onclick: look}, S("skill_look")));
+  };
+  if (!found.found.length && !found.published.length) return h("p", {role: "status"}, found.problem || S("addon_none"));
+  return [found.found.length ? h("div", {class: "rec-grid"}, found.found.map(card)) : null,
+    found.published.length ? [h("h3", {}, S("addon_registry")), h("p", {class: "small muted"}, S("addon_registry_note")), h("div", {class: "rec-grid"}, found.published.map(card))] : null,
+    found.problem ? h("p", {class: "small warn-text"}, found.problem) : null];
+}
+
 // The first words of an install command of a command-line tool; addons.command() reads the rest.
 const ADDON_COMMAND = /^\s*(?:[$>]\s+)?(?:\/plugins?|\/mcp|claude|codex|agy|gemini|npx|bunx|pnpm)\s+\S/;
 
@@ -25,18 +77,37 @@ function chatAddonOffer(offer) {
   card.hidden = true;
   const ready = () => { fill(main.lastChild, h("p", {class: "small", role: "status"}, "✓ " + S("addon_ready"))); chatLoadList(); };
   api("POST", "/api/addon-card", body).then((found) => {
-    const label = {plugin: S("addon_plugin"), skill: S("addon_skill"), connection: S("addon_connection")}[found.kind];
     const look = async (e) => {
       const button = e.currentTarget, text = button.textContent;
       button.textContent = S("plugin_looking");
       await act(button, () => addonOpen(body, ready));
       button.textContent = text;
     };
-    fill(main, found.title ? h("p", {class: "chat-offer-title", dir: "auto"}, found.title) : null, h("div", {class: "row"}, h("span", {class: "chip"}, label)),
+    fill(main, found.title ? h("p", {class: "chat-offer-title", dir: "auto"}, found.title) : null, h("div", {class: "row"}, h("span", {class: "chip"}, addonKind(found.kind))), addonBy(found.by),
       found.service ? h("p", {class: "small"}, connectionText(found.service)) : found.description ? h("p", {class: "small", dir: "auto"}, found.description) : null,
       found.where ? h("p", {class: "mono small muted plugin-where", dir: "ltr"}, found.where) : null,
       h("div", {class: "row"}, found.installed ? h("span", {class: "small"}, "✓ " + S("addon_ready"))
         : h("button", {type: "button", class: "btn small primary", onclick: look}, S("skill_look"))));
+    card.hidden = false;
+    chatFollow();
+  }).catch(() => card.remove());
+  return card;
+}
+
+// A model names one that the user wants to remove.
+function chatRemoveOffer(offer) {
+  const main = h("div", {}), card = chatOfferCard("trash", S("addon_remove"), main);
+  card.hidden = true;
+  const gone = () => fill(main, h("p", {class: "small", role: "status"}, "✓ " + S("addon_removed")));
+  api("POST", "/api/addon-card", {what: offer.what, id: offer.id}).then(({there}) => {
+    const remove = async (e) => {
+      const button = e.currentTarget;
+      if (!(await askConfirm(S("connection_remove_title", {name: there.title}), [S({plugin: "plugin_remove_text", skill: "skill_remove_text", connection: "connection_remove_text"}[offer.what])], S("remove"), true))) return;
+      if (await act(button, () => api("DELETE", `/api/${offer.what}s/${offer.id}`, {}))) { gone(); chatLoadList(); }
+    };
+    if (there) fill(main, h("p", {class: "chat-offer-title", dir: "auto"}, there.title), h("div", {class: "row"}, h("span", {class: "chip"}, addonKind(offer.what)),
+      h("button", {type: "button", class: "btn small danger", onclick: remove}, S("remove"))));
+    else gone();
     card.hidden = false;
     chatFollow();
   }).catch(() => card.remove());
@@ -58,7 +129,7 @@ function chatSkillOffer(draft) {
 // A sign-in in the browser. body: what /api/signin takes. Gives what the sign-in made, or null when the user left the window.
 async function connectionSignIn(name, body) {
   const flow = await api("POST", "/api/signin", body);
-  const status = h("p", {class: "small", role: "status"});
+  const status = h("p", {class: "small", role: "status", "data-signin": flow.id});
   const dialog = projectDialog(S("signin_title", {name}), S("signin_open"), [h("p", {}, S("signin_about", {name})),
     h("p", {class: "mono small muted plugin-where", dir: "ltr"}, new URL(flow.url).origin), status], async () => {
     window.open(flow.url, "_blank", "noopener,noreferrer");
