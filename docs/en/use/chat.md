@@ -2,7 +2,7 @@
 
 The **Chat** tab holds your conversations with the models: the list on the left, the messages, and the message field below. A reply appears as it is written, and each reply shows the model that wrote it. Conversations are kept on this computer.
 
-![The Chat tab: Claude Code answers with a table of risks, then Codex CLI gives a second opinion in the same conversation](../../assets/readme/en-chat.jpg)
+![The Chat tab: Claude Code answers with a table of promises and deadlines, then Codex CLI gives a second opinion in the same conversation](../../assets/readme/en-chat.jpg)
 *Claude Code answers with a table and suggests a fact for the memory. The next message goes to Codex CLI, which gets Claude's reply too and gives a second opinion.*
 
 - **Change the model on any message.** Mehteran keeps the conversation itself, so the new model gets the earlier messages too. **Try again with…** under the last message answers it again with the model you choose.

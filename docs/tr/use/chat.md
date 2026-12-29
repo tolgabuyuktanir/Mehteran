@@ -2,7 +2,7 @@
 
 **Sohbet** sekmesinde modellerle yaptığınız sohbetler durur: solda liste, ortada mesajlar, altta mesaj kutusu. Yanıt yazılırken görünür ve her yanıtın üstünde onu yazan model yazar. Sohbetler bu bilgisayarda saklanır.
 
-![Sohbet sekmesi: Claude Code risk tablosuyla yanıtlar, ardından Codex CLI aynı sohbette ikinci görüşü verir](../../assets/readme/tr-chat.jpg)
+![Sohbet sekmesi: Claude Code sözler ve süreler tablosuyla yanıtlar, ardından Codex CLI aynı sohbette ikinci görüşü verir](../../assets/readme/tr-chat.jpg)
 *Claude Code bir tabloyla yanıtlar ve belleğe bir bilgi önerir. Sonraki mesaj Codex CLI'a gider; Codex, Claude'un yanıtını da alır ve ikinci görüşü verir.*
 
 - **Modeli her mesajda değiştirin.** Sohbeti Mehteran kendisi saklar; bu yüzden yeni model önceki mesajları da alır. Son mesajın altındaki **Başka modelle yeniden dene…** o mesajı seçtiğiniz modelle yeniden yanıtlar.
