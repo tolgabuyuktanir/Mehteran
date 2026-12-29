@@ -1,0 +1,10 @@
+# Araç kullanan yerel modeller
+
+Ollama'nın ve yerel bir sunucunun kendi dosya araçları yoktur; araçları onlar için Mehteran çalıştırır (`mehteran/local_agent.py`). Model bir araç ister, Mehteran çağrıyı yapıp sonucu geri verir; bu, model cevap verene kadar sürer.
+
+- "Bir klasörü okusun" seçiliyken model klasördeki dosyaları listeler, arar ve okur: metin dosyaları ile PDF, Word, Excel ve PowerPoint belgeleri. "Bir klasörü düzenlesin" seçiliyken bir metin dosyasında tek bir yeri değiştirebilir ya da bir metin dosyasını baştan yazabilir. Dosya silemez, taşıyamaz ve komut çalıştıramaz.
+- Mehteran her yolu denetler. Klasörün dışındaki bir yol, bir bağlantı (link) üzerinden de olsa reddedilir. `.git`, `node_modules`, sanal ortam ya da önbellek içindeki bir değişiklik de reddedilir, çünkü geri alınamazdı. Var olan bir dosya, ancak model onun tamamını okuduktan sonra baştan yazılır. Bir cevabın değişiklikleri altında "Geri al" ile listelenir.
+- Modelin araç çağırabilmesi gerekir. Kurulum → "Yerel modeller" bu modelleri "araçlar" ile işaretler (örneğin `qwen3`, `gpt-oss`). İşareti olmayan bir model (örneğin `gemma3`) yalnızca sohbet eder ve sayfa bunu söyler. Yerel bir sunucunun modeli çağrıdan önce denetlenmez.
+- Bağlantılar diğer araçlardaki gibi, aynı sınırlarla çalışır. Modelin aradığı şey o servise gider; bu yüzden model, yalnızca yerel modeller için saklanan bilgileri o zaman almaz. "Yalnızca bu bilgisayardaki modeller" bağlantıları kapatır.
+- Araçlı bir cevap, model ve bellek izin veriyorsa en az 16.384 token bağlam alır; ayarlardaki `num_ctx` önceliklidir. Bağlantıların araçları sığmayacak kadar çoksa model, mesaja uyanları ve diğerlerini bulan bir araç alır. Bir cevapta araçlarla en çok 25 adım yapılır.
+- Küçük bir model hata yapar. 27 Aralık 2026'daki denemede `qwen3:8b` yedi görevin hepsini yaptı (dosya okuma, değiştirme ve oluşturma, üç bağlantı kullanma). `qwen2.5:7b` dosyaları iyi okudu, ama istenen değişikliği her zaman yapmadı ve bir kez uydurma içerik yazdı. Yalnızca cevabın metnine değil, değişen dosyaların listesine de bakın.

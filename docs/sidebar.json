@@ -1,0 +1,130 @@
+[
+  {
+    "label": {
+      "en": "Get started",
+      "tr": "Başlangıç"
+    },
+    "pages": [
+      "start/quick-start",
+      "start/install",
+      "start/connect-ai",
+      "start/provider-terms"
+    ]
+  },
+  {
+    "label": {
+      "en": "Use Mehteran",
+      "tr": "Mehteran'ı kullanma"
+    },
+    "pages": [
+      "use/run-a-workflow",
+      "use/results",
+      "use/chat",
+      "use/usage-limits",
+      "use/local-models",
+      "use/video-series",
+      "use/languages"
+    ]
+  },
+  {
+    "label": {
+      "en": "Build workflows",
+      "tr": "İş akışı oluşturma"
+    },
+    "pages": [
+      "build/build-a-workflow",
+      "build/step-types",
+      "build/workflow-file"
+    ]
+  },
+  {
+    "label": {
+      "en": "Help",
+      "tr": "Yardım"
+    },
+    "pages": [
+      "help/troubleshooting",
+      "help/your-data",
+      "help/security",
+      "help/command-line"
+    ]
+  },
+  {
+    "label": {
+      "en": "Reference: the app",
+      "tr": "Başvuru: uygulama"
+    },
+    "pages": [
+      "reference/launch",
+      "reference/web-interface",
+      "reference/building-workflows",
+      "reference/the-band",
+      "reference/reading-results",
+      "reference/run-history",
+      "reference/languages"
+    ]
+  },
+  {
+    "label": {
+      "en": "Reference: chat",
+      "tr": "Başvuru: sohbet"
+    },
+    "pages": [
+      "reference/chat",
+      "reference/projects",
+      "reference/connections",
+      "reference/skills",
+      "reference/plugins",
+      "reference/hooks",
+      "reference/adding",
+      "reference/memory",
+      "reference/team",
+      "reference/local-models-with-tools",
+      "reference/suggestions",
+      "reference/scheduled-messages",
+      "reference/undo",
+      "reference/chat-api"
+    ]
+  },
+  {
+    "label": {
+      "en": "Reference: AI tools",
+      "tr": "Başvuru: yapay zekâ araçları"
+    },
+    "pages": [
+      "reference/providers",
+      "reference/local-tools",
+      "reference/usage-and-logs",
+      "reference/provider-terms"
+    ]
+  },
+  {
+    "label": {
+      "en": "Reference: workflows",
+      "tr": "Başvuru: iş akışları"
+    },
+    "pages": [
+      "reference/workflow-file",
+      "reference/how-a-run-works",
+      "reference/templates",
+      "reference/browser-agent",
+      "reference/step-connections",
+      "reference/python-steps",
+      "reference/schedules"
+    ]
+  },
+  {
+    "label": {
+      "en": "Reference: system",
+      "tr": "Başvuru: sistem"
+    },
+    "pages": [
+      "reference/command-line",
+      "reference/data",
+      "reference/security",
+      "reference/shared-code",
+      "reference/development",
+      "reference/book-translation"
+    ]
+  }
+]

@@ -663,20 +663,17 @@ async function drawFooter() {
     try { await navigator.clipboard.writeText(INFO.home || ""); confirmPop(b); toast(S("footer_path_copied")); }
     catch { getSelection().selectAllChildren(path); toast(S("copy_select")); }
   }}, S("copy"));
-  const lang = document.querySelector(".top .lang-pick-btn");
+  const out = (href, text) => h("a", {href, target: "_blank", rel: "noopener noreferrer"}, text);
   fill(foot, h("div", {class: "foot-inner"},
-    h("div", {class: "foot-brand"}, h("img", {src: "/icon.svg", alt: "", width: "44", height: "44"}),
-      h("div", {}, h("b", {}, S("app_title")), h("p", {class: "small muted"}, S("footer_tagline")))),
-    h("nav", {class: "foot-col", "aria-label": S("footer_links")}, h("h4", {}, S("footer_links")),
-      h("button", {type: "button", class: "linkish", onclick: openDocs}, S("footer_docs")),
-      h("a", {href: "#setup"}, S("tab_setup")),
-      lang ? h("button", {type: "button", class: "linkish", onclick: () => { scrollTo({top: 0, behavior: calm() ? "auto" : "smooth"}); lang.click(); }},
-        S("footer_language")) : null),
-    h("div", {class: "foot-col"}, h("h4", {}, S("footer_data")), path, h("div", {class: "row"}, copy),
-      h("p", {class: "small muted"}, S("footer_local"))),
-    h("div", {class: "foot-col"}, h("h4", {}, S("footer_version")),
-      h("p", {class: "small"}, `v${INFO.version}`, footerState.stamp ? h("code", {class: "small muted"}, " · " + footerState.stamp) : null),
-      h("p", {class: "small " + (footerState.stale ? "warn-text" : "muted")}, S(footerState.stale ? "footer_stale" : "footer_updates")))));
+    h("div", {class: "foot-row"},
+      h("div", {class: "foot-brand"}, h("img", {src: "/icon.svg", alt: "", width: "28", height: "28"}), h("b", {}, S("app_title")),
+        h("span", {class: "small muted", title: [S("footer_version"), footerState.stamp].filter(Boolean).join(" · ")}, `v${INFO.version}`)),
+      h("nav", {class: "foot-links", "aria-label": S("footer_links")},
+        h("button", {type: "button", class: "linkish", onclick: () => openDocs()}, S("footer_docs")),
+        out(siteUrl(), S("footer_website")), out(REPO_URL, "GitHub"), out(`${REPO_URL}/issues/new/choose`, S("footer_report")))),
+    h("div", {class: "foot-row foot-facts"},
+      h("div", {class: "foot-data"}, h("span", {title: S("footer_local")}, S("footer_data")), path, copy),
+      h("p", {class: footerState.stale ? "warn-text" : null}, S(footerState.stale ? "footer_stale" : "footer_updates")))));
 }
 
 async function setUpFooter() {
@@ -688,21 +685,4 @@ async function setUpFooter() {
   drawFooter();
   // A new language: the footer's texts again (the page sets <html lang>).
   new MutationObserver(drawFooter).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
-}
-
-// The user guide, in the reader dialog (docs/mehteran.md, or its Turkish copy).
-// Formatted by markdown.js in the rich reader of app.js (readerOpen); the reader gives the plain one back on close.
-async function openDocs() {
-  readerOpen(S("footer_docs"));
-  const seq = reader.seq;
-  document.getElementById("reader-download").hidden = true;
-  try {
-    const text = (await api("GET", "/api/docs")).text;
-    if (seq !== reader.seq) return;
-    const page = Markdown.render(text);
-    page.classList.add("reader-pane", "docs-page");
-    fill(document.getElementById("reader-body"), page);
-  } catch (err) {
-    if (seq === reader.seq) fill(document.getElementById("reader-body"), h("div", {class: "notice bad reader-pane"}, err.message));
-  }
 }

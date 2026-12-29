@@ -1,0 +1,59 @@
+name: Website
+
+# The site (website/, Docusaurus) with the documentation (docs/en, docs/tr). A pull request only builds it: a broken
+# link stops the build. A push to main also publishes it. Settings → Pages → Source must be "GitHub Actions".
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "website/**", ".github/workflows/website.yml"]
+  pull_request:
+    paths: ["docs/**", "website/**", ".github/workflows/website.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels the older build; a publication that has started always finishes.
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # checks.yml skips changes of the documentation only, so the test of its pages runs here too
+      - run: python -m unittest tests.test_mehteran_web.WebTests.test_the_guide_has_every_page_in_both_languages
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+        working-directory: website
+      - run: npm run build
+        working-directory: website
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: website/build
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5

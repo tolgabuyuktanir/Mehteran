@@ -9,7 +9,7 @@
   <img src="docs/assets/readme/banner-en.png" width="880" alt="Your AI workflows, on your computer. Read: PDF, Word, web, scans. Ask: Claude, Codex, Gemini, local. Check: a second model. Approve: you decide. Save: Word, PDF, HTML and more. Free and open source, no extra bill, your files stay with you, steps run one after another or in parallel.">
 </picture>
 
-✍️ **New: [Describe a change](#one-app-three-ways).** Write in one sentence what should change in a workflow, and see the new steps before anything is saved.
+🧰 **New: [one toolbox for all your models](docs/en/reference/adding.md).** Add a connection, a skill or a plugin once. Claude Code, Codex, Antigravity CLI and the local models that can call tools all use it.
 
 <a href="https://github.com/tolgabuyuktanir/Mehteran/actions/workflows/checks.yml"><img src="https://github.com/tolgabuyuktanir/Mehteran/actions/workflows/checks.yml/badge.svg" alt="Checks"></a>
 <a href="https://www.npmjs.com/package/mehteran"><img src="https://img.shields.io/npm/v/mehteran?color=2151af&label=npm" alt="npm version"></a>
@@ -20,11 +20,11 @@
 
 **English** · [Türkçe](README.tr.md)
 
-**Give it:** PDF · Word · EPUB · Excel · web pages · news feeds · scans (OCR) · recordings (speech to text)<br>
-**Get back:** Word · PDF · HTML · Markdown · EPUB · e-mail draft · JSON · CSV<br>
+**Give it:** PDF · Word · PowerPoint · Excel · EPUB · web pages · news feeds · scans (OCR) · recordings (speech to text)<br>
+**Get back:** Word · PDF · Excel · PowerPoint · HTML · Markdown · EPUB · e-mail draft · JSON · CSV<br>
 **Works with:** [Claude Code · Codex · Antigravity CLI · Ollama · LM Studio](#connect-your-ai)
 
-**[Quick start ↓](#quick-start)** · [Watch the 50-second video ▶](https://tolgabuyuktanir.github.io/Mehteran/assets/video/literature-en.mp4) · [Docs](https://tolgabuyuktanir.github.io/Mehteran/docs.html?lang=en) · [What's new ↓](#whats-new)
+**[Quick start ↓](#quick-start)** · [Watch the 50-second video ▶](https://tolgabuyuktanir.github.io/Mehteran/assets/video/literature-en.mp4) · [Docs](https://tolgabuyuktanir.github.io/Mehteran/docs/) · [What's new ↓](#whats-new)
 
 </div>
 
@@ -64,11 +64,11 @@ A workflow is a few steps. You can read every step, and every AI instruction is 
 | <img src="docs/assets/band/nakkareci.svg" width="48" alt="Nakkare drummer"> | **Check** | compares the answer with the source and lists what is wrong or missing | a second model (or the same one) |
 | <img src="docs/assets/band/cevgenci.svg" width="48" alt="Çevgen bearer"> | **Branch** | takes one path or the other, by a rule or by asking a model | Mehteran or the model |
 | <img src="docs/assets/band/mehterbasi.svg" width="48" alt="Mehterbaşı, the conductor"> | **Approve** | waits until you accept the text | you |
-| <img src="docs/assets/band/borucu.svg" width="48" alt="Boru trumpeter"> | **Save** | writes Word, PDF, HTML, Markdown, EPUB, an e-mail draft, JSON or CSV | Mehteran, on this computer |
+| <img src="docs/assets/band/borucu.svg" width="48" alt="Boru trumpeter"> | **Save** | writes Word, PDF, Excel, PowerPoint, HTML, Markdown, EPUB, an e-mail draft, JSON or CSV | Mehteran, on this computer |
 
 A step starts when the steps that it needs have finished. Steps that do not depend on each other run at the same time.
 
-**Mehteran is a band.** *Mehteran* are the musicians of the mehter, the Ottoman military band. Each kind of step has its player, and you see that player on the step in the editor, in the instructions and in a run. [Meet the whole band](docs/mehteran.md#the-band-a-player-for-each-kind-of-step).
+**Mehteran is a band.** *Mehteran* are the musicians of the mehter, the Ottoman military band. Each kind of step has its player, and you see that player on the step in the editor, in the instructions and in a run. [Meet the whole band](docs/en/reference/the-band.md).
 
 ### An example: Literature synthesis
 
@@ -105,6 +105,9 @@ The three papers are read at the same time. Claude writes the synthesis with sou
 - ⏳ **Usage limits do not break a run.** A step waits for the limit to reset, or continues with the next model of your order.
 - 🔎 **Searches sites for you.** Find home or car listings, or a hotel for your dates, compared in one table with links. A read-only browser does it; it never books or contacts anyone.
 - 💬 **Chat with any of your models.** The Chat tab keeps your conversations on this computer. Change the model on any message: the new model gets the earlier messages too. A shared memory gives every model the facts about you that you keep there, and a message can be sent on a schedule. With "Team" on, the model you chose becomes the Mehterbaşı: it starts at once and gives tasks to your other models while it works, also in a project folder. They read and write at the same time, each writer in its own copy of the folder, Mehteran puts the changes together, and one "Undo" takes everything back.
+- 📁 **Projects in your own folders.** A project is a folder on your disk with its chats. The models can read and edit its files, search its documents and read its other chats. Each reply lists the files that changed, and "Undo" puts them back. [Projects](docs/en/reference/projects.md)
+- 🧰 **One toolbox for all your models.** Search in Setup for [connections](docs/en/reference/connections.md) (MCP servers), [skills](docs/en/reference/skills.md) and [plugins](docs/en/reference/plugins.md), and add each one once. [Hooks](docs/en/reference/hooks.md) run your formatter or your tests by themselves, after you have seen and allowed the command.
+- 🧮 **Python for exact work.** Totals, tables and charts come from code, not from a model's guess. The code runs in a sandbox without the internet, in a workflow step and in the chat. [Python code](docs/en/reference/python-steps.md)
 - 🗂️ **Every run is kept.** Watch it live, stop and resume it, run it again with the same values.
 - 🌍 **Your language.** The interface has 18 languages, and the AI answers in the language that you choose.
 
@@ -175,7 +178,7 @@ You need a Windows or Mac computer and an internet connection. You do not need t
 > [!TIP]
 > To start Mehteran again later, double-click the same file (`Open Mehteran.bat` or `Open Mehteran.command`). Closing Mehteran's window stops Mehteran. To use another AI account, click **Change** on the **Setup** tab.
 
-The [documentation](https://tolgabuyuktanir.github.io/Mehteran/docs.html?lang=en) explains everything else: settings, local models, schedules and the command line.
+The [documentation](https://tolgabuyuktanir.github.io/Mehteran/docs/) explains everything else: settings, local models, schedules and the command line.
 
 ## Connect your AI
 
@@ -198,7 +201,7 @@ The optional local tools (Ollama, Tesseract OCR, Typst for PDF, Pandoc, whisper.
 
 Mehteran starts the providers' own, unmodified command-line tools on your computer, signed in with your own account. It never reads, stores or forwards your sign-in.
 
-**What Mehteran does by default:** scheduled and batch runs use only local models and tools with an API key. A step that would use a subscription or a free account is refused, with the reason, when the schedule is made or the batch starts; with the model `auto`, such tools are skipped. To allow subscriptions for these runs, turn on "Allow subscriptions and free accounts for scheduled and batch runs" under Setup → AI tools of the workflows → Scheduled and batch runs. A run that you start yourself is not affected.
+**What Mehteran does by default:** scheduled and batch runs use only local models and tools with an API key. A step that would use a subscription or a free account is refused, with the reason, when the schedule is made or the batch starts; with the model `auto`, such tools are skipped. To allow subscriptions for these runs, turn on "Allow subscriptions and free accounts for scheduled and batch runs" under Setup → Order and permissions → Scheduled and batch runs. A run that you start yourself is not affected.
 
 <details>
 <summary><b>What the providers' terms say</b></summary>
@@ -208,7 +211,7 @@ Mehteran starts the providers' own, unmodified command-line tools on your comput
 - OpenAI documents `codex exec` for "repeatable workflows and pipelines" ([Codex CLI](https://developers.openai.com/codex/cli)). Its article on [Codex with a ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) does not address automation.
 - Google's [Gemini CLI terms page](https://google-gemini.github.io/gemini-cli/docs/tos-privacy.html) says which terms apply to each sign-in type. It does not address automation.
 
-So it is not clearly settled whether scheduled, batch or background runs on a consumer subscription are allowed. You are responsible for the use of your account. For heavy or unattended use (schedules, batches, the background), the providers recommend an API key: turn on "Allow an API key (billed)" for that tool under Setup → AI tools of the workflows → Settings per tool. A local model (Ollama, LM Studio) has no such terms.
+So it is not clearly settled whether scheduled, batch or background runs on a consumer subscription are allowed. You are responsible for the use of your account. For heavy or unattended use (schedules, batches, the background), the providers recommend an API key: turn on "Allow an API key (billed)" for that tool under Setup → Order and permissions → Settings per tool. A local model (Ollama, LM Studio) has no such terms.
 
 This is not legal advice. Checked on 24 November 2026; terms change.
 
@@ -320,8 +323,15 @@ The book translation app is no longer part of Mehteran. A computer that used it 
 
 ## Documentation
 
-- [Website](https://tolgabuyuktanir.github.io/Mehteran/) and [docs](https://tolgabuyuktanir.github.io/Mehteran/docs.html): install, connect your AI tools, run and build workflows, local models, the workflow file, troubleshooting.
-- [Mehteran full reference](docs/mehteran.md): every screen, setting, API route and limit.
+The documentation is the same in three places: on the [website](https://tolgabuyuktanir.github.io/Mehteran/docs/) (with a search), in [docs/en](docs/en/README.md) on GitHub, and in Mehteran itself, where **User guide** at the bottom of the page opens it without the internet.
+
+| | |
+|---|---|
+| **Start** | [Quick start](docs/en/start/quick-start.md) · [Install](docs/en/start/install.md) · [Connect your AI tools](docs/en/start/connect-ai.md) · [The providers' terms](docs/en/start/provider-terms.md) |
+| **Use** | [Run a workflow](docs/en/use/run-a-workflow.md) · [Results](docs/en/use/results.md) · [Chat](docs/en/use/chat.md) · [Usage limits](docs/en/use/usage-limits.md) · [Local models](docs/en/use/local-models.md) |
+| **Build** | [Build a workflow](docs/en/build/build-a-workflow.md) · [Step types](docs/en/build/step-types.md) · [The workflow file](docs/en/build/workflow-file.md) |
+| **Help** | [Troubleshooting](docs/en/help/troubleshooting.md) · [Your data](docs/en/help/your-data.md) · [Security](docs/en/help/security.md) · [Command line](docs/en/help/command-line.md) |
+| **Reference** | Every screen, setting, API route and limit: [the web interface](docs/en/reference/web-interface.md) and [the other reference pages](docs/en/README.md) |
 
 ## Development
 
@@ -332,12 +342,20 @@ The book translation app is no longer part of Mehteran. A computer that used it 
 - Tests: `python3 -m unittest discover tests`. They use a fake AI tool and make no network calls. CI runs them on Ubuntu (Python 3.11 and 3.14), macOS and Windows (Python 3.12).
 - The evaluation set (`evals/`, `mehter eval`) makes real model calls. CI does not run it.
 - The npm package (`npx mehteran`) is in `npm/`: one Node script with no dependencies, which installs the code folder and starts its launcher. For a new version, raise `version` in `npm/package.json` and commit the change. `npm pack` puts an archive of the current commit into the package. Check the package, then publish it.
-- The website is static HTML in `docs/` (`index.html`, `docs.html`, `assets/`); it loads nothing from other servers.
+- The documentation is Markdown in `docs/en/` and `docs/tr/`, in the order of `docs/sidebar.json`. The website is in `website/` ([Docusaurus](https://docusaurus.io)); it loads nothing from other servers. See [Development](docs/en/reference/development.md#the-documentation-and-the-website).
 
 </details>
 
 ## What's new
 
+- **December 29, 2026:** new documentation: one page for each topic, with a search, on the [website](https://tolgabuyuktanir.github.io/Mehteran/docs/), on GitHub and inside Mehteran.
+- **December 29, 2026:** [hooks](docs/en/reference/hooks.md): a command that runs by itself in a chat, such as a formatter or the tests, for every model, after you allowed it.
+- **December 29, 2026:** [Python code](docs/en/reference/python-steps.md) in a sandbox, as a workflow step and in the chat; AI steps can use [connections and skills](docs/en/reference/step-connections.md).
+- **December 29, 2026:** Setup starts with [one search](docs/en/reference/adding.md) for connections, plugins, skills and local tools, and models can use a map of a project's code.
+- **December 28, 2026:** [the team](docs/en/reference/team.md) starts at once, and several models write at the same time, each in its own copy of the folder.
+- **December 27, 2026:** [projects](docs/en/reference/projects.md) with undo; Codex, Antigravity CLI and local models work in a folder too.
+- **December 22, 2026:** a video step makes a narrated, subtitled MP4 from pictures; an image step draws them with OpenAI, Gemini, a model's own diagram or this computer.
+- **December 21, 2026:** results as Excel and PowerPoint, and PowerPoint files as input.
 - **December 22, 2026:** the Mehteran band: each kind of step has its own player, from the standard bearer who brings the text to the Mehterbaşı who waits for your approval.
 - **December 15, 2026:** a model on this computer gets the JSON Schema as its answer format, in JSON steps and in a team's plan.
 - **December 15, 2026:** a condition no longer takes a branch silently when the AI step before it leaves out the line it reads.
@@ -357,8 +375,8 @@ The book translation app is no longer part of Mehteran. A computer that used it 
 - **December 15, 2026: JSON from local models.** A model on this computer (Ollama) now gets the JSON Schema as its answer format (Ollama's `format`): in an AI step with the answer format JSON, and when it is the Mehterbaşı that writes a team's plan. It can then write only JSON of that shape. In a test with qwen2.5 (7B) on the team plan, 1 of 7 answers without the format was broken JSON; with it, 7 of 7 were valid. Mehteran still checks every answer.
 - **December 15, 2026: no silent branch.** Four built-in templates (answer key check, AP free-response grading, SAT math solving, request triage) choose a branch from a line that an AI step writes, such as `Disagreements: 2`. When a model left out that line or translated it, the condition took the "no problem" branch and the run ended without a warning. Now such a step has a **The answer must contain** check (`must_match`): without the line the model is asked once more, and then the step fails instead. The "the answer is yes" condition fails on an answer that is neither yes nor no, instead of counting it as no.
 - **December 13, 2026: shorter waits in team mode.** While the team works, each finished task shows its result. Once a task has a result, **Answer now** stops the tasks that still run or wait, and the Mehterbaşı answers from the results so far. A team reply that was stopped or failed after some tasks finished offers **Write the answer from these results**: only the Mehterbaşı's answer is called again, and no task runs again. A stopped or timed-out Antigravity call no longer leaves its stored conversation (on Windows a stopped call still does). The tests pass on Windows again, and two processes that open a new data folder at the same time no longer fail.
-- **December 5, 2026: ask other models.** With **Ask others** on in the composer, Claude Code can ask your other models up to 4 questions while it writes a reply, for example for a second opinion or a review. The questions and the answers are shown above the reply. The asked model sees only the question: not the conversation, the memory or your files. Ask others works at the level "Chat only", not with Team and not in scheduled messages; every question is a model call of its own. The memory changed too: a tool that continues its own session (Claude Code, Antigravity) starts a new session after you delete, turn off or edit a fact it was given, so it no longer remembers the old fact. The facts take at most a quarter of a model's context, so a full memory no longer crowds out the conversation on a small local model; the reply says how many facts were left out. [Asking other models](docs/mehteran.md#chat-the-memory-and-scheduled-messages)
-- **November 30, 2026: the Chat tab.** A fourth tab holds your conversations with the models. Mehteran keeps each conversation itself, so you can change the model on any message, and the new model gets the earlier messages too. **Memory** holds facts about you that every model you chat with receives; you can add, edit, turn off and delete them, and a model can suggest a fact when you allow it; no model gets it until you save it. The clock in the composer sends a message to the conversation on a schedule: on days at a time, every few hours, or once. A scheduled message follows the same rule as a scheduled run: it uses a subscription only when you allowed that on the Setup tab. With Claude Code and Antigravity CLI, a conversation can also read or edit one folder that you choose; Codex CLI, Gemini CLI and local models chat without access to a folder. A deleted conversation is removed at once: Trash, **Delete old runs…** and the storage limit do not cover conversations. [Chat, the memory and scheduled messages](docs/mehteran.md#chat-the-memory-and-scheduled-messages)
+- **December 5, 2026: ask other models.** With **Ask others** on in the composer, Claude Code can ask your other models up to 4 questions while it writes a reply, for example for a second opinion or a review. The questions and the answers are shown above the reply. The asked model sees only the question: not the conversation, the memory or your files. Ask others works at the level "Chat only", not with Team and not in scheduled messages; every question is a model call of its own. The memory changed too: a tool that continues its own session (Claude Code, Antigravity) starts a new session after you delete, turn off or edit a fact it was given, so it no longer remembers the old fact. The facts take at most a quarter of a model's context, so a full memory no longer crowds out the conversation on a small local model; the reply says how many facts were left out. [Chat](docs/en/reference/chat.md)
+- **November 30, 2026: the Chat tab.** A fourth tab holds your conversations with the models. Mehteran keeps each conversation itself, so you can change the model on any message, and the new model gets the earlier messages too. **Memory** holds facts about you that every model you chat with receives; you can add, edit, turn off and delete them, and a model can suggest a fact when you allow it; no model gets it until you save it. The clock in the composer sends a message to the conversation on a schedule: on days at a time, every few hours, or once. A scheduled message follows the same rule as a scheduled run: it uses a subscription only when you allowed that on the Setup tab. With Claude Code and Antigravity CLI, a conversation can also read or edit one folder that you choose; Codex CLI, Gemini CLI and local models chat without access to a folder. A deleted conversation is removed at once: Trash, **Delete old runs…** and the storage limit do not cover conversations. [Chat, the memory and scheduled messages](docs/en/use/chat.md)
 - **November 26, 2026: describe a change.** On a workflow's **Instructions** tab, write in a sentence what should change. A model writes the workflow again from its file and your sentence. The new steps show first, marked "New" and "Changed", with the removed steps named; nothing is saved until you choose **Save the change** (your own workflow) or **Save as my copy** (a built-in template, which never changes). A change keeps what you did not ask to change: every step keeps its model, the instructions keep their language and the canvas keeps its layout. The template cards have a **Visual editor** button. A step that waits for a usage limit now writes the reason to its log first.
 - **November 25, 2026: figures in results.** A model can describe a graph or a geometric figure as data, and Mehteran draws it, in the page and in the HTML export; the model writes no drawing code. The exam practice set writes hard questions with graphs, solves each one without the answer key and fixes the questions where the two disagree. Text inputs can have a default per language. Thanks to [@Daytonrad](https://github.com/Daytonrad).
 - **November 24, 2026: version 0.2.0.** The Setup tab starts with one question, **Which AI account do you have?**, and one sign-in button. New colours, after İznik tiles. All 18 interface languages are complete (16 of them were translated with AI tools; [help review yours](ROADMAP.md)). `mehter doctor` checks the installed AI tools without a model call, and `mehter eval` runs an evaluation set. The tests run on Windows too.
@@ -415,7 +433,7 @@ If you use Mehteran in your research or teaching, please cite it as:
 
 <sub>Built with [PyYAML](https://pyyaml.org) (included in the code), and, when you install them, [Playwright MCP](https://github.com/microsoft/playwright-mcp), which drives the browser steps, [Poppler](https://poppler.freedesktop.org), which reads a PDF's text, [qpdf](https://qpdf.sourceforge.io), which repairs a damaged PDF, [Tesseract](https://github.com/tesseract-ocr/tesseract), which reads scans, [whisper.cpp](https://github.com/ggml-org/whisper.cpp), which writes down recordings, [Typst](https://typst.app), which makes PDFs, [Pandoc](https://pandoc.org), which makes EPUB files and Word equations, [Ollama](https://ollama.com), which runs local models, [graphify](https://github.com/Graphify-Labs/graphify), which maps a project's code, and [uv](https://github.com/astral-sh/uv), which brings Python when the computer has none. Thanks to their authors.</sub>
 
-[MIT](LICENSE) © 2026 Tolga Büyüktanır · [Docs](https://tolgabuyuktanir.github.io/Mehteran/docs.html) · [Full reference](docs/mehteran.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Discussions](https://github.com/tolgabuyuktanir/Mehteran/discussions)
+[MIT](LICENSE) © 2026 Tolga Büyüktanır · [Website](https://tolgabuyuktanir.github.io/Mehteran/) · [Docs](https://tolgabuyuktanir.github.io/Mehteran/docs/) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Discussions](https://github.com/tolgabuyuktanir/Mehteran/discussions)
 
 <sub>Mehteran is an independent project. It is not affiliated with, endorsed by or sponsored by Anthropic, OpenAI or Google. Claude and Claude Code are trademarks of Anthropic; Codex and ChatGPT are trademarks of OpenAI; Gemini and Antigravity are trademarks of Google. Other names are trademarks of their owners.</sub>
 

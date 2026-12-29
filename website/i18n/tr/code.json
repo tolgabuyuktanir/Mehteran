@@ -1,0 +1,32 @@
+{
+  "theme.SearchBar.noResultsText": {
+    "message": "Sonuç yok"
+  },
+  "theme.SearchBar.seeAllOutsideContext": {
+    "message": "\"{context}\" dışındaki bütün sonuçları göster"
+  },
+  "theme.SearchBar.searchInContext": {
+    "message": "\"{context}\" içindeki bütün sonuçları göster"
+  },
+  "theme.SearchBar.seeAll": {
+    "message": "Bütün sonuçları göster"
+  },
+  "theme.SearchBar.label": {
+    "message": "Ara"
+  },
+  "theme.SearchPage.existingResultsTitle": {
+    "message": "\"{query}\" için arama sonuçları"
+  },
+  "theme.SearchPage.emptyResultsTitle": {
+    "message": "Belgelerde ara"
+  },
+  "theme.SearchPage.searchContext.everywhere": {
+    "message": "Her yerde"
+  },
+  "theme.SearchPage.documentsFound.plurals": {
+    "message": "1 belge bulundu|{count} belge bulundu"
+  },
+  "theme.SearchPage.noResultsText": {
+    "message": "Belge bulunamadı"
+  }
+}

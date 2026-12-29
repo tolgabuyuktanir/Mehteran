@@ -58,7 +58,7 @@ JSON_LIMIT = 2 * 1024 * 1024
 STATIC = Path(__file__).resolve().parent / "ui"
 STATIC_TYPES = {"index.html": "text/html", "app.js": "text/javascript", "style.css": "text/css", "base.css": "text/css",
                 "band.js": "text/javascript", "band.svg": "image/svg+xml", "band-dark.svg": "image/svg+xml",
-                "canvas.js": "text/javascript", "editor.js": "text/javascript", "live.js": "text/javascript",
+                "canvas.js": "text/javascript", "editor.js": "text/javascript", "live.js": "text/javascript", "guide.js": "text/javascript",
                 "icon.svg": "image/svg+xml", "langpicker.js": "text/javascript", "markdown.js": "text/javascript",
                 "history.js": "text/javascript", "runs.js": "text/javascript", "setup.js": "text/javascript",
                 "chat.js": "text/javascript", "projects.js": "text/javascript",
@@ -917,12 +917,19 @@ class App:
         return {"runs": self.engine.activity(), "chats": self.chats.activity(), "time": time.time()}
 
     def docs(self, m, body) -> dict:
-        """The user guide (docs/mehteran.md; its Turkish copy for Turkish), shown by the footer's "Guide" link."""
-        name = "mehteran.tr.md" if i18n.current() == "tr" else "mehteran.md"
-        path = paths.REPO / "docs" / name
-        if not path.is_file():
-            raise HTTPError(404, t("not_found"))
-        return {"name": name, "text": path.read_text(encoding="utf-8")}
+        """The user guide (docs/en, or docs/tr for Turkish) in the order of docs/sidebar.json, for the page's guide (ui/guide.js)."""
+        lang = "tr" if i18n.current() == "tr" else "en"
+        folder = paths.REPO / "docs"
+
+        def page(name: str) -> dict:
+            text = (folder / lang / f"{name}.md").read_text(encoding="utf-8")
+            return {"id": name, "title": text.split("\n", 1)[0].removeprefix("# "), "text": text}
+        try:
+            groups = json.loads((folder / "sidebar.json").read_text(encoding="utf-8"))
+            return {"lang": lang, "home": page("README"),
+                    "groups": [{"label": g["label"][lang], "pages": [page(name) for name in g["pages"]]} for g in groups]}
+        except FileNotFoundError:
+            raise HTTPError(404, t("not_found")) from None
 
     def strings(self, m, body) -> dict:
         return i18n.ui_strings()  # in the request's language, and in English for a text that language lacks

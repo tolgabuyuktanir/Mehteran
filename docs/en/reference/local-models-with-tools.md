@@ -1,0 +1,10 @@
+# Local models with tools
+
+Ollama and a local server have no file tools of their own, so Mehteran runs the tools for them (`mehteran/local_agent.py`). The model asks for a tool, Mehteran does the call and gives the result back, until the model answers.
+
+- With "Read a folder" the model can list, search and read the files of the folder: text files, and PDF, Word, Excel and PowerPoint documents. With "Edit a folder" it can also change one place in a text file, or write a whole text file. It cannot delete or move a file, and it runs no command.
+- Mehteran checks each path. A path outside the folder is refused, also through a link. So is a change in `.git`, `node_modules`, a virtual environment or a cache, because it could not be undone. A file that exists is replaced as a whole only after the model has read all of it. The changes of a reply are listed under it, with "Undo".
+- The model must be able to call tools. Setup → "Local models" marks these models with "tools" (for example `qwen3`, `gpt-oss`). A model without the mark (for example `gemma3`) only chats, and the page says so. A model of a local server is not checked before the call.
+- The connections work as for the other tools, with the same limits. What the model looks up goes to that service, so the model then does not get the facts that are kept for local models only. "Only models on this computer" switches the connections off.
+- A turn with tools gets a context of at least 16,384 tokens, when the model and the memory allow it; `num_ctx` in the settings wins. When the connections have more tools than fit, the model gets those that fit the message, and a tool that finds the others. A turn makes at most 25 steps with tools.
+- A small model makes mistakes. In a trial on December 27, 2026, `qwen3:8b` did all seven tasks (read, change and make a file, use three connections). `qwen2.5:7b` read files well, but it did not always make the change it was asked for, and once it wrote made-up content. Look at the list of changed files, not only at the text of the reply.

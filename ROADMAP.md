@@ -67,7 +67,7 @@ Gemini models understand audio. Speech-to-text today runs on this computer with 
 A copy downloaded as a zip file never updates itself. The same is true of an npm copy.
 - **Do:** in Python, compare `__version__` (`mehteran/__init__.py`) with the newest release on GitHub. Show "A new version is available" with a download link in the page footer. Ask at most once a day, send nothing but the request, and do nothing when the computer is offline.
 - **Start at:** `mehteran/update.py`, `drawFooter` in `mehteran/ui/live.js` and the text `footer_updates`.
-- **Done when:** a zip copy of an older version shows the message, a test covers the version check without the network, and the reference (`docs/mehteran.md`, `docs/mehteran.tr.md`) says that Mehteran makes this request.
+- **Done when:** a zip copy of an older version shows the message, a test covers the version check without the network, and the documentation (`docs/en`, `docs/tr`) says that Mehteran makes this request.
 
 ### Sign-in without a terminal window
 🔴 · [issue #7](https://github.com/tolgabuyuktanir/Mehteran/issues/7) · You need: Python, JavaScript, a Linux desktop to test on.
@@ -85,7 +85,7 @@ A 🎤 button in the "Describe it, I will build it" box (`#describe-box` in `meh
 Today a Browser agent step (`ai.agent`) gets one MCP server: Playwright MCP, which Mehteran installs itself. The other AI steps get no tools: Claude Code runs with `--safe-mode`, and Codex with `--ignore-user-config`. So a workflow cannot read, for example, your issue tracker or your notes app.
 - **Do:** let the user register an MCP server once in Setup (a command or a URL, and the values it needs). Let an agent step name that server and list the exact tools it may use. A tool that writes or sends needs an `approval` step before it, as `mode: act` does now. A workflow that uses such a server says so on its card, because it runs only where that server is set up.
 - **Start at:** `mehteran/browser.py` (`mcp_config`, `allowed_tools`), the `ai.agent` node in `mehteran/nodes.py`, `agent_argv` in `mehteran/providers/claude.py`, the guard in `mehteran/worker.py`, `mehteran/schema.py`.
-- **Done when:** a workflow can use one registered server with only its listed tools, a step that writes is refused without an approval before it, tests cover both, and the reference (`docs/mehteran.md`, `docs/mehteran.tr.md`) describes it.
+- **Done when:** a workflow can use one registered server with only its listed tools, a step that writes is refused without an approval before it, tests cover both, and the documentation (`docs/en`, `docs/tr`) describes it.
 
 ### Instructions file for a step
 🟡 · [issue #14](https://github.com/tolgabuyuktanir/Mehteran/issues/14) · You need: Python, JavaScript, YAML.
@@ -165,7 +165,7 @@ Gemini modelleri sesi anlayabiliyor. Konuşmayı yazıya dökme bugün bu bilgis
 ZIP olarak indirilen bir kopya kendini hiç güncellemez. npm kopyası için de bu geçerli.
 - **Yapılacak:** Python'da `__version__` değerini (`mehteran/__init__.py`) GitHub'daki en yeni sürümle karşılaştırın. Sayfanın alt bilgisinde indirme bağlantısıyla "Yeni sürüm var" gösterin. Günde en fazla bir kez sorun, istekten başka hiçbir şey göndermeyin ve bilgisayar çevrimdışıyken hiçbir şey yapmayın.
 - **Nereden başlanır:** `mehteran/update.py`, `mehteran/ui/live.js` içindeki `drawFooter` ve `footer_updates` metni.
-- **Bitti sayılır:** eski sürümün ZIP kopyası mesajı gösterdiğinde, bir test sürüm denetimini ağa bağlanmadan sınadığında ve başvuru belgesi (`docs/mehteran.md`, `docs/mehteran.tr.md`) Mehteran'ın bu isteği yaptığını söylediğinde.
+- **Bitti sayılır:** eski sürümün ZIP kopyası mesajı gösterdiğinde, bir test sürüm denetimini ağa bağlanmadan sınadığında ve belgeler (`docs/en`, `docs/tr`) Mehteran'ın bu isteği yaptığını söylediğinde.
 
 ### Terminal penceresi olmadan giriş
 🔴 · [issue #7](https://github.com/tolgabuyuktanir/Mehteran/issues/7) · Gereken: Python, JavaScript, deneme için bir Linux masaüstü.
@@ -183,7 +183,7 @@ Kurulum, bir yapay zekâ aracına giriş için terminal penceresi açar. Açamad
 Bugün bir Tarayıcı ajanı adımı (`ai.agent`) tek bir MCP sunucusu alır: Mehteran'ın kendisinin kurduğu Playwright MCP. Diğer yapay zekâ adımları hiçbir araç almaz: Claude Code `--safe-mode` ile, Codex `--ignore-user-config` ile çalışır. Bu yüzden bir iş akışı, örneğin iş takip aracınızı ya da not uygulamanızı okuyamaz.
 - **Yapılacak:** kullanıcının bir MCP sunucusunu Kurulum'da bir kez kaydetmesini sağlayın (bir komut ya da adres ve gereken değerler). Bir ajan adımı bu sunucunun adını ve kullanabileceği araçları tek tek yazsın. Yazan ya da gönderen bir araçtan önce, bugünkü `mode: act` gibi bir `approval` adımı gereksin. Böyle bir sunucu kullanan iş akışı bunu kartında söylesin, çünkü yalnızca o sunucunun kurulu olduğu yerde çalışır.
 - **Nereden başlanır:** `mehteran/browser.py` (`mcp_config`, `allowed_tools`), `mehteran/nodes.py` içindeki `ai.agent` adımı, `mehteran/providers/claude.py` içindeki `agent_argv`, `mehteran/worker.py` içindeki denetim, `mehteran/schema.py`.
-- **Bitti sayılır:** bir iş akışı kayıtlı bir sunucuyu yalnızca listelenen araçlarıyla kullanabildiğinde, yazan bir adım öncesinde onay yoksa reddedildiğinde, testler ikisini de denetlediğinde ve başvuru belgesi (`docs/mehteran.md`, `docs/mehteran.tr.md`) bunu anlattığında.
+- **Bitti sayılır:** bir iş akışı kayıtlı bir sunucuyu yalnızca listelenen araçlarıyla kullanabildiğinde, yazan bir adım öncesinde onay yoksa reddedildiğinde, testler ikisini de denetlediğinde ve belgeler (`docs/en`, `docs/tr`) bunu anlattığında.
 
 ### Bir adım için talimat dosyası
 🟡 · [issue #14](https://github.com/tolgabuyuktanir/Mehteran/issues/14) · Gereken: Python, JavaScript, YAML.

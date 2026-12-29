@@ -42,7 +42,7 @@ Testler sahte bir yapay zekâ aracı kullanır ve ağa bağlanmaz. Bir hata düz
 - Kodu, yorumları, adları ve commit mesajlarını İngilizce yazın.
 - Yalnızca Python standart kütüphanesini kullanın. Arayüz `mehteran/ui/` içinde düz JavaScript'tir; çatı (framework) ya da derleme adımı eklemeyin.
 - Değişikliğinizin çevresindeki kodun üslubuna uyun. Değişikliği küçük tutun: kimsenin istemediği özellik eklemeyin.
-- Başvuru belgesi ([docs/mehteran.md](docs/mehteran.md) ve [docs/mehteran.tr.md](docs/mehteran.tr.md)) her ekranı, ayarı ve API yolunu anlatır. Bunlardan birini değiştirdiğinizde iki dosyayı da güncelleyin.
+- Belgeler ([docs/tr](docs/tr/README.md) ve [docs/en](docs/en/README.md)) her ekranı, ayarı ve API yolunu anlatır. Bunlardan birini değiştirdiğinizde sayfasını iki dilde de güncelleyin. Web sitesi ve Mehteran'ın kendi kılavuzu aynı dosyaları gösterir; nasıl görüleceğini [Geliştirme](docs/tr/reference/development.md#belgeler-ve-web-sitesi) sayfası anlatır.
 
 ## Yapay zekâ araçları
 
