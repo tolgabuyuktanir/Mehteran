@@ -180,10 +180,12 @@ def _texts(value) -> dict:
 
 
 def _words(text: str) -> list[str]:
-    """A command line as its arguments. On Windows "\\" is a part of a path, and shlex then leaves the quotes around an argument."""
-    if sys.platform != "win32":
-        return shlex.split(text)
-    return [part[1:-1] if len(part) > 1 and part[0] == part[-1] and part[0] in "\"'" else part for part in shlex.split(text, posix=False)]
+    """A command line as its arguments. On Windows "\\" is a part of a path and escapes nothing."""
+    words = shlex.shlex(text, posix=True)
+    words.whitespace_split, words.commenters = True, ""
+    if sys.platform == "win32":
+        words.escape = ""
+    return list(words)
 
 
 def parse(text) -> tuple[str, dict, dict]:

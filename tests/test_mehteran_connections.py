@@ -297,6 +297,9 @@ class FolderTests(ConnectionCase):
         _, found, secret = connections.parse(json.dumps({"command": "npx", "args": ["x"], "env": {"ROOT": "$PWD", "KEY": "a$PWDx"}}))
         self.assertEqual((found, secret["env"]), ({"command": ["npx", "x"], "project": True}, {"ROOT": "${PROJECT}", "KEY": "a$PWDx"}))
         self.assertNotIn("project", connections.parse("npx -y some-server")[1])
+        with mock.patch.object(connections.sys, "platform", "win32"):  # the quotes inside an argument, and "\\" as a part of a path
+            self.assertEqual(connections.parse('uvx x --root="C:\\my work\\" "C:\\a b\\c" ${PROJECT}\\d')[1]["command"],
+                             ["uvx", "x", "--root=C:\\my work\\", "C:\\a b\\c", "${PROJECT}\\d"])
 
     def test_it_is_tried_in_a_sample_and_then_works_in_the_folder_of_the_chat(self):
         found = self.add(ROOT="$PWD")
@@ -328,9 +331,10 @@ class FolderTests(ConnectionCase):
                 with self.assertRaises(McpError, msg=(command, folder)):
                     connections._placed({"command": command}, {}, folder)
             self.assertIn("/w/my work-2/çay", " ".join(connections._placed({"command": command}, {}, "/w/my work-2/çay")[0]["command"]))
-        for folder in bad:  # a path of its own: nothing reads it as a command
-            for part in ("${PROJECT}", "${PROJECT}/a/b.db", "--root=${PROJECT}", "--db-path=${PROJECT}/a.db"):
-                self.assertEqual(connections._placed({"command": ["npx", "-y", "x", part]}, {}, folder)[0]["command"][3], part.replace("${PROJECT}", folder))
+        with mock.patch.object(connections.sys, "platform", "linux"):  # a path of its own: nothing reads it as a command
+            for folder in bad:
+                for part in ("${PROJECT}", "${PROJECT}/a/b.db", "--root=${PROJECT}", "--db-path=${PROJECT}/a.db"):
+                    self.assertEqual(connections._placed({"command": ["npx", "-y", "x", part]}, {}, folder)[0]["command"][3], part.replace("${PROJECT}", folder))
         with mock.patch.object(connections.sys, "platform", "win32"):  # npx is a .cmd file there, which cmd.exe reads
             for folder in ("C:\\a&b", "C:\\%PATH%", 'C:\\a"b'):
                 with self.assertRaises(McpError):
