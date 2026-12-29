@@ -7,7 +7,7 @@ stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the 
 
 from pathlib import Path
 
-from . import addons, chat, checkpoints, code_map, connections, folders, mcp_signin, memory, plugins, projects, skills
+from . import addons, catalog, chat, checkpoints, code_map, connections, folders, mcp_signin, memory, plugins, projects, skills
 from . import providers as adapters
 from .http_errors import HTTPError
 from .i18n import t
@@ -253,9 +253,9 @@ def signin_cancel(app, m, body) -> dict:
     return {"ok": True}
 
 
-def addon_find(app, m, body) -> dict:
-    """{"words"}: plugins, skills and connections of the lists and of the public registry."""
-    return addons.find(app.home, body.get("words"))
+def addon_list(app, m, body) -> dict:
+    """One page of what the user can add: {"kind", "group", "words", "at"} (catalog.py)."""
+    return catalog.page(app.home, **{key: body[key] for key in ("kind", "group", "words", "at") if key in body})
 
 
 def addon_card(app, m, body) -> dict:
@@ -416,7 +416,7 @@ def routes(conv: str) -> list:
         ("POST", r"/api/signin", signin_start),
         ("GET", r"/api/signin/([0-9a-f]{32})", signin_status),
         ("DELETE", r"/api/signin/([0-9a-f]{32})", signin_cancel),
-        ("POST", r"/api/addon-find", addon_find),
+        ("POST", r"/api/addon-list", addon_list),
         ("POST", r"/api/addon-card", addon_card),
         ("POST", r"/api/addon-look", addon_look),
         ("GET", r"/api/skills", skill_list),

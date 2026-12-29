@@ -23,7 +23,8 @@ from tests.mehteran_support import adapter_cfg, ready_tools
 from tests.test_mehteran_skills import REPORT, archive
 
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-MARKET = json.dumps({"plugins": [{"name": "report-kit", "source": "./kit", "description": "Weekly reports and a reviewer."}]})
+MARKET = json.dumps({"plugins": [{"name": "report-kit", "source": "./kit", "description": "Weekly reports and a reviewer."},
+                                 *({"name": f"pack-{n:02}", "source": "./gone", "description": "Queries a SQL database." if n % 2 else "Plans a trip."} for n in range(48))]})
 FILES = {"r/.claude-plugin/marketplace.json": MARKET, "r/kit/skills/weekly-report/SKILL.md": REPORT,
          "r/kit/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews a text\n---\nBe strict.", "r/kit/rules/AGENTS.md": "Write short sentences."}
 
@@ -125,9 +126,13 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             page.wait_for_function("document.querySelector('#chat-input').value === ''")
             assert len(asked) == before
 
-            # the cards know what is there after a reload
+            # the cards know what is there after a reload, also when the list of the skills comes after them
+            waiting = []
+            page.route("**/api/chat", waiting.append)
             page.reload()
             cards.get_by_text("Added. You can go on in the chat.").wait_for()
+            cards.get_by_role("button", name="Read and save").wait_for()
+            page.unroute("**/api/chat")  # what waited goes on
             cards.get_by_text("Saved").wait_for()
 
             # Setup: always on or not, and the sign-in again
@@ -146,6 +151,27 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             # Setup: one search for all, with the public registry
             page.locator('#setup-nav [data-part="add"]').click()
             box = page.locator("#addons")
+            rows, pager = box.locator("[data-addon]"), box.locator(".addon-pager")
+            pager.get_by_text("Page 1 of").wait_for()
+            shot("list")
+            box.get_by_role("button", name="Plugins", exact=True).click()
+            pager.get_by_text("Page 1 of 5").wait_for()  # two lists with 49 plugins each
+            assert rows.count() == 20 and pager.get_by_role("button", name="Previous").is_disabled()
+            pager.get_by_role("button", name="Next").click()
+            pager.get_by_text("Page 2 of 5").wait_for()
+            pager.get_by_role("button", name="Previous").click()
+            pager.get_by_text("Page 1 of 5").wait_for()
+            box.get_by_role("button", name="Databases").click()
+            pager.get_by_text("Page 1 of 3").wait_for()
+            assert "Plans a trip" not in box.inner_text()
+            shot("group")
+            box.get_by_role("button", name="Databases").click()  # pressed again: all groups
+            pager.get_by_text("Page 1 of 5").wait_for()
+            box.get_by_role("button", name="Local tools", exact=True).click()
+            box.locator('[data-addon="tool/typst"]').wait_for()
+            assert pager.count() == 0
+            box.get_by_role("button", name="All", exact=True).click()
+            pager.get_by_text("Page 1 of").wait_for()
             box.get_by_label("What do you want to add?").fill("weekly reports")
             box.get_by_role("button", name="Search").click()
             box.locator('[data-addon="claude/report-kit"]').get_by_text("You have it").wait_for()

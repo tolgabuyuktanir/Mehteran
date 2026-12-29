@@ -5,7 +5,7 @@ import urllib.parse
 from pathlib import Path
 from unittest import mock
 
-from mehteran import addons, connections, plugins, registry, skills
+from mehteran import addons, catalog, connections, plugins, registry, skills
 from mehteran.chat import Chats
 from mehteran.connections import Calls
 from mehteran.engine import Engine, RunError
@@ -23,6 +23,7 @@ class Case(HomeCase):
         super().setUp()
         self.addCleanup(plugins._found.clear)
         self.addCleanup(skills._found.clear)
+        self.addCleanup(registry._kept.clear)
         self.raw = mock.patch.object(registry, "fetch", side_effect=self.fetched).start()
         self.published: list = []
         self.download = mock.patch.object(skills, "_download", side_effect=lambda *a: archive({
@@ -139,7 +140,7 @@ class RegistryTests(Case):
             self.assertIn("needs docker", registry._plugin("x", "x", "", "", "x", "", docker)["servers"][0]["problem"])
         plugins.add(self.home, shown["token"], [])
         self.assertEqual(addons.installed(self.home), [{"what": "plugin", "id": "io-github-somebody-notion-files", "title": "Notion files"}])
-        self.assertTrue(addons.find(self.home, "notion")["published"][0]["installed"])
+        self.assertTrue(catalog.page(self.home, words="notion")["items"][-1]["installed"])
 
     def test_one_that_mehteran_names_itself(self):
         self.assertEqual(addons.search(self.home, "vector memory qdrant")[0]["id"], "mehteran/qdrant")
@@ -178,17 +179,57 @@ class RegistryTests(Case):
                     {"registryType": "npm", "identifier": "x", "packageArguments": [{"type": "positional", "value": "${HOME}"}]}, {"registryType": "nuget", "identifier": "x"}):
             self.assertIsNone(command(**bad), bad)
 
-    def test_the_search_of_the_user(self):
+    def ids(self, **asked):
+        return [e["id"] for e in catalog.page(self.home, **asked)["items"]]
+
+    def test_the_list_of_the_user(self):
         self.published = [NOTION]
-        found = addons.find(self.home, "notion")
-        self.assertEqual((found["published"], found["problem"]), ([{"id": "registry/com.notion/mcp", "kind": "connection", "title": "notion", "description": "About com.notion/mcp",
-                                                                    "by": "notion.com", "installed": False}], ""))
-        self.assertEqual([(e["id"], e["installed"]) for e in addons.find(self.home, "weekly")["found"]][0], ("anthropic-skills/weekly-report", False))
+        self.assertEqual(self.ids()[:6], [f"connection/{name}" for name in ("context7", "deepwiki", "exa", "github", "hugging-face", "microsoft-learn")])
+        self.assertEqual(self.ids(kind="plugin"), ["claude/notes-kit", "claude/reports"])
+        self.assertEqual(set(self.ids(kind="skill")), {f"{key}/{name}" for key in ("anthropic-skills", "openai-skills") for name in ("pdf", "weekly-report")})
+        self.assertFalse([url for url, *_ in self.raw.call_args_list if str(url).startswith(registry.URL)], "without words nothing is asked")
+        found = catalog.page(self.home, words="notion")
+        self.assertEqual((found["items"], found["pages"], found["problem"]), ([{"id": "registry/com.notion/mcp", "kind": "connection", "title": "notion", "list": "",
+                                                                               "description": "About com.notion/mcp", "by": "notion.com", "installed": False}], 1, ""))
+        self.assertEqual(self.ids(words="weekly")[0], "anthropic-skills/weekly-report")
+        self.assertEqual(self.ids(kind="plugin", words="notion"), [])
+        for bad in ({"words": None}, {"words": "x" * 301}, {"kind": "tool"}, {"group": "x"}, {"group": []}, {"at": "0"}, {"at": "x"}, {"at": 2}):
+            self.refused(lambda bad=bad: catalog.page(self.home, **bad), "")
+
+    def test_the_registry_does_not_answer(self):
         self.raw.side_effect = lambda url, *a, **k: self.fetched(url) if not url.startswith(registry.URL) else (_ for _ in ()).throw(RunError(["the registry is down"]))
-        found = addons.find(self.home, "weekly")
-        self.assertEqual((bool(found["found"]), found["published"], found["problem"]), (True, [], "the registry is down"))
-        for bad in ("", "  ", None, 5, "x" * 301):
-            self.refused(lambda bad=bad: addons.find(self.home, bad), "")
+        for asked in ({"words": "weekly"}, {"kind": "connection"}):
+            found = catalog.page(self.home, **asked)
+            self.assertEqual((bool(found["items"]), found["next"], found["problem"]), (True, "", "the registry is down"))
+
+    def test_pages_and_groups(self):
+        self.published = [entry(f"io.github.a/notion-{n:02}", remotes=NOTION["server"]["remotes"]) for n in range(45)]
+        first = catalog.page(self.home, kind="connection", words="notion")
+        asked = self.raw.call_count
+        second, third = (catalog.page(self.home, kind="connection", words="notion", at=at) for at in (first["next"], "3"))
+        self.assertEqual([(p["number"], p["pages"], len(p["items"]), p["next"]) for p in (first, second, third)], [(1, 3, 20, "2"), (2, 3, 20, "3"), (3, 3, 5, "")])
+        self.assertEqual(len({e["id"] for p in (first, second, third) for e in p["items"]}), 45)
+        self.assertEqual(self.raw.call_count, asked, "the next pages ask nothing")
+        self.assertEqual(catalog.page(self.home, words="notion", at="9")["items"], [])
+        self.assertEqual(self.ids(kind="skill", group="documents"), ["anthropic-skills/pdf", "openai-skills/pdf"])
+        self.assertIn("connection/github", self.ids(group="code"))
+        self.assertFalse(catalog._in("code", {"name": "x", "title": "x", "description": "Weather for Claude Code"}))
+        self.assertFalse(catalog._in("design", {"name": "x", "title": "x", "description": "Designed for banks"}))
+
+    def test_the_registry_page_by_page(self):
+        asked = []
+
+        def answer(url, *more, **limits):
+            if not url.startswith(registry.URL):
+                return self.fetched(url)
+            asked.append(urllib.parse.parse_qs(urllib.parse.urlsplit(url).query))
+            return json.dumps({"servers": [NOTION], "metadata": {} if "cursor" in asked[-1] else {"nextCursor": "com.b/x:1.0.0"}}).encode()
+        self.raw.side_effect = answer
+        first = catalog.page(self.home, kind="connection")
+        self.assertEqual((first["pages"], first["next"], first["items"][-1]["id"], len(first["items"])), (0, "2:com.b/x:1.0.0", "registry/com.notion/mcp", 8))
+        second = catalog.page(self.home, kind="connection", at=first["next"])
+        self.assertEqual((second["number"], second["next"], [e["id"] for e in second["items"]]), (2, "", ["registry/com.notion/mcp"]))
+        self.assertEqual((asked[0].get("cursor"), asked[1]["cursor"], "search" in asked[1]), (None, ["com.b/x:1.0.0"], False))
 
 
 class ToolTests(Case):

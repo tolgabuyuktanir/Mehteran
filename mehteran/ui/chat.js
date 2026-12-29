@@ -466,6 +466,7 @@ async function chatLoadList() {
   chat.connections = data.connections || [];
   chat.connectors = data.tools || [];
   chat.skills = data.skills || [];
+  document.querySelectorAll(".chat-skill-draft").forEach((row) => row.look());  // a card can be drawn before this list comes
   chatDrawList();
   const mine = chat.list.find((c) => c.id === chat.id);
   if (mine && chat.conv) {  // the title made from the first message; a schedule made for it
