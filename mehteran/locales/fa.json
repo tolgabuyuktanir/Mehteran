@@ -1451,7 +1451,15 @@
   "image_key_missing": "هیچ کلید API برای {service} ذخیره نشده است. آن را در {place} اضافه کنید.",
   "image_local_not_ready": "«{tool}» هنوز نصب نشده است. آن را از زبانه {place} نصب کنید.",
   "image_texts": "متن داخل تصویر",
-  "opens_new_tab": "در زبانه‌ای تازه باز می‌شود"
+  "opens_new_tab": "در زبانه‌ای تازه باز می‌شود",
+  "setup_use_programs": "اجرای سرورهای MCP بیشتر",
+  "programs_about": "بسیاری از سرورهای MCP با uvx یا npx شروع می‌شوند. این هر دو را، فقط برای Mehteran، می‌آورد تا بتوانید این سرورها را وصل کنید.",
+  "programs_install_title": "uv و Node.js نصب شوند؟",
+  "programs_install_what": "uv {version} و تازه‌ترین نسخهٔ بلندمدت Node.js؛ فقط آنچه اینجا کم است.",
+  "programs_install_source": "منبع: github.com/astral-sh/uv و nodejs.org؛ هر یک با جمع کنترلی منتشرشده بررسی می‌شود. به دسترسی مدیر نیازی نیست.",
+  "connection_folder": "در پوشهٔ گفتگو کار می‌کند",
+  "connection_folder_add": "افزودن پوشهٔ پروژه",
+  "connection_folder_note": "اگر سرور پوشه‌ای می‌خواهد، آنجا {place} بنویسید. آنگاه در هر گفتگو در پوشهٔ همان پروژه کار می‌کند."
  },
  "messages": {
   "video_settings_invalid": "کلید یا شناسهٔ صدا را بررسی کنید. فقط مقدار را بدون فاصله جای‌گذاری کنید.",

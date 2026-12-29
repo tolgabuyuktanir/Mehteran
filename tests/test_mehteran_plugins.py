@@ -77,7 +77,8 @@ class FindTests(Case):
         self.assertEqual([(n["key"], n["title"], n["secret"], n["default"], n["required"]) for n in notes["needs"]],
                          [("user_config.team", "Team", False, "", True), ("user_config.pin", "PIN", True, "", False), ("MORE_THINGS", "MORE_THINGS", False, "", False), ("MODE", "MODE", False, "calm", False)])
         self.assertEqual([(n["key"], n["secret"]) for n in far["needs"]], [("FAR_TOKEN", True)])
-        self.assertTrue(socket["problem"] and project["problem"])
+        self.assertTrue(socket["problem"])
+        self.assertEqual((project["problem"], project["needs"], project["where"]), ("", [], "x ${CLAUDE_PROJECT_DIR}"))  # the folder of the chat
         self.assertIn("PIN=${user_config.pin}", notes["sets"])  # all that a program is started with
         self.assertEqual((len(notes["sets"]), far["sets"]), (5, ["Authorization=Bearer ${FAR_TOKEN}"]))
         self.assertIn("server.py", p["files"])

@@ -1451,7 +1451,15 @@
   "image_key_missing": "{service} API anahtarı kayıtlı değil. {place} bölümünden ekleyin.",
   "image_local_not_ready": "“{tool}” henüz kurulu değil. {place} sekmesinden kurun.",
   "image_texts": "Resimdeki yazılar",
-  "opens_new_tab": "yeni sekmede açılır"
+  "opens_new_tab": "yeni sekmede açılır",
+  "setup_use_programs": "Daha çok MCP sunucusu çalıştırın",
+  "programs_about": "Birçok MCP sunucusu uvx ya da npx ile başlar. Bu kurulum ikisini de yalnızca Mehteran için getirir; böylece bu sunucuları bağlayabilirsiniz.",
+  "programs_install_title": "uv ve Node.js kurulsun mu?",
+  "programs_install_what": "uv {version} ve Node.js'in en yeni uzun süreli sürümü; yalnızca burada eksik olan kurulur.",
+  "programs_install_source": "Kaynak: github.com/astral-sh/uv ve nodejs.org; her biri yayımlanan sağlama toplamıyla denetlenir. Yönetici izni gerekmez.",
+  "connection_folder": "Sohbetin klasöründe çalışır",
+  "connection_folder_add": "Proje klasörünü ekle",
+  "connection_folder_note": "Sunucu bir klasör istiyorsa oraya {place} yazın. Böylece her sohbette o projenin klasöründe çalışır."
  },
  "messages": {
   "video_settings_invalid": "Anahtarı veya ses kimliğini kontrol edin. Yalnızca değeri boşluksuz yapıştırın.",

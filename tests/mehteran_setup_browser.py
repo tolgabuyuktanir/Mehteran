@@ -92,7 +92,7 @@ with TemporaryDirectory() as folder:
                             page.wait_for_function("i => document.querySelectorAll('#setup-nav .setup-state')[i].textContent.trim()", arg=i, timeout=15000)
                         if part == "tools":
                             page.locator(".tool-list .local-tool[data-id=browser]").wait_for()
-                            assert page.locator(".tool-list .local-tool").count() == 10, "the PDF reader and the nine small tools"
+                            assert page.locator(".tool-list .local-tool").count() == 11, "the PDF reader and the ten small tools"
                             assert page.locator(".tool-list .local-tool[data-id=ollama]").count() == 0
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{part} scrolls the page sideways"
                     if narrow:

@@ -70,8 +70,8 @@ def poppler_bin_dir(root: Path) -> Path:
 
 
 def bin_dirs(root: Path) -> list[Path]:
-    """Folders with the tools that this module installed; they go to the front of PATH."""
-    return [tool_bin_dir(root, tool) for tool in NPM_PACKAGES] + [node_bin_dir(root), poppler_bin_dir(root)]
+    """Folders with the tools that this module and programs.py (uv) installed; they go to the front of PATH."""
+    return [tool_bin_dir(root, tool) for tool in NPM_PACKAGES] + [node_bin_dir(root), poppler_bin_dir(root), runtime_dir(root) / "uv"]
 
 
 # --- Node.js ------------------------------------------------------------------

@@ -1451,7 +1451,15 @@
   "image_key_missing": "{service} の API キーが保存されていません。{place} で追加してください。",
   "image_local_not_ready": "「{tool}」はまだインストールされていません。{place} タブでインストールしてください。",
   "image_texts": "画像内のテキスト",
-  "opens_new_tab": "新しいタブで開きます"
+  "opens_new_tab": "新しいタブで開きます",
+  "setup_use_programs": "より多くの MCP サーバーを起動",
+  "programs_about": "多くの MCP サーバーは uvx または npx で起動します。両方を Mehteran 専用に用意し、これらのサーバーを接続できるようにします。",
+  "programs_install_title": "uv と Node.js をインストールしますか？",
+  "programs_install_what": "uv {version} と Node.js の最新の長期サポート版。ここに足りないものだけです。",
+  "programs_install_source": "入手元: github.com/astral-sh/uv と nodejs.org。それぞれ公開されたチェックサムで確認します。管理者権限は不要です。",
+  "connection_folder": "チャットのフォルダーで動作",
+  "connection_folder_add": "プロジェクトのフォルダーを追加",
+  "connection_folder_note": "サーバーがフォルダーを必要とする場合は、そこに {place} と書きます。各チャットで、そのプロジェクトのフォルダーで動作します。"
  },
  "messages": {
   "video_settings_invalid": "キーまたは音声 ID を確認してください。空白を含めず、値だけを貼り付けてください。",

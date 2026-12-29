@@ -1451,7 +1451,15 @@
   "image_key_missing": "Nijedan {service} API ključ nije sačuvan. Dodajte ga u {place}.",
   "image_local_not_ready": "„{tool}” još nije instaliran. Instalirajte ga na kartici {place}.",
   "image_texts": "Tekst na slici",
-  "opens_new_tab": "otvara se u novoj kartici"
+  "opens_new_tab": "otvara se u novoj kartici",
+  "setup_use_programs": "Pokrenite više MCP servera",
+  "programs_about": "Mnogi MCP serveri pokreću se pomoću uvx ili npx. Ovo donosi oboje, samo za Mehteran, da biste mogli povezati te servere.",
+  "programs_install_title": "Instalirati uv i Node.js?",
+  "programs_install_what": "uv {version} i najnovija dugoročna verzija Node.js-a; samo ono što ovdje nedostaje.",
+  "programs_install_source": "Izvor: github.com/astral-sh/uv i nodejs.org, svaki provjeren prema objavljenom kontrolnom zbiru. Administratorska prava nisu potrebna.",
+  "connection_folder": "Radi u folderu razgovora",
+  "connection_folder_add": "Dodaj folder projekta",
+  "connection_folder_note": "Ako serveru treba folder, tu upišite {place}. Tada u svakom razgovoru radi u folderu tog projekta."
  },
  "messages": {
   "video_settings_invalid": "Provjerite ključ ili ID glasa. Zalijepite samo vrijednost, bez razmaka.",

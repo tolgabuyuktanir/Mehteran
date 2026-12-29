@@ -1242,11 +1242,11 @@ class Chats:
         off = {*conv["tools_off"], *((project or {}).get("tools_off") or [])}
         # Nobody reads along with a schedule: a file of its folder could make the model send text out through a tool that opens
         # addresses (as WebFetch, providers/claude.py), so it has the tools or a folder, not both.
-        tools = connections.active(self.home, off, turn.unattended) \
+        tools = connections.active(self.home, off, turn.unattended, access) \
             if able and self.tools_of(provider) and not turn.local_only and not (turn.unattended and access != "chat") else []
         together = not turn.unattended or connections.apart(self.home, tools)
         tools = tools if together else []
-        tools_mark = connections.mark(tools, turn.unattended)
+        tools_mark = connections.mark(tools, turn.unattended, access)
         # A local model with connections, or with tasks for other models, may send on what it knows: it gets only what a model outside this computer gets.
         local_model = self.engine.is_local(turn.model) and not tools and not (turn.ask and not turn.local_only)
         chats = project_chats.readable(self.home, project["id"], conv["id"], turn.local_only, local_model, self.engine.is_local) \
@@ -1313,7 +1313,7 @@ class Chats:
             if tools or served or chats or documents or code or may_read or said is not None:
                 chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder,
                                                   {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None, may_read, said, not turn.local_only and not local_model,  # it may know what stays here: no word of it goes to the registry
-                                                  project["id"] if documents else "", project["id"] if code else "")
+                                                  project["id"] if documents else "", project["id"] if code else "", access, where)
                 leading = asks.SYSTEM + (("" if access != "edit" else asks.SYSTEM_APART if served.apart else asks.SYSTEM_ALONE) + asks.SYSTEM_END) if served else ""
                 chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], addons.SYSTEM if said is not None else "", leading) if part)
             if built["messages"] is not None:

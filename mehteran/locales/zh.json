@@ -1451,7 +1451,15 @@
   "image_key_missing": "尚未保存 {service} API 密钥。请在 {place} 中添加。",
   "image_local_not_ready": "“{tool}”尚未安装。请在 {place} 标签页中安装。",
   "image_texts": "图片中的文字",
-  "opens_new_tab": "在新标签页中打开"
+  "opens_new_tab": "在新标签页中打开",
+  "setup_use_programs": "启动更多 MCP 服务器",
+  "programs_about": "许多 MCP 服务器用 uvx 或 npx 启动。这里会安装两者，仅供 Mehteran 使用，让您可以连接这些服务器。",
+  "programs_install_title": "安装 uv 和 Node.js？",
+  "programs_install_what": "uv {version} 和 Node.js 的最新长期支持版；只安装这里缺少的。",
+  "programs_install_source": "来源：github.com/astral-sh/uv 和 nodejs.org，均按公布的校验和检查。不需要管理员权限。",
+  "connection_folder": "在聊天的文件夹中工作",
+  "connection_folder_add": "添加项目文件夹",
+  "connection_folder_note": "如果服务器需要文件夹，请在那里写 {place}。这样它在每个聊天中都在该项目的文件夹里工作。"
  },
  "messages": {
   "video_settings_invalid": "请检查密钥或声音 ID。只粘贴值本身，不要带空格。",

@@ -278,6 +278,74 @@ class CallTests(ConnectionCase):
         self.assertEqual((answers[2]["id"], answers[2]["result"]["isError"]), (3, False))
 
 
+class FolderTests(ConnectionCase):
+    """A server that works in the folder of the chat."""
+
+    def setUp(self):
+        super().setUp()
+        self.place = self.home / "my work"  # the fake server writes its log there
+        self.place.mkdir(parents=True)
+
+    def add(self, **env):
+        return connections.add(self.home, server=json.dumps({"mcpServers": {"Notes": {
+            "command": sys.executable, "args": [fake.__file__, "${workspaceFolder}/mcp.log"], "env": env}}}))
+
+    def test_the_ways_to_write_the_folder(self):
+        for text in ("$(pwd)", "`pwd`", "$PWD", "${PWD}", "${workspaceFolder}", "${CLAUDE_PROJECT_DIR:-.}", "${PROJECT}"):
+            _, found, _ = connections.parse(f'uvx some-server --root="{text}/x"')
+            self.assertEqual((found["command"][2], found.get("project")), ("--root=${PROJECT}/x", True), text)
+        _, found, secret = connections.parse(json.dumps({"command": "npx", "args": ["x"], "env": {"ROOT": "$PWD", "KEY": "a$PWDx"}}))
+        self.assertEqual((found, secret["env"]), ({"command": ["npx", "x"], "project": True}, {"ROOT": "${PROJECT}", "KEY": "a$PWDx"}))
+        self.assertNotIn("project", connections.parse("npx -y some-server")[1])
+
+    def test_it_is_tried_in_a_sample_and_then_works_in_the_folder_of_the_chat(self):
+        found = self.add(ROOT="$PWD")
+        sample = self.home / "connections" / "notes" / "sample"
+        self.assertTrue((sample / "mcp.log").is_file())
+        if shutil.which("git"):
+            self.assertEqual(subprocess.run(["git", "status", "--short"], cwd=sample, capture_output=True, text=True).returncode, 0)
+        shown = connections.public(found)
+        self.assertEqual((shown["project"], "${PROJECT}/mcp.log" in shown["where"]), (True, True))
+        serve = connections.serve(self.home, self.home / "turn", [found], False, access="read", where=str(self.place))
+        self.assertIn(f"work in the folder {self.place}: Notes", serve["system"])
+        calls = Calls.of(serve["list"])
+        self.addCleanup(calls.close)
+        with mock.patch.object(connections, "_opened", wraps=connections._opened) as opened:
+            self.assertFalse(calls.call("notes__notes_read", {})[1])
+        self.assertEqual(opened.call_args.args[2]["env"], {"ROOT": str(self.place)})
+        self.assertIn("tools/call", (self.place / "mcp.log").read_text(encoding="utf-8"))
+        connections.remove(self.home, "notes")
+        self.assertEqual((sample.exists(), self.place.exists()), (False, True))
+
+    def test_the_name_of_a_folder_is_never_read_as_a_command(self):
+        bad = "/w/a; touch x", "/w/$(id)", "/w/`id`", "/w/a'b", "/w/a&b", "/w/a\nb"
+        for command in (["sh", "-c", "cd ${PROJECT} && server"], ["/bin/bash", "-lc", "server ${PROJECT}"], ["cmd", "/c", "npx", "x", "${PROJECT}"],
+                        ["env", "zsh", "-c", "server ${PROJECT}"], ["python3", "-c", "run('${PROJECT}')"], ["node", "-e", "run('${PROJECT}')"]):
+            for folder in bad:
+                with self.assertRaises(McpError, msg=(command, folder)):
+                    connections._placed({"command": command}, {}, folder)
+            self.assertIn("/w/my work-2/çay", " ".join(connections._placed({"command": command}, {}, "/w/my work-2/çay")[0]["command"]))
+        for folder in bad:  # an argument of its own: nothing reads it as a command
+            self.assertEqual(connections._placed({"command": ["npx", "x", "${PROJECT}"]}, {}, folder)[0]["command"][2], folder)
+        with mock.patch.object(connections.sys, "platform", "win32"):  # npx is a .cmd file there, which cmd.exe reads
+            for folder in ("C:\\a&b", "C:\\%PATH%", 'C:\\a"b'):
+                with self.assertRaises(McpError):
+                    connections._placed({"command": ["npx", "x", "${PROJECT}"]}, {}, folder)
+            self.assertEqual(connections._placed({"command": ["npx", "x", "${PROJECT}"]}, {}, "C:\\my work (2)")[0]["command"][2], "C:\\my work (2)")
+
+    def test_it_follows_what_the_chat_may_do_with_the_folder(self):
+        self.add()
+        self.assertEqual(connections.active(self.home, [], False, "chat"), [])
+        found = connections.update(self.home, "notes", {"writes": True})
+        for access, reading, names in (("read", False, ["notes__notes_read"]), ("edit", False, ["notes__notes_read", "notes__notes_write"]), ("edit", True, ["notes__notes_read"])):
+            self.assertEqual([c["id"] for c in connections.active(self.home, [], reading, access)], ["notes"])
+            self.assertEqual(list(connections.offered(self.home, ["notes"], reading, access)), names, (access, reading))
+        self.assertEqual([connections.mark([found], False, access) for access in ("read", "edit")], ["notes", "notes+"])
+        calls = Calls(self.home, ["notes"], False, access="read", where=str(self.place))
+        self.addCleanup(calls.close)
+        self.assertTrue(calls.call("notes__notes_write", {"text": "x"})[1])
+
+
 class ToolTests(ConnectionCase):
     """What Claude Code, Codex and Antigravity get."""
 
@@ -333,6 +401,7 @@ class ChatTests(ConnectionCase):
 
         def call(where, turn, prompt, about, stem, **more):
             spec = json.loads(Path(about["tools"]["server"]["args"][-1]).read_text(encoding="utf-8")) if about.get("tools") else None
+            self.spec = spec
             self.asked.append((spec and (spec["ids"], spec["reading"]), about["session"]["resume"]))
             turn.result.write_text(json.dumps({"session": "s1", "tools": ["mcp__mehteran__notes__notes_read"]}), encoding="utf-8")
             return "Done."
@@ -377,6 +446,17 @@ class ChatTests(ConnectionCase):
             self.assertEqual(self.say(conv)[1][0], None)
         self.assertEqual(self.say(self.chats.create(privacy="local"))[1][0], None)
 
+    def test_one_for_the_folder_comes_only_with_a_folder(self):
+        connections.add(self.home, server=json.dumps({"mcpServers": {"Notes": {"command": sys.executable, "args": [fake.__file__, "${PROJECT}/mcp.log"]}}}))
+        place = self.tmp.resolve() / "work"
+        place.mkdir()
+        conv = self.chats.create()
+        self.assertEqual(self.say(conv)[1][0], None)
+        with mock.patch.object(Chats, "_keep", lambda *a: None):
+            self.chats.update(conv["id"], {"folder": str(place), "access": "read"})
+            self.assertEqual(self.say(conv)[1][0], (["notes"], False))
+        self.assertEqual((self.spec["access"], self.spec["where"]), ("read", str(place)))
+
     def test_a_schedule_has_the_users_own_data_or_an_open_service(self):
         server, conv = self.http(), self.chats.create()
         with mock.patch.object(connections, "CATALOGUE", [{"id": name, "name": name, "url": server.url} for name in ("open", "wide")]):
@@ -414,7 +494,7 @@ class RouteTests(test_mehteran_chat.RouteTests):
         self.assertEqual(self.call("PUT", "/api/connections/notes", {"writes": True})[1]["writes"], True)
         self.assertEqual(self.call("PUT", "/api/connections/notes", {"url": "https://a.example"})[0], 400)
         self.assertEqual(self.call("POST", "/api/connections/notes/check", {})[0], 200)
-        self.assertEqual(self.call("GET", "/api/chat")[1]["connections"], [{"id": "notes", "name": "Notes"}])
+        self.assertEqual(self.call("GET", "/api/chat")[1]["connections"], [{"id": "notes", "name": "Notes", "project": False}])
         self.assertEqual(self.call("DELETE", "/api/connections/notes")[0], 200)
         self.assertEqual(self.call("DELETE", "/api/connections/notes")[0], 404)
 

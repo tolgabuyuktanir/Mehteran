@@ -40,6 +40,41 @@ function connectionAdded(added, done) {
   if (state.tab === "setup") loadConnections();
 }
 
+// call(), which connects something. When the program that starts it is missing here (424: uvx or npx, programs.py), status says so and offers to
+// install it; then call() runs again. status: an element of the open window.
+async function withPrograms(status, call) {
+  try { return await call(); }
+  catch (err) {
+    if (err.status !== 424 || !(await programsInstall(status, err.message))) throw err;
+    status.textContent = S("connection_connecting");
+    return call();
+  }
+}
+
+// True: installed. False: the user closed the window.
+async function programsInstall(status, why) {
+  const load = async () => (await api("GET", "/api/local-tools")).tools.find((tool) => tool.id === "programs");
+  const tool = await load(), text = TOOL_TEXT.programs, dialog = $("#confirm-dialog");
+  const pressed = await new Promise((resolve) => {
+    dialog.addEventListener("close", () => resolve(false), {once: true});
+    fill(status, h("span", {class: "stack programs-ask"}, h("b", {}, why), h("span", {}, S(text.what, {version: tool.pinned_version}), " ", S(text.source)),
+      h("span", {class: "row"}, h("button", {type: "button", class: "btn small primary", onclick: () => resolve(true)}, S("install")),
+        h("span", {}, S("download_size_line", {size: gb(tool.download_size)})))));
+    $("button", status).focus();
+  });
+  if (!pressed) return false;
+  status.textContent = S("installing");
+  let now = tool;
+  if (!(tool.job && tool.job.running)) await api("POST", "/api/local-tools/programs/install");
+  do {
+    await new Promise((next) => setTimeout(next, 1000));
+    if (!dialog.open || !status.isConnected) return false;  // the install goes on; Setup > Local tools shows it
+    now = await load();
+  } while (now.job && now.job.running);
+  if (!now.installed) throw new Error(now.job ? now.job.log.trim().split("\n").pop() : why);
+  return true;
+}
+
 // entry: a service of the catalogue; null: any server that the user names. given: its address, command or JSON, when it is known.
 function connectionDialog(entry, done, given) {
   if (entry && !entry.key) {
@@ -63,14 +98,19 @@ function connectionDialog(entry, done, given) {
   const server = h("textarea", {id: "connection-server", rows: 4, maxlength: 20000, required: true, dir: "ltr", spellcheck: "false", class: "mono",
     placeholder: "https://example.com/mcp\nnpx -y @example/server"});
   server.value = given || "";
+  const place = "${PROJECT}";  // connections.py PROJECT
+  const here = h("div", {class: "row"}, h("button", {type: "button", class: "btn small", onclick: () => {
+    server.setRangeText(place, server.selectionStart, server.selectionEnd, "end");
+    server.focus();
+  }}, S("connection_folder_add")), h("span", {class: "small muted grow"}, S("connection_folder_note", {place})));
   const name = text("connection-name", {maxlength: 60, dir: "auto"});
   const body = entry ? [gh ? h("label", {class: "check"}, gh, h("span", {}, S("connection_gh"))) : null, own]
-    : [projectField("connection-server", S("connection_server"), server, S("connection_custom_warn")), projectField("connection-name", S("connection_name"), name), field];
+    : [projectField("connection-server", S("connection_server"), server, S("connection_custom_warn")), here, projectField("connection-name", S("connection_name"), name), field];
   projectDialog(entry ? entry.name : S("connection_custom"), S("connection_add"), [body, status], async () => {
     status.textContent = S("connection_connecting");
     try {
-      connectionAdded(await api("POST", "/api/connections", entry ? {catalogue: entry.id, ...(gh && gh.checked ? {gh: true} : {key: token.value})}
-        : {server: server.value, name: name.value, key: token.value}), done);
+      connectionAdded(await withPrograms(status, () => api("POST", "/api/connections", entry ? {catalogue: entry.id, ...(gh && gh.checked ? {gh: true} : {key: token.value})}
+        : {server: server.value, name: name.value, key: token.value})), done);
     } catch (err) {
       if (err.status !== 401 || entry) throw err;
       const added = await connectionSignIn(name.value || S("connection_custom"), {server: server.value, name: name.value});
@@ -102,7 +142,8 @@ function connectionCard(c, open) {
     if (await act(null, () => api("DELETE", `/api/connections/${c.id}`, {}))) loadConnections();
   };
   return h("article", {class: "card box connection", "data-connection": c.id}, h("h3", {dir: "auto"}, c.name),
-    h("p", {class: "mono small muted", dir: "ltr"}, c.where), c.plugin ? h("div", {class: "row"}, h("span", {class: "chip"}, S("plugin_of", {name: c.plugin}))) : null,
+    h("p", {class: "mono small muted", dir: "ltr"}, c.where), c.plugin || c.project ? h("div", {class: "row"}, c.plugin ? h("span", {class: "chip"}, S("plugin_of", {name: c.plugin})) : null,
+      c.project ? h("span", {class: "chip"}, S("connection_folder")) : null) : null,
     check("enabled", S("connection_on")),
     c.tools.some((tool) => !tool.read) ? check("writes", S("connection_writes"), S("connection_writes_note", {name: c.name})) : null,
     h("details", {"data-id": c.id, open}, h("summary", {class: "small"}, S("connection_tools", {count: c.tools.length})),

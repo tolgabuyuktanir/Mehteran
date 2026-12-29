@@ -95,11 +95,11 @@ function pluginFields(s, prefix) {
     read: () => ({values: Object.fromEntries(needs.map((n) => [n.key, n.input.value])), key: token ? token.input.value : ""})};
 }
 
-async function pluginConnect(plugin, server, given) {
+async function pluginConnect(plugin, server, given, status) {
   const at = `${plugin.id}/${server.name}`;
   delete pluginErrors[at];
   try {
-    await api("POST", `/api/plugins/${plugin.id}/connect`, {server: server.name, ...given}).catch(async (err) => {
+    await withPrograms(status, () => api("POST", `/api/plugins/${plugin.id}/connect`, {server: server.name, ...given})).catch(async (err) => {
       if (err.status !== 401) throw err;
       if (!(await connectionSignIn(server.name, {plugin: plugin.id, server: server.name, values: given.values}))) throw err;
     });
@@ -142,7 +142,7 @@ function pluginPick(found, done) {
       const added = await api("POST", "/api/plugin-add", {token: found.token, skills: chosen});
       for (const one of wanted) {  // one after the other: a program may be downloaded the first time
         status.textContent = `${S("connection_connecting")} ${one.server.name}`;
-        await pluginConnect(added, one.server, one.fields.read()).catch(() => {});  // its card says why, and tries again
+        await pluginConnect(added, one.server, one.fields.read(), status).catch(() => {});  // its card says why, and tries again
       }
     } finally { status.textContent = ""; }
     toast(S("plugin_installed", {name: p.title}));
@@ -159,7 +159,7 @@ function pluginCard(p) {
     const fields = pluginFields(s, "plugin-value"), status = h("p", {class: "small muted", role: "status"});
     projectDialog(`${p.title}: ${s.name}`, S("connection_add"), [pluginWhere(s), fields.els, status], async () => {
       status.textContent = S("connection_connecting");
-      try { await pluginConnect(p, s, fields.read()); } finally { status.textContent = ""; }
+      try { await pluginConnect(p, s, fields.read(), status); } finally { status.textContent = ""; }
       pluginsChanged();
     });
   };

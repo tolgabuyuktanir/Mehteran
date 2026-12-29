@@ -1451,7 +1451,15 @@
   "image_key_missing": "Belum ada kunci API {service} yang tersimpan. Tambahkan di {place}.",
   "image_local_not_ready": "“{tool}” belum terpasang. Pasang di tab {place}.",
   "image_texts": "Teks dalam gambar",
-  "opens_new_tab": "terbuka di tab baru"
+  "opens_new_tab": "terbuka di tab baru",
+  "setup_use_programs": "Jalankan lebih banyak server MCP",
+  "programs_about": "Banyak server MCP dimulai dengan uvx atau npx. Ini menyediakan keduanya, hanya untuk Mehteran, agar Anda dapat menghubungkan server tersebut.",
+  "programs_install_title": "Pasang uv dan Node.js?",
+  "programs_install_what": "uv {version} dan versi jangka panjang terbaru Node.js; hanya yang belum ada di sini.",
+  "programs_install_source": "Sumber: github.com/astral-sh/uv dan nodejs.org, masing-masing diperiksa dengan checksum yang diterbitkan. Tidak perlu hak admin.",
+  "connection_folder": "Bekerja di folder obrolan",
+  "connection_folder_add": "Tambahkan folder proyek",
+  "connection_folder_note": "Jika server memerlukan folder, tulis {place} di sana. Di setiap obrolan, server lalu bekerja di folder proyek itu."
  },
  "messages": {
   "video_settings_invalid": "Periksa kunci atau ID suara. Tempel hanya nilainya, tanpa spasi.",

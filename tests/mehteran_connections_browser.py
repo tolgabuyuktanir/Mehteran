@@ -1,11 +1,12 @@
 """Run with Playwright and local Chrome: python tests/mehteran_connections_browser.py [screenshot folder].
 
 Setup, "Connections": a service of the list is connected with one press, one with a token asks for it and says what is
-wrong, a server of the user's own is added by its address. Then the chat's menu switches one off for the chat, a project
+wrong, a server of the user's own is added by its address, one that needs a program that is missing brings it first. Then the chat's menu switches one off for the chat, a project
 leaves one out, and a card under a reply connects a service. The servers and the model call are fakes.
 """
 
 import json
+import os
 import sys
 import threading
 from pathlib import Path
@@ -15,7 +16,7 @@ from unittest import mock
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mehteran import connections, projects
+from mehteran import connections, programs, projects
 from mehteran.engine import Engine
 from mehteran.web import App, Server, make_handler
 from tests import mehteran_mcp_fake as fake
@@ -41,6 +42,19 @@ with TemporaryDirectory() as tmp:
         turn.result.write_text(json.dumps({"session": "s1", "tools": ["mcp__mehteran__exa__notes_read"]}), encoding="utf-8")
         return answers[len(asked) - 1]
     app.chats._call = call
+
+    # A program that starts servers and is not here: the "install" puts it on the PATH.
+    starter = Path(tmp) / "bin" / "starter"
+
+    def install(key, args):
+        starter.parent.mkdir()
+        starter.write_text(f"#!/bin/sh\nexec '{sys.executable}' '{fake.__file__}' \"$@\"\n", encoding="utf-8")
+        starter.chmod(0o755)
+        return {"message": "started"}
+    app._local_job = install
+    os.environ["PATH"] += os.pathsep + str(starter.parent)
+    programs.BRINGS["starter"] = "node"
+    programs._missing = lambda what: what == "node" and not starter.exists()
 
     with Server(("127.0.0.1", 0), None) as server, mock.patch.object(connections, "CATALOGUE", catalogue):
         port = server.server_address[1]
@@ -99,6 +113,24 @@ with TemporaryDirectory() as tmp:
             notes.get_by_text("notes_write").wait_for()
             page.locator('#setup-nav [data-part="connections"]').get_by_text("2 connected").wait_for()
             shot("two")
+
+            # its program is missing, and it works in the folder of the chat
+            box.locator('[data-service="custom"]').get_by_role("button").click()
+            field = dialog.get_by_label("Address, command or JSON")
+            field.fill("starter /mcp.log")
+            field.evaluate("(el) => el.setSelectionRange(8, 8)")
+            dialog.get_by_role("button", name="Add the project folder").click()
+            assert field.input_value() == "starter ${PROJECT}/mcp.log", field.input_value()
+            dialog.get_by_role("button", name="Connect").click()
+            dialog.get_by_text("It needs starter, which is not installed").wait_for()
+            shot("program")
+            dialog.get_by_role("button", name="Install").click()
+            files = box.locator('[data-connection="starter"]')
+            files.get_by_text("Works in the chat's folder").wait_for()
+            shot("folder")
+            files.get_by_role("button", name="Remove").click()
+            dialog.get_by_role("button", name="Remove").click()
+            files.wait_for(state="detached")
 
             page.goto(f"http://127.0.0.1:{port}/#chat")
             page.locator("#chat-composer textarea").wait_for()
