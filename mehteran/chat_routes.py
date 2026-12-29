@@ -136,6 +136,11 @@ def chat_cancel(app, m, body) -> dict:
     return {"ok": True}
 
 
+def chat_steer(app, m, body) -> dict:
+    fields = _fields(body, ("token", "text"))
+    return _checked(lambda: {"id": app.chats.steer(m[1], fields.get("token", ""), fields.get("text", ""))})
+
+
 def chat_retry(app, m, body) -> dict:
     """{"model"}; with "text", the last user message is answered with this text instead ("Edit")."""
     if not isinstance(body.get("model", ""), str) or not isinstance(body.get("text", ""), str):
@@ -416,6 +421,7 @@ def routes(conv: str) -> list:
         ("POST", rf"/api/chat/{conv}/messages", chat_send),
         ("POST", rf"/api/chat/{conv}/state", chat_state),
         ("POST", rf"/api/chat/{conv}/cancel", chat_cancel),
+        ("POST", rf"/api/chat/{conv}/steer", chat_steer),
         ("POST", rf"/api/chat/{conv}/retry", chat_retry),
         ("POST", rf"/api/chat/{conv}/team", chat_team),
         ("POST", rf"/api/chat/{conv}/undo", chat_undo),

@@ -28,8 +28,10 @@ import sys
 import time
 from pathlib import Path
 
-prompt = sys.stdin.read()
 args = sys.argv[1:]
+stream_input = "--input-format" in args and args[args.index("--input-format") + 1] == "stream-json"
+first = json.loads(sys.stdin.readline()) if stream_input else {}
+prompt = first["message"]["content"] if stream_input else sys.stdin.read()
 if os.environ.get("MEHTERAN_FAKE_ARGV"):
     with open(os.environ["MEHTERAN_FAKE_ARGV"], "a", encoding="utf-8") as f:
         f.write(json.dumps(args) + "\n")
@@ -77,6 +79,18 @@ if sessions and session:
     os.makedirs(sessions, exist_ok=True)
     open(os.path.join(sessions, session), "a").close()
 emit({"type": "system", "subtype": "init", "tools": [], "model": "fake"})
+if stream_input and "LIVE_INPUT_TEST" in prompt:
+    say("First draft")
+    follow = json.loads(sys.stdin.readline())
+    assert follow["priority"] == "next" and follow["client_composed"] is True
+    if "LIVE_INPUT_NEXT_TURN" in prompt:
+        emit({"type": "result", "subtype": "success", "is_error": False, "result": "First draft",
+              "user_message_uuids": [first["uuid"]]})
+    answer = f"Updated draft: {follow['message']['content']}"
+    say(answer)
+    ids = [first["uuid"]] if "LIVE_INPUT_UNCONFIRMED" in prompt else [first["uuid"], follow["uuid"]]
+    emit({"type": "result", "subtype": "success", "is_error": False, "result": answer, "user_message_uuids": ids})
+    sys.exit(0)
 if "ENVCHECK" in prompt:
     keys = [k for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CODEX_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY",
                         "GOOGLE_API_KEY") if k in os.environ]

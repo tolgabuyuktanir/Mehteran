@@ -310,6 +310,13 @@ class Turn:
         self.entry = ""              # the checkpoint before it (checkpoints.py)
         self.hooks: hooks.Turn | None = None
         self.team: dict | None = None  # a "team" turn: {lead, note, tasks}; the tasks change under Chats.lock
+        self.live_input: Path | None = None
+        self.live_rights: tuple = ()
+        self.live_messages: dict[int, Path] = {}
+
+    def live_token(self) -> str:
+        path = self.live_input
+        return path.name if path and not self.abort.is_set() and len(self.live_messages) < 32 and (path / "ready").is_file() else ""
 
 
 # --- the conversations ------------------------------------------------------------------------------------------
@@ -1082,6 +1089,40 @@ class Chats:
         turn.cut.set()
         return True
 
+    def steer(self, conv_id: str, token: str, text: str) -> int:
+        """Adds a text instruction to the running Claude call identified by its inbox token."""
+        from .providers.claude_input import message
+
+        if not isinstance(text, str) or len(text) > TEXT_LIMIT:
+            raise RunError([t("chat_text_too_long", limit=TEXT_LIMIT)])
+        text = text.strip()
+        if not text or text.startswith(("/", "!")):
+            raise RunError([t("chat_live_text")])
+        folder = self._dir(conv_id)
+        with self.lock:
+            turn = self.turns.get(conv_id)
+            conv = self._load(folder)
+            project = projects.find(self.home, conv["project"]) if conv["project"] else None
+            off = frozenset([*conv["tools_off"], *((project or {}).get("tools_off") or [])])
+            rights = (*[conv[key] for key in RIGHTS], off)
+            if not token or not turn or turn.live_token() != token or rights != turn.live_rights:
+                raise Busy([t("chat_live_unavailable")])
+            uid = str(uuid.uuid4())
+            msg = _message("user", id=self._next_id(folder, conv), text=text, model=turn.model, source="steer")
+            path = turn.live_input / f"{msg['id']:020d}-{uid}.input"
+            staged = path.with_suffix(".tmp")
+            staged.write_text(message(text, uid), encoding="utf-8")
+            try:
+                self._append(folder, conv, msg)
+                turn.live_messages[msg["id"]] = path.with_name(f"{uid}.accepted")
+                try:
+                    paths.replace(staged, path)
+                except OSError:
+                    pass  # it stays in the conversation; the reply reports that Claude did not confirm it
+            finally:
+                staged.unlink(missing_ok=True)
+            return msg["id"]
+
     def activity(self) -> list[dict]:
         """The running turns: [{id, title, model, started}] (the header's activity)."""
         with self.lock:
@@ -1107,6 +1148,7 @@ class Chats:
         out = {"running": turn is not None, "text": "", "offset": max(0, offset), "activity": [], "model": "",
                "started": None, "messages": messages, "phase": "", "phase_started": None, "quiet": False, "team": None, "asks": [], "hooks": []}
         if turn is not None:
+            out["live_input"] = turn.live_token()
             try:  # the turn started again (a session that could not be resumed): its text from the start
                 offset = offset if offset <= turn.stream.stat().st_size else 0
             except OSError:
@@ -1199,6 +1241,11 @@ class Chats:
             with self.lock:
                 try:
                     conv = self._load(folder)
+                    missed = [mid for mid, marker in turn.live_messages.items() if not marker.is_file()]
+                    if missed:
+                        reply["live_unconfirmed"] = missed
+                        if session is not None:
+                            session = {**session, "id": ""}
                     reply["id"] = self._next_id(folder, conv)
                     reply["files"] = self._made(folder, turn, reply["id"])
                     if session is not None:  # the tool's session has seen everything up to its own reply
@@ -1272,7 +1319,7 @@ class Chats:
             turn.given, turn.tools = self._tools(turn), []
             turn.result.unlink(missing_ok=True)
             turn.stream.write_text(f"{reply['text']}\n\n", encoding="utf-8")
-            at = turn.message_id + len(more) / 100  # between this message and the reply: these two are not kept
+            at = max(turn.live_messages, default=turn.message_id) + len(more) / 100
             more = [*more, _message("assistant", id=at + 0.01, model=turn.model, content=text), _message("user", id=at + 0.02, content=told)]
             session = {**session, "upto": at + 0.01}
         reply["tools"] = self._tools(turn)
@@ -1314,7 +1361,8 @@ class Chats:
         provider, model, _ = adapters.split(turn.model)
         spec = self.engine.provider_cfg["providers"][provider]
         turn.local_only = conv["privacy"] == "local"
-        messages = [m for m in self._read(folder) if m["id"] <= turn.message_id]
+        last_user = max(turn.live_messages, default=turn.message_id) if more else turn.message_id
+        messages = [m for m in self._read(folder) if m["id"] <= last_user]
         new = messages[-1]
         self._extract(folder, new, turn)
         messages = [{**m, "content": self._text(folder, m) + (f"\n\n{UNDONE}" if self._undo_state(folder.name, m).get("undone") else "")}
@@ -1416,6 +1464,13 @@ class Chats:
             chat = {"system": CHAT_SYSTEM if together else f"{CHAT_SYSTEM} {connections.ALONE}", "access": access, "folder": where, "cwd": str(work),
                     "session": {"id": session_id, "resume": resume}, "stream": str(turn.stream), "result": str(turn.result),
                     "unattended": turn.unattended}
+            if spec.get("adapter") == "claude" and not (turn.unattended or turn.ask or more):
+                live = turn.folder / str(uuid.uuid4())
+                live.mkdir()
+                with self.lock:
+                    turn.live_input = live
+                    turn.live_rights = (*[conv[key] for key in RIGHTS], frozenset(off))
+                chat.update(live_input=str(live), live_prompt_id=str(uuid.uuid4()))
             served = self._serve_asks(folder, turn, conv, attempt, timeout) if turn.ask and not more else None
             if tools or served or chats or documents or code or may_read or said is not None or python is not None:
                 chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder,
@@ -1449,6 +1504,9 @@ class Chats:
                 turn.tools = []
                 if more:
                     turn.stream.write_text(written, encoding="utf-8")
+            finally:
+                with self.lock:
+                    turn.live_input = None
         if documents:
             doc_search.go_on(self.home, project["id"])
         result = self._outcome(turn.result)

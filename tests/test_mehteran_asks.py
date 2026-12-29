@@ -23,7 +23,9 @@ MODELS = [{"name": "fake/small", "label": "Fake", "note": "the fastest", "local"
 # "SLEEP <seconds>", "FAIL", "LOST" (a session that goes on is not known any more).
 TOOL = r'''
 import json, os, subprocess, sys, time
-prompt, argv = sys.stdin.read(), sys.argv
+argv = sys.argv
+# with "--input-format stream-json" the input stays open for more messages: the first line is the prompt
+prompt = json.loads(sys.stdin.readline())["message"]["content"] if "--input-format" in argv else sys.stdin.read()
 said = ["resumed" if "--resume" in argv else "new"]
 folder = argv[argv.index("--add-dir") + 1] if "--add-dir" in argv else ""
 said.append("edit" if "acceptEdits" in argv else "read" if folder else "chat")
