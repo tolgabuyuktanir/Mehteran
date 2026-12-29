@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mehteran_support import HomeCase, adapter_cfg, ready_tools  # noqa: E402
 
-from mehteran import chat, checkpoints, folders, projects  # noqa: E402
+from mehteran import chat, checkpoints, folders, i18n, projects  # noqa: E402
 from mehteran.chat import Busy, Chats  # noqa: E402
 from mehteran.engine import Engine, RunError  # noqa: E402
 
@@ -317,6 +317,31 @@ class ProjectTests(Case):
         self.assertIn('<data source="file: docs/status.md">\nHalf done.\n</data>', text)
         self.assertNotIn(projects.FILES_NOTE, projects.block({"name": "P", "folder": self.where}, "chat", 10_000))
         self.assertIn(projects.CUT, projects.block({"name": "P", "folder": self.where}, "edit", 10))
+
+    def test_the_page_says_what_the_memory_has(self):
+        self.assertEqual(projects.memory(self.where), {"rules": False, "status": 0.0, "decisions": 0})
+        self.assertEqual(projects.memory(str(self.tmp / "missing")), {"rules": False, "status": 0.0, "decisions": 0})
+        rules, status = self.work / "AGENTS.md", self.work / "docs" / "status.md"
+        for lang in ("en", "tr", "ja"):  # the empty template counts as not written, whatever the language is now
+            with self.subTest(lang=lang):
+                rules.unlink(missing_ok=True)
+                status.unlink(missing_ok=True)
+                i18n.set_request(lang)
+                self.addCleanup(i18n.set_request, None)
+                projects.write_docs(self.work, "P", "A book")
+                i18n.set_request("en")
+                self.assertEqual(projects.memory(self.where)["rules"], False)
+                self.assertEqual(projects.memory(self.where)["status"], 0.0)
+        with open(rules, "a", encoding="utf-8") as f:
+            f.write("- Always rhyme.\n")
+        self.assertTrue(projects.memory(self.where)["rules"])
+        rules.write_text("Always rhyme.", encoding="utf-8")
+        with open(status, "a", encoding="utf-8") as f:
+            f.write("Half done.\n")
+        os.utime(status, (1000, 1000))
+        (self.work / "docs" / "decisions").mkdir()
+        (self.work / "docs" / "decisions" / "0001-rhyme.md").write_text("# Rhyme", encoding="utf-8")
+        self.assertEqual(projects.memory(self.where), {"rules": True, "status": 1000.0, "decisions": 1})
 
     def test_open_never_starts_a_file_of_the_project(self):
         file = self.work / "a.txt"

@@ -30,7 +30,7 @@ from pathlib import Path
 from . import connections, nodes, paths
 from .common import system
 from .engine import RunError
-from .i18n import t
+from .i18n import MESSAGES, t
 
 MAX_PROJECTS = 100
 NAME_LIMIT = 80
@@ -261,12 +261,7 @@ def _titles(folder: str, limit: int) -> str:
     """One line for each decision and note: its path and its first heading."""
     lines: list[str] = []
     for rel, most in TITLES:
-        base = paths.inside(Path(folder), *rel.split("/"))
-        try:
-            names = sorted(p.name for p in base.iterdir() if p.suffix.lower() == ".md") if base else []
-        except OSError:
-            continue
-        for name in names[-most:]:
+        for name in _names(folder, rel)[-most:]:
             head = next((line[2:] for line in _read(folder, f"{rel}/{name}", 2000).splitlines() if line.startswith("# ")), "")
             lines.append(" ".join(f"{rel}/{name}: {head}".split())[:200].rstrip(": "))
     while lines and sum(map(len, lines)) + len(lines) > limit:
@@ -289,6 +284,31 @@ def block(project: dict, access: str, chars: int) -> str:
     if titles:
         parts.append(nodes.wrap_data("titles of the decisions and notes", titles))
     return "\n\n".join(parts)
+
+
+def _names(folder: str, rel: str) -> list[str]:
+    base = paths.inside(Path(folder), *rel.split("/"))
+    try:
+        return sorted(p.name for p in base.iterdir() if p.suffix.lower() == ".md") if base else []
+    except OSError:
+        return []
+
+
+def memory(folder: str) -> dict:
+    """What the project's memory has, for its page: {rules: written, not the empty template; status: when the file was changed
+    last, 0 without a line under its headings; decisions: how many}."""
+    lines = _read(folder, RULES, FILE_CHARS).splitlines()
+    template = [[line for line in text.splitlines() if line.startswith("- ")] for text in MESSAGES["project_agents_md"].values()]
+    # its first list line, in the language the file was made in, says "Write the rules here"
+    empty = any(items[0] in lines and not any(line.startswith("- ") and line not in items for line in lines) for items in template)
+    rules = bool(lines) and not empty
+    status = 0.0
+    if any(line.strip() and not line.startswith("#") for line in _read(folder, STATUS, FILE_CHARS).splitlines()):
+        try:
+            status = (Path(folder) / STATUS).stat().st_mtime
+        except OSError:
+            pass
+    return {"rules": rules, "status": status, "decisions": len(_names(folder, TITLES[0][0]))}
 
 
 def mark(text: str) -> str:

@@ -45,11 +45,29 @@ function projectRows(chats, row) {
 }
 
 // --- the start page of a project and the head of its chats ----------------------------------------------------------
+const projectDay = (at) => new Intl.RelativeTimeFormat(LANG, {numeric: "auto"}).format(
+  Math.round((new Date(at * 1000).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000), "day");
+
+// What every model of the project gets from its files, in one line; a missing part is said too.
+const projectMemory = ({rules, status, decisions}) => h("p", {class: "small muted project-memory"},
+  [rules ? S("project_rules_written") : S("project_rules_none"), status ? S("project_status_at", {when: projectDay(status)}) : S("project_status_none"),
+    decisions ? S("project_decisions", {count: decisions}) : null].filter(Boolean).join(" · "));
+
+// The request stands in the field: the user chooses the model, may change the text, and sends it.
+function projectRules() {
+  const {text} = chat.ui, ask = S("project_rules_ask");
+  if (!text.value.includes(ask)) text.value = [text.value.trim(), ask].filter(Boolean).join("\n\n");
+  text.dispatchEvent(new Event("input"));
+  text.focus();
+}
+
 function projectStart(p) {
   const base = `/api/projects/${p.id}`, link = (text, at, editor) => h("button", {type: "button", class: "btn small",
     onclick: (e) => projectOpen(e.currentTarget, base, at, editor)}, text);
   return h("div", {class: "chat-empty project-start"}, h("h2", {dir: "auto"}, icon("folder"), h("span", {}, p.name)),
     h("p", {class: "mono small muted project-path", dir: "ltr"}, p.folder),
+    p.exists ? projectMemory(p.memory) : null,
+    p.exists && !p.memory.rules && p.access === "edit" ? h("button", {type: "button", class: "btn primary project-rules", onclick: projectRules}, S("project_rules_make")) : null,
     p.exists ? h("div", {class: "row project-links"}, chat.vscode ? link(S("project_open_vscode"), {}, true) : null, link(S("project_open_folder"), {}, false),
       p.docs.includes("AGENTS.md") ? link(S("project_rules"), {path: "AGENTS.md"}) : null,
       p.docs.includes("docs/status.md") ? link(S("project_status"), {path: "docs/status.md"}) : null,
@@ -207,7 +225,10 @@ function chatChanges(m) {
       c.redo ? h("button", {type: "button", class: "btn small change-undo", onclick: (e) => chatUndo(e.currentTarget, c, true)}, S("changes_redo")) : null),
     h("ul", {class: "change-list"}, c.files.slice(0, PROJECT_FILES).map(file)),
     more.length ? h("details", {}, h("summary", {class: "small"}, S("changes_more", {count: c.total - PROJECT_FILES})), h("ul", {class: "change-list"}, more.map(file)),
-      unseen > 0 ? h("p", {class: "small muted"}, S("changes_more", {count: unseen})) : null) : null);
+      unseen > 0 ? h("p", {class: "small muted"}, S("changes_more", {count: unseen})) : null) : null,
+    // chat.js shows it under the last reply only (chatMarkLast)
+    projectNow() && !c.undone && !c.files.some((f) => f.path === "docs/status.md") ? h("button", {type: "button", class: "btn small change-status", hidden: true,
+      onclick: (e) => { e.currentTarget.disabled = true; chatAsk(S("project_status_ask")); }}, S("project_status_make")) : null);
 }
 
 // The files that would change are named first; the server does it only while the folder is still as the user saw it.
