@@ -2,7 +2,7 @@
 
 **Sohbet** sekmesinde modellerle yaptığınız sohbetler durur: solda liste, ortada mesajlar, altta mesaj kutusu. Yanıt yazılırken görünür ve her yanıtın üstünde onu yazan model yazar. Sohbetler bu bilgisayarda saklanır.
 
-![Sohbet sekmesi: Claude Code risk tablosuyla yanıtlar, ardından Codex CLI aynı sohbette ikinci görüşü verir](../../assets/readme/tr-chat.jpg)
+![Sohbet sekmesi: Claude Code sözler ve süreler tablosuyla yanıtlar, ardından Codex CLI aynı sohbette ikinci görüşü verir](../../assets/readme/tr-chat.jpg)
 *Claude Code bir tabloyla yanıtlar ve belleğe bir bilgi önerir. Sonraki mesaj Codex CLI'a gider; Codex, Claude'un yanıtını da alır ve ikinci görüşü verir.*
 
 - **Yanıt yazılırken yazın.** **Gönder** mesajı kutunun üstündeki kuyruğa koyar; yanıt bitince bekleyen mesajlar tek mesaj olarak birlikte gider. Başka bir model ya da başka ayarlarla yazılan mesaj ayrı gider. Bir mesajı kuyruktan çıkarabilirsiniz. Kuyruk, başka bir sohbet açıkken bekler; sayfayı yenilerseniz silinir. Claude Code'da **Bu yanıta ekle**, düz metni o anda yazılan yanıta iletir.

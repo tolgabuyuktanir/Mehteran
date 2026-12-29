@@ -2,7 +2,7 @@
 
 The **Chat** tab holds your conversations with the models: the list on the left, the messages, and the message field below. A reply appears as it is written, and each reply shows the model that wrote it. Conversations are kept on this computer.
 
-![The Chat tab: Claude Code answers with a table of risks, then Codex CLI gives a second opinion in the same conversation](../../assets/readme/en-chat.jpg)
+![The Chat tab: Claude Code answers with a table of promises and deadlines, then Codex CLI gives a second opinion in the same conversation](../../assets/readme/en-chat.jpg)
 *Claude Code answers with a table and suggests a fact for the memory. The next message goes to Codex CLI, which gets Claude's reply too and gives a second opinion.*
 
 - **Write while a reply is written.** **Send** puts the message in a queue above the field; when the reply ends, the waiting messages go together as one message. A message with another model or other settings goes on its own. You can take a message out of the queue. The queue waits while another chat is open, and it is lost when you reload the page. With Claude Code, **Add to this reply** gives plain text to the reply that is being written.

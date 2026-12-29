@@ -48,7 +48,7 @@ Claude, ChatGPT ya da Gemini'yi zaten kullanıyorsunuz. Ama her seferinde belgey
 
 <div align="center">
 
-<img src="docs/assets/readme/hero-tr.gif" width="880" alt="Mehteran'da bir literatür sentezi: üç makale ve bir araştırma sorusu; Claude yazar, Codex ikinci görüşü verir; makaleler paralel okunur; Codex her atfı denetler; rapor uyuşmaları, çelişkileri ve Codex'in itiraz ettiği 31 ifadeyi listeler; Word, HTML ve Markdown olarak kaydedilir">
+<img src="docs/assets/readme/hero-tr.gif" width="880" alt="Mehteran'da bir literatür sentezi: üç kısa çalışma ve bir araştırma sorusu; makaleler paralel okunur, sentezi Claude yazar; Codex onu makalelerin tam metniyle karşılaştırır; rapor Word, HTML ve Markdown olarak kaydedilir">
 
 </div>
 
@@ -114,7 +114,7 @@ flowchart LR
 <table>
 <tr>
 <td width="50%"><img src="docs/assets/readme/tr-setup.jpg" alt="Oturum açıldıktan sonra Kurulum sekmesi"></td>
-<td width="50%"><img src="docs/assets/readme/tr-library.jpg" alt="İş akışı kitaplığı"></td>
+<td width="50%"><img src="docs/assets/readme/tr-library.jpg" alt="İş akışları sekmesi: kullanıcının kendi sözleriyle yazdığı ihtiyaç, ona uyan hazır iş akışı ve şablonlar"></td>
 </tr>
 <tr>
 <td align="center"><sub>Yapay zekâ hesabınızı seçin, tek düğmeyle oturum açın…</sub></td>
@@ -129,7 +129,7 @@ flowchart LR
 <td align="center"><sub>…ardından Codex her atfı makalelerle karşılaştırır.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/readme/tr-run.jpg" alt="Süren bir çalıştırma"></td>
+<td width="50%"><img src="docs/assets/readme/tr-run.jpg" alt="Onay bekleyen bir çalıştırma: çizim ve yanında Onayla ve Reddet düğmeleri"></td>
 <td width="50%"><img src="docs/assets/readme/tr-result.jpg" alt="Grafikli bir çalıştırma sonucu"></td>
 </tr>
 <tr>
@@ -137,7 +137,7 @@ flowchart LR
 <td align="center"><sub>…ve sonuç biçimli açılır; Word, HTML ya da Markdown olarak hazırdır.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/readme/tr-chat.jpg" alt="Sohbet sekmesi: Claude Code risk tablosuyla yanıtlar ve belleğe bir bilgi önerir; Codex CLI aynı sohbette ikinci görüşü verir"></td>
+<td width="50%"><img src="docs/assets/readme/tr-chat.jpg" alt="Sohbet sekmesi: Claude Code sözler ve süreler tablosuyla yanıtlar ve belleğe bir bilgi önerir; Codex CLI aynı sohbette ikinci görüşü verir"></td>
 <td width="50%"><img src="docs/assets/readme/tr-memory.jpg" alt="Bellek paneli: kaydedilmiş beş bilgi ve bir modelin önerdiği, Kaydet'i bekleyen bir bilgi"></td>
 </tr>
 <tr>

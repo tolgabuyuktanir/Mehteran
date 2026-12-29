@@ -48,7 +48,7 @@ You already use Claude, ChatGPT or Gemini. But each time, you paste the document
 
 <div align="center">
 
-<img src="docs/assets/readme/hero-en.gif" width="880" alt="A literature synthesis in Mehteran: three papers and a research question; Claude writes and Codex gives the second opinion; the papers are read in parallel; Codex checks every citation; the report lists agreements, contradictions and 31 statements that Codex challenged; it is saved as Word, HTML and Markdown">
+<img src="docs/assets/readme/hero-en.gif" width="880" alt="A literature synthesis in Mehteran: three short studies and a research question; the papers are read in parallel and Claude writes the synthesis; Codex checks it against the full text of the papers; the report is saved as Word, HTML and Markdown">
 
 </div>
 
@@ -114,7 +114,7 @@ The three papers are read at the same time. Claude writes the synthesis with sou
 <table>
 <tr>
 <td width="50%"><img src="docs/assets/readme/en-setup.jpg" alt="The Setup tab after sign-in"></td>
-<td width="50%"><img src="docs/assets/readme/en-library.jpg" alt="The workflow library"></td>
+<td width="50%"><img src="docs/assets/readme/en-library.jpg" alt="The Workflows tab: a need in the user's own words, the ready workflow that fits it, and the templates"></td>
 </tr>
 <tr>
 <td align="center"><sub>Choose your AI account and sign in with one button…</sub></td>
@@ -129,7 +129,7 @@ The three papers are read at the same time. Claude writes the synthesis with sou
 <td align="center"><sub>…then Codex checks every citation against the papers.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/readme/en-run.jpg" alt="A run in progress"></td>
+<td width="50%"><img src="docs/assets/readme/en-run.jpg" alt="A run that waits for approval: the diagram, and the Approve and Reject buttons beside it"></td>
 <td width="50%"><img src="docs/assets/readme/en-result.jpg" alt="The result of a run, with a graph"></td>
 </tr>
 <tr>
@@ -137,7 +137,7 @@ The three papers are read at the same time. Claude writes the synthesis with sou
 <td align="center"><sub>…and the result opens formatted, ready as Word, HTML or Markdown.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/readme/en-chat.jpg" alt="The Chat tab: Claude Code answers with a table of risks and suggests a fact for the memory; Codex CLI gives a second opinion in the same conversation"></td>
+<td width="50%"><img src="docs/assets/readme/en-chat.jpg" alt="The Chat tab: Claude Code answers with a table of promises and deadlines and suggests a fact for the memory; Codex CLI gives a second opinion in the same conversation"></td>
 <td width="50%"><img src="docs/assets/readme/en-memory.jpg" alt="The Memory drawer: five saved facts and one fact that a model suggested, waiting for Save"></td>
 </tr>
 <tr>
