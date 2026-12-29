@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import collections
 import contextlib
 import hashlib
 import json
@@ -67,7 +68,7 @@ SECRET_NAME = r"[\w-]*(?:key|token|secret|passw|auth|credential)[\w-]*"
 ALONE = ("The user has connections in Mehteran, but this scheduled message cannot use them: one of them may hold the user's own data, and "
          "such a connection works in a schedule only when it is the only one of the chat. When the message needs one, say this, and "
          "that the user can switch the others off in the chat's + menu.")
-_lock = threading.Lock()
+_locks: collections.defaultdict[str, threading.Lock] = collections.defaultdict(threading.Lock)
 
 
 class Missing(RunError):
@@ -100,12 +101,13 @@ def _write(home: Path, name: str, data) -> None:
 
 
 @contextlib.contextmanager
-def _writing(home: Path):
-    """One writer at a time, also among the processes of tool_server.py: a refresh of a sign-in writes connection-keys.json there."""
+def _writing(home: Path, what: str = "connection-keys"):
+    """One at a time, also among the processes of tool_server.py: a refresh of a sign-in writes connection-keys.json there. what: the name of
+    the lock; the refresh itself, which waits for a service, has its own for each connection."""
     folder = Path(home) / "configurations"
     folder.mkdir(parents=True, exist_ok=True)
-    file, end = folder / "connection-keys.lock", time.monotonic() + LOCK_SECONDS
-    with _lock:
+    file, end = folder / f"{what}.lock", time.monotonic() + LOCK_SECONDS
+    with _locks[what]:
         while True:
             try:
                 os.close(os.open(file, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
@@ -276,17 +278,19 @@ def secret_parts(connection: dict) -> set[str]:
 def _refreshed(home: Path, connection_id: str, oauth: dict) -> dict:
     """The sign-in of a connection with a new access token, kept for the next one. Another process may have refreshed it meanwhile."""
     try:
-        with _writing(home):
-            keys = _keys(home)
-            now = (keys.get(connection_id) or {}).get("oauth")
+        with _writing(home, f"signin-{connection_id}"):
+            now = (_keys(home).get(connection_id) or {}).get("oauth")
             if isinstance(now, dict) and now.get("access") != oauth.get("access"):
                 return now
             new = mcp_signin.refresh(oauth)
-            if isinstance(now, dict):
-                keys[connection_id] = {**keys[connection_id], "oauth": new}
-                _write(home, "connection-keys.json", keys)
-            else:  # add() has not saved it yet: it saves the new one
+            if not isinstance(now, dict):  # add() has not saved it yet: it saves the new one
                 oauth.update(new)
+                return new
+            with _writing(home):
+                keys = _keys(home)
+                if ((keys.get(connection_id) or {}).get("oauth") or {}).get("access") == oauth.get("access"):  # else removed or signed in anew meanwhile
+                    keys[connection_id] = {**keys[connection_id], "oauth": new}
+                    _write(home, "connection-keys.json", keys)
             return new
     except mcp_signin.Failed as e:
         raise mcp_client.McpError("auth" if e.again else "unreachable", "signin" if e.again else str(e)) from None

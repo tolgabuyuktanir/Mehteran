@@ -35,6 +35,7 @@ from .i18n import t
 
 SECONDS = 600         # for the user to sign in
 STEP_SECONDS = 15
+ASK_SECONDS = 30      # for one whole answer, also from a service that sends one byte at a time
 ANSWER_BYTES = 512 * 1024
 MAX_FLOWS = 5
 CLIENT = "Mehteran"
@@ -69,7 +70,26 @@ def _address(url, local: bool) -> str:
     return url
 
 
-def _ask(url: str, local: bool, data: bytes | None = None, headers: dict | None = None) -> tuple[int, dict]:
+def _ask(*args) -> tuple[int, dict]:
+    """_answer(), or Failed after ASK_SECONDS. The limit of a socket holds only for each piece that arrives, so a thread does the work."""
+    found: list = []
+
+    def work():
+        try:
+            found.append(_answer(*args))
+        except Exception as e:  # noqa: BLE001 - raised below, where it was asked
+            found.append(e)
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    thread.join(ASK_SECONDS)
+    if not found:
+        raise Failed("it did not answer in time")
+    if isinstance(found[0], Exception):
+        raise found[0]
+    return found[0]
+
+
+def _answer(url: str, local: bool, data: bytes | None = None, headers: dict | None = None) -> tuple[int, dict]:
     """(the status, the JSON object of the answer)."""
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect()) if local else urlfetch._opener()
     request = urllib.request.Request(_address(url, local), data=data, headers={"Accept": "application/json", "User-Agent": "mehteran", **(headers or {})})

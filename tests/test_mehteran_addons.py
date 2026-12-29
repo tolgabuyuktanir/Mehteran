@@ -124,6 +124,13 @@ class ToolTests(Case):
             self.assertFalse(client.call(addons.OFFER, {"source": good})[1], good)
         self.assertEqual([addons.card(self.home, source=o["source"])["kind"] for o in self.offers()], ["plugin", "connection"])
         self.assertTrue(client.call(addons.OFFER, {"source": "please"})[1], "a word is not a program")
+        messages = [{"role": "user", "text": text} for text in ("See https://github.com/o/repo-real/tree/main, npx", "-y evil", "请添加https://github.com/o/ok吧", "npx -y \\\n  @o/long --all")]
+        client = self.client(addons.said(messages))
+        for bad in ("https://github.com/o/repo", "https://github.com/o/repo-real", "npx -y evil", "npx -y @o/lo", "github.com/o/ok"):
+            self.assertTrue(client.call(addons.OFFER, {"source": bad})[1], bad)
+        for good in ("https://github.com/o/repo-real/tree/main", "https://github.com/o/ok"):
+            self.assertTrue(addons._wrote(client.said, good), good)
+        self.assertTrue(addons._wrote(client.said, "npx -y @o/long --all"))
 
     def test_a_draft_is_checked_and_a_better_one_takes_its_place(self):
         client = self.client()

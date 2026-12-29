@@ -2,6 +2,7 @@
 
 import json
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -151,6 +152,20 @@ class RefreshTests(Case):
         self.visit(flow["url"])
         self.assertEqual(self.ended(flow)["state"], "done")
         self.assertEqual((len(connections.load(self.home)), len(connections.check(self.home, "notes")["tools"])), (1, 2))
+
+    def test_a_slow_service_holds_nobody_up(self):
+        self.signed_in()
+        old = connections._keys(self.home)["notes"]["oauth"]
+        go = threading.Event()
+        with mock.patch.object(mcp_signin, "_answer", side_effect=lambda *a: go.wait(20)), mock.patch.object(mcp_signin, "ASK_SECONDS", 1.5):
+            slow = threading.Thread(target=lambda: self.assertRaises(connections.mcp_client.McpError, connections._refreshed, self.home, "notes", old))
+            slow.start()
+            started = time.monotonic()
+            connections.update(self.home, "notes", {"enabled": False})
+            self.assertLess(time.monotonic() - started, 1, "a change waits for no service")
+            slow.join(10)
+            self.assertFalse(slow.is_alive(), "it ends although the service still sends")
+        go.set()
 
     def test_a_lock_that_a_dead_process_left(self):
         lock = self.home / "configurations" / "connection-keys.lock"

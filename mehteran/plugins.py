@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import secrets
@@ -140,8 +141,9 @@ def _skills_of(files: dict, manifest: dict, entry: dict, fallback: str) -> dict[
     named = [*_paths(manifest.get("skills") or []), *_paths(entry.get("skills") or [])]
     places = dict.fromkeys(["skills", *named] if any(rel.startswith("skills/") for rel in plain) or named or skills.MAIN not in plain else [""])
     out: dict[str, dict] = {}
+    room = {"bytes": skills.ALL_BYTES, "skills": skills.MAX_FOUND}  # of all places together: a manifest may name the same one often
     for at in places:
-        for name, item in skills._skills(_below(plain, at), at.rpartition("/")[2] or fallback).items():
+        for name, item in skills._skills(_below(plain, at), at.rpartition("/")[2] or fallback, room).items():
             out.setdefault(name, item)
     foreign.of_plugin(plain, manifest, entry, skills._name({"name": manifest.get("name") or entry.get("name")}, fallback) or "plugin", out)
     return dict(list(out.items())[:skills.MAX_FOUND])
@@ -281,12 +283,29 @@ def _free_names(home: Path, plugin_id: str, names) -> dict[str, str]:
     return out
 
 
+def _code(files: dict[str, bytes]) -> str:
+    """A mark of the files that a server of the plugin may run: all but the texts."""
+    found = hashlib.sha256()
+    for rel in sorted(rel for rel in files if not rel.lower().endswith(".md")):
+        found.update(f"{len(rel.encode())} {rel} {len(files[rel])} ".encode() + files[rel])
+    return found.hexdigest()
+
+
+def _same_server(before: dict, plugin: dict, server: dict) -> dict | None:
+    """The server as it is installed, when it is the same one: its connection may stay, with the user's keys. Not for a plugin with this name
+    from another place, and not when the program changed: the user then connects it again."""
+    place = lambda item: (re.sub(r"(github\.com/[^/]+/[^/]+)/tree/[^/]+", r"\1", item.get("source") or ""), item.get("listed") or "")  # noqa: E731
+    if place(before) != place(plugin) or server["files"] and before.get("code") != _code(plugin["files"]):
+        return None
+    return next((s for s in before.get("servers") or [] if s["name"] == server["name"] and s["raw"] == server["raw"]), None)
+
+
 def _view(home: Path, plugin: dict) -> dict:
     before = _state(home).get(plugin["id"]) or {}
     there = connections.load(home)
     same = {c["url"].partition("?")[0]: c["name"] for c in there if c.get("url") and c.get("plugin") != plugin["id"]}
     names = {c["id"]: c["name"] for c in there}
-    kept = {s["name"]: names.get(s.get("connection"), "") for s in before.get("servers") or [] if any(s["name"] == n["name"] and s["raw"] == n["raw"] for n in plugin["servers"])}
+    kept = {s["name"]: names.get((_same_server(before, plugin, s) or {}).get("connection"), "") for s in plugin["servers"]}
     free = _free_names(home, plugin["id"], plugin["skills"])
     return {"token": _keep({"plugin": plugin}), "plugin": {
         **{key: plugin[key] for key in ("id", "title", "description", "version", "source", "listed", "left")}, "exists": bool(before),
@@ -296,8 +315,10 @@ def _view(home: Path, plugin: dict) -> dict:
         "files": sorted(plugin["files"])}}
 
 
-def _entries(files: dict) -> tuple[dict, list[dict]]:
-    """(the directory, its plugins that Mehteran can read, each with "at": (a source for skills.place(), the commit) or a folder)."""
+def _entries(files: dict, known: bool) -> tuple[dict, list[dict]]:
+    """(the directory, its plugins that Mehteran can read, each with "at": (a source for skills.place(), the commit) or a folder).
+    known: a directory of DIRECTORY or CODEX_DIRECTORY. The commits that another one names are not used, only the branch: GitHub also gives
+    the commits of a stranger's fork under the name of the repository."""
     data = next((found for found in (_json(files, rel) for rel in LISTS) if isinstance(found.get("plugins"), list)), {})
     more = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
     out = []
@@ -313,7 +334,7 @@ def _entries(files: dict) -> tuple[dict, list[dict]]:
             at = path if not path or any(rel.startswith(path + "/") for rel in files) else None
         elif isinstance(source, dict) and source.get("source") in ("github", "url", "git-subdir"):
             repo, path = REPO.match(str(source.get("repo") or source.get("url") or "")), _path(source.get("path") or "")
-            commit, ref = str(source.get("sha") or ""), str(source.get("ref") or "")
+            commit, ref = str(source.get("sha") or "") if known else "", str(source.get("ref") or "")
             if repo and path is not None and (COMMIT.match(commit) or not commit) and (commit or "/" not in ref):
                 at = ("/".join(filter(None, [f"https://github.com/{repo[1]}", f"tree/{commit or ref or 'HEAD'}", path])), commit)
         if at is not None:
@@ -324,7 +345,7 @@ def _entries(files: dict) -> tuple[dict, list[dict]]:
 def find(home: Path, source) -> dict:
     """{token, plugin} for a plugin, {token, directory: {title, source, count, plugins: [{index, title, description, category}]}} for a directory."""
     files, name, origin = skills.place(source, HIDDEN)
-    data, entries = _entries(files)
+    data, entries = _entries(files, origin in (DIRECTORY, CODEX_DIRECTORY))
     if len(entries) == 1 and len(data["plugins"]) == 1:
         return pick(home, _keep({"files": files, "entries": entries, "source": origin}), 0)
     if data:
@@ -396,9 +417,9 @@ def add(home: Path, token, names) -> dict:
         known = {s["name"]: s for s in before.get("servers") or []}
         servers = []
         for server in plugin["servers"]:
-            same = known.get(server["name"]) or {}
-            servers.append({**server, **({"connection": same["connection"]} if same.get("connection") and same["raw"] == server["raw"] else {})})
-        item = state[plugin_id] = {**{key: plugin[key] for key in ("title", "description", "version", "source", "listed", "left")}, "added": time.time(),
+            same = _same_server(before, plugin, server) or {}
+            servers.append({**server, **({"connection": same["connection"]} if same.get("connection") else {})})
+        item = state[plugin_id] = {**{key: plugin[key] for key in ("title", "description", "version", "source", "listed", "left")}, "added": time.time(), "code": _code(plugin["files"]),
                                    "skills": sorted(old | set(free.values())), "servers": servers}
         _save(home, state)  # first: what follows can then be removed with the plugin, also when it stops halfway
         for gone in {s.get("connection") for s in known.values()} - {s.get("connection") for s in servers} - {None}:
