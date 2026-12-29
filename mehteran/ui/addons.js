@@ -16,7 +16,7 @@ async function addonOpen(body, done) {
   return true;
 }
 
-const addonKind = (kind) => ({plugin: S("addon_plugin"), skill: S("addon_skill"), connection: S("addon_connection")})[kind];
+const addonKind = (kind) => ({plugin: S("addon_plugin"), skill: S("addon_skill"), connection: S("addon_connection"), hook: S("addon_hook")})[kind];
 const addonBy = (by) => (by ? h("p", {class: "small muted plugin-where"}, S("addon_by", {name: by})) : null);
 
 // "Add" in Setup: one list (catalog.py) with a search, by kind and by group, page by page. The search field also takes an address, an install
@@ -187,7 +187,7 @@ function chatRemoveOffer(offer) {
   api("POST", "/api/addon-card", {what: offer.what, id: offer.id}).then(({there}) => {
     const remove = async (e) => {
       const button = e.currentTarget;
-      if (!(await askConfirm(S("connection_remove_title", {name: there.title}), [S({plugin: "plugin_remove_text", skill: "skill_remove_text", connection: "connection_remove_text"}[offer.what])], S("remove"), true))) return;
+      if (!(await askConfirm(S("connection_remove_title", {name: there.title}), [S({plugin: "plugin_remove_text", skill: "skill_remove_text", connection: "connection_remove_text", hook: "hook_remove_text"}[offer.what])], S("remove"), true))) return;
       if (await act(button, () => api("DELETE", `/api/${offer.what}s/${offer.id}`, {}))) { gone(); chatLoadList(); }
     };
     if (there) fill(main, h("p", {class: "chat-offer-title", dir: "auto"}, there.title), h("div", {class: "row"}, h("span", {class: "chip"}, addonKind(offer.what)),

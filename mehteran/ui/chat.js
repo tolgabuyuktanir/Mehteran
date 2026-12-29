@@ -779,8 +779,9 @@ function chatReply(m, facts) {
     m.status === "stopped" ? h("p", {class: "small muted chat-stopped"}, "■ " + S("chat_stopped")) : null,
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
-    chatMade(m), chatChanges(m),
-    (m.offers || []).map((o) => (o.kind === "packages" ? chatPythonOffer(o.names, m) : o.kind === "tool" && o.id === "python" ? chatPythonOffer(CHAT_PACKAGES, m, true) : o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : o.kind === "addon" ? chatAddonOffer(o) : o.kind === "skill" ? chatSkillOffer(o) : o.kind === "remove" ? chatRemoveOffer(o) : chatWorkflowOffer(o.id, m.id))),
+    !failed && m.error ? h("p", {class: "small warn-text"}, S("hook_model_stopped", {error: m.error})) : null,  // after a check: the reply stands
+    (m.hooks || []).length ? chatHooks(m.hooks) : null, chatMade(m), chatChanges(m),
+    (m.offers || []).map((o) => (o.kind === "packages" ? chatPythonOffer(o.names, m) : o.kind === "tool" && o.id === "python" ? chatPythonOffer(CHAT_PACKAGES, m, true) : o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : o.kind === "addon" ? chatAddonOffer(o) : o.kind === "skill" ? chatSkillOffer(o) : o.kind === "hook" ? chatHookOffer(o) : o.kind === "remove" ? chatRemoveOffer(o) : chatWorkflowOffer(o.id, m.id))),
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
     m.memory_left > 0 ? h("p", {class: "small muted chat-memory-left"}, S("chat_memory_left", {count: m.memory_left})) : null,
     h("div", {class: "small muted chat-meta"}, copy,
@@ -1236,8 +1237,9 @@ function chatStreamUpdate(st) {
     const phase = h("p", {class: "chat-team-phase", hidden: true});
     const team = h("div", {class: "chat-team-run", hidden: true});
     const asks = h("div", {class: "chat-team-run", hidden: true});
-    chat.stream = {el: h("article", {class: "chat-msg assistant streaming", "aria-busy": "true"}, who, phase, team, asks, body, tools),
-      who, phase, team, asks, body, tools, model: null, lead: false, used: "", step: "", teamKey: "", asksKey: ""};
+    const hooks = h("div", {class: "chat-team-run", hidden: true});
+    chat.stream = {el: h("article", {class: "chat-msg assistant streaming", "aria-busy": "true"}, who, phase, team, asks, body, hooks, tools),
+      who, phase, team, asks, hooks, body, tools, model: null, lead: false, used: "", step: "", teamKey: "", asksKey: "", hooksKey: ""};
     chat.col.appendChild(chat.stream.el);
   }
   const s = chat.stream;
@@ -1261,6 +1263,15 @@ function chatStreamUpdate(st) {
     if (works.length) $("#chat-live").textContent = S("chat_tasks_running", {model: works.join(", ")});
   }
   chatTeamLive(s.asks, asks.map((a, i) => ({...a, id: i + 1})));
+  const hooks = st.hooks || [], hooksKey = hooks.map((one) => one.status).join("|");
+  if (hooksKey !== s.hooksKey) {
+    const box = s.hooks.firstChild, open = Boolean(box && box.open), runs = hooks.find((one) => one.status === "running");
+    s.hooksKey = hooksKey;
+    s.hooks.hidden = !hooks.length;
+    fill(s.hooks, chatHooks(hooks), runs ? h("p", {class: "job-line small muted"}, h("span", {class: "spinner", "aria-hidden": "true"}), S("chat_hook_runs", {name: runs.name})) : null);
+    s.hooks.firstChild.open = open;
+    if (runs) $("#chat-live").textContent = S("chat_hook_runs", {name: runs.name});
+  }
   const used = (st.activity || []).join(",");
   if (used !== s.used) {
     s.used = used;

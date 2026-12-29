@@ -26,6 +26,7 @@
 <script src="/connections.js" defer></script>
 <script src="/skills.js" defer></script>
 <script src="/plugins.js" defer></script>
+<script src="/hooks.js" defer></script>
 <script src="/addons.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
@@ -177,6 +178,9 @@
         <!-- skills and connections that belong together, for every model (plugins.js) -->
         <section class="setup-part" data-part="plugins" hidden><h2 data-i18n="plugins_title"></h2>
           <div id="plugins" class="stack"></div></section>
+        <!-- commands that run by themselves in a chat, each after the user's yes (hooks.js) -->
+        <section class="setup-part" data-part="hooks" hidden><h2 data-i18n="hooks_title"></h2>
+          <div id="hooks" class="stack"></div></section>
         <section class="setup-part" data-part="tools" hidden><h2 data-i18n="local_title"></h2>
           <div id="local-tools"></div></section>
         <section class="setup-part" data-part="workflows" hidden><h2 data-i18n="setup_workflows"></h2>

@@ -41,7 +41,7 @@ from .engine import RunError
 from .i18n import t
 
 SERVER = "mehteran"
-ADDON_TOOLS = {"find_addons", "offer_addon", "offer_skill", "offer_removal"}  # addons.py, which imports this module
+ADDON_TOOLS = {"find_addons", "offer_addon", "offer_skill", "offer_hook", "offer_removal"}  # addons.py, which imports this module
 DOCUMENT_TOOLS = {"search_documents", "read_document"}  # doc_search.py, which does too
 CODE_TOOLS = {"code_map"}  # code_map.py
 PYTHON_TOOLS = {"run_python"}  # chat_code.py

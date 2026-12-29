@@ -1849,10 +1849,10 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .connection h3, .connection p, .rec-card h3, .rec-card p { margin: 0; }
 .connection summary { cursor: pointer; }
 .connection-tools { max-height: 18rem; overflow: auto; margin: 6px 0 0; padding-inline-start: 18px; }
-#connections .rec-card .btn, #skills .rec-card .btn, #plugins .rec-card .btn { margin-top: auto; }
+#connections .rec-card .btn, #skills .rec-card .btn, #plugins .rec-card .btn, #hooks .rec-card .btn { margin-top: auto; }
 #skills .rec-card p { overflow-wrap: anywhere; }
 .chat-menu-skills { max-height: 15rem; overflow-y: auto; }
-#addons, #addons > .stack, #connections, #connections > .stack, #skills, #skills > .stack, #plugins, #plugins > .stack { gap: 14px; }
+#addons, #addons > .stack, #connections, #connections > .stack, #skills, #skills > .stack, #plugins, #plugins > .stack, #hooks, #hooks > .stack { gap: 14px; }
 .plugin-where { overflow-wrap: anywhere; }
 .addon-search { flex-wrap: nowrap; max-width: 40rem; }
 .addon-search input { flex: 1; min-width: 0; }
@@ -1868,6 +1868,9 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 .plugin-row:hover { background: var(--line); }
 .plugin-row > span { display: grid; justify-items: start; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .skill-text { max-height: 22rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .82rem; margin: 6px 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+
+.hook-command { margin: 0; font-size: .9rem; }
+.chat-hooks { margin-block: 10px; border-inline-start-color: var(--line); }
 
 /* ===================================================================================================
    Setup: the overview (the search, then the parts in three groups) and one part at a time, its items as rows

@@ -3,15 +3,15 @@
 - The formats of Claude Code (.claude-plugin/plugin.json, .mcp.json), Codex (.codex-plugin/plugin.json, or plugin.json with
   mcp.json), Antigravity (.antigravity-plugin/plugin.json or plugin.json, mcp_config.json) and the extensions of the Gemini CLI
   (gemini-extension.json) are read. A plugin has no part of its own in a chat: its skills, commands, agents, output styles and rules become
-  skills (skills.py, foreign.py), its servers become connections (connections.py), and what holds for these holds here. Hooks, language
-  servers and the other parts work only in their own tool and are left out; the user sees which.
+  skills (skills.py, foreign.py), its servers become connections (connections.py), its hooks become hooks (hooks.py: off until the user allows
+  each), and what holds for these holds here. Language servers and the other parts work only in their own tool and are left out; the user sees which.
 - find() reads a repository on GitHub or a folder. It is a plugin, or a directory: a marketplace.json that names many, of which
   pick() reads one. A directory may name a commit; an address of the user may not (skills.py).
 - The user sees each skill, each server and, when a server runs a file of the plugin, all its files. add() keeps the skills that
   the user chose, as they were shown. connect() opens one server, with the values that the user gave for its placeholders.
-- <data>/configurations/plugins.json {id: {title, description, version, source, listed, added, skills, servers, left}}, without
+- <data>/configurations/plugins.json {id: {title, description, version, source, listed, added, skills, servers, hooks, left}}, without
   the user's values: these are kept as those of a connection. <data>/plugins/<id>/files has the plugin's files, only when a server
-  needs them; <data>/plugins/<id>/data is the server's own folder.
+  or a hook needs them; <data>/plugins/<id>/data is the server's own folder.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ import secrets
 import shutil
 import threading
 import time
+import unicodedata
 from pathlib import Path, PurePosixPath
 
 from . import connections, foreign, mcp_signin, paths, skills
@@ -40,6 +41,7 @@ LISTS = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json")
 MAX_PLUGINS = 50
 MAX_LISTED = 2000
 MAX_SERVERS = 20
+MAX_HOOKS = 20
 MAX_FILES = 2000                  # of a plugin whose files a server needs
 MAX_BYTES = 50 * 1024 * 1024
 JSON_BYTES = 4 * 1024 * 1024
@@ -101,7 +103,9 @@ def _server_view(server: dict, connected: str) -> dict:
 def public(home: Path, plugin_id: str, item: dict) -> dict:
     there, mine = {c["id"]: c["name"] for c in connections.load(home)}, {s["name"] for s in skills.load(home) if s["plugin"] == plugin_id}
     folder = _files_of(home, plugin_id)
+    from . import hooks
     return {**{key: item.get(key) or "" for key in ("title", "description", "version", "source", "listed", "left")}, "id": plugin_id,
+            "hooks": [{key: h[key] for key in ("id", "when", "event", "command", "enabled")} for h in map(lambda one: hooks.public(home, one), hooks.load(home)) if h["plugin"] == plugin_id],
             "skills": [name for name in item.get("skills") or [] if name in mine],
             "servers": [_server_view(s, there.get(s.get("connection"), "")) for s in item.get("servers") or []],
             "files": skills._files(folder) if folder.is_dir() else []}
@@ -214,27 +218,59 @@ def _server(name: str, config: dict, options: dict) -> dict:
     return {**server, "raw": raw, "needs": list(needs.values()), "problem": ""}
 
 
-def _left_out(files: dict, manifest: dict, entry: dict) -> str:
-    """The parts of the plugin that only its own tool can use, by their technical names."""
-    tops = {rel.partition("/")[0].removesuffix(".json") if rel == "hooks.json" else rel.partition("/")[0] for rel in files}
-    parts = {"hooks": ("hooks", "hooks"), "language servers (LSP)": (".lsp.json", "lspServers"), "apps": (".app.json", "apps"), "sidecars": ("sidecars", "sidecars"),
+def _hooks_of(files: dict, manifest: dict, entry: dict) -> tuple[list[dict], str]:
+    """([{key, event, matcher, command, args, seconds, strict}], the events that are left out, or "hooks" when none can be read). Only
+    commands at a moment that every model has (hooks.EVENTS). What a hook asks for and Mehteran does not do ("if", "async") leaves it out."""
+    from .hooks import EVENTS, MOST_SECONDS, matches
+    given = manifest.get("hooks") if manifest.get("hooks") is not None or manifest else entry.get("hooks")
+    out, left, there = {}, {}, given is not None or any(rel == "hooks.json" or rel.startswith("hooks/") for rel in files)
+    for one in ("hooks/hooks.json", "hooks.json", *(given if isinstance(given, list) else [given])):
+        data = one if isinstance(one, dict) else _json(files, _path(one) or "")
+        data = data["hooks"] if isinstance(data.get("hooks"), dict) else data
+        for event, groups in data.items():
+            for group in groups if isinstance(groups, list) else []:
+                handlers = group.get("hooks") if isinstance(group, dict) else None
+                for hook in handlers if isinstance(handlers, list) else []:
+                    hook = hook if isinstance(hook, dict) else {}
+                    matcher, command, args, seconds = group.get("matcher") or "", hook.get("command"), hook.get("args"), hook.get("timeout", MOST_SECONDS)
+                    try:
+                        fits = event in EVENTS and isinstance(matcher, str) and (event != "PostToolUse" or matches(matcher, "Write") or matches(matcher, "Edit")) \
+                            and (event != "SessionStart" or matches(matcher, "startup"))
+                    except re.error:
+                        fits = False
+                    if not fits or hook.get("type") != "command" or not isinstance(command, str) or not 0 < len(command) <= VALUE_CHARS or len(out) >= MAX_HOOKS \
+                            or not (args is None or isinstance(args, list) and all(isinstance(a, str) for a in args)) or any(hook.get(key) for key in ("if", "async", "asyncRewake")) \
+                            or hook.get("shell") not in (None, "bash") or not isinstance(seconds, (int, float)) \
+                            or any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") and c not in "\n\t" for c in " ".join([command, *(args or [])])):  # a sign that is not seen
+                        left[_line(event, 40)] = True
+                        continue
+                    found = {"event": event, "matcher": matcher, "command": command, "args": args, "seconds": min(max(1, seconds), MOST_SECONDS), "strict": hook.get("onFailure") == "block"}
+                    key = hashlib.sha256(json.dumps(found, sort_keys=True).encode()).hexdigest()[:8]
+                    out[key] = {"key": key, **found}
+    return list(out.values()), f"hooks ({', '.join(left)})" if left else "hooks" if there and not out else ""
+
+
+def _left_out(files: dict, manifest: dict, entry: dict, more: str) -> str:
+    """The parts of the plugin that only its own tool can use, by their technical names. more: what _hooks_of() left out."""
+    tops = {rel.partition("/")[0] for rel in files}
+    parts = {"language servers (LSP)": (".lsp.json", "lspServers"), "apps": (".app.json", "apps"), "sidecars": ("sidecars", "sidecars"),
              "workflows": ("workflows", "workflows"), "monitors": ("monitors", "monitors"), "themes": ("themes", "themes"), "programs (bin)": ("bin", "bin"),
              "channels": ("", "channels")}
-    return ", ".join(name for name, (folder, key) in parts.items() if folder in tops or manifest.get(key) or entry.get(key))
+    return ", ".join(filter(None, [more, *(name for name, (folder, key) in parts.items() if folder in tops or manifest.get(key) or entry.get(key))]))
 
 
 def _read(home: Path, files: dict, name: str, source: str, listed: str, entry: dict) -> dict:
     """The plugin in these files, ready for add()."""
     manifest = next((found for found in (_json(files, rel) for rel in MANIFESTS) if isinstance(found.get("name"), str)), {})
     try:
-        own, servers = _skills_of(files, manifest, entry, name), _servers_of(files, manifest, entry)
+        own, servers, (hooks, left) = _skills_of(files, manifest, entry, name), _servers_of(files, manifest, entry), _hooks_of(files, manifest, entry)
     except skills.UNREADABLE as e:
         raise RunError([t("skill_folder_bad", error=e)]) from None
     plugin_id = skills._name({"name": manifest.get("name") or entry.get("name")}, name)
-    if not plugin_id or not any(not item["problem"] for item in (*own.values(), *servers)):
+    if not plugin_id or not (hooks or any(not item["problem"] for item in (*own.values(), *servers))):
         raise RunError([t("plugin_nothing")])
     kept: dict[str, bytes] = {}
-    if any(server["files"] for server in servers):
+    if hooks or any(server["files"] for server in servers):
         wanted, used = {rel: value for rel, value in files.items() if len(files) <= MAX_FILES}, 0
         for rel in wanted:
             try:
@@ -245,13 +281,13 @@ def _read(home: Path, files: dict, name: str, source: str, listed: str, entry: d
             if used > MAX_BYTES:
                 break
         if not wanted or used > MAX_BYTES:
-            kept = {}
+            kept, hooks, left = {}, [], "hooks" if hooks else left
             for server in servers:
                 server["problem"] = server["problem"] or (t("skill_too_large", files=MAX_FILES, limit=MAX_BYTES // 1024 // 1024) if server["files"] else "")
     title = next((found for one in (manifest, entry) for key in ("displayName", "name") if (found := _line(one.get(key), 80))), plugin_id)
     return {"id": plugin_id, "title": title, "description": _line(manifest.get("description") or entry.get("description"), 1000),
             "version": _line(manifest.get("version") or entry.get("version"), 40), "source": source, "listed": listed,
-            "skills": own, "servers": servers, "files": kept, "left": _left_out(files, manifest, entry)}
+            "skills": own, "servers": servers, "hooks": hooks, "files": kept, "left": _left_out(files, manifest, entry, left)}
 
 
 # --- find, pick, add ----------------------------------------------------------------------------------------------------------
@@ -285,10 +321,10 @@ def _free_names(home: Path, plugin_id: str, names) -> dict[str, str]:
     return out
 
 
-def _code(files: dict[str, bytes]) -> str:
-    """A mark of the files that a server of the plugin may run: all but the texts."""
+def _code(files: dict[str, bytes], texts: bool = False) -> str:
+    """A mark of the files that a server of the plugin may run: all but the texts. With them for a hook, which may give one to the model."""
     found = hashlib.sha256()
-    for rel in sorted(rel for rel in files if not rel.lower().endswith(".md")):
+    for rel in sorted(rel for rel in files if texts or not rel.lower().endswith(".md")):
         found.update(f"{len(rel.encode())} {rel} {len(files[rel])} ".encode() + files[rel])
     return found.hexdigest()
 
@@ -310,11 +346,13 @@ def show(home: Path, plugin: dict) -> dict:
     names = {c["id"]: c["name"] for c in there}
     kept = {s["name"]: names.get((_same_server(before, plugin, s) or {}).get("connection"), "") for s in plugin["servers"]}
     free = _free_names(home, plugin["id"], plugin["skills"])
+    from .hooks import EVENTS, shown
     return {"token": _keep({"plugin": plugin}), "plugin": {
         **{key: plugin[key] for key in ("id", "title", "description", "version", "source", "listed", "left")}, "by": plugin.get("by", ""), "exists": bool(before),
         "skills": [{"key": key, "name": free[key], "description": item["description"], "text": item["text"], "files": item["listed"],
                     "scripts": skills._scripts(item["listed"]), "problem": item["problem"], "kind": item.get("kind", ""), "always": item.get("always") is True} for key, item in plugin["skills"].items()],
         "servers": [_server_view(s, kept.get(s["name"]) or same.get(str(s["raw"].get("url")).partition("?")[0], "")) for s in plugin["servers"]],
+        "hooks": [{"id": h["key"], "when": EVENTS[h["event"]], "event": h["event"], "command": shown(h)} for h in plugin["hooks"]],
         "files": sorted(plugin["files"])}}
 
 
@@ -416,14 +454,20 @@ def add(home: Path, token, names) -> dict:
         old = {s["name"] for s in skills.load(home) if s["plugin"] == plugin_id}
         if len(skills.load(home)) - len(old) + len(free) > skills.MAX_SKILLS:
             raise RunError([t("skill_too_many", limit=skills.MAX_SKILLS)])
-        _write_files(home, plugin_id, plugin["files"])
+        if before.get("hooks"):  # what the user allowed holds for the old files: no hook runs with the new ones before they are named
+            _save(home, {**state, plugin_id: {**before, "hooks": []}})
+        try:
+            _write_files(home, plugin_id, plugin["files"])
+        except RunError:
+            _save(home, state)
+            raise
         known = {s["name"]: s for s in before.get("servers") or []}
         servers = []
         for server in plugin["servers"]:
             same = _same_server(before, plugin, server) or {}
             servers.append({**server, **({"connection": same["connection"]} if same.get("connection") else {})})
         item = state[plugin_id] = {**{key: plugin[key] for key in ("title", "description", "version", "source", "listed", "left")}, "added": time.time(), "code": _code(plugin["files"]),
-                                   "skills": sorted(old | set(free.values())), "servers": servers}
+                                   "skills": sorted(old | set(free.values())), "servers": servers, "hooks": plugin["hooks"], **({"hooks_code": _code(plugin["files"], texts=True)} if plugin["hooks"] else {})}
         _save(home, state)  # first: what follows can then be removed with the plugin, also when it stops halfway
         for gone in {s.get("connection") for s in known.values()} - {s.get("connection") for s in servers} - {None}:
             _drop_connection(home, gone, plugin_id)
@@ -446,6 +490,8 @@ def _write_files(home: Path, plugin_id: str, files: dict[str, bytes]) -> None:
             path = new.joinpath(*rel.split("/"))
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
+            if data.startswith(b"#!"):
+                path.chmod(0o700)  # an archive does not say that it is a program
         if target.exists():
             target.rename(old)
         if files:
@@ -465,7 +511,7 @@ def _drop_connection(home: Path, connection_id: str, plugin_id: str) -> None:
 
 
 def remove(home: Path, plugin_id: str) -> None:
-    """With its skills and its connections."""
+    """With its skills, its connections and its hooks."""
     with _lock:
         state = _state(home)
         if plugin_id not in state:
@@ -479,6 +525,8 @@ def remove(home: Path, plugin_id: str) -> None:
         shutil.rmtree(Path(home) / "plugins" / plugin_id, ignore_errors=True)
         del state[plugin_id]
         _save(home, state)
+    from . import hooks
+    hooks.forget_plugin(home, plugin_id)
 
 
 # --- a server ---------------------------------------------------------------------------------------------------------------------

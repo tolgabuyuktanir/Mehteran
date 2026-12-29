@@ -79,14 +79,14 @@ with TemporaryDirectory() as folder:
                     nav, parts = page.locator("#setup-nav a"), page.locator("#setup .setup-part")
                     back, find = page.locator("#setup-back"), page.locator("#setup-find input")
                     nav.first.wait_for()
-                    assert nav.count() == 9 and parts.count() == 10, "the search opens the tenth part"
+                    assert nav.count() == 10 and parts.count() == 11, "the search opens the eleventh part"
                     assert find.is_visible() and not back.is_visible() and page.locator("#setup .setup-part:visible").count() == 0
                     page.wait_for_function("() => [...document.querySelectorAll('#setup-nav .setup-state')].every(e => e.textContent.trim())", timeout=15000)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the overview scrolls the page sideways"
                     if SHOTS:
                         SHOTS.mkdir(parents=True, exist_ok=True)
                         page.screenshot(path=SHOTS / f"setup-{width}-{locale}-overview.png", full_page=True)
-                    for i, part in enumerate(("accounts", "models", "workflows", "connections", "skills", "plugins", "tools", "background", "keys")):
+                    for i, part in enumerate(("accounts", "models", "workflows", "connections", "skills", "plugins", "hooks", "tools", "background", "keys")):
                         nav.nth(i).click()
                         page.locator(f"#setup .setup-part[data-part={part}]").wait_for()
                         assert page.locator("#setup .setup-part:visible").count() == 1 and not find.is_visible(), "one part at a time"

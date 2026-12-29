@@ -288,7 +288,7 @@ async function route() {
   if (!(tab === "workflows" && parts[1] === "import")) closeDrawer();  // the drawer: the import, the Chat tab's memory
   if (hash !== "workflows/new" && $("#new-dialog").open) $("#new-dialog").close();  // its name is asked only there
   try {
-    if (tab === "setup") { showSetupPart(parts[1]); loadLocal(); loadProviders(); loadBackground(); loadVideoSettings(); loadAddons(); loadConnections(); loadSkills(); loadPlugins(); }
+    if (tab === "setup") { showSetupPart(parts[1]); loadLocal(); loadProviders(); loadBackground(); loadVideoSettings(); loadAddons(); loadConnections(); loadSkills(); loadPlugins(); loadHooks(); }
     const shown = tab === "setup" ? loadTools() : tab === "runs" ? showRuns(parts.slice(1))
       : tab === "chat" ? showChat(parts.slice(1)) : showWorkflows(parts.slice(1));
     if (place !== undefined) scrollTo(0, place);  // at once, with what it showed last: later the user may have moved

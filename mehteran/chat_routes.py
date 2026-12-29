@@ -1,5 +1,5 @@
 """HTTP endpoints of the Chat tab: the conversations and their turns (chat.py), the projects (projects.py) and the
-memory (memory.py), the connections (connections.py), the skills (skills.py) and the plugins (plugins.py).
+memory (memory.py), the connections (connections.py), the skills (skills.py), the plugins (plugins.py) and the hooks (hooks.py).
 
 Every route goes through the route table of web.py, so the Host and token checks and the JSON limit apply. Replies
 stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the next piece of the reply.
@@ -7,7 +7,7 @@ stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the 
 
 from pathlib import Path
 
-from . import addons, catalog, chat, checkpoints, code_map, connections, folders, mcp_signin, memory, plugins, projects, skills
+from . import addons, catalog, chat, checkpoints, code_map, connections, folders, hooks, mcp_signin, memory, plugins, projects, skills
 from . import providers as adapters
 from .http_errors import HTTPError
 from .i18n import t
@@ -19,7 +19,7 @@ def _checked(work):
     """work() with a missing conversation or fact as 404 and a running turn as 409 (any other RunError: 400)."""
     try:
         return work()
-    except (chat.NotFound, connections.Missing, memory.Missing, plugins.Missing, projects.Missing, skills.Missing) as e:
+    except (chat.NotFound, connections.Missing, hooks.Missing, memory.Missing, plugins.Missing, projects.Missing, skills.Missing) as e:
         raise HTTPError(404, e.messages[0]) from None
     except connections.SignIn as e:
         raise HTTPError(401, e.messages[0]) from None
@@ -323,6 +323,26 @@ def skill_add(app, m, body) -> dict:
     return {"skills": skills.add(app.home, body.get("token"), body.get("names"))}
 
 
+def hook_list(app, m, body) -> dict:
+    return hooks.listing(app.home)
+
+
+def hook_create(app, m, body) -> dict:
+    return _checked(lambda: hooks.write(app.home, body))
+
+
+def hook_update(app, m, body) -> dict:
+    """{"allow": the mark of what the user saw} switches it on, {"allow": ""} off; else the fields of an own hook."""
+    if "allow" in body:
+        return _checked(lambda: hooks.allow(app.home, m[1], body["allow"]) if body["allow"] else hooks.stop(app.home, m[1]))
+    return _checked(lambda: hooks.write(app.home, body, m[1]))
+
+
+def hook_remove(app, m, body) -> dict:
+    _checked(lambda: hooks.remove(app.home, m[1]))
+    return {"ok": True}
+
+
 def plugin_list(app, m, body) -> dict:
     return plugins.listing(app.home)
 
@@ -427,6 +447,10 @@ def routes(conv: str) -> list:
         ("GET", rf"/api/skills/{SKILL}", skill_get),
         ("PUT", rf"/api/skills/{SKILL}", skill_update),
         ("DELETE", rf"/api/skills/{SKILL}", skill_remove),
+        ("GET", r"/api/hooks", hook_list),
+        ("POST", r"/api/hooks", hook_create),
+        ("PUT", rf"/api/hooks/({hooks.ID})", hook_update),
+        ("DELETE", rf"/api/hooks/({hooks.ID})", hook_remove),
         ("GET", r"/api/plugins", plugin_list),
         ("POST", r"/api/plugin-find", plugin_find),
         ("POST", r"/api/plugin-pick", plugin_pick),

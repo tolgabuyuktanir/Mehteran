@@ -239,7 +239,7 @@ def _plugin(plugin_id: str, title: str, description: str, version: str, source: 
     if not server["problem"] and command and shutil.which(command[0]) is None and not programs.brings(command):  # else connecting it offers the program
         server["problem"] = t("addon_program", program=command[0])
     return {"id": plugin_id, "title": title, "description": description, "version": version, "source": source, "listed": "", "by": by,
-            "skills": {}, "servers": [server], "files": {}, "left": ""}
+            "skills": {}, "servers": [server], "hooks": [], "files": {}, "left": ""}
 
 
 # Servers that Mehteran names itself, tried on 2026-12-29. reads: the tools that only read; the server does not mark them so.
