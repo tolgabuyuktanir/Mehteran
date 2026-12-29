@@ -94,7 +94,7 @@ function connectionCard(c, open) {
   const again = async (e) => { if (await act(e.currentTarget, () => api("POST", `/api/connections/${c.id}/check`, {}))) loadConnections(); };
   const signIn = async (e) => {
     const added = await act(e.currentTarget, () => connectionSignIn(c.name, {connection: c.id}));
-    $("#confirm-dialog").close();
+    if ($("#confirm-dialog [data-signin]")) $("#confirm-dialog").close();  // not another window that the user opened meanwhile
     if (added) connectionAdded(added);
   };
   const remove = async () => {

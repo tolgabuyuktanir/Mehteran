@@ -201,7 +201,7 @@ def project_create(app, m, body) -> dict:
 
 def project_update(app, m, body) -> dict:
     changes = {**_fields(body, ("name", "access", "privacy", "model")), **_off(body),
-               **({"shared_chats": _flag(body, "shared_chats")} if "shared_chats" in body else {})}
+               **{key: _flag(body, key) for key in ("shared_chats", "search_documents") if key in body}}
     return _project(_checked(lambda: app.chats.project_update(m[1], changes)))
 
 
@@ -251,8 +251,15 @@ def signin_cancel(app, m, body) -> dict:
     return {"ok": True}
 
 
+def addon_find(app, m, body) -> dict:
+    """{"words"}: plugins, skills and connections of the lists and of the public registry."""
+    return addons.find(app.home, body.get("words"))
+
+
 def addon_card(app, m, body) -> dict:
-    """The texts of a card under a reply: {"id"} of a list, or {"source"} that the user wrote."""
+    """The texts of a card under a reply: {"id"} of a list, or {"source"} that the user wrote; {"what", "id"}: what the user has."""
+    if "what" in body:
+        return {"there": next((e for e in addons.installed(app.home) if e["what"] == body["what"] and e["id"] == body.get("id")), None)}
     return addons.card(app.home, body.get("id"), body.get("source"))
 
 
@@ -407,6 +414,7 @@ def routes(conv: str) -> list:
         ("POST", r"/api/signin", signin_start),
         ("GET", r"/api/signin/([0-9a-f]{32})", signin_status),
         ("DELETE", r"/api/signin/([0-9a-f]{32})", signin_cancel),
+        ("POST", r"/api/addon-find", addon_find),
         ("POST", r"/api/addon-card", addon_card),
         ("POST", r"/api/addon-look", addon_look),
         ("GET", r"/api/skills", skill_list),

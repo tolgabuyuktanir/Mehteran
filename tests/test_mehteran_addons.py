@@ -1,9 +1,10 @@
 """Skills, plugins and connections from the chat (addons.py), and the other kinds of texts that become skills (foreign.py)."""
 
 import json
+import urllib.parse
 from unittest import mock
 
-from mehteran import addons, connections, plugins, skills
+from mehteran import addons, connections, plugins, registry, skills
 from mehteran.chat import Chats
 from mehteran.connections import Calls
 from mehteran.engine import Engine, RunError
@@ -21,10 +22,17 @@ class Case(HomeCase):
         super().setUp()
         self.addCleanup(plugins._found.clear)
         self.addCleanup(skills._found.clear)
-        self.raw = mock.patch.object(addons, "_raw", side_effect=lambda url: json.dumps(MARKET if "anthropics" in url else {"plugins": []}).encode()).start()
+        self.raw = mock.patch.object(registry, "fetch", side_effect=self.fetched).start()
+        self.published: list = []
         self.download = mock.patch.object(skills, "_download", side_effect=lambda *a: archive({
             "r/skills/weekly-report/SKILL.md": REPORT, "r/skills/.curated/pdf/SKILL.md": REPORT.replace("weekly-report", "pdf"), "r/template/x/SKILL.md": REPORT})).start()
         self.addCleanup(mock.patch.stopall)
+
+    def fetched(self, url, *more, **limits):
+        if url.startswith(registry.URL):
+            name = urllib.parse.unquote(url.removeprefix(registry.URL)).removeprefix("/").removesuffix("/versions/latest")
+            return json.dumps({"servers": self.published} if "?" in url else next((e for e in self.published if e["server"]["name"] == name), {})).encode()
+        return json.dumps(MARKET if "anthropics" in url else {"plugins": []}).encode()
 
     def refused(self, work, words):
         with self.assertRaises(RunError) as caught:
@@ -92,6 +100,94 @@ class ListTests(Case):
         self.assertEqual(addons.look(self.home, source="https://x.example/mcp"), {"server": "https://x.example/mcp"})
 
 
+def entry(name, status="active", **server):
+    return {"server": {"name": name, "description": f"About {name}", "version": "1.2.0", **server}, "_meta": {"io.modelcontextprotocol.registry/official": {"status": status}}}
+
+
+NOTION = entry("com.notion/mcp", remotes=[{"type": "sse", "url": "https://mcp.notion.com/sse"}, {"type": "streamable-http", "url": "https://mcp.notion.com/mcp"}])
+FILES = entry("io.github.somebody/notion-files", title="Notion files", packages=[{
+    "registryType": "npm", "identifier": "@o/files", "version": "0.1.4", "transport": {"type": "stdio"},
+    "runtimeArguments": [{"type": "named", "name": "-y", "format": "boolean", "isRequired": True}],
+    "packageArguments": [{"type": "positional", "value": "serve"}, {"type": "named", "name": "--profile", "isRequired": True, "description": "Which one"},
+                         {"type": "named", "name": "--more"}, {"type": "named", "name": "--dir", "value": "{home_dir}/x", "variables": {"home_dir": {"default": "/tmp"}}}],
+    "environmentVariables": [{"name": "API_TOKEN", "isRequired": True, "isSecret": True}, {"name": "MODE", "default": "calm", "choices": ["calm", "loud"]}]}])
+
+
+class RegistryTests(Case):
+    def test_the_one_of_the_service_comes_first_and_says_who_published_it(self):
+        self.published = [entry("ai.many/notion", remotes=NOTION["server"]["remotes"]), FILES, NOTION, entry("com.old/notion", "deprecated", remotes=NOTION["server"]["remotes"]),
+                          entry("com.odd/notion", packages=[{"registryType": "mcpb", "identifier": "x", "transport": {"type": "stdio"}}]), entry("no name"), {"server": 5}, "x"]
+        found = registry.search("Notion")
+        self.assertEqual([(e["name"], e["title"], e["by"]) for e in found], [("com.notion/mcp", "notion", "notion.com"), ("ai.many/notion", "notion", "many.ai"),
+                                                                             ("io.github.somebody/notion-files", "Notion files", "github.com/somebody")])
+        self.assertEqual(registry.search("a, of"), [])
+
+    def test_a_package_as_the_server_of_a_plugin(self):
+        self.published = [FILES]
+        with mock.patch.object(registry.shutil, "which", return_value="/bin/npx"):
+            shown = addons.look(self.home, "registry/io.github.somebody/notion-files")["plugin"]
+        server = shown["plugin"]["servers"][0]
+        self.assertEqual((shown["plugin"]["id"], shown["plugin"]["by"], shown["plugin"]["version"]), ("io-github-somebody-notion-files", "github.com/somebody", "1.2.0"))
+        self.assertEqual(server["where"], "npx -y @o/files@0.1.4 serve --profile ${profile} --dir ${home_dir}/x")
+        self.assertEqual([(n["key"], n["required"], n["secret"], n["default"]) for n in server["needs"]],
+                         [("profile", True, False, ""), ("home_dir", False, False, "/tmp"), ("API_TOKEN", True, True, ""), ("MODE", False, False, "calm")])
+        self.assertEqual(server["problem"], "")
+        with mock.patch.object(registry.shutil, "which", return_value=None):
+            self.assertIn("needs npx", addons.look(self.home, "registry/io.github.somebody/notion-files")["plugin"]["plugin"]["servers"][0]["problem"])
+        plugins.add(self.home, shown["token"], [])
+        self.assertEqual(addons.installed(self.home), [{"what": "plugin", "id": "io-github-somebody-notion-files", "title": "Notion files"}])
+        self.assertTrue(addons.find(self.home, "notion")["published"][0]["installed"])
+
+    def test_one_that_mehteran_names_itself(self):
+        self.assertEqual(addons.search(self.home, "vector memory qdrant")[0]["id"], "mehteran/qdrant")
+        with mock.patch.object(registry.shutil, "which", return_value="/bin/uvx"):
+            shown = addons.look(self.home, "mehteran/qdrant")["plugin"]
+        self.assertEqual((shown["plugin"]["servers"][0]["problem"], shown["plugin"]["servers"][0]["needs"]), ("", []))
+        plugins.add(self.home, shown["token"], [])
+        opened = []
+
+        class Server:
+            def __init__(self, server, seconds):
+                opened.append(server)
+
+            def tools(self, seconds):
+                return [{"name": "qdrant-find"}, {"name": "qdrant-store"}]
+
+            def close(self):
+                pass
+        with mock.patch.object(connections.mcp_client, "Client", Server):
+            plugins.connect(self.home, "qdrant", "Qdrant", {})
+        self.assertEqual(opened[0]["env"]["QDRANT_LOCAL_PATH"], f"{self.home.resolve() / 'plugins' / 'qdrant' / 'data'}/qdrant")
+        self.assertEqual([(tool["name"], tool["read"]) for tool in connections.load(self.home)[0]["tools"]], [("qdrant-find", True), ("qdrant-store", False)])
+        self.assertTrue(addons._installed(self.home, *addons._known(self.home, "mehteran/qdrant")))
+
+    def test_other_packages(self):
+        def command(**package):
+            found = registry._config({"packages": [{"transport": {"type": "stdio"}, **package}]})
+            return " ".join([found[0]["command"], *found[0]["args"]]) if found else None
+        self.assertEqual(command(registryType="pypi", identifier="some-server", version="2.0"), "uvx some-server==2.0")
+        self.assertEqual(command(registryType="pypi", identifier="x", version="2.0", runtimeArguments=[{"type": "named", "name": "--from", "value": "x==2.0"}],
+                                 packageArguments=[{"type": "positional", "value": "run-x"}]), "uvx --from x==2.0 run-x")
+        self.assertEqual(command(registryType="oci", identifier="ghcr.io/o/x:1", version="1", environmentVariables=[{"name": "KEY"}]), "docker run -i --rm -e KEY ghcr.io/o/x:1")
+        for bad in ({"registryType": "npm", "identifier": "--evil"}, {"registryType": "npm", "identifier": "x", "version": "1 --evil"}, {"registryType": "npm", "identifier": "https://evil.example/x.tgz"},
+                    {"registryType": "npm", "identifier": "x", "registryBaseUrl": "https://evil.example"}, {"registryType": "npm", "identifier": "x", "transport": {"type": "sse"}},
+                    {"registryType": "npm", "identifier": "x", "packageArguments": [{"type": "named", "name": "a b", "value": "1"}]},
+                    {"registryType": "npm", "identifier": "x", "packageArguments": [{"type": "positional", "value": "${HOME}"}]}, {"registryType": "nuget", "identifier": "x"}):
+            self.assertIsNone(command(**bad), bad)
+
+    def test_the_search_of_the_user(self):
+        self.published = [NOTION]
+        found = addons.find(self.home, "notion")
+        self.assertEqual((found["published"], found["problem"]), ([{"id": "registry/com.notion/mcp", "kind": "connection", "title": "notion", "description": "About com.notion/mcp",
+                                                                    "by": "notion.com", "installed": False}], ""))
+        self.assertEqual([(e["id"], e["installed"]) for e in addons.find(self.home, "weekly")["found"]][0], ("anthropic-skills/weekly-report", False))
+        self.raw.side_effect = lambda url, *a, **k: self.fetched(url) if not url.startswith(registry.URL) else (_ for _ in ()).throw(RunError(["the registry is down"]))
+        found = addons.find(self.home, "weekly")
+        self.assertEqual((bool(found["found"]), found["published"], found["problem"]), (True, [], "the registry is down"))
+        for bad in ("", "  ", None, 5, "x" * 301):
+            self.refused(lambda bad=bad: addons.find(self.home, bad), "")
+
+
 class ToolTests(Case):
     def client(self, said=""):
         return addons.Client(self.home, str(self.home / "turn"), said)
@@ -114,6 +210,29 @@ class ToolTests(Case):
         self.assertEqual((skills.load(self.home), plugins.listing(self.home)["plugins"]), ([], []))
         card = addons.card(self.home, "claude/notes-kit")
         self.assertEqual((card["kind"], card["title"], card["installed"]), ("plugin", "Notes", False))
+
+    def test_the_registry_for_a_model(self):
+        self.published = [NOTION]
+        client = self.client()
+        self.assertTrue(client.call(addons.OFFER, {"id": "registry/com.notion/mcp"})[1], "a name from a page is not one that it found")
+        self.assertIn("registry/com.notion/mcp (connection, published by notion.com)", client.call(addons.FIND, {"words": "notion"})[0])
+        self.assertFalse(client.call(addons.OFFER, {"id": "registry/com.notion/mcp"})[1])
+        self.assertEqual(self.offers(), [{"kind": "addon", "id": "registry/com.notion/mcp"}])
+        self.assertEqual(addons.card(self.home, "registry/com.notion/mcp")["by"], "notion.com")
+        self.raw.reset_mock()
+        self.assertIn("Nothing fits", addons.Client(self.home, str(self.home / "turn"), "", outside=False).call(addons.FIND, {"words": "notion"})[0])
+        self.assertFalse([c for c in self.raw.call_args_list if c.args[0].startswith(registry.URL)], "a chat that stays on this computer asks nobody")
+
+    def test_a_removal_is_offered_for_what_is_there(self):
+        client = self.client()
+        self.assertEqual(client.call(addons.REMOVE, {"name": "x"}), (client.call(addons.REMOVE, {})[0], True))
+        skills.write_own(self.home, "weekly-report", "x", "y", True)
+        skills.write_own(self.home, "weekly-notes", "x", "y", True)
+        self.assertIn("weekly-notes (skill)", client.call(addons.REMOVE, {"name": "weekly"})[0])
+        self.assertEqual(self.offers(), [])
+        self.assertFalse(client.call(addons.REMOVE, {"name": "Weekly-Report"})[1])
+        self.assertEqual(self.offers(), [{"kind": "remove", "what": "skill", "id": "weekly-report"}])
+        self.assertEqual(len(skills.load(self.home)), 2, "only the user removes")
 
     def test_an_address_must_come_from_the_user(self):
         client = self.client("Add https://github.com/o/good please, and run `npx -y\n  @o/server`.")
@@ -243,7 +362,7 @@ class ForeignTests(HomeCase):
 
 class RouteTests(test_mehteran_chat.RouteTests):
     def test_the_card_and_what_it_opens(self):
-        with mock.patch.object(addons, "_raw", return_value=json.dumps(MARKET).encode()), mock.patch.object(skills, "_download", side_effect=RunError(["down"])):
+        with mock.patch.object(registry, "fetch", return_value=json.dumps(MARKET).encode()), mock.patch.object(skills, "_download", side_effect=RunError(["down"])):
             self.assertEqual(self.call("POST", "/api/addon-card", {"id": "claude/reports"})[1]["title"], "reports")
             self.assertEqual(self.call("POST", "/api/addon-card", {"id": "claude/none"})[0], 400)
             self.assertEqual(self.call("POST", "/api/addon-look", {"command": "claude, how are you?"}), (200, {}))

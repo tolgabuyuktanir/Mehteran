@@ -1,8 +1,9 @@
 """Projects: a folder on the user's disk with its chats, and the files in it that every model of the project gets.
 
 - The list: <data>/configurations/projects.json = {"root", "projects": [{id (12 hex), name, folder, access, privacy,
-  model, tools_off, shared_chats, created}]}. tools_off: the connections (connections.py) that its chats do not use.
-  shared_chats: false when a model may not read the project's other chats (project_chats.py). root: where the user made the last new project folder. The folder itself is the user's: removing
+  model, tools_off, shared_chats, search_documents, created}]}. tools_off: the connections (connections.py) that its chats do not use.
+  shared_chats: false when a model may not read the project's other chats (project_chats.py). search_documents: false when it may not search
+  the project's documents (doc_search.py). root: where the user made the last new project folder. The folder itself is the user's: removing
   a project from the list leaves it alone.
 - A chat of a project has the project's folder. The project's access ("read" | "edit") and privacy are the limits of
   its chats: a chat may only narrow them (limits(), used by chat.Chats).
@@ -132,7 +133,7 @@ def _fields(changes: dict) -> dict:
         if key == "tools_off":
             out[key] = connections.ids(value)
             continue
-        if key == "shared_chats" and isinstance(value, bool):
+        if key in ("shared_chats", "search_documents") and isinstance(value, bool):
             out[key] = value
             continue
         if not isinstance(value, str):

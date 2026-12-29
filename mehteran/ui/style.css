@@ -1849,8 +1849,12 @@ pre.json-view { font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wra
 #connections .rec-card .btn, #skills .rec-card .btn, #plugins .rec-card .btn { margin-top: auto; }
 #skills .rec-card p { overflow-wrap: anywhere; }
 .chat-menu-skills { max-height: 15rem; overflow-y: auto; }
-#connections, #connections > .stack, #skills, #skills > .stack, #plugins, #plugins > .stack { gap: 14px; }
+#addons, #addons > .stack, #connections, #connections > .stack, #skills, #skills > .stack, #plugins, #plugins > .stack { gap: 14px; }
 .plugin-where { overflow-wrap: anywhere; }
+.addon-search { flex-wrap: nowrap; max-width: 40rem; }
+.addon-search input { flex: 1; min-width: 0; }
+#addons .rec-card > div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.setup-part .rec-grid > .rec-card > .btn-place { grid-column: 2; grid-row: 1 / span 2; }
 .plugin-list { max-height: 24rem; overflow-y: auto; gap: 2px; }
 .plugin-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px; border-radius: 8px; cursor: pointer; }
 .plugin-row:hover { background: var(--line); }

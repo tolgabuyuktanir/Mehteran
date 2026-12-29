@@ -1,11 +1,13 @@
 """Skills, plugins and connections from the chat: the user writes what they want, a model looks for it or drafts it, and a card under
 the reply lets the user look and confirm. A model installs nothing.
 
-- Client gives a model three tools of the MCP server "mehteran". find_addons searches the lists of LISTS and the catalogue of
-  connections; offer_addon names one of them, or an address or a command that the user wrote; offer_skill gives the draft of a skill.
-  Each offer is a file in the turn's folder; chat.py puts them into the reply (taken()).
+- Client gives a model four tools of the MCP server "mehteran". find_addons searches the lists of LISTS, the catalogue of connections and
+  the public registry of MCP servers (registry.py); offer_addon names one of them, or an address or a command that the user wrote;
+  offer_skill gives the draft of a skill; offer_removal names one that the user has. Each offer is a file in the turn's folder; chat.py
+  puts them into the reply (taken()).
 - An address or a command that a model offers must stand in a message of the user: what a page or a file says cannot become a card.
-- The lists are read from GitHub, at most once in KEEP_SECONDS, and searched here: no word of the chat leaves this computer.
+- The lists are read from GitHub, at most once in KEEP_SECONDS, and searched here. The registry gets the few words that are searched for,
+  and not those of a chat with "Only models on this computer". find() is the same search for the user, in Setup.
 - command() reads the install commands of the command-line tools ("/plugin install x@y", "claude mcp add …", "npx skills add …"), so that a
   line from the page of a plugin works here as it is written.
 - look() is what the card opens: the plugin or the skills as plugins.py and skills.py show them, or a server for the window of
@@ -20,16 +22,14 @@ import secrets
 import shutil
 import threading
 import time
-import urllib.error
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
-from . import connections, nodes, paths, plugins, project_chats, skills, urlfetch
+from . import connections, i18n, nodes, paths, plugins, project_chats, registry, skills
 from .engine import RunError
 from .i18n import t
 
-FIND, OFFER, DRAFT = "find_addons", "offer_addon", "offer_skill"
+FIND, OFFER, DRAFT, REMOVE = "find_addons", "offer_addon", "offer_skill", "offer_removal"
 # raw: the marketplace.json, read alone; without it the whole repository is read once for its skills.
 LISTS = {
     "claude": {"title": "Claude Code", "source": plugins.DIRECTORY,
@@ -42,14 +42,15 @@ LISTS = {
 MARKETS = {"claude-plugins-official": "claude", "openai-curated": "codex", "openai-plugins": "codex"}
 KEEP_SECONDS = 24 * 3600
 AGAIN_SECONDS = 600           # after a list could not be read
-RAW_BYTES = 5 * 1024 * 1024
 FOUND = 12
+FOUND_REGISTRY = 8            # for a model; the user sees up to REGISTRY_SHOWN
+REGISTRY_SHOWN = 30
 MAX_OFFERS = 3
 SOURCE_CHARS = 4000
 DRAFT_CHARS = 40_000
 SAID_CHARS = 60_000           # of the user's messages, for the check of an address
 BETWEEN = "\0"                # between two messages of the user
-ID = re.compile(r"([a-z-]{1,20})/([^\s/]{1,80})\Z")
+ID = re.compile(r"([a-z-]{1,20})/(\S{1,250})\Z")   # "claude/notion", "registry/com.notion/mcp"
 # Words of a message that may ask for one of these, in the languages of the web interface. With them a chat that has no tools yet gets these.
 WANTED = re.compile(r"skill|plug-?\s?in|\bmcp\b|add-?on|extension|marketplace|\bnpx\b|\buvx\b|connector|\bconnect|github\.com|sub-?agent|\bagents?\b"
                     r"|eklenti|beceri|bağlantı|yetenek|araç|ajan|bacarıq|əlavə|bağlantı|erweiterung|fähigkeit|verbind|werkzeug|habilidad|complemento|extensi|conector|conect"
@@ -59,8 +60,9 @@ WANTED = re.compile(r"skill|plug-?\s?in|\bmcp\b|add-?on|extension|marketplace|\b
 SYSTEM = (f"The user can add skills (instructions for a kind of work), plugins and connections (MCP servers) to Mehteran from this chat. Use these "
           f'tools only when the user asks for that. To look for one: {FIND} {{"words": "a few English words"}}, then {OFFER} {{"id": "its id"}} for '
           f'the one that fits best. For an address or a command that the user wrote: {OFFER} {{"source": "exactly as the user wrote it"}}. To save '
-          f'something as a skill, or to change a skill that the user wrote: {DRAFT} {{"name", "description", "text"}}. Each offer becomes a card '
-          "under your reply, where the user looks at it and confirms. Nothing is installed or saved before that: never say that it is, and do "
+          f'something as a skill, or to change a skill that the user wrote: {DRAFT} {{"name", "description", "text"}}. To remove one that the '
+          f'user has: {REMOVE} {{"name"}}. Each offer becomes a card '
+          "under your reply, where the user looks at it and confirms. Nothing is installed, saved or removed before that: never say that it is, and do "
           "not change the settings of a command-line tool instead. Tell the user in a sentence or two what you offer and why.")
 TOOLS = [
     {"name": FIND, "description": "Searches the plugins, skills and connections that the user can add to Mehteran.",
@@ -71,6 +73,10 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {
          "id": {"type": "string", "description": f"The id that {FIND} gave."},
          "source": {"type": "string", "description": "Instead of an id: the GitHub address, the server address, the command or the JSON that the user wrote, unchanged."}}},
+     "annotations": {"readOnlyHint": True}},
+    {"name": REMOVE, "description": "Offers the user to remove a plugin, a skill or a connection that they have. The user sees a card and decides; nothing is removed by this.",
+     "inputSchema": {"type": "object", "properties": {
+         "name": {"type": "string", "description": "Its name. Without a name: the answer lists what the user has."}}},
      "annotations": {"readOnlyHint": True}},
     {"name": DRAFT, "description": "Gives the user the draft of a skill to save. The user reads, changes and saves it; nothing is saved by this.",
      "inputSchema": {"type": "object", "required": ["name", "description", "text"], "properties": {
@@ -83,30 +89,12 @@ _lock = threading.Lock()
 
 # --- the lists --------------------------------------------------------------------------------------------------------
 
-def _raw(url: str) -> bytes:
-    """A small file of a public repository: only a public address, no proxy, no redirect."""
-    end = time.monotonic() + 40
-    try:
-        with urlfetch._opener().open(urllib.request.Request(url, headers={"User-Agent": "Mehteran/1"}), timeout=20) as res:
-            data = b""
-            while chunk := res.read(256 * 1024):
-                data += chunk
-                if len(data) > RAW_BYTES or time.monotonic() > end:
-                    raise RunError([t("skill_repo_failed", error=t("url_timeout", seconds=40))])
-            return data
-    except urllib.error.HTTPError as e:
-        with e:
-            raise RunError([t("skill_repo_failed", error=f"HTTP {e.code}")]) from None
-    except (OSError, urlfetch.FetchError, ValueError) as e:
-        raise RunError([t("skill_repo_failed", error=getattr(e, "reason", e))]) from None
-
-
 def _read(key: str) -> list[dict]:
     """[{name, title, description, at}] of one list as it is on GitHub. at: the address of a skill."""
     one = LISTS[key]
     if "raw" in one:
         try:
-            found = json.loads(_raw(one["raw"]))["plugins"]
+            found = json.loads(registry.fetch(one["raw"]))["plugins"]
             found = [e for e in found if isinstance(e, dict) and plugins._line(e.get("name"), 80)][:plugins.MAX_LISTED]
         except (ValueError, KeyError, TypeError, RecursionError):
             raise RunError([t("plugin_nothing")]) from None
@@ -160,31 +148,60 @@ def _entry(home: Path, addon_id) -> tuple[str, dict] | None:
     found = ID.match(addon_id) if isinstance(addon_id, str) else None
     if not found:
         return None
+    if found[1] == "registry":
+        entry = registry.get(found[2])
+        return ("registry", entry) if entry else None
+    if found[1] == "mehteran":
+        one = registry.OWN.get(found[2])
+        return ("mehteran", {"name": found[2], **one}) if one else None
     entries = _services(home) if found[1] == "connection" else index(home).get(found[1]) or []
     entry = next((e for e in entries if e["name"] == found[2]), None)
     return (found[1], entry) if entry else None
 
 
 def _kind(key: str) -> str:
-    return "connection" if key == "connection" else "plugin" if "raw" in LISTS[key] else "skill"
+    return "connection" if key in ("connection", "registry", "mehteran") else "plugin" if "raw" in LISTS[key] else "skill"
 
 
 def search(home: Path, words: str) -> list[dict]:
-    """[{id, kind, title, description}], the best first."""
+    """[{id, kind, title, description, list}], the best first."""
     terms = project_chats._terms(words)
-    everything = [("connection", e) for e in _services(home)] + [(key, e) for key, entries in index(home).items() for e in entries]
+    everything = [("connection", e) for e in _services(home)] + [("mehteran", {"name": name, **one}) for name, one in registry.OWN.items()] + [(key, e) for key, entries in index(home).items() for e in entries]
     scored = []
     for key, e in everything:
         named, about = project_chats.plain(f"{e['name']} {e['title']}"), project_chats.plain(e["description"])
         score = sum(6 if term in re.findall(r"[^\W_]+", named) else 4 if term in named else 1 if term in about else 0 for term in terms)
         if score:
-            scored.append((-score, len(scored), {"id": f"{key}/{e['name']}", "kind": _kind(key), "title": e["title"], "description": e["description"]}))
+            scored.append((-score, len(scored), {"id": f"{key}/{e['name']}", "kind": _kind(key), "title": e["title"], "description": e["description"],
+                                                   "list": LISTS[key]["title"] if key in LISTS else ""}))
     return [item for *_, item in sorted(scored)[:FOUND]]
+
+
+def _published(entry: dict) -> dict:
+    return {"id": f"registry/{entry['name']}", "kind": "connection", "title": entry["title"], "description": entry["description"], "by": entry["by"]}
+
+
+def find(home: Path, words) -> dict:
+    """The search of the user: {"found": of the lists, "published": of the registry, "problem": why the registry gave nothing}."""
+    if not isinstance(words, str) or not words.strip() or len(words) > 300:
+        raise RunError([t("bad_request")])
+    with ThreadPoolExecutor(1, initializer=i18n.set_request, initargs=(i18n.current(),)) as pool:
+        asked = pool.submit(registry.search, words)
+        found, problem = search(home, words), ""
+        try:
+            published = [_published(e) for e in asked.result()[:REGISTRY_SHOWN]]
+        except RunError as e:
+            published, problem = [], str(e)
+    there = plugins._state(home)
+    return {"found": [{**e, "installed": _installed(home, *_known(home, e["id"]))} for e in found],
+            "published": [{**e, "installed": registry.plugin_id(e["id"].partition("/")[2]) in there} for e in published], "problem": problem}
 
 
 def _installed(home: Path, key: str, entry: dict) -> bool:
     if key == "connection":
         return any(c["id"] == entry["name"] for c in connections.load(home))
+    if key in ("registry", "mehteran"):
+        return registry.plugin_id(entry["name"]) in plugins._state(home)
     if _kind(key) == "skill":
         return any(s["name"] == entry["name"] and s["source"].startswith(LISTS[key]["source"]) for s in skills.load(home))
     return any(entry["title"] == p["title"] or i == entry["name"] for i, p in plugins._state(home).items() if p.get("listed", "").startswith(LISTS[key]["source"]))
@@ -296,7 +313,7 @@ def card(home: Path, addon_id=None, source=None) -> dict:
             return {"kind": "connection" if "server" in asked else "plugin", "title": "", "description": "", "where": source.strip(), "installed": False}
         addon_id = asked["id"]
     key, entry = _known(home, addon_id)
-    return {"kind": _kind(key), "title": entry["title"], "description": entry["description"], "where": entry.get("at") or (LISTS[key]["source"] if key in LISTS else ""),
+    return {"kind": _kind(key), "title": entry["title"], "description": entry["description"], "by": entry.get("by", ""), "where": entry.get("at") or (LISTS[key]["source"] if key in LISTS else ""),
             "installed": _installed(home, key, entry), **({"service": entry["name"]} if key == "connection" else {})}
 
 
@@ -326,6 +343,10 @@ def look(home: Path, addon_id=None, source=None) -> dict:
     key, entry = _known(home, asked["id"])
     if key == "connection":
         return {"service": entry["name"]}
+    if key == "registry":
+        return {"plugin": plugins.show(home, registry.plugin(entry))}
+    if key == "mehteran":
+        return {"plugin": plugins.show(home, registry.own(entry["name"]))}
     if _kind(key) == "skill":
         return {"skills": skills.find(home, entry["at"])}
     found = plugins.find(home, LISTS[key]["source"])
@@ -335,6 +356,13 @@ def look(home: Path, addon_id=None, source=None) -> dict:
     if one is None:
         raise RunError([t("plugin_not_readable", name=entry["title"])])
     return {"plugin": plugins.pick(home, found["token"], one["index"])}
+
+
+def installed(home: Path) -> list[dict]:
+    """[{what, id, title}] of all that the user added. One that came with a plugin goes with the plugin."""
+    return [*({"what": "plugin", "id": i, "title": p["title"]} for i, p in sorted(plugins._state(home).items())),
+            *({"what": "connection", "id": c["id"], "title": c["name"]} for c in connections.load(home) if not c.get("plugin")),
+            *({"what": "skill", "id": s["name"], "title": s["name"]} for s in skills.load(home) if not s["plugin"])]
 
 
 # --- a chat turn ------------------------------------------------------------------------------------------------------------
@@ -373,14 +401,15 @@ def _wrote(said: str, source: str) -> bool:
 class Client:
     """The tools for one turn (connections.Calls). folder: of the turn's tools; said: what said() gave."""
     tools = TOOLS
-    names = {FIND, OFFER, DRAFT}
+    names = {FIND, OFFER, DRAFT, REMOVE}
 
-    def __init__(self, home: Path, folder: str, said: str) -> None:
-        self.home, self.folder, self.said = Path(home), Path(folder) / "offers", said
+    def __init__(self, home: Path, folder: str, said: str, outside: bool = True) -> None:
+        """outside: the words of a search may go to the registry."""
+        self.home, self.folder, self.said, self.outside = Path(home), Path(folder) / "offers", said, outside
 
     def call(self, name: str, arguments: dict) -> tuple[str, bool]:
         try:
-            return {FIND: self._find, OFFER: self._offer, DRAFT: self._draft}[name](arguments)
+            return {FIND: self._find, OFFER: self._offer, DRAFT: self._draft, REMOVE: self._remove}[name](arguments)
         except RunError as e:
             return str(e), True
 
@@ -388,12 +417,27 @@ class Client:
         words = str(given.get("words") or given.get("query") or "")[:300]
         if not words.strip():
             return '"words" is missing.', True
-        found = search(self.home, words)
-        if not found:
+        found, published = search(self.home, words), []
+        if self.outside:
+            try:
+                published = [_published(e) for e in registry.search(words)[:FOUND_REGISTRY]]
+            except RunError:
+                pass  # the lists still answer
+        if not found and not published:
             return "Nothing fits. Try other English words, or ask the user for the address of the one that they mean.", False
         self.folder.parent.mkdir(parents=True, exist_ok=True)
-        (self.folder.parent / "found.json").write_text(json.dumps([e["id"] for e in found if not _installed(self.home, *_known(self.home, e["id"]))]), encoding="utf-8")
-        return nodes.wrap_data("add-ons", "\n".join(f"{e['id']} ({e['kind']}): {e['title']}. {e['description'][:220]}" for e in found)), False
+        (self.folder.parent / "found.json").write_text(json.dumps([e["id"] for e in found if not _installed(self.home, *_known(self.home, e["id"]))] + [e["id"] for e in published]), encoding="utf-8")
+        lines = [f"{e['id']} ({e['kind']}): {e['title']}. {e['description'][:220]}" for e in found]
+        if published:
+            lines += ["", "From the public registry, where anyone can publish. Offer one of these only when nothing above fits, and prefer the one that the service itself published:"]
+            lines += [f"{e['id']} (connection, published by {e['by']}): {e['title']}. {e['description'][:220]}" for e in published]
+        return nodes.wrap_data("add-ons", "\n".join(lines)), False
+
+    def _seen(self) -> list:
+        try:
+            return json.loads((self.folder.parent / "found.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
 
     def _keep(self, offer: dict) -> tuple[str, bool]:
         with _lock:
@@ -418,6 +462,8 @@ class Client:
                         f"Use {FIND}, or ask the user to write it.", True)
             card(self.home, source=source)
             return self._keep({"kind": "addon", "source": source})
+        if addon_id.startswith("registry/") and addon_id not in self._seen():  # not one that a page or a file names
+            return f"Look for it with {FIND} first.", True
         key, entry = _known(self.home, addon_id)
         if _installed(self.home, key, entry):
             return "The user has this one already.", False
@@ -432,3 +478,12 @@ class Client:
         if known and known["source"] != "own":
             return f'The user has a skill "{name}" of somebody else. Choose another name.', True
         return self._keep({"kind": "skill", "name": name, "description": description, "text": text})
+
+    def _remove(self, given: dict) -> tuple[str, bool]:
+        there, name = installed(self.home), project_chats.plain(str(given.get("name") or "").strip())
+        named = [e for e in there if name in (project_chats.plain(e["id"]), project_chats.plain(e["title"]))] or \
+            [e for e in there if name and (name in project_chats.plain(e["title"]) or project_chats.plain(e["title"]) in name)]
+        if len(named) != 1:
+            return nodes.wrap_data("add-ons", "\n".join(f"{e['title']} ({e['what']})" for e in named or there)) + (
+                f"\n\nGive the name of one of these to {REMOVE}." if there else "The user has none."), not there
+        return self._keep({"kind": "remove", "what": named[0]["what"], "id": named[0]["id"]})

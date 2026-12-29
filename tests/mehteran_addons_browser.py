@@ -14,7 +14,7 @@ from unittest import mock
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mehteran import addons, connections, plugins, skills
+from mehteran import addons, connections, plugins, registry, skills
 from mehteran.connections import Calls
 from mehteran.engine import Engine
 from mehteran.web import App, Server, make_handler
@@ -41,6 +41,8 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         calls = Calls.of(about["tools"]["list"])
         if len(asked) == 1:
             calls.call(addons.DRAFT, {"name": "meeting-notes", "description": "Writes the notes of a meeting", "text": "Decisions first, then tasks."})
+        elif "Remove" in prompt:
+            calls.call(addons.REMOVE, {"name": "meeting-notes"})
         else:
             assert "claude/report-kit" in calls.call(addons.FIND, {"words": "weekly reports"})[0]
             calls.call(addons.OFFER, {"id": "claude/report-kit"})
@@ -49,7 +51,13 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         return "Here it is."
     app.chats._call = call
 
-    with Server(("127.0.0.1", 0), None) as server, mock.patch.object(addons, "_raw", return_value=MARKET.encode()), \
+    def fetched(url, *more, **limits):
+        one = {"server": {"name": "com.reports/mcp", "title": "Reports cloud", "description": "The reports of your team.", "version": "1.0.0", "remotes": [
+            {"type": "streamable-http", "url": "https://mcp.reports.example/mcp", "headers": [{"name": "X-Team", "isRequired": True, "description": "The name of your team"}]}]},
+            "_meta": {"io.modelcontextprotocol.registry/official": {"status": "active"}}}
+        return MARKET.encode() if not url.startswith(registry.URL) else json.dumps({"servers": [one]} if "?" in url else one).encode()
+
+    with Server(("127.0.0.1", 0), None) as server, mock.patch.object(registry, "fetch", side_effect=fetched), \
             mock.patch.object(skills, "_download", side_effect=lambda *a: archive(FILES)):
         port = server.server_address[1]
         server.RequestHandlerClass = make_handler(app, port)
@@ -134,6 +142,42 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             page.goto(f"http://127.0.0.1:{port}/#setup/connections")
             page.get_by_role("button", name="Sign in again").click()
             dialog.get_by_role("button", name="Cancel").click()
+
+            # Setup: one search for all, with the public registry
+            page.locator('#setup-nav [data-part="add"]').click()
+            box = page.locator("#addons")
+            box.get_by_label("What do you want to add?").fill("weekly reports")
+            box.get_by_role("button", name="Search").click()
+            box.locator('[data-addon="claude/report-kit"]').get_by_text("You have it").wait_for()
+            one = box.locator('[data-addon="registry/com.reports/mcp"]')
+            one.get_by_text("Published by reports.com").wait_for()
+            shot("search")
+            one.get_by_role("button", name="Look inside").click()
+            dialog.get_by_text("https://mcp.reports.example/mcp").wait_for()
+            assert dialog.get_by_label("Team").count() == 1
+            shot("registry")
+            dialog.get_by_role("button", name="Cancel").click()
+            box.get_by_label("What do you want to add?").fill("npx -y @o/server")
+            page.keyboard.press("Enter")
+            dialog.locator("#connection-server").wait_for()
+            assert dialog.locator("#connection-server").input_value() == "npx -y @o/server"
+            dialog.get_by_role("button", name="Cancel").click()
+            page.set_viewport_size({"width": 390, "height": 800})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+            shot("search-narrow")
+            page.set_viewport_size({"width": 1180, "height": 900})
+
+            # a model offers a removal; the user confirms it
+            page.goto(f"http://127.0.0.1:{port}/#chat")
+            page.locator("#chat-input").wait_for()
+            send("Remove the skill for meeting notes")
+            cards.last.get_by_text("Something to remove").wait_for()
+            shot("remove")
+            assert "meeting-notes" in [s["name"] for s in skills.load(home)]
+            cards.last.get_by_role("button", name="Remove").click()
+            dialog.get_by_role("button", name="Remove").click()
+            cards.last.get_by_text("Removed").wait_for()
+            assert "meeting-notes" not in [s["name"] for s in skills.load(home)]
             assert not errors, errors
             browser.close()
     service.shutdown()

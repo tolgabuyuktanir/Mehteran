@@ -79,16 +79,17 @@ with TemporaryDirectory() as folder:
                     nav, parts = page.locator("#setup-nav a"), page.locator("#setup .setup-part")
                     back, narrow = page.locator("#setup-back"), width <= 860
                     nav.first.wait_for()
-                    assert nav.count() == parts.count() == 9
+                    assert nav.count() == parts.count() == 10
                     assert page.locator("#setup .setup-part:visible").count() == (0 if narrow else 1), "a phone shows the list first"
-                    for i, part in enumerate(("accounts", "models", "workflows", "connections", "skills", "plugins", "tools", "background", "keys")):
+                    for i, part in enumerate(("accounts", "models", "workflows", "add", "connections", "skills", "plugins", "tools", "background", "keys")):
                         if narrow and back.is_visible():
                             back.click()
                         nav.nth(i).click()
                         page.locator(f"#setup .setup-part[data-part={part}]").wait_for()
                         assert page.locator("#setup .setup-part:visible").count() == 1, "one part at a time"
                         assert nav.nth(i).get_attribute("aria-current") == "page"
-                        page.wait_for_function("i => document.querySelectorAll('#setup-nav .setup-state')[i].textContent.trim()", arg=i, timeout=15000)
+                        if part != "add":  # a search has no state
+                            page.wait_for_function("i => document.querySelectorAll('#setup-nav .setup-state')[i].textContent.trim()", arg=i, timeout=15000)
                         if part == "tools":
                             page.locator(".tool-list .local-tool[data-id=browser]").wait_for()
                             assert page.locator(".tool-list .local-tool").count() == 9, "the PDF reader and the eight small tools"
