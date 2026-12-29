@@ -7,7 +7,13 @@ import {useBaseUrlUtils} from "@docusaurus/useBaseUrl";
 import styles from "./styles.module.css";
 
 const REPO = "https://github.com/tolgabuyuktanir/Mehteran";
-const PLAYERS = ["sancaktar", "tugcu", "mehterbasi", "zurnaci", "borucu", "nakkareci", "davulcu", "zilci", "cevgenci", "koscu"];
+// The players in marching order: the file of the drawing, the name, and what each of them plays or carries.
+const PLAYERS = [
+  ["sancaktar", "Sancaktar", "the flag", "sancak"], ["tugcu", "Tuğcu", "the horsehair standard", "tuğ"], ["mehterbasi", "Mehterbaşı", "leads the band", "takımı yönetir"],
+  ["zurnaci", "Zurnacı", "the zurna, a wind instrument", "zurna"], ["borucu", "Borucu", "the boru, a trumpet", "boru"], ["nakkareci", "Nakkareci", "the nakkare, a pair of small drums", "nakkare"],
+  ["davulcu", "Davulcu", "the davul, a drum with two heads", "davul"], ["zilci", "Zilci", "the zil, cymbals", "zil"], ["cevgenci", "Çevgenci", "the çevgen, a staff with bells", "çevgen"],
+  ["koscu", "Köscü", "the kös, the largest drum", "kös"],
+];
 
 const TEXT = {
   en: {
@@ -19,7 +25,7 @@ const TEXT = {
       ["Community", [["Discussions", `${REPO}/discussions`], ["Report a problem", `${REPO}/issues/new/choose`], ["Contributing", `${REPO}/blob/main/CONTRIBUTING.md`], ["Roadmap", `${REPO}/blob/main/ROADMAP.md`]]],
       ["Project", [["Source code", REPO], ["npm package", "https://www.npmjs.com/package/mehteran"], ["Security", `${REPO}/blob/main/SECURITY.md`], ["Code of conduct", `${REPO}/blob/main/CODE_OF_CONDUCT.md`], ["MIT license", `${REPO}/blob/main/LICENSE`]]],
     ],
-    facts: "Free and open source. No account, no tracking.", language: "Language",
+    facts: "Free and open source. No account, no tracking.", language: "Language", band: "Meet the band",
     note: "An independent project, not affiliated with or endorsed by Anthropic, OpenAI or Google. Claude, Codex, Gemini and Antigravity are trademarks of their owners.",
   },
   tr: {
@@ -31,7 +37,7 @@ const TEXT = {
       ["Topluluk", [["Tartışmalar", `${REPO}/discussions`], ["Sorun bildirin", `${REPO}/issues/new/choose`], ["Katkı rehberi", `${REPO}/blob/main/CONTRIBUTING.tr.md`], ["Yol haritası", `${REPO}/blob/main/ROADMAP.md#yol-haritası-yapılacaklar`]]],
       ["Proje", [["Kaynak kod", REPO], ["npm paketi", "https://www.npmjs.com/package/mehteran"], ["Güvenlik", `${REPO}/blob/main/SECURITY.md`], ["Davranış kuralları", `${REPO}/blob/main/CODE_OF_CONDUCT.md`], ["MIT lisansı", `${REPO}/blob/main/LICENSE`]]],
     ],
-    facts: "Ücretsiz ve açık kaynak. Hesap yok, izleme yok.", language: "Dil",
+    facts: "Ücretsiz ve açık kaynak. Hesap yok, izleme yok.", language: "Dil", band: "Mehter takımıyla tanışın",
     note: "Bağımsız bir projedir; Anthropic, OpenAI ya da Google ile bağlantılı değildir ve onlar tarafından onaylanmamıştır. Claude, Codex, Gemini ve Antigravity, sahiplerinin ticari markalarıdır.",
   },
 };
@@ -67,11 +73,17 @@ export default function Footer() {
           ))}
         </div>
       </div>
-      <div className={styles.name} aria-hidden="true">
-        <div className={styles.band}>
-          {PLAYERS.map((player) => <i key={player} style={{"--player": `url("${withBaseUrl(`/assets/band/${player}.svg`)}")`}} />)}
-        </div>
-        <svg viewBox="0 0 1000 188"><text x="0" y="184" textLength="1000" lengthAdjust="spacingAndGlyphs">Mehteran</text></svg>
+      <div className={styles.name}>
+        <nav aria-label={t.band}>
+          <ul className={styles.band}>
+            {PLAYERS.map(([file, name, en, tr]) => (
+              <li key={file}><Link to="/docs/reference/the-band/" title={`${name}: ${currentLocale === "tr" ? tr : en}`}>
+                <i style={{"--player": `url("${withBaseUrl(`/assets/band/${file}.svg`)}")`}} aria-hidden="true" />{name}
+              </Link></li>
+            ))}
+          </ul>
+        </nav>
+        <svg viewBox="0 0 1000 188" aria-hidden="true"><text x="0" y="184" textLength="1000" lengthAdjust="spacingAndGlyphs">Mehteran</text></svg>
       </div>
       <div className={styles.legal}>
         <p>{t.note}</p>

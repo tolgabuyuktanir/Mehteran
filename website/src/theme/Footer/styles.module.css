@@ -23,8 +23,11 @@
 .line div a[aria-current] { background: var(--tide-line); }
 
 .name { padding-top: 36px; user-select: none; }
-.band { display: flex; justify-content: space-between; padding-inline: 1%; margin-bottom: 1.2%; }
-.band i { width: 5.2%; aspect-ratio: 1; background: var(--glow); mask: var(--player) center / contain no-repeat; -webkit-mask: var(--player) center / contain no-repeat; }
+.band { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); margin: 0 0 1.6%; padding: 0; list-style: none; }
+.band a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; border-radius: 6px; font-size: 12.5px; color: var(--tide-muted); text-decoration: none; }
+.band i { width: 58px; max-width: 70%; aspect-ratio: 1; background: var(--glow); mask: var(--player) center / contain no-repeat; -webkit-mask: var(--player) center / contain no-repeat; }
+.band a:is(:hover, :focus-visible) { color: var(--tide-ink); }
+.band a:is(:hover, :focus-visible) i { background: var(--tide-ink); }
 .name svg { display: block; width: 100%; height: auto; overflow: visible; }
 .name text { font: 600 250px var(--serif); fill: var(--tide-ink); }
 
@@ -39,4 +42,5 @@
 @media (max-width: 640px) {
   .top { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; padding-block: 40px 32px; }
   .top li a { padding: 6px 0; }
+  .band { grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 8px; margin-bottom: 20px; }
 }

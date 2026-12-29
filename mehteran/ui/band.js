@@ -75,6 +75,10 @@ function musician(name) {
 }
 
 // The picture of a step: its player; a type this page does not know keeps a question mark.
-const playerTile = (type) => h("span", {class: "node-glyph" + (PLAYERS[type] ? " player" : ""), "aria-hidden": "true"},
+const playerTile = (type) => h("span", {class: "node-glyph" + (PLAYERS[type] ? " player" : ""), title: playerLine(type) || null, "aria-hidden": "true"},
   PLAYERS[type] ? musician(PLAYERS[type]) : "?");
+// The same as a button, where a click has no other meaning: it opens the page of the band in the user guide (guide.js).
+const bandButton = (picture, name) => h("button", {type: "button", class: "band-open", title: `${name}\n${S("band_open")}`, "aria-label": `${name}. ${S("band_open")}`,
+  onclick: () => openDocs("reference/the-band")}, picture);
+const playerButton = (type) => (PLAYERS[type] ? bandButton(playerTile(type), playerLine(type)) : playerTile(type));
 const playerLine = (type) => (PLAYERS[type] ? S("player_" + PLAYERS[type]) : "");  // "Zurnacı: carries the melody"

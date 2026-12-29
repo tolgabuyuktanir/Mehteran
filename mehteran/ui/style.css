@@ -109,6 +109,9 @@ textarea.code { width: 100%; min-height: 420px; font: var(--t-ui)/1.6 var(--mono
 .step-type .node-glyph.player { width: 38px; height: 38px; }
 .musician { display: block; flex: none; width: 100%; height: 100%; fill: none; color: var(--accent); stroke: currentColor; stroke-width: 2.4;
   stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.band-open { display: inline-flex; flex: none; padding: 0; border: 0; border-radius: var(--r-s); background: none; color: inherit; font: inherit; cursor: pointer; }
+.band-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.band-open:hover .musician { color: var(--ink); }
 /* the player of a step that works now plays */
 .gnode.s-running .musician { transform-origin: 50% 100%; animation: play 1.1s ease-in-out infinite alternate; }
 @keyframes play { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
@@ -1431,7 +1434,7 @@ pre.json-view { font: var(--t-ui)/1.55 var(--mono); white-space: pre-wrap; overf
 .chat-tile svg { width: 14px; height: 14px; stroke-width: 1.9; }
 .chat-who-name { font-size: var(--t-ui); font-weight: 600; color: var(--muted); }
 /* over a reply the tool is a small mark in its colour, not a tile */
-.chat-msg .chat-who > .chat-tile { width: 20px; height: 20px; background: none; color: var(--cat); }
+.chat-msg .chat-who > .chat-tile, .chat-msg .chat-who > .band-open > .chat-tile { width: 20px; height: 20px; background: none; color: var(--cat); }
 .chat-who-model { font-size: var(--t-meta); color: var(--muted); overflow-wrap: anywhere; }
 .chat-who-time { margin-inline-start: auto; }
 .chat-who .local-tag, .memory-sub .local-tag { margin: 0; }
@@ -1579,7 +1582,6 @@ pre.json-view { font: var(--t-ui)/1.55 var(--mono); white-space: pre-wrap; overf
 @keyframes mh-caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .chat-caret { animation: none; } }
 .chat-tile.auto { background: var(--surface-2); }
-@media (prefers-color-scheme: dark) { .chat-tile.auto { background: var(--ink); } }  /* the mark is drawn in dark blue: on a light tile, as in the header */
 .chat-tile.auto img { width: 18px; height: 18px; }
 .chat-tile.claude { --cat: var(--claude); }
 .chat-tile.gpt { --cat: var(--gpt); }
