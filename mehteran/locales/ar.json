@@ -1250,6 +1250,7 @@
   "addon_add": "إضافة",
   "addon_intro": "اختر من القائمة أو ابحث. ما تضيفه يعمل مع كل نموذج. يمكنك أيضًا لصق عنوان أو أمر تثبيت هنا.",
   "addon_field": "ماذا تريد أن تضيف؟",
+  "addon_placeholder": "مثلًا: GitHub، PDF، Excel",
   "addon_search": "بحث",
   "addon_by": "الناشر: {name}",
   "addon_there": "موجود لديك",

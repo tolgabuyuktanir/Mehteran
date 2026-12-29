@@ -142,19 +142,21 @@
 
   <!-- SETUP -->
   <section id="setup" class="panel" role="tabpanel" hidden>
-    <!-- one part at a time (#setup/<part>, setup.js: SETUP_GROUPS); the menu shows each part's state. On a narrow screen
-         #setup is the menu alone and a part has a link back to it (.at-list, style.css). -->
+    <!-- #setup is the overview: the search for something to add, then every part with its state (setup.js: SETUP_GROUPS).
+         #setup/<part> is that part alone, with a link back. -->
     <div class="setup-layout" id="setup-layout">
-      <div class="setup-side">
+      <div class="setup-bar">
+        <a class="setup-back" id="setup-back" href="#setup" data-i18n="tab_setup"></a>
+        <button type="button" class="btn" id="tools-refresh" data-i18n="refresh_status"></button>
+      </div>
+      <div class="setup-home" id="setup-home">
         <h2 data-i18n="tab_setup"></h2>
+        <p class="muted" id="setup-intro" data-i18n="setup_intro" hidden></p>
+        <div id="setup-start"></div>
+        <section class="setup-find" id="setup-find"></section>
         <nav class="setup-nav" id="setup-nav" data-i18n-label="setup_sections"></nav>
       </div>
-      <div class="setup-parts">
-        <div class="setup-bar">
-          <a class="setup-back" id="setup-back" href="#setup" data-i18n="tab_setup"></a>
-          <button type="button" class="btn" id="tools-refresh" data-i18n="refresh_status"></button>
-        </div>
-        <p class="muted" id="setup-intro" data-i18n="setup_intro" hidden></p>
+      <div class="setup-parts" id="setup-parts">
         <section class="setup-part" data-part="accounts"><h2 data-i18n="setup_accounts"></h2>
           <p class="muted setup-about" data-i18n="setup_accounts_intro"></p>
           <section class="card box onboarding" id="onboarding"></section>

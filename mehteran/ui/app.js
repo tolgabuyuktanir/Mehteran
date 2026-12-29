@@ -7,7 +7,7 @@
 //   #workflows/edit/<source>/<id>           the visual editor (a built-in opens as your own unsaved copy)
 //   #runs  #runs/<run>                      the run history and one run (live)
 //   #chat  #chat/<conversation>             a new conversation, one conversation (chat.js)
-//   #setup[/<part>]                         a part of Setup; #setup alone: the first one, or the menu on a narrow screen (setup.js)
+//   #setup[/<part>]                         a part of Setup; #setup alone: the overview with the search (setup.js)
 // The addresses of earlier versions still work: #templates[/...], #workflow/..., #runs/new/<source>/<id>.
 // A run starts from the Run section of the workflow's page (openRun goes there): from a library card, the editor,
 // a run's "Run again".

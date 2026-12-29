@@ -1250,6 +1250,7 @@
   "addon_add": "添加",
   "addon_intro": "从列表中选择或搜索。您添加的内容适用于所有模型。也可以在此粘贴地址或安装命令。",
   "addon_field": "您想添加什么?",
+  "addon_placeholder": "例如:GitHub、PDF、Excel",
   "addon_search": "搜索",
   "addon_by": "发布者:{name}",
   "addon_there": "已添加",
