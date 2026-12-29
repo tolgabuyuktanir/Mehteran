@@ -23,6 +23,17 @@ const addonBy = (by) => (by ? h("p", {class: "small muted plugin-where"}, S("add
 const ADDON_SOURCE = /:\/\/|^\s*\{|^\s*[\w.-]+\/[\w.-]+\s*$|^\s*(?:uvx|docker|node|python3?|deno|bun)\s+\S/;
 const ADDON_EXAMPLES = ["Notion", "GitHub", "Excel", "PDF", "Postgres"];
 
+// The local tools (setup.js) whose title, name or text has a word of the search: a user looks for "graphify" or "scan" here too.
+function addonTools(tools, words) {
+  const fold = (text) => text.toLocaleLowerCase("en").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+  const asked = fold(words).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2);
+  return tools.filter((tool) => TOOL_TEXT[tool.id]).map((tool) => {
+    const text = TOOL_TEXT[tool.id], name = text.title || S(tool.id + "_title"), title = text.use ? S(text.use) : name;
+    const has = (where) => asked.filter((word) => fold(where).includes(word)).length;
+    return {tool, title, name, about: S(text.about), points: 2 * has(`${title} ${name}`) + has(S(text.about))};
+  }).filter((found) => found.points >= Math.min(2, asked.length)).sort((a, b) => b.points - a.points).slice(0, 3);
+}
+
 function loadAddons() {
   const box = $("#addons");
   if (box.children.length && box.dataset.lang === LANG) return;  // the results stay while the user looks at another part
@@ -38,8 +49,8 @@ function loadAddons() {
     fill(results);
     await act(button, async () => {
       if (ADDON_COMMAND.test(text) || ADDON_SOURCE.test(text)) return addonOpen({source: text});
-      const found = await api("POST", "/api/addon-find", {words: text});
-      if (mine === turn) fill(results, addonResults(found, run));
+      const [found, local] = await Promise.all([api("POST", "/api/addon-find", {words: text}), api("GET", "/api/local-tools")]);
+      if (mine === turn) fill(results, addonResults({...found, tools: addonTools(local.tools, text)}, run));
     });
     if (mine === turn) status.textContent = "";
   };
@@ -62,8 +73,15 @@ function addonResults(found, again) {
       e.installed ? h("span", {class: "small btn-place"}, "✓ " + S("addon_there"))
         : h("button", {type: "button", class: "btn small", "aria-label": `${S("skill_look")}: ${e.title}`, onclick: look}, S("skill_look")));
   };
-  if (!found.found.length && !found.published.length) return h("p", {role: "status"}, found.problem || S("addon_none"));
-  return [found.found.length ? h("div", {class: "rec-grid"}, found.found.map(card)) : null,
+  const toolCard = ({tool, title, name, about}) => h("article", {class: "rec-card", "data-addon": "tool/" + tool.id},
+    h("h3", {dir: "auto"}, title, " ", h("span", {class: "chip"}, S("local_title"))),
+    h("div", {}, name === title ? null : h("p", {class: "small muted"}, name), h("p", {class: "small muted"}, about)),
+    tool.installed ? h("span", {class: "small btn-place"}, "✓ " + S("installed"))
+      : h("button", {type: "button", class: "btn small", "aria-label": `${S("install")}: ${title}`, onclick: async (e) => {
+        if (await installLocalTool(tool, e.currentTarget)) go("setup/tools");  // the progress is there
+      }}, S("install")));
+  if (!found.found.length && !found.published.length && !found.tools.length) return h("p", {role: "status"}, found.problem || S("addon_none"));
+  return [found.found.length || found.tools.length ? h("div", {class: "rec-grid"}, found.tools.map(toolCard), found.found.map(card)) : null,
     found.published.length ? [h("h3", {}, S("addon_registry")), h("p", {class: "small muted"}, S("addon_registry_note")), h("div", {class: "rec-grid"}, found.published.map(card))] : null,
     found.problem ? h("p", {class: "small warn-text"}, found.problem) : null];
 }

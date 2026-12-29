@@ -86,8 +86,9 @@ def searched(project: dict | None) -> bool:
     return bool(project) and project.get("search_documents") is not False
 
 
-def documents(folder: str):
-    """The documents of the folder: (path in it with "/", whole path). No link, no hidden folder, nothing that the undo does not see."""
+def files(folder: str, kinds: set[str]):
+    """The files of the folder with these endings: (path in it with "/", whole path). No link, no hidden folder, nothing that the undo does
+    not see."""
     for at, folders, files in os.walk(folder):
         folders[:] = sorted(f for f in folders if f.lower() not in UNSEEN and not f.startswith("."))
         if "CACHEDIR.TAG" in files:
@@ -96,8 +97,12 @@ def documents(folder: str):
         for name in sorted(files):
             whole = os.path.join(at, name)
             rel = os.path.relpath(whole, folder).replace(os.sep, "/")
-            if os.path.splitext(name)[1].lower() in KINDS and not name.startswith((".", "~$")) and rel not in OWN and not os.path.islink(whole):
+            if os.path.splitext(name)[1].lower() in kinds and not name.startswith((".", "~$")) and not os.path.islink(whole):
                 yield rel, whole
+
+
+def documents(folder: str):
+    return (found for found in files(folder, KINDS) if found[0] not in OWN)
 
 
 def offered(project: dict | None) -> bool:

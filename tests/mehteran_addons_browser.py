@@ -157,6 +157,10 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             assert dialog.get_by_label("Team").count() == 1
             shot("registry")
             dialog.get_by_role("button", name="Cancel").click()
+            box.get_by_label("What do you want to add?").fill("graphify")
+            box.get_by_role("button", name="Search").click()
+            box.get_by_text("Map of your code").first.wait_for()  # a local tool of Mehteran, in the same search
+            shot("search-local")
             box.get_by_label("What do you want to add?").fill("npx -y @o/server")
             page.keyboard.press("Enter")
             dialog.locator("#connection-server").wait_for()
