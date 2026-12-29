@@ -21,6 +21,7 @@ MAX_ITEMS = 40
 MAX_POINTS = 2000  # all the points of a figure together
 MAX_BARS = 24
 SAMPLES = 240  # points of a function's curve
+LETTER = 7.5  # about the width of a letter of a label (13px, bold)
 COLORS = 4
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*figure[ \t]*\n(.*?)\n {0,3}\1[`~]*[ \t]*$", re.M | re.S)
@@ -367,6 +368,8 @@ def _plot(spec: dict, alt: str) -> list:
     budget = [MAX_POINTS]
     curves = 0
     marks: list = []
+    taken: list = []  # (x, y, weight): what a point's label should not cover; a dot counts more than a piece of a line
+    names: list = []  # the labels of single points, placed at the end
     for item in items:
         if not isinstance(item, dict):
             raise ValueError("items: objects only")
@@ -384,13 +387,16 @@ def _plot(spec: dict, alt: str) -> list:
                 continue
             pts = [(a + (b - a) * k / SAMPLES, fn(a + (b - a) * k / SAMPLES)) for k in range(SAMPLES + 1)]
             runs = _clip_segments(pts, y0, y1)
+            taken.extend((X(x), Y(y), 1) for r in runs for x, y in r)
             d = "".join("M" + "L".join(f"{num(X(x))} {num(Y(y))}" for x, y in r) for r in runs)
             if d:
                 out.append(_el("path", {"class": f"fig-line fig-c{color}" + (" fig-dash" if dash else ""), "d": d}))
             if label and runs:
                 lx, ly = runs[-1][-1]
-                marks.append(_el("text", {"class": f"fig-text fig-t{color}", "x": num(min(X(lx) + 4, width - 4)),
-                                          "y": num(max(Y(ly) - 6, 12)), "text-anchor": "end" if X(lx) > width - 60 else "start"}, [label]))
+                at, wide = X(lx) + 4, LETTER * len(label)
+                fits = at + wide <= width
+                marks.append(_el("text", {"class": f"fig-text fig-t{color}", "x": num(at if fits else min(max(at, wide + 4), width - 4)),
+                                          "y": num(max(Y(ly) - 6, 12)), "text-anchor": "start" if fits else "end"}, [label]))
         elif "line" in item:
             pts = _points(item["line"], "line", budget)
             closed = item.get("closed", False)
@@ -400,6 +406,8 @@ def _plot(spec: dict, alt: str) -> list:
             if len(pts) < 2:
                 raise ValueError("line: two points at least")
             color = _color(item, 0)
+            for (xa, ya, _), (xb, yb, _) in zip(pts, pts[1:] + (pts[:1] if closed else [])):
+                taken.extend((X(xa + (xb - xa) * k / 40), Y(ya + (yb - ya) * k / 40), 1) for k in range(41))
             d = "M" + "L".join(f"{num(X(x))} {num(Y(y))}" for x, y, _ in pts) + ("Z" if closed else "")
             cls = f"fig-line fig-c{color}" + (" fig-dash" if dash else "") + (f" fig-fill fig-f{color}" if closed and fill else "")
             out.append(_el("path", {"class": cls, "d": d}))
@@ -415,11 +423,12 @@ def _plot(spec: dict, alt: str) -> list:
             mx, my = sum(X(p[0]) for p in pts) / len(pts), sum(Y(p[1]) for p in pts) / len(pts)
             for x, y, name in pts:
                 marks.append(_el("circle", {"class": f"fig-dot fig-d{color}", "cx": num(X(x)), "cy": num(Y(y)), "r": "3.5"}))
+                taken.append((X(x), Y(y), 1000))
                 if name:
                     dx, dy = X(x) - mx, Y(y) - my
                     length = math.hypot(dx, dy)
                     if len(pts) < 3 or length < 1:
-                        marks.append(_el("text", {"class": "fig-text", "x": num(X(x) + 6), "y": num(Y(y) - 6)}, [name]))
+                        names.append((X(x), Y(y), name))
                         continue
                     ux, uy = dx / length, dy / length
                     anchor = "start" if ux > 0.35 else "end" if ux < -0.35 else "middle"
@@ -447,6 +456,19 @@ def _plot(spec: dict, alt: str) -> list:
                                       "text-anchor": "middle"}, [words]))
         else:
             raise ValueError("item: fn, line, points, circle or text")
+    for px, py, name in names:
+        # Beside the point: the first of the four corners where the label covers the least.
+        wide, best = LETTER * len(name), None
+        for right, below in ((True, False), (False, False), (True, True), (False, True)):
+            left, base = px + 6 if right else px - 6 - wide, py + 16 if below else py - 6
+            covered = sum(w for x, y, w in taken if left <= x <= left + wide and base - 11 <= y <= base + 3)
+            if left < 0 or left + wide > width or base < 11 or base > height:
+                covered += 10000
+            if best is None or covered < best[0]:
+                best = covered, right, base
+        _, right, base = best
+        marks.append(_el("text", {"class": "fig-text", "x": num(px + 6 if right else px - 6), "y": num(base),
+                                  "text-anchor": "start" if right else "end"}, [name]))
     return _frame(width, height, alt, out + marks)
 
 

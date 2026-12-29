@@ -22,9 +22,13 @@ PLOT = {"type": "plot", "alt": "A parabola and a line", "caption": "Figure 1", "
 GEOMETRY = {"alt": "Right triangle ABC", "axes": False, "x": [-1, 9], "y": [-1, 7],
             "items": [{"line": [[0, 0], [8, 0], [0, 6]], "closed": True, "fill": True, "color": 2},
                       {"points": [[0, 0, "A"], [8, 0, "B"], [0, 6, "C"]]}, {"circle": [0, 0, 1.5], "label": "r"}]}
+CURVE = {"alt": "Growth", "x": [0, 7], "y": [0, 48], "grid": 2, "items": [{"fn": "4*1.5^x", "domain": [0, 6.2], "label": "curve of best fit"}]}
+SCATTER = {"alt": "Trees", "x": [0, 55], "y": [0, 36], "grid": 5,
+           "items": [{"points": [[8, 6], [12, 10], [14, 9], [17, 13], [27, 19], [33, 21]]}, {"fn": "0.6x + 2", "label": "line of best fit"},
+                     {"points": [[10, 8, "(10, 8)"], [30, 20, "(30, 20)"]], "color": 2}]}
 BAR = {"type": "bar", "alt": "Books read", "ylabel": "Books", "xlabel": "Month",
        "bars": [["Jan", 12], ["Feb", 7.5], ["Mar", 0], ["Apr", 15]]}
-SPECS = [PLOT, GEOMETRY, BAR,
+SPECS = [PLOT, GEOMETRY, BAR, CURVE, SCATTER,
          {"alt": "Asymptotes", "x": [-5, 5], "y": [-6, 6], "items": [{"fn": "1/(x - 1) + tan(x)"}, {"fn": "sqrt(x) + ln(x)"},
                                                                      {"fn": "(-x)^0.5", "domain": [-4, 0]}]},
          {"alt": "No axes at 0", "x": [2, 12], "y": [10, 40], "grid": 0, "items": [{"fn": "3x + 4", "label": "cost"}]},
@@ -48,6 +52,15 @@ def numbers_equal(a, b) -> bool:
     return a == b
 
 
+def labels(spec) -> dict:
+    """The texts inside a figure: {text: (x, y, anchor, class)}."""
+    found = {}
+    for attrs, words in re.findall(r"<text ([^>]*)>([^<]*)</text>", figure.svg(json.dumps(spec))):
+        at = dict(re.findall(r'([\w-]+)="([^"]*)"', attrs))
+        found[words] = float(at["x"]), float(at["y"]), at.get("text-anchor", "start"), at["class"]
+    return found
+
+
 class Figures(unittest.TestCase):
     def test_a_valid_figure_is_svg_with_its_description(self):
         page = figure.svg(json.dumps(PLOT))
@@ -57,6 +70,23 @@ class Figures(unittest.TestCase):
         self.assertEqual(page.count('class="fig-dot fig-d0"'), 2)
         self.assertIn("fig-line fig-c1 fig-dash", page)
         self.assertIn(">y = f(x)</text>", page)
+
+    def test_a_long_curve_label_stays_inside_the_picture(self):
+        for domain in ([0, 6.2], [0, 1]):
+            for label in ("curve of best fit", "the predicted concentration after the change of the water"):
+                x, _, anchor, _ = labels({**CURVE, "items": [{**CURVE["items"][0], "domain": domain, "label": label}]})[label]
+                left = x - 7.5 * len(label) if anchor == "end" else x
+                self.assertGreaterEqual(left, 0, (domain, label))
+                self.assertLessEqual(left + 7.5 * len(label), 504, (domain, label))
+
+    def test_a_point_label_covers_no_other_point(self):
+        page = figure.svg(json.dumps(SCATTER))
+        dots = [(float(x), float(y)) for x, y in re.findall(r'<circle [^>]*cx="([\d.]+)" cy="([\d.]+)"', page)]
+        self.assertEqual(len(dots), 8)
+        for name in ("(10, 8)", "(30, 20)"):
+            x, y, anchor, _ = labels(SCATTER)[name]
+            left = x - 7.5 * len(name) if anchor == "end" else x
+            self.assertEqual([d for d in dots if left <= d[0] <= left + 7.5 * len(name) and y - 11 <= d[1] <= y + 3], [], name)
 
     def test_label_steps_skip_odd_ticks(self):
         page = figure.svg(json.dumps({"alt": "a", "x": [-10, 10], "y": [-10, 10], "grid": 1}))
