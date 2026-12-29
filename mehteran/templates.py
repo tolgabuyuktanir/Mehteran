@@ -335,6 +335,8 @@ def import_text(text: str, home: Path) -> str:
     except schema.WorkflowError as e:
         raise TemplateError(e.messages()) from None
     _check_new_id(wf.id, home)
+    from . import step_tools
+    step_tools.forget(home, wf.id)  # what the user allowed was for another file with this id
     _write(_path(USER, wf.id, home), text)
     return wf.id
 
@@ -346,3 +348,5 @@ def delete(source: str, template_id: str, home: Path) -> None:
     if not path.exists():
         raise TemplateError([t("template_not_found", id=template_id)], 404)
     path.unlink()
+    from . import step_tools
+    step_tools.forget(home, template_id)

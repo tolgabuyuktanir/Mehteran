@@ -76,7 +76,7 @@ function failNotice(run, failed, openSwitch, runId) {
       h("div", {class: "row"},
         need ? h("button", {type: "button", class: "btn small primary fail-need", onclick: async (e) => {
           const button = e.currentTarget;
-          if (await act(button, () => ensureNeeds({tools: [need]}, true)) && await act(button, () => api("POST", `/api/runs/${runId}/resume`, {}))) showRun(runId, true);
+          if (await act(button, () => ensureNeeds(need === "python" ? {run: runId} : {tools: [need]}, true)) && await act(button, () => api("POST", `/api/runs/${runId}/resume`, {}))) showRun(runId, true);
         }}, S("needs_resume")) : null,
         ["signin", "missing"].includes(node.error_help) ? h("button", {type: "button", class: "btn small", onclick: () => go("setup")}, S("go_setup")) : null,
         canSwitch ? h("button", {type: "button", class: "btn small", onclick: () => openSwitch(id)}, S("switch_model")) : null));

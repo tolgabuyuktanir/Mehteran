@@ -187,6 +187,7 @@ body.dragging-step, body.dragging-step * { cursor: grabbing !important; }
 .fld-label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .fld input:not([type=checkbox]), .fld textarea, .fld select, .pair textarea, .pair input { width: 100%; }
 .fld textarea { font: 13px/1.55 var(--mono); }
+#inspector textarea.mono { font: 12.5px/1.55 var(--mono); tab-size: 4; }
 .fld.invalid input, .fld.invalid textarea, .fld.invalid select, .pair.invalid input, .pair.invalid textarea, .input-card.invalid {
   border-color: var(--bad); box-shadow: 0 0 0 2px var(--bad-soft);
 }

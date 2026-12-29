@@ -685,9 +685,9 @@ class App:
     # --- local tools: Ollama, Tesseract OCR, Typst, Pandoc, whisper.cpp, qpdf, stable-diffusion.cpp (only when asked) ---
     def local_tools(self, m, body) -> dict:
         """The state of each local tool, with its install job (as /api/tools has it for the AI tools)."""
-        from . import browser, code_map, codex_acp, imagegen, ocr, ollama, pandoc, programs, qpdf, speech, typst
+        from . import browser, code_map, codex_acp, imagegen, ocr, ollama, pandoc, programs, pycode, qpdf, speech, typst
         items = [ollama.status(), ocr.status(), typst.status(), pandoc.status(), speech.status(), qpdf.status(),
-                 browser.status(self.home), imagegen.status(), codex_acp.status(), code_map.status(), programs.status()]
+                 browser.status(self.home), imagegen.status(), codex_acp.status(), code_map.status(), programs.status(), pycode.status()]
         for item in items:
             item["job"] = self.jobs.info(f"local:{item['id']}")
         items[1]["languages_job"] = self.jobs.info("local:ocr-languages")
@@ -698,7 +698,7 @@ class App:
         """The local tools that are missing for a run (needs.py), as /api/local-tools describes them, each with its
         "steps" and its install job. {"template"} or {"run"} with "files": {input: [names]}; or {"tools": [...]}, the
         ones that a failed step asked for: only those that are still missing."""
-        from . import browser, imagegen, needs, ocr, pandoc, speech, typst
+        from . import browser, imagegen, needs, ocr, pandoc, pycode, speech, step_tools, typst
         tools.extend_path(ROOT)
         if "tools" in body:
             names = body["tools"]
@@ -709,18 +709,39 @@ class App:
             files = body.get("files") or {}
             if not isinstance(files, dict) or not all(isinstance(v, list) and all(isinstance(n, str) for n in v) for v in files.values()):
                 raise HTTPError(400, t("bad_request"))
-            if "run" in body:
-                text = self.engine.get(str(body["run"]))["workflow_yaml"]
-            else:
-                text = templates.read(*templates.resolve(str(body.get("template", "")), self.home), self.home)
-            wf = schema.parse(text)
+            wf = self._asked_workflow(body)
             found = needs.missing(wf, files)
         states = {"ocr": ocr.status, "speech": speech.status, "pandoc": pandoc.status, "typst": typst.status,
-                  "browser": lambda: browser.status(self.home), "image": imagegen.status}
+                  "browser": lambda: browser.status(self.home), "image": imagegen.status, "python": pycode.status}
+        lists = list({tuple(names): names for names in needs.packages(wf).values() if names}.values()) if wf else []
         return {"tools": [{**(states[name]() if name in states else {"id": name, "name": "Poppler"}),
                            "steps": [wf.nodes[n].get("label") or n for n in steps],
+                           **({"packages": lists, "download_size": None if pycode.ready() else pycode.DOWNLOAD_SIZE} if name == "python" else {}),
                            "job": self.jobs.info(f"local:{name}" if name in states else f"install:{name}")}
-                          for name, steps in found.items()]}
+                          for name, steps in found.items()],
+                **(step_tools.missing(self.home, wf) if wf else {})}
+
+    def step_tools(self, m, body) -> dict:
+        """What an AI step can name (the editor's choice): the connections whose tools can read in a run, and the skills that are on."""
+        from . import skills, step_tools
+        return {"connections": [{"id": c["id"], "name": c["name"]} for c in step_tools.usable(self.home).values()],
+                "skills": [{"id": s["name"], "name": s["name"]} for s in skills.enabled(self.home)]}
+
+    def _asked_workflow(self, body) -> schema.Workflow:
+        """The workflow of {"run"} or {"template"}."""
+        if "run" in body:
+            return schema.parse(self.engine.get(str(body["run"]))["workflow_yaml"])
+        return schema.parse(templates.read(*templates.resolve(str(body.get("template", "")), self.home), self.home))
+
+    def needs_allow(self, m, body) -> dict:
+        """The user allows the connections of a workflow for its runs (step_tools.py): "allow" has the names that the window showed."""
+        from . import step_tools
+        wf = self._asked_workflow(body)
+        found = step_tools.missing(self.home, wf)
+        if found["connections"] or found["allow"] != body.get("allow"):  # changed since the window opened
+            raise HTTPError(409, t("step_connections_changed"))
+        step_tools.allow(self.home, wf)
+        return {"allowed": True}
 
     def _local_job(self, key: str, args: list[str]) -> dict:
         env = os.environ.copy()
@@ -731,7 +752,8 @@ class App:
         return {"message": t("install_started")}
 
     def local_install(self, m, body) -> dict:
-        from . import ocr, speech
+        from . import ocr, pycode, speech
+        from .localtools import ToolError
         if m[1] == "speech-models":
             names = body.get("models") or []
             if not isinstance(names, list) or not names or any(n not in speech.MODELS for n in names):
@@ -744,6 +766,14 @@ class App:
                 raise HTTPError(400, t("ocr_unknown_language", code=", ".join(map(str, codes)) if isinstance(codes, list)
                                        else "", known=", ".join(ocr.LANGUAGES)))
             return self._local_job("ocr-languages", ["ocr-languages", *codes])
+        if m[1] == "python":  # {"packages": the list of each step}: they are installed with it
+            lists = body.get("packages") or []
+            if not isinstance(lists, list) or len(lists) > 50 or not all(isinstance(one, list) and all(isinstance(name, str) for name in one) for one in lists):
+                raise HTTPError(400, t("bad_request"))
+            try:
+                return self._local_job("python", ["python", *("\n".join(pycode.packages("\n".join(one))) for one in lists)])
+            except ToolError as e:
+                raise HTTPError(400, str(e)) from None
         return self._local_job(m[1], [m[1]])
 
     def browser_signin(self, m, body) -> dict:
@@ -1379,12 +1409,14 @@ ROUTES = [
     ("PUT", rf"/api/templates/(user)/{ID}/draft", App.template_save_draft),
     ("GET", r"/api/node-types", App.node_types),
     ("GET", r"/api/local-tools", App.local_tools),
+    ("GET", r"/api/step-tools", App.step_tools),
     ("POST", r"/api/needs", App.needs),
+    ("POST", r"/api/needs/allow", App.needs_allow),
     ("GET", r"/api/video-settings", App.video_settings_get),
     ("PUT", r"/api/video-settings", App.video_settings_put),
     ("GET", r"/api/narration-voice/([a-z]{2,3}(?:-[A-Za-z]{2,4})?)", App.narration_voice),
-    ("POST", r"/api/local-tools/(ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|browser|image|codex-acp|code-map|programs)/install", App.local_install),
-    ("POST", r"/api/local-tools/(ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|browser|image|codex-acp|code-map|programs)/cancel", App.local_cancel),
+    ("POST", r"/api/local-tools/(ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|browser|image|codex-acp|code-map|programs|python)/install", App.local_install),
+    ("POST", r"/api/local-tools/(ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|browser|image|codex-acp|code-map|programs|python)/cancel", App.local_cancel),
     ("POST", r"/api/browser/signin", App.browser_signin),
     ("GET", r"/api/ollama/models", App.ollama_models),
     ("POST", r"/api/ollama/pull", App.ollama_pull),

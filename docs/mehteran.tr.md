@@ -222,6 +222,7 @@ conda-forge kurulumları (konuşmayı metne çevirme, qpdf) micromamba ister; yo
 ./mehter install-local codex-acp                  Codex'in bir sohbetin klasöründe çalışmasını sağlar (Codex ACP)
 ./mehter install-local code-map                   bir projenin kodunun haritasını çıkaran aracı kurar (graphify)
 ./mehter install-local programs                   birçok MCP sunucusunu başlatan uv ve Node.js'i kurar
+./mehter install-local python                     Python kodu adımlarının korumalı alanını kurar
 ./mehter browser-signin [url]                     oturum açmak için Chrome'u ajan adımlarının profiliyle açar
 ```
 
@@ -233,11 +234,13 @@ Kurulum sekmesinin API'si:
 | `POST /api/tools/install-missing` | PDF okuyucuyu ve `primary` hesabının aracını kurar (`primary` yoksa şablonların kullandığı araçları); `{message}` |
 | `PUT /api/setup/primary` `{primary}` | `claude`, `codex`, `antigravity`, `ollama` ya da `""`: kaydeder, o aracı `order` başına koyar (`ollama` değil), eksiklerin kurulumunu başlatır (`ollama` için Ollama kurulum işini de); `""` seçimi temizler. `{primary, message?}`; başka bir değer için 400 |
 | `GET /api/local-tools` | `{tools: [ollama, ocr, typst, pandoc, speech, qpdf], pull}` (aşağıda) |
-| `POST /api/needs` `{template \| run, files: {girdi: [adlar]}}` ya da `{tools: [..]}` | `{tools}`: bir çalıştırmanın eksik araçları; her biri `steps` ve kurulum işi `job` ile |
-| `POST /api/local-tools/(ollama\|ocr\|typst\|pandoc\|speech\|qpdf\|browser\|image\|codex-acp\|code-map\|programs)/install` | kurulum işini başlatır; `{message}` |
+| `POST /api/needs` `{template \| run, files: {girdi: [adlar]}}` ya da `{tools: [..]}` | `{tools, connections, skills, allow}`: bir çalıştırmanın eksik araçları, her biri `steps` ve kurulum işi `job` ile; yapay zekâ adımlarının kullandığı ve burada olmayan bağlantılar ve beceriler; henüz izin vermediğiniz bağlantılar |
+| `POST /api/needs/allow` `{template \| run, allow: [adlar]}` | kullanıcı, bu iş akışının bağlantılarından okumasına izin verir |
+| `GET /api/step-tools` | bir yapay zekâ adımının kullanabileceği `{connections, skills}` |
+| `POST /api/local-tools/(ollama\|ocr\|typst\|pandoc\|speech\|qpdf\|browser\|image\|codex-acp\|code-map\|programs\|python)/install` | kurulum işini başlatır; `{message}` |
 | `POST /api/local-tools/ocr-languages/install` `{languages: [..]}` | dil verisi ekler |
 | `POST /api/local-tools/speech-models/install` `{models: [..]}` | konuşma modeli ekler; bilinmeyen bir ad için 400 |
-| `POST /api/local-tools/(ollama\|ocr\|ocr-languages\|typst\|pandoc\|speech\|speech-models\|qpdf\|browser\|image\|codex-acp\|code-map\|programs)/cancel` | o işi durdurur; `{cancelled}` |
+| `POST /api/local-tools/(ollama\|ocr\|ocr-languages\|typst\|pandoc\|speech\|speech-models\|qpdf\|browser\|image\|codex-acp\|code-map\|programs\|python)/cancel` | o işi durdurur; `{cancelled}` |
 | `GET /api/ollama/models` | `{running, installed: [{name, size, modified}], recommended: [{name, size, ram, languages, notes: {tr, en}, installed}], memory, disk_free}` (kuruluysa Ollama'yı başlatır) |
 | `POST /api/ollama/pull` `{name, force?}` | `{started, warnings}`; disk çok doluysa ya da bir indirme sürüyorsa `problems` ile 409 |
 | `GET /api/ollama/pull` | `{name, status, completed, total, percent, done, error, cancelled, started}` |
@@ -466,6 +469,60 @@ Bir adım nasıl çalışır:
 
 İki şablon daha, siteleri aramak ve bulduklarını karşılaştırmak için yalnızca okuyan bir ajan kullanır. **`listing-search`** (Ev ya da araba ilanı bul): türü (ev ya da araba), satın alma ya da kiralamayı, yeri, istediğiniz özellikleri ve bütçeyi verirsiniz; ajan listelediğiniz ilan sitelerinde (varsayılan olarak sahibinden.com, hepsiemlak.com, emlakjet.com, arabam.com) sitenin kendi filtreleriyle arar, bir model karşılaştırma tablosunu yazar (istenen her özellik ✓, ✗ ya da ?, en uygunu önce, ilan bağlantılarıyla) ve ikinci bir model her ilanı ajanın notlarına karşı denetler. **`stay-search`** (Konaklama bul): yeri, giriş ve çıkış tarihlerini, kişileri, bütçeyi ve isteklerinizi verirsiniz; ajan listelediğiniz otel sitelerinde (varsayılan olarak booking.com, hotels.com, etstur.com, trivago.com.tr) bu tarihler ve kişiler için arar; karşılaştırma toplam ve gecelik fiyatı, puanı, kahvaltıyı ve iptal koşullarını verir. İkisi de tarayıcıyı pencere açmadan çalıştırır. İkisi de rezervasyon yapmaz, oturum açmaz, kimseyle iletişime geçmez; fiyatlar aramanın yapıldığı andakidir. Oturum açmayı isteyen, captcha gösteren ya da ajanı engelleyen bir site raporda adıyla yazılır; oraya kendiniz bakabilirsiniz. Tarayıcı ajanı olan bir iş akışı her şeyi bu bilgisayarda tutamaz: "Yalnızca bu bilgisayardaki modeller" kutusu kapalıdır ve nedenini yazar; "Tüm adımlar için model"de başka bir araç seçmek ajanı Claude Code'da bırakır.
 
+## Yapay zekâ adımlarında bağlantılar ve beceriler
+
+Bir yapay zekâ adımı (`ai.cli`), Mehteran'daki bağlantıları ve becerileri kullanabilir:
+
+```yaml
+  - id: haber
+    type: ai.cli
+    config:
+      provider: "{{inputs.model}}"
+      connections: [exa]
+      skills: [ev-uslubu]
+      prompt: "{{inputs.konu}} hakkındaki en yeni bilgileri araştır. Her birinin kaynağını yaz."
+```
+
+- **Model ne yapabilir?** Bu servislerden yalnızca okur. Bir bağlantının sohbette değişiklik yapmasına izin vermiş olsanız bile bu geçerlidir, çünkü çalışmayı o sırada kimse izlemez. Bir projenin klasöründe çalışan bağlantı, adımlarda kullanılamaz.
+- **Eksik olanlar.** "Çalıştırmayı başlat", burada olmayan bağlantıları ve becerileri söyler. "Bağla", Mehteran'ın kendi listesindeki anahtar istemeyen bir bağlantıyı ekler. Ötekiler için pencere, Kurulum → "Ekle" listesini başka bir sekmede açar. Hiçbir şey kendiliğinden eklenmez.
+- **İzniniz.** İlk başlatma, bu iş akışının bağlantılarından okuyup okuyamayacağını sorar. İş akışının işlediği bir metin, modeli o metnin bir bölümünü bu servislerden birine göndermeye yöneltebilir; bu yüzden yalnızca güvendiğiniz bir iş akışına izin verin. İzin, iş akışının kimliği ve bu bağlantılar için bu bilgisayarda saklanır. Başka bir bağlantı eklenirse ya da dosya içe aktarılırsa yeniden sorulur. Zamanlanmış çalıştırma, toplu çalıştırma ve `./mehter run`, izin önceden verilmişse başlar.
+- **Hangi modeller?** Claude Code, Codex (Codex ACP ile), Antigravity CLI ve araç çağırabilen yerel modeller. `auto` bunların ilkini seçer. "Yalnızca bu bilgisayardaki modeller" seçiliyse böyle bir adım reddedilir, çünkü servisler bu bilgisayarda değildir.
+- **Ne kullanıldı?** Adımın günlüğü, modelin hangi araçları kullandığını yazar. "Bu adımı dene", bağlantısı ya da becerisi olan bir adımda yoktur.
+- **Beceriler.** Becerinin metni, sığdığı kadarıyla talimattan önce eklenir.
+- **Anlatarak oluşturma.** "Anlat, oluşturayım"; sizdeki bağlantıları ve becerileri, ayrıca Mehteran'ın kendi listesindeki bağlantıları bilir.
+
+Kod `mehteran/step_tools.py` dosyasındadır.
+
+## Python kodu adımları
+
+**Python kodu çalıştır** adımı (`code.python`), bir modelin kötü yaptığı kesin işleri yapar: bir tablodaki toplamlar, CSV ve Excel dosyalarını birleştirmek, sayıların grafiği. Model çağrılmaz. Görev gerektiriyorsa "Anlat, oluşturayım" böyle bir adımı koduyla birlikte yazar; kodu düzenleyicide kendiniz de yazabilir ya da değiştirebilirsiniz.
+
+```yaml
+- id: toplam
+  type: code.python
+  label: Satışları topla
+  config:
+    packages: |
+      pandas
+      matplotlib
+    code: |
+      import pandas as pd
+      tablo = pd.read_csv(inputs["veri"])
+      toplam = tablo.groupby("sehir")["tutar"].sum()
+      print(toplam.to_string())
+      toplam.plot.bar().figure.savefig("grafik.png")
+```
+
+- **Kodun bulduğu şeyler.** `text`: bağlı adımların metni. `texts`: aynı metinler, adım kimliğine göre. `inputs`: çalıştırma formunun alanları; bir dosya alanı dosyanın adıdır ya da bir ad listesidir. `files`: bütün dosyaların adları. Dosyaların kopyaları geçerli klasördedir: çalıştırma formununkiler ve bağlı adımlarınkiler. Kodun içine hiçbir şey yazılmaz: `{{...}}` orada bir gönderme değildir; bu yüzden bir belgenin metni hiçbir zaman koda dönüşemez.
+- **Çıkan şeyler.** `text`: kodun yazdırdığı metin; bir defterde olduğu gibi son satırının değeri de. `file`: geçerli klasöre kaydettiği dosya; birden çok dosya tek bir `.zip` olarak gelir. `image`: ilk PNG ya da JPEG. Adımı "Belge olarak kaydet" adımına bağlarsanız metni ve grafiği belgede yer alır.
+- **Kodun bir hatası** adımı başarısız yapar; Python'un iletisi ve satırı görünür. Kodu düzeltin ve çalıştırmayı sürdürün.
+- **Paketler.** Her satıra bir tane yazın, isterseniz sürümüyle (`openpyxl>=3.1`), en çok 30. "Başlat" eksik olanları söyler ve siz onaylayınca kurar; bir çalıştırma kendisi hiçbir şey indirmez, bu yüzden paketler eksikse zamanlanmış bir çalıştırma başarısız olur. Adım, ilk kurulumdaki sürümleri kullanmayı sürdürür. Yaklaşık 350 paket korumalı alan için hazırdır (NumPy, pandas, SciPy, scikit-learn, Matplotlib, Polars, DuckDB, OpenCV). Öteki paketler yalnızca Python ile yazılmışsa çalışır; PyTorch ve TensorFlow çalışmaz.
+- **Korumalı alan.** Kod başkasının şablonundan ya da bir modelden gelebilir; bu yüzden bu bilgisayardan hiçbir şey almaz. Python, WebAssembly olarak ([Pyodide](https://pyodide.org), Python 3.14) kendi [Deno](https://deno.com) işleminin içinde çalışır. Bu işlemin internete, başka programlara, ortam değişkenlerine ve dosya yazmaya izni yoktur. Yalnızca korumalı alanı ve dosyaların kopyalarını okuyabilir; kod başlamadan bu izni de geri verir. Bir adım; süresi dolunca (300 saniye), yaklaşık 4 GB'den çok bellek isteyince ya da çok fazla şey yazdırınca veya kaydedince (60 MB, 20 dosya) durur. İçeri giren dosyalar birlikte en çok 200 MB olabilir.
+- **Kurulum.** Kurulum → "Yerel araçlar" → "Python kodu çalıştırma" (50 MB) ya da `mehter install-local python`. Deno 2.9.10 ve Pyodide 314.0.8 GitHub sürümlerinden, paketler cdn.jsdelivr.net ve PyPI'den gelir; her dosya bir SHA-256 özetiyle denetlenir. Yalnızca hazır paketler kullanılır: hiçbir kurulum betiği çalışmaz. Her şey `<kod klasörü>/.runtime/python` içindedir.
+- Bilgisayardaki Python'dan yavaştır: bir adımın başlaması yaklaşık 1 saniye, pandas ya da Matplotlib ile 3-6 saniye sürer.
+
+Kod: `mehteran/pycode.py`, `mehteran/pycode_run.mjs`.
+
 ## Sohbet, bellek ve zamanlanmış mesajlar
 
 **Sohbet.** Sohbet sekmesinde modellerle yaptığınız sohbetler durur: solda liste, ortada mesajlar, altta mesaj kutusu. Yanıt yazılırken görünür ve her yanıtın üstünde onu yazan model yazar.
@@ -511,7 +568,7 @@ Bir adım nasıl çalışır:
 - Araçlı bir cevap, model ve bellek izin veriyorsa en az 16.384 token bağlam alır; ayarlardaki `num_ctx` önceliklidir. Bağlantıların araçları sığmayacak kadar çoksa model, mesaja uyanları ve diğerlerini bulan bir araç alır. Bir cevapta araçlarla en çok 25 adım yapılır.
 - Küçük bir model hata yapar. 27 Aralık 2026'daki denemede `qwen3:8b` yedi görevin hepsini yaptı (dosya okuma, değiştirme ve oluşturma, üç bağlantı kullanma). `qwen2.5:7b` dosyaları iyi okudu, ama istenen değişikliği her zaman yapmadı ve bir kez uydurma içerik yazdı. Yalnızca cevabın metnine değil, değişen dosyaların listesine de bakın.
 
-**Bağlantılar.** Bağlantı, modellerin sohbette [MCP](https://modelcontextprotocol.io) sunucusu üzerinden kullanabildiği bir servistir. Onu Kurulum → "Bağlantılar" bölümünde bir kez eklersiniz; Claude Code, Codex, Antigravity CLI ve araç çağırabilen yerel modeller onu alır. Codex bunun için Codex ACP ister. Gemini CLI, iş akışları, takım ve başka bir modele sorulan soru bağlantıları henüz kullanmaz.
+**Bağlantılar.** Bağlantı, modellerin sohbette [MCP](https://modelcontextprotocol.io) sunucusu üzerinden kullanabildiği bir servistir. Onu Kurulum → "Bağlantılar" bölümünde bir kez eklersiniz; Claude Code, Codex, Antigravity CLI ve araç çağırabilen yerel modeller onu alır. Codex bunun için Codex ACP ister. İş akışlarının yapay zekâ adımları bağlantılardan okuyabilir ("Yapay zekâ adımlarında bağlantılar ve beceriler" bölümüne bakın). Gemini CLI, takım ve başka bir modele sorulan soru bağlantıları henüz kullanmaz.
 - **Liste.** GitHub (erişim anahtarı ya da `gh` komut satırındaki oturumunuz gerekir), Exa (web araması), Context7, DeepWiki, Hugging Face ve Microsoft Learn (hesap gerekmez).
 - **"Başka bir servis"** herhangi bir MCP sunucusunun adresini (`https://` ya da bu bilgisayarda `http://`), `npx -y <paket>` gibi bir komutu veya sunucunun sayfasındaki JSON'u (`{"mcpServers": …}`) alır. Komut, bilgisayarınızda sizin yetkilerinizle program olarak çalışır: yalnızca güvendiğinizi ekleyin.
 - **Klasör isteyen bir sunucu**, örneğin dosya, git ya da kod sunucusu: klasörün yerine `${PROJECT}` yazın ya da "Proje klasörünü ekle"ye basın. Örneğin: `npx -y @modelcontextprotocol/server-filesystem ${PROJECT}`. Bir kez bağlarsınız; her sohbette o sohbetin projesinin klasörünü alır. Mehteran `$(pwd)`, `$PWD`, `${workspaceFolder}` ve `${CLAUDE_PROJECT_DIR}` yazımlarını da anlar; sunucunun sayfasındaki komutu olduğu gibi yapıştırabilirsiniz.
@@ -757,7 +814,7 @@ Düğüm türleri:
 | Tür | Ayarlar (`config`) | Çıktılar | Varsayılan yeniden deneme / zaman aşımı |
 |---|---|---|---|
 | `document.extract` | `file` (tam olarak bir dosya yer tutucusu), `max_chars` (dosya başına), `max_age_days` (akışlar), `ocr` (`auto`, `always`, `never`), `ocr_languages`, `speech_model`, `speech_language` | `text` (isteğe bağlı bir dosya girdisi boş bırakılmışsa boş; birden çok dosyada her dosya `<document name="<dosya>" index="<n>">` ile `</document>` arasında) | 0 / 3600 sn |
-| `ai.cli` | `provider`, `prompt`, `output` (`text` ya da `json`), `json_schema` (isteğe bağlı, `json` ile), `must_match` (isteğe bağlı, `text` ile) | `text` (`json` ile: cevap, düzenli girintili JSON olarak) | 2 / ayar dosyasındaki `timeout` (varsayılan 1200 sn) |
+| `ai.cli` | `provider`, `prompt`, `output` (`text` ya da `json`), `json_schema` (isteğe bağlı, `json` ile), `must_match` (isteğe bağlı, `text` ile), `connections` ve `skills` (isteğe bağlı, kimlik listeleri) | `text` (`json` ile: cevap, düzenli girintili JSON olarak) | 2 / ayar dosyasındaki `timeout` (varsayılan 1200 sn) |
 | `condition` | `value` (sınanacak metin; varsayılan: bağlı metin), `operator` (`ai`, `contains`, `not_contains`, `equals`, `regex`, `is_yes`, `empty`; varsayılan `contains`), `question` ve `provider` (`ai` için), `match` (`ai`, `is_yes` ve `empty` dışında), `case_sensitive` (varsayılan false), `pass` (dalın taşıdığı metin; varsayılan: `value`) | `true` ya da `false`: yalnızca seçilen dal, `pass` ya da `value` metnini taşır | 0 / 60 sn |
 | `ai.map` | `source`, `split` (`headings`, `paragraphs`, `chunks`, `files`), `chunk_chars` (500–200000, varsayılan 12000), `max_items` (1–200, varsayılan 50), `provider`, `prompt` (`{{item.text}}`, `{{item.title}}`, `{{item.index}}`, `{{item.count}}` kullanabilir), `heading` (varsayılan true) | `text`: cevaplar sırayla, her biri `## <parça başlığı>` altında | 2 / ayar dosyasındaki `timeout` (varsayılan 1200 sn), model çağrısı başına |
 | `ai.refine` | `provider` (yazar ve düzeltir), `prompt`, `criteria` (isteğe bağlı), `review_provider` (denetler; varsayılan: `provider`), `max_checks` (2 ya da 3, varsayılan 3) | `text`, `issues` (son denetimin hâlâ bulduğu sorunlar; sorun yoksa bu çıkış olmaz) | 2 / ayar dosyasındaki `timeout` (varsayılan 1200 sn), model çağrısı başına |
@@ -766,6 +823,7 @@ Düğüm türleri:
 | `ai.agent` | `provider` (Claude Code), `prompt`, `sites` (her satıra bir alan adı), `mode` (`read`, `act`; `act` öncesinde bir onay gerektirir), `headless` | `text` (modelin raporu) | 0 / 1800 sn |
 | `share.x` | `text` (varsayılan: bağlı metin) | `text`, `url` (X'in doldurulmuş paylaşım penceresi) | 0 / 60 sn |
 | `document.export` | `source`, `title`, `lang`, `formats` (`md`, `docx`, `html`, `pdf`, `epub`, `eml`, `json`, `csv`, `xlsx`, `pptx`), `filename`, `converter` (`auto`, `builtin`, `pandoc`) | biçim başına bir dosya; Markdown tabloları Word, HTML ve PDF'te gerçek tablo olur; `xlsx`: her Markdown tablosu için bir sayfa (adı üstündeki başlıktır), kalın ve sabit başlık satırı ve süzgeç; metnin dilinde yazılmış sayılar (Türkçede `1.234,56`, `%12`) sayı olarak saklanır; `pptx`: 16:9 bir sunum; bir kapak ve her başlık için (ayrıca bir `---` satırından sonra) bir slayt, maddeler, gerçek tablolar, alıntı satırları (`> `) konuşmacı notu olarak; uzun metin küçük yazıyla ya da ikinci bir slaytta; bağlantılar (`[metin](https://…)`, `<https://…>`) HTML, PDF ve e-postada bağlantı, Word'de "metin (adres)" olur; resimler (aşağıda) | 0 / 300 sn |
+| `code.python` | `code`, `packages` (her satıra bir tane) | `text` (kodun yazdırdığı), `file` (kaydettiği; birden çok dosya .zip olarak), `image` (ilk PNG ya da JPEG) | 0 / 300 s |
 | `image.generate` | `source` (`openai`: GPT Image 2.6; `gemini`: Nano Banana 3; `diagram`: adımın modeli bir SVG çizimi yazar; `local`: bu bilgisayarda stable-diffusion.cpp ile Z-Image Turbo), `prompt` (tarif; bağlı metinler arkasına eklenir), `shape` (`square` 1:1, `landscape` 3:2, `portrait` 2:3, `wide` 16:9, `tall` 9:16), `provider` (yalnızca `diagram` için ve o zaman zorunlu) | `image` (bir dosya: `image.png`, diyagramda `image.svg`) | 1 / 600 sn |
 | `video.make` | `script` (anlatım; boşsa bağlı metinler), `voice` (`local`: bu bilgisayarın sesi, macOS `say` ya da eSpeak NG; `elevenlabs`; `none`), `shape` (`wide` 1280×720, `tall` 720×1280, `square` 1080×1080), `lang` (anlatımın dil kodu; boşsa iş akışının `language` girdisi, o da yoksa arayüzün dili), `subtitles` (altyazıyı videoya yaz; varsayılan evet) | `video` (`video.mp4`), `subtitles` (`video.srt`) | 0 / 1800 sn |
 
@@ -880,6 +938,8 @@ Denetim şunları reddeder: her düzeyde bilinmeyen anahtarlar, tekrarlanan kiml
 - Bir .xlsx dosyası korumalı bir XML okuyucusuyla okunur (`mehteran/common/documents.py`): varlık (entity) tanımı olan ya da açılınca 100 MB'ı aşan bir parça okunmaz.
 - Her dosya erişimi veri klasörünün içinde çözülür; dışına çıkan bir yol reddedilir. Word ve HTML sonuçları yalnızca indirilir, arayüzün içinde gösterilmez. Markdown sonucu DOM öğeleri ve metin düğümleriyle biçimli gösterilir; içindeki ham HTML metin olarak kalır, bağlantıları yalnızca `http`/`https` adreslerini, açan sayfaya erişim vermeden yeni sekmede açar.
 - Yanıtlar `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` ve sıkı bir Content-Security-Policy taşır (satır içi betik ve stil yok, çerçeve yok). Başka hiçbir sayfa Mehteran'ı çerçevede gösteremez.
+- Bağlantısı olan bir yapay zekâ adımı onlardan yalnızca okur; çalıştırma, siz bu iş akışı için izin verdikten sonra başlar ("Yapay zekâ adımlarında bağlantılar ve beceriler" bölümüne bakın).
+- Bir `code.python` adımının Python kodu; internete, başka programlara ve dosyalarınıza ulaşamayan korumalı bir alanda çalışır ("Python kodu adımları" bölümüne bakın).
 - Bir `url` girdisi yalnızca herkese açık adresleri okur (yukarıda "Web sayfaları"): koruma çözülen her adresi ve her yönlendirmeyi denetler, vekil sunucu kullanmaz, süreyi ve boyutu sınırlar.
 - Sonuçları klasöre kaydetme yalnızca kullanıcının yazıp onayladığı bir klasöre yazar; hiçbir zaman bir sistem klasörüne ya da Mehteran'ın klasörlerine yazmaz, var olan bir dosyanın üzerine yazmaz. Bir çalıştırmayı silmek yalnızca veri klasörünün içindeki klasörünü siler; bir süreç çalıştırmayı yürütürken asla silmez.
 

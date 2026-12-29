@@ -18,7 +18,7 @@
                                        that its usage report can be read (no model call)
   eval [--model m] [--case id ...]     runs the evaluation set (evals/cases.json) with real models and checks the
        [--compare a.json b.json]       results; or compares two of its reports
-  install-local ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|image|code-map|programs [name ...]
+  install-local ollama|ocr|ocr-languages|typst|pandoc|speech|speech-models|qpdf|image|code-map|programs|python [name ...]
                                        installs Ollama, Tesseract OCR (and OCR languages), Typst, Pandoc, whisper.cpp
                                        (and speech models), qpdf, stable-diffusion.cpp with its picture model, graphify, or uv and Node.js into
                                        the same .runtime (pinned versions, checked SHA-256 sums; started by the Setup tab)
@@ -226,11 +226,11 @@ def cmd_install(args, home: Path) -> int:
 
 
 LOCAL_TARGETS = ["ollama", "ocr", "ocr-languages", "typst", "pandoc", "speech", "speech-models", "qpdf", "browser", "image",
-                 "codex-acp", "code-map", "programs"]
+                 "codex-acp", "code-map", "programs", "python"]
 
 
 def cmd_install_local(args, home: Path) -> int:
-    from . import browser, code_map, codex_acp, imagegen, ocr, ollama, pandoc, programs, qpdf, speech, typst
+    from . import browser, code_map, codex_acp, imagegen, ocr, ollama, pandoc, programs, pycode, qpdf, speech, typst
     try:
         if args.target == "ollama":
             ollama.install()
@@ -242,6 +242,9 @@ def cmd_install_local(args, home: Path) -> int:
             speech.install(args.names or None)
         elif args.target == "speech-models":
             speech.install_models(args.names or speech.DEFAULT_MODELS)
+        elif args.target == "python":
+            for names in args.names or [""]:  # each one is the list of a step, a package per line
+                pycode.install(names.splitlines())
         else:
             {"typst": typst, "pandoc": pandoc, "qpdf": qpdf, "browser": browser, "image": imagegen,
              "codex-acp": codex_acp, "code-map": code_map, "programs": programs}[args.target].install()

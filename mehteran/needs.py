@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import browser, imagegen, ocr, pandoc, schema, speech, typst
+from . import browser, imagegen, ocr, pandoc, pycode, schema, speech, typst
 from .placeholders import only_reference
 from .placeholders import parse as parse_ref
 
@@ -26,12 +26,14 @@ READY = {
     "typst": lambda: bool(typst.binary()[0]),
     "browser": lambda: bool(browser.installed_version() and browser.node()[0] and browser.chrome()),
     "image": lambda: bool(imagegen.binary()[0] and imagegen.models_ready()),
+    "python": pycode.ready,  # and the packages of the steps: packages()
 }
 INSTALLED_BY = {"ffmpeg": "speech"}  # FFmpeg has no install of its own: speech to text brings it
 # the messages of a step that failed because a tool is missing
 ERRORS = {"pdftotext_missing": "pdf", "ocr_needed": "ocr", "ocr_missing": "ocr", "ocr_need_poppler": "ocr", "speech_missing": "speech",
           "speech_no_model": "speech", "pandoc_missing": "pandoc", "pandoc_missing_export": "pandoc", "typst_missing": "typst",
-          "video_needs_typst": "typst", "video_needs_ffmpeg": "ffmpeg", "browser_not_installed": "browser", "image_local_missing": "image"}
+          "video_needs_typst": "typst", "video_needs_ffmpeg": "ffmpeg", "browser_not_installed": "browser", "image_local_missing": "image",
+          "python_missing": "python", "python_packages_missing": "python"}
 
 
 def _reads(names: list[str], mode: str) -> set[str]:
@@ -66,7 +68,15 @@ def _of_step(wf: schema.Workflow, node: dict, files: dict[str, list[str]]) -> se
         return {"typst", "ffmpeg"}
     if node["type"] == "ai.agent":
         return {"browser"}
+    if node["type"] == "code.python":
+        return {"python"}
     return {"image"} if node["type"] == "image.generate" and config.get("source") == "local" else set()
+
+
+def packages(wf: schema.Workflow) -> dict[str, list[str]]:
+    """{code step: its Python packages}, of the steps that cannot run yet."""
+    wanted = {node_id: pycode.packages((wf.nodes[node_id].get("config") or {}).get("packages") or "") for node_id in wf.order if wf.nodes[node_id]["type"] == "code.python"}
+    return {node_id: names for node_id, names in wanted.items() if not pycode.prepared(names)}
 
 
 def missing(wf: schema.Workflow, files: dict[str, list[str]]) -> dict[str, list[str]]:
@@ -80,4 +90,6 @@ def missing(wf: schema.Workflow, files: dict[str, list[str]]) -> dict[str, list[
         if tool in wanted and not ready():
             steps = out.setdefault(INSTALLED_BY.get(tool, tool), [])
             steps += [node_id for node_id in wanted[tool] if node_id not in steps]
+    if "python" in wanted and (steps := list(packages(wf))):  # the sandbox may be there without the packages of a step
+        out["python"] = steps
     return out

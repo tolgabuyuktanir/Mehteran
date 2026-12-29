@@ -6,6 +6,68 @@
 const needTitle = (id) => (id === "pdf" ? S("setup_use_pdf") : TOOL_TEXT[id].use ? S(TOOL_TEXT[id].use) : S(id + "_title"));
 const needUrl = (id, what) => `/api/${id === "pdf" ? "tools" : "local-tools"}/${id}/${what}`;
 
+// The connections and skills that the AI steps name (mehteran/step_tools.py). What is not there yet is offered here, then the user allows the
+// workflow to read from its connections, once. True: the run may start.
+async function ensureStepTools(ask) {
+  const load = () => api("POST", "/api/needs", ask);
+  let now = await load();
+  const open = () => now.connections.length || now.skills.length;
+  if (!open() && !now.allow.length) return true;
+  const dialog = $("#confirm-dialog");
+  return new Promise((resolve) => {
+    let over = false;
+    const end = (answer) => { if (!over) { over = true; removeEventListener("focus", again); resolve(answer); if (dialog.open) dialog.close(); } };
+    const intro = h("p", {class: "small"}), list = h("ul", {class: "need-list"}), status = h("p", {class: "small", role: "status"});
+    const title = h("h3", {id: "confirm-title"}), ok = h("button", {type: "submit", class: "btn primary confirm-ok"});
+    const steps = (names) => h("p", {class: "small muted"}, S("needs_for", {steps: names.map((s) => L(s) || s).join(", ")}));
+    const again = async () => {
+      try { now = await load(); } catch (err) { status.textContent = err.message; return; }
+      if (over) return;
+      if (!open() && !now.allow.length) return end(true);
+      draw();
+    };
+    const add = async (e, id) => {
+      const button = e.currentTarget;
+      status.textContent = "";
+      button.disabled = true;
+      button.textContent = S("connection_connecting");
+      try { await api("POST", "/api/connections", {catalogue: id}); await again(); }
+      catch (err) { status.textContent = err.message; draw(); }
+    };
+    const link = (href, label) => h("a", {class: "btn small", href, target: "_blank", rel: "noopener"}, label);
+    const draw = () => {
+      const asks = !open();
+      title.textContent = S(asks ? "step_allow_title" : "step_needs_title");
+      intro.textContent = S(asks ? "step_allow_intro" : "step_needs_intro");
+      fill(list, asks ? now.allow.map((name) => h("li", {class: "need-row"}, h("b", {}, name))) : [
+        ...now.connections.map((c) => h("li", {class: "need-row", "data-id": c.id},
+          h("div", {class: "row"}, h("b", {class: "grow"}, c.name), c.add ? h("button", {type: "button", class: "btn small", "aria-label": `${S("connection_add")}: ${c.name}`, onclick: (e) => add(e, c.id)}, S("connection_add"))
+            : c.state === "missing" ? link("#setup/add", S("step_needs_open")) : link("#setup/connections", S("step_needs_setup"))),
+          h("p", {class: "small"}, S("step_connection_" + c.state)), steps(c.steps))),
+        ...now.skills.map((s) => h("li", {class: "need-row", "data-id": s.id},
+          h("div", {class: "row"}, h("b", {class: "grow"}, s.id), link("#setup/add", S("step_needs_open"))), h("p", {class: "small"}, S("step_skill_state")), steps(s.steps)))]);
+      ok.textContent = S(asks ? "step_allow" : "step_needs_again");
+    };
+    const go = async (e) => {
+      e.preventDefault();
+      status.textContent = "";
+      ok.disabled = true;
+      try {
+        if (open()) await again();
+        else { await api("POST", "/api/needs/allow", {...ask, allow: now.allow}); end(true); }
+      } catch (err) { status.textContent = err.message; if (err.status === 409) await again(); }
+      ok.disabled = false;
+    };
+    fill(dialog, h("form", {onsubmit: go}, h("div", {class: "dialog-head"}, title), h("div", {class: "layout-body stack"}, intro, list, status),
+      h("div", {class: "dialog-foot row"}, h("button", {type: "button", class: "btn", onclick: () => dialog.close()}, S("cancel_action")), ok)));
+    dialog.addEventListener("close", () => end(false), {once: true});
+    addEventListener("focus", again);  // back from the other tab, where something was added
+    draw();
+    dialog.showModal();
+    ok.focus();
+  });
+}
+
 // ask: the body of POST /api/needs. True: the run may start (nothing is missing, all is installed, or the user goes on
 // without it). resume: the words of a run that goes on after a failed step, which cannot do without the tool.
 async function ensureNeeds(ask, resume) {
@@ -28,6 +90,7 @@ async function ensureNeeds(ask, resume) {
             h("div", {class: "row"}, h("b", {class: "grow"}, needTitle(t.id)), state === "running" ? [h("span", {class: "spinner", "aria-hidden": "true"}), h("span", {class: "small"}, S("installing"))]
               : state === "failed" ? h("span", {class: "badge bad"}, S("needs_failed")) : t.download_size ? h("span", {class: "small muted"}, gb(t.download_size)) : null),
             steps ? h("p", {class: "small muted"}, S("needs_for", {steps})) : null,
+            t.packages && t.packages.length ? h("p", {class: "small"}, S("needs_packages"), " ", h("span", {class: "mono", dir: "ltr"}, [...new Set(t.packages.flat())].join(", "))) : null,
             blockers(t).map((key) => h("p", {class: "small warn-text"}, S(key))),
             t.id === "image" && t.low_memory ? h("p", {class: "small warn-text"}, S("image_low_memory")) : null,
             state === "failed" && t.job ? h("pre", {class: "log"}, t.job.log.slice(-1500))
@@ -43,7 +106,8 @@ async function ensureNeeds(ask, resume) {
       states.set(id, "running");
       draw();
       const running = (t) => Boolean(t && t.job && t.job.running);
-      if (!running(items.find((t) => t.id === id))) await api("POST", needUrl(id, "install"));
+      const wanted = items.find((t) => t.id === id);
+      if (!running(wanted)) await api("POST", needUrl(id, "install"), wanted && wanted.packages ? {packages: wanted.packages} : undefined);
       let mine;
       do {
         await new Promise((next) => setTimeout(next, 1000));

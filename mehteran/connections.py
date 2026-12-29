@@ -520,6 +520,8 @@ def remove(home: Path, connection_id: str) -> None:
             raise Missing([t("connection_not_found")])
         _write(home, "connections.json", [c for c in found if c["id"] != connection_id])
         _write(home, "connection-keys.json", {k: v for k, v in _keys(home).items() if k != connection_id})
+    from . import step_tools
+    step_tools.forget(home, connection_id=connection_id)
     folder = paths.inside(Path(home) / "connections", connection_id)
     if folder:
         shutil.rmtree(folder, ignore_errors=True)

@@ -302,6 +302,10 @@
       <li><b>Test this step</b> runs only the selected AI step, with your unsaved changes. The texts of the steps before it come from the last run, or from a sample text you paste. It makes one model call and saves nothing.</li>
       <li>The <b>YAML</b> tab shows the same workflow as a file. Changes on either side are checked the same way.</li>
     </ul>
+    <h3>Connections and skills in a workflow</h3>
+    <p>An AI step can read from your connections, for example search the web with Exa, and work as your skills say. Choose them in the editor, on the AI step, or ask for it in your own words. When you press <b>Start the run</b>, Mehteran names what is not here yet and asks once whether this workflow may read from its connections. The model changes nothing there. Allow only a workflow that you trust: a text that it works on could lead the model to send parts of it to one of these services.</p>
+    <h3>Exact numbers with Python</h3>
+    <p>The step <b>Run Python code</b> adds up tables, joins CSV and Excel files and draws charts, without a model. Ask for it in your own words (<b>Describe it, I will build it</b>), or write the code yourself. When you press <b>Start the run</b>, Mehteran names the Python packages that are missing, such as <code>pandas</code>, and installs them after you agree. The code runs in a sandbox: it sees copies of the files that you give it, and cannot reach the internet, other programs or your files. <a href="https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/mehteran.md#python-code-steps">Reference</a>.</p>
     <h3>Share and import</h3>
     <p><b>Share</b> downloads the workflow as one <code>&lt;id&gt;.mehteran.yaml</code> file, with your name as the author if you type one. <b>Import</b> (or a <code>.yaml</code> file dropped on the library) first shows a preview: the drawing, the inputs, the tools it needs and whether they are ready here, every instruction it sends to a model, and its problems. <b>Add to my workflows</b> imports it.</p>
   </section>
@@ -398,7 +402,8 @@ outputs:
 ./mehter install-local speech base
 ./mehter install-local qpdf
 ./mehter install-local code-map
-./mehter install-local programs</code></pre>
+./mehter install-local programs
+./mehter install-local python</code></pre>
     <p class="note">Mehteran sizes the context of each Ollama call to the prompt. When a document is still too long for the model, the step fails with a clear message instead of answering from a cut text. Use a loop step (<code>ai.map</code>) or a model with a larger context.</p>
   </section>
 
@@ -779,6 +784,10 @@ outputs:
       <li><b>Bu adımı dene</b>, yalnızca seçili yapay zekâ adımını kaydedilmemiş değişikliklerinizle çalıştırır. Önceki adımların metinleri son çalıştırmadan ya da yapıştırdığınız örnek bir metinden gelir. Bir model çağrısı yapar, hiçbir şey kaydetmez.</li>
       <li><b>YAML</b> sekmesi aynı iş akışını dosya olarak gösterir. İki taraftaki değişiklikler de aynı şekilde denetlenir.</li>
     </ul>
+    <h3>İş akışında bağlantılar ve beceriler</h3>
+    <p>Bir yapay zekâ adımı bağlantılarınızdan okuyabilir, örneğin Exa ile internette arama yapabilir; becerilerinizin anlattığı gibi de çalışabilir. Bunları düzenleyicide, yapay zekâ adımında seçin ya da kendi sözlerinizle isteyin. <b>Çalıştırmayı başlat</b>'a bastığınızda Mehteran burada olmayanları söyler ve bu iş akışının bağlantılarından okuyup okuyamayacağını bir kez sorar. Model orada hiçbir şeyi değiştirmez. Yalnızca güvendiğiniz bir iş akışına izin verin: işlediği bir metin, modeli o metnin bir bölümünü bu servislerden birine göndermeye yöneltebilir.</p>
+    <h3>Python ile kesin sayılar</h3>
+    <p><b>Python kodu çalıştır</b> adımı, model olmadan tabloları toplar, CSV ve Excel dosyalarını birleştirir ve grafik çizer. Bunu kendi sözlerinizle isteyin (<b>Anlat, oluşturayım</b>) ya da kodu kendiniz yazın. <b>Çalıştırmayı başlat</b>'a bastığınızda Mehteran, <code>pandas</code> gibi eksik Python paketlerini söyler ve siz onaylayınca kurar. Kod korumalı bir alanda çalışır: verdiğiniz dosyaların kopyalarını görür; internete, başka programlara ve dosyalarınıza ulaşamaz. <a href="https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/mehteran.tr.md#python-kodu-adımları">Başvuru</a>.</p>
     <h3>Paylaşma ve içe aktarma</h3>
     <p><b>Paylaş</b>, iş akışını tek bir <code>&lt;id&gt;.mehteran.yaml</code> dosyası olarak indirir; isterseniz adınızı yazar olarak ekler. <b>İçe aktar</b> (ya da kütüphaneye bırakılan bir <code>.yaml</code> dosyası) önce bir önizleme gösterir: çizimi, girdileri, gerektirdiği araçları ve bu bilgisayarda hazır olup olmadıklarını, modele gönderdiği her talimatı ve sorunlarını. <b>Akışlarıma ekle</b> onu içe aktarır.</p>
   </section>
@@ -875,7 +884,8 @@ outputs:
 ./mehter install-local speech base
 ./mehter install-local qpdf
 ./mehter install-local code-map
-./mehter install-local programs</code></pre>
+./mehter install-local programs
+./mehter install-local python</code></pre>
     <p class="note">Mehteran her Ollama çağrısının bağlam boyutunu isteme göre ayarlar. Belge model için yine de çok uzunsa adım, kesilmiş bir metinden cevap vermek yerine açık bir mesajla başarısız olur. Bir döngü adımı (<code>ai.map</code>) ya da bağlamı daha büyük bir model kullanın.</p>
   </section>
 
