@@ -348,6 +348,7 @@ async function loadBackground() {
   if (!panel) return;
   let st;
   try { st = await api("GET", "/api/background"); } catch (err) { return fill(panel, problemsBox(err)); }
+  setupStatus("background", S(st.enabled ? "background_enabled" : "background_disabled"));
   const change = async (b, enabled) => {
     if (!enabled && st.this_server && !(await askConfirm(S("background_stop_title"), [S("background_stop_text")], S("background_turn_off"), true))) return;
     const res = await act(b, () => api("PUT", "/api/background", {enabled}));

@@ -106,7 +106,7 @@ with TemporaryDirectory() as tmp:
             page.get_by_role("menuitemcheckbox", name="Team").click()
             assert page.locator("#chat-team-note").is_hidden()
             assert page.locator(".chat-pill", has_text="Team").get_attribute("title") is None  # nothing stands against it
-            assert page.locator("#chat-head .chat-pick-btn").get_attribute("aria-label").startswith("Mehterbaşı:")
+            assert page.locator("#chat-head-pick .chat-pick-btn").get_attribute("aria-label").startswith("Mehterbaşı:")
             shot("composer")
 
             page.locator("input.file-native").set_input_files({"name": "rates.txt", "mimeType": "text/plain", "buffer": b"The rate is 0.20 from May on."})

@@ -68,7 +68,7 @@ class FindTests(Case):
         for source, expected in (("https://github.com/a/b", ("a", "b", "")), ("a/b.git", ("a", "b", "")), ("https://github.com/a/b/tree/dev/x", ("a", "b", "dev")),
                                  ("https://github.com/a/b/blob/main/x/SKILL.md", ("a", "b", "main")), ("a/b/x", ("a", "b", ""))):
             found, asked = self.zip(archive({"b-1/x/SKILL.md": REPORT, "b-1/x/more.txt": "m"}), source)
-            self.assertEqual((asked, found["skills"][0]["files"]), (expected, ["SKILL.md", "more.txt"]), source)
+            self.assertEqual((asked[:3], found["skills"][0]["files"]), (expected, ["SKILL.md", "more.txt"]), source)
         for bad in ("", None, 5, "a", "http://github.com/a/b", "https://evil.example/a/b", "https://github.com.evil.example/a/b", "a/b/../c", "a/b?x", "https://github.com/a/b/tree/x/../y"):
             with mock.patch.object(skills, "_download", side_effect=AssertionError(bad)):
                 self.refused(lambda bad=bad: skills.find(self.home, bad), "")
@@ -162,7 +162,7 @@ class StoreTests(Case):
         self.refused(lambda: skills.add(self.home, found["token"], ["weekly-report"]), "again")
         again = skills.find(self.home, str(self.folder))
         self.assertTrue(again["skills"][0]["exists"])
-        skills.switch(self.home, "weekly-report", False)
+        skills.switch(self.home, "weekly-report", {"enabled": False})
         self.assertFalse(skills.add(self.home, again["token"], ["weekly-report"])[0]["enabled"], "what was off stays off")
         self.assertIn("evil", skills.detail(self.home, "weekly-report")["text"])
 
@@ -221,7 +221,7 @@ class ReadTests(Case):
         for bad in ("../../configurations/skills.json", "/etc/passwd", "none"):
             self.assertTrue(client.call(skills.READ, {"skill": "weekly-report", "file": bad})[1])
         self.assertTrue(client.call(skills.READ, {"skill": "../x"})[1])
-        skills.switch(self.home, "weekly-report", False)
+        skills.switch(self.home, "weekly-report", {"enabled": False})
         self.assertTrue(client.call(skills.READ, {"skill": "weekly-report"})[1])
 
     def test_the_prompt_names_them_in_a_limited_space(self):
@@ -277,7 +277,7 @@ class TurnTests(Case):
         about = self.say(conv)[1]
         self.assertTrue(about["session"]["resume"])
         self.assertIn("my-tone: Tone", about["prompt"])
-        for change in (lambda: skills.write_own(self.home, "my-tone", "Tone", "Be brief.", False), lambda: skills.switch(self.home, "my-tone", False)):
+        for change in (lambda: skills.write_own(self.home, "my-tone", "Tone", "Be brief.", False), lambda: skills.switch(self.home, "my-tone", {"enabled": False})):
             change()
             self.assertFalse(self.say(conv)[1]["session"]["resume"], "the session may have read the old text")
             self.assertTrue(self.say(conv)[1]["session"]["resume"])
@@ -295,7 +295,7 @@ class TurnTests(Case):
         self.wait_for(lambda: not self.chats.busy(conv["id"]), 30)
         for bad in (["none"], "weekly-report", ["weekly-report"] * 4, [5]):
             self.refused(lambda bad=bad: self.chats.send(conv["id"], "x", "claude", chosen=bad), "")
-        skills.switch(self.home, "weekly-report", False)
+        skills.switch(self.home, "weekly-report", {"enabled": False})
         self.refused(lambda: self.chats.send(conv["id"], "x", "claude", chosen=["weekly-report"]), "switched off")
 
 

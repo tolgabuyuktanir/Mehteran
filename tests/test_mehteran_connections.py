@@ -140,7 +140,7 @@ class StoreTests(ConnectionCase):
 
     def test_a_token_is_kept_apart_and_never_shown(self):
         server = self.http(token=SECRET)
-        self.refused(lambda: connections.add(self.home, server=server.url, key="wrong-token"), "valid access token")
+        self.refused(lambda: connections.add(self.home, server=server.url, key="wrong-token"), "did not accept the access token")
         self.assertEqual(connections.load(self.home), [])
         added = connections.add(self.home, server=server.url, name="My notes", key=SECRET)
         self.assertEqual((added["id"], added["enabled"], added["writes"]), ("my-notes", True, False))
@@ -407,7 +407,7 @@ class RouteTests(test_mehteran_chat.RouteTests):
         status, listed = self.call("GET", "/api/connections")
         self.assertEqual((status, listed["connections"], listed["catalogue"][0]["id"]), (200, [], "github"))
         self.assertEqual(self.call("GET", "/api/connections", token=False)[0], 403)
-        self.assertEqual(self.call("POST", "/api/connections", {"server": server.url})[0], 400)
+        self.assertEqual(self.call("POST", "/api/connections", {"server": server.url})[0], 401)
         status, added = self.call("POST", "/api/connections", {"server": server.url, "name": "Notes", "key": SECRET})
         self.assertEqual((status, added["id"], added["where"]), (200, "notes", server.url))
         self.assertNotIn(SECRET, json.dumps(added))

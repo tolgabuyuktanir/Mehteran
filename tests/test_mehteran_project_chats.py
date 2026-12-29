@@ -222,7 +222,7 @@ class TurnTests(Case):
                 answer = json.loads(process.stdout.readline())
                 answers[answer["id"]] = answer["result"]
             process.stdin.close()
-        self.assertEqual([tool["name"] for tool in answers[1]["tools"]], [SEARCH, READ])
+        self.assertEqual([tool["name"] for tool in answers[1]["tools"]], [SEARCH, READ, "find_addons", "offer_addon", "offer_skill"])
         self.assertIn(first["id"], answers[2]["content"][0]["text"])
 
 

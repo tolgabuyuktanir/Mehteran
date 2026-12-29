@@ -75,7 +75,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             dialog.get_by_role("button", name="Look inside").click()
             found = dialog.locator('[data-found="weekly-report"]')
             found.wait_for()
-            assert asked == [("a", "r", "main")]
+            assert asked == [("a", "r", "main", "")]
             assert dialog.locator('[data-found="broken"] input').is_disabled()
             assert found.get_by_text("has scripts").count() == 1
             found.locator("summary").first.click()
@@ -119,7 +119,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             dialog.get_by_role("button", name="Save").click()
             dialog.wait_for(state="hidden")
             assert skills.detail(home, "my-tone")["text"] == "Be kind and short."
-            part.locator('[data-skill="tidy-notes"] input').uncheck()
+            part.locator('[data-skill="tidy-notes"]').get_by_label("Use in chats").uncheck()
             shot("list")
 
             # in a chat: the ones that are on; the chosen one goes with one message

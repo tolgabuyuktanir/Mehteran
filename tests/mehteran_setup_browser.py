@@ -2,7 +2,8 @@
 
 The Setup tab's "Local models": the installed models, a download from Ollama and one from Hugging Face (a link, search
 words, a model that cannot be downloaded), its progress in the row, the chat with the new model, the delete question, and
-and every part of the Setup tab with its state in the menu and without sideways scrolling, on a wide screen and on a phone. Ollama and huggingface.co are fakes.
+and every part of the Setup tab with its state in the menu and without sideways scrolling, on a wide screen (the menu at the
+side) and on a phone (the menu is its own list, a part links back to it). Ollama and huggingface.co are fakes.
 """
 
 import os
@@ -76,9 +77,13 @@ with TemporaryDirectory() as folder:
                     page.locator("#chat-input").fill("my draft")
                     page.goto(f"http://127.0.0.1:{port}/#setup/unknown")  # an address nobody knows: the first part
                     nav, parts = page.locator("#setup-nav a"), page.locator("#setup .setup-part")
-                    page.locator("#onboarding").wait_for()
-                    assert nav.count() == parts.count() == 7
-                    for i, part in enumerate(("accounts", "models", "connections", "skills", "tools", "workflows", "keys")):
+                    back, narrow = page.locator("#setup-back"), width <= 860
+                    nav.first.wait_for()
+                    assert nav.count() == parts.count() == 9
+                    assert page.locator("#setup .setup-part:visible").count() == (0 if narrow else 1), "a phone shows the list first"
+                    for i, part in enumerate(("accounts", "models", "workflows", "connections", "skills", "plugins", "tools", "background", "keys")):
+                        if narrow and back.is_visible():
+                            back.click()
                         nav.nth(i).click()
                         page.locator(f"#setup .setup-part[data-part={part}]").wait_for()
                         assert page.locator("#setup .setup-part:visible").count() == 1, "one part at a time"
@@ -89,29 +94,40 @@ with TemporaryDirectory() as folder:
                             assert page.locator(".tool-list .local-tool").count() == 9, "the PDF reader and the eight small tools"
                             assert page.locator(".tool-list .local-tool[data-id=ollama]").count() == 0
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{part} scrolls the page sideways"
-                    nav.nth(0).focus()
-                    for _ in range(2):  # also on the part that is open: the page stays at its top, the focus on the link
+                    if narrow:
+                        back.click()  # the focus goes to the link of the part that was open
+                        page.wait_for_function("() => document.activeElement.matches('#setup-nav [data-part=keys]')")
+                        nav.nth(0).focus()
                         page.keyboard.press("Enter")
-                        page.wait_for_function("() => location.hash === '#setup' && scrollY === 0")
-                        page.wait_for_function("() => document.activeElement.dataset.part === 'accounts'")
+                        page.wait_for_function("() => location.hash === '#setup/accounts' && document.activeElement.matches('[data-part=accounts] > h2')")
+                        back.focus()
+                        page.keyboard.press("Enter")
+                        page.wait_for_function("() => location.hash === '#setup' && document.activeElement.matches('#setup-nav [data-part=accounts]')")
+                    else:
+                        nav.nth(0).focus()
+                        for _ in range(2):  # also on the part that is open: the page stays at its top, the focus on the link
+                            page.keyboard.press("Enter")
+                            page.wait_for_function("() => location.hash === '#setup/accounts' && scrollY === 0")
+                            page.wait_for_function("() => document.activeElement.dataset.part === 'accounts'")
                     page.goto(f"http://127.0.0.1:{port}/#setup/models")
-                    folds = page.locator("#local-models .model-fold")
+                    folds = page.locator("#local-models .setup-tab")
+                    tab = page.locator("#local-models .setup-seg button")
                     folds.first.wait_for(timeout=15000)
-                    assert folds.count() == 3, "installed, from Ollama, from Hugging Face"
-                    assert folds.nth(0).get_attribute("open") is not None, "the installed models are in sight"
+                    assert folds.count() == tab.count() == 3, "installed, from Ollama, from Hugging Face"
+                    assert page.locator("#local-models .setup-tab:visible").count() == 1 and folds.nth(0).is_visible(), "the installed models are in sight"
                     assert page.locator("#local-models .pull-box").count() == 0, "a download that ended earlier is not shown again"
                     shot("folded")
 
-                    folds.nth(1).locator(":scope > summary").click()
+                    tab.nth(1).click()
+                    assert tab.nth(1).get_attribute("aria-pressed") == "true" and not folds.nth(0).is_visible()
                     assert page.locator("a[href='https://ollama.com/library']").is_visible()
                     custom = folds.nth(1).locator(".custom-model input")
                     for name, valid in (("qwen2.5:7b", True), ("hf.co/user/repo:Q4_K_M", True), ("evil.example/user/repo", False)):
                         custom.fill(name)
                         assert custom.evaluate("e => e.checkValidity()") is valid, name
                     shot("ollama")
-                    folds.nth(1).locator(":scope > summary").click()
 
-                    folds.nth(2).locator(":scope > summary").click()
+                    tab.nth(2).click()
                     field, found = folds.nth(2).locator("input"), page.locator(".hf-found")
                     field.fill("nothing")
                     field.press("Enter")
@@ -153,6 +169,7 @@ with TemporaryDirectory() as folder:
                     shot("gated")
 
                     # Deleting asks in the page's own dialog.
+                    tab.nth(0).click()
                     folds.nth(0).locator("li", has_text="doomed").locator(".btn.danger").click()
                     page.locator("#confirm-dialog .confirm-ok").click()
                     folds.nth(0).locator("li", has_text="doomed").wait_for(state="detached")
@@ -160,7 +177,7 @@ with TemporaryDirectory() as folder:
 
                     # The next step after a download: a new conversation with that model.
                     page.locator(".pull-box button").click()
-                    page.locator(".chat-pick-btn").first.wait_for()
+                    page.locator("#chat-head-pick .chat-pick-btn").wait_for()
                     assert "#chat" in page.url and REPO in page.locator("#chat-head-pick .chat-pick-btn").get_attribute("aria-label")
                     assert page.locator("#chat-input").input_value() == "my draft"
                     assert not errors, errors

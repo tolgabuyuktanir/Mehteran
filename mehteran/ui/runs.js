@@ -11,6 +11,7 @@ async function showRuns(parts) {
   const returning = !selected && !back.hidden;
   back.hidden = !selected;
   $(".runs-layout > .book-list").hidden = Boolean(selected);
+  $(".runs-layout").classList.remove("no-runs");
   if (selected) {
     back.focus({preventScroll: true});
     return parts[1] === "again" ? showSavedRunForm(selected) : showRun(selected);
@@ -23,8 +24,22 @@ async function showRuns(parts) {
   runHistory.end = runs.length < 200;
   renderRunList(runs, null);
   if (returning) $(".run-search").focus();
-  if (!runs.length && !plans.length && !query.trim()) fill($("#run"), h("div", {class: "welcome"}, h("h2", {}, S("first_run_title")), h("p", {}, S("first_run_text")),
-      h("button", {type: "button", class: "btn primary", onclick: () => go("workflows")}, S("go_workflows"))));
+  const none = !runs.length && !plans.length && !query.trim();
+  if (none) fill($("#run"), h("div", {class: "welcome"}, h("h2", {}, S("first_run_title")), h("p", {}, S("first_run_text")),
+    h("div", {class: "row"}, h("button", {type: "button", class: "btn primary", onclick: () => go("workflows")}, S("go_workflows")),
+      h("button", {type: "button", class: "btn", onclick: (e) => trySample(e.currentTarget)}, S("welcome_sample")))));
+  // Deleted runs are restored from the list's tools: they stay while the trash holds one (or cannot be read).
+  const empty = none && (await api("GET", "/api/runs/trash").catch(() => null))?.length === 0;
+  if (state.hash === "runs" && query === runHistory.query) $(".runs-layout").classList.toggle("no-runs", empty);
+}
+
+// "Try with a sample document" (also under "What would you like to do?"): its template's run form, with the sample in it.
+async function trySample(button) {
+  const found = await act(button, () => api("GET", "/api/welcome"));
+  const choice = found && found.choices.find((c) => c.id === "document");
+  if (!choice) return;
+  state.sampleRun = true;
+  openRun("builtin", choice.templates[0]);
 }
 
 async function showSavedRunForm(id) {

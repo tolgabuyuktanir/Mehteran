@@ -578,7 +578,7 @@ async function chatDelete(button, conv) {
   if (conv.id === chat.id) go("chat"); else chatLoadList();
 }
 
-// --- the head of the thread: the composer's model picker, export, rename, delete, the memory -----------------------
+// --- the head of the thread: export, rename, delete, the memory ----------------------------------------------------
 function chatDrawHead() {
   const conv = chat.conv, project = projectNow();
   $("#chat-new").title = `${S("chat_new")} (${chatKeyName("O", true)})`;
@@ -590,7 +590,7 @@ function chatDrawHead() {
   fill($("#chat-head"),
     h("button", {type: "button", class: "chat-icon chat-side-toggle", "aria-label": S("chat_conversations"), title: S("chat_conversations"),
       "aria-expanded": "false", "aria-controls": "chat-side", onclick: () => chatSide(true)}, icon("sidebar")),
-    chat.title, h("span", {class: "chat-head-pick", id: "chat-head-pick"}, chat.ui ? chat.ui.picker : null), project ? projectHead(project) : null, chat.clock, h("span", {class: "grow"}),
+    chat.title, project ? projectHead(project) : null, chat.clock, h("span", {class: "grow"}),
     conv ? h("button", {type: "button", class: "chat-icon", "aria-label": S("chat_export"), title: S("chat_export"),
       onclick: chatExport}, icon("download")) : null,
     conv ? h("button", {type: "button", class: "chat-icon", "aria-label": S("chat_rename"), title: S("chat_rename"),
@@ -779,7 +779,7 @@ function chatReply(m, facts) {
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
     chatChanges(m),
-    (m.offers || []).map((o) => (o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : chatWorkflowOffer(o.id, m.id))),
+    (m.offers || []).map((o) => (o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : o.kind === "addon" ? chatAddonOffer(o) : o.kind === "skill" ? chatSkillOffer(o) : chatWorkflowOffer(o.id, m.id))),
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
     m.memory_left > 0 ? h("p", {class: "small muted chat-memory-left"}, S("chat_memory_left", {count: m.memory_left})) : null,
     h("div", {class: "small muted chat-meta"}, copy,
@@ -1347,7 +1347,7 @@ function chatDrawComposer(kept) {
       ? new File([f], `${S("chat_pasted_image")}-${stamp}${i ? "-" + (i + 1) : ""}.${f.name.split(".").pop()}`, {type: f.type}) : f)));
   });
 
-  // The model of the next message: its picker stands in the head of the thread (chatDrawHead puts it there again).
+  // The model of the next message: its picker stands in the message box, beside "send".
   // "only models on this computer" is the first row of its panel; the button shows its shield.
   const picker = chatModelPicker(from.model || recall("mehteran.chatModel") || "auto", () => sync(), (on) => {
     picker.setLocal(on);
@@ -1355,7 +1355,6 @@ function chatDrawComposer(kept) {
     const retry = $(".chat-retry", chat.col);  // "Try again with…" offers the same models as the composer
     if (retry) { retry.remove(); chatMarkLast(); }
   });
-  fill($("#chat-head-pick"), picker);
   // What the tool may do: the user's wish, and what the chosen tool allows (chat.access).
   let wanted = CHAT_ACCESS.includes(from.access) ? from.access : "chat", allowed = ["chat"], level = "chat";
   const folder = folderField("chat-folder", {value: from.folder || "", note: "chat-folder-note"});
@@ -1606,14 +1605,21 @@ function chatDrawComposer(kept) {
   text.addEventListener("input", drawSend);
 
   const box = h("div", {class: "chat-box"}, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
-    h("div", {class: "chat-acts"}, stop, send), h("div", {class: "chat-more"}, teamNote, folderRow, status), menu);
+    h("div", {class: "chat-acts"}, h("span", {class: "chat-box-pick", id: "chat-head-pick"}, picker), stop, send), h("div", {class: "chat-more"}, teamNote, folderRow, status), menu);
   // a file dropped on the chat (chatSetUp) is added here
   chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, leads, suggest: suggestOn, skills: () => skills, clearSkills: () => { skills = []; sync(); }, box, addFiles,
     stop: () => { if (!stop.hidden && !stop.disabled) stop.click(); },
     settings: () => ({access: level, folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",
       tools_off: toolsOff})};
   // under the box, only when there is one: a tool's problem, a usage limit
-  fill($("#chat-composer"), box, h("div", {class: "chat-foot"}, where, addon, setup, hint),
+  // Under the box of an empty chat (style.css shows them only there): a start for a few usual requests.
+  const starter = (key, attach) => h("button", {type: "button", class: "btn small", onclick: () => {
+    if (!text.value.trim()) { text.value = S(key) + ": "; text.dispatchEvent(new Event("input")); }
+    text.focus();
+    if (attach) native.click();
+  }}, S(key));
+  const starters = project ? null : h("div", {class: "chat-starters"}, starter("chat_start_summary", true), starter("chat_start_fix"), starter("chat_start_mail"));
+  fill($("#chat-composer"), box, starters, h("div", {class: "chat-foot"}, where, addon, setup, hint),
     INFO && !(INFO.providers || []).length ? h("p", {class: "small warn-text"}, S("no_providers")) : null);
   sync();
   drawFiles();
@@ -1662,6 +1668,15 @@ async function chatSend() {
   const problem = chatFilesProblem();
   if (problem) return ui.say(problem, true);
   const epoch = chat.epoch;
+  if (!files.length && ADDON_COMMAND.test(text)) {  // an install command: no model is needed for it
+    chat.sending = true;
+    ui.say(S("plugin_looking"));
+    try {
+      if (await addonOpen({command: text}, () => { if (ui.text.value.trim() === text) { ui.text.value = ""; ui.grow(); } chatLoadList(); })) return ui.say("");
+    } catch (err) { return ui.say(err.message, true); }
+    finally { chat.sending = false; }
+    if (epoch !== chat.epoch) return;
+  }
   if (!(await chatCloudOk(model, ui.team())) || epoch !== chat.epoch) return;
   chat.sending = true;
   ui.drawSend();

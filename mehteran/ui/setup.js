@@ -1,27 +1,41 @@
 "use strict";
 
 // --- setup: its parts ------------------------------------------------------------------------------------
-// The page shows one part at a time (#setup/<part>; #setup is the first). The menu shows each part's state, so that
-// what is missing is in sight without opening it.
-const SETUP_PARTS = {accounts: "setup_accounts", models: "models_title", connections: "connections_title", skills: "skills_title", tools: "local_title", workflows: "setup_workflows",
-  keys: "video_settings_title"};
+// The page shows one part at a time (#setup/<part>). The menu shows each part's state, so that what is missing is in
+// sight without opening it. On a narrow screen #setup is the menu alone; on a wide one it is the first part.
+const SETUP_PARTS = {accounts: "setup_accounts", models: "models_title", workflows: "setup_workflows", connections: "connections_title",
+  skills: "skills_title", plugins: "plugins_title", tools: "local_title", background: "setup_background", keys: "video_settings_title"};
+const SETUP_GROUPS = [["setup_group_models", ["accounts", "models", "workflows"]], ["setup_group_abilities", ["connections", "skills", "plugins"]],
+  ["setup_group_computer", ["tools", "background", "keys"]]];
 const setupStates = {};  // part -> {text, warn}
 
 function showSetupPart(part) {
-  state.setupPart = Object.hasOwn(SETUP_PARTS, part || "") ? part : "accounts";
+  const known = Object.hasOwn(SETUP_PARTS, part || ""), before = state.setupPart || "accounts";
+  state.setupPart = known ? part : "accounts";
+  $("#setup-layout").classList.toggle("at-list", !known);
   document.querySelectorAll("#setup .setup-part").forEach((el) => (el.hidden = el.dataset.part !== state.setupPart));
-  const nav = $("#setup-nav"), focused = state.setupNavUsed || nav.contains(document.activeElement);
+  const nav = $("#setup-nav"), back = $("#setup-back");
+  const focused = state.setupNavUsed || nav.contains(document.activeElement) || document.activeElement === back;
   state.setupNavUsed = false;
-  fill(nav, Object.entries(SETUP_PARTS).map(([id, label]) => {
-    const hash = "setup" + (id === "accounts" ? "" : "/" + id);
-    return h("a", {href: "#" + hash, "data-part": id, "aria-current": id === state.setupPart ? "page" : null, onclick: (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey) return;  // a new tab or window
-      e.preventDefault();  // the browser would scroll to the section with the id "setup", under the header
-      state.setupNavUsed = true;  // the new address takes the focus off the link: showSetupPart gives it back
-      go(hash);
-    }}, h("b", {}, S(label)), h("span", {class: "small setup-state"}));
-  }));
-  if (focused) $('[aria-current="page"]', nav).focus({preventScroll: true});
+  const open = (hash) => (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;  // a new tab or window
+    e.preventDefault();  // the browser would scroll to the section with the id "setup", under the header
+    state.setupNavUsed = true;  // the new address takes the focus off the link: showSetupPart gives it back
+    go(hash);
+  };
+  back.onclick = open("setup");
+  const link = (id) => h("a", {href: "#setup/" + id, "data-part": id, "aria-current": id === state.setupPart ? "page" : null,
+    onclick: open("setup/" + id)}, h("b", {}, S(SETUP_PARTS[id])), h("span", {class: "setup-state"}));
+  fill(nav, SETUP_GROUPS.map(([group, ids]) => [h("div", {class: "setup-group"}, S(group)), ids.map(link)]));
+  if (focused) {
+    const current = $(`[data-part="${known ? state.setupPart : before}"]`, nav);
+    if (current.offsetParent) current.focus({preventScroll: true});
+    else {  // a narrow screen shows the part without the menu: its title
+      const title = $(`#setup .setup-part[data-part="${state.setupPart}"] > h2`);
+      title.tabIndex = -1;
+      title.focus({preventScroll: true});
+    }
+  }
   Object.keys(setupStates).forEach(drawSetupStatus);
 }
 
@@ -188,8 +202,23 @@ function onboarding(data, ready) {
 // tools of this computer ("Local tools"). Drawn from GET /api/tools into its place in that list (loadLocal).
 function drawPdfTool() {
   const slot = document.getElementById("pdf-tool");
-  if (slot && state.pdfTool) slot.replaceWith(pdfToolRow(state.pdfTool));
+  // In place while it stays in its group, so that what the user typed in the other rows stays.
+  if (slot && state.pdfTool && slot.parentElement.dataset.installed === String(Boolean(state.pdfTool.installed))) slot.replaceWith(pdfToolRow(state.pdfTool));
+  else drawLocalTools();
   localToolsStatus();
+}
+
+// The rows of the local tools in two groups: first those that can be installed, then the installed ones.
+function drawLocalTools() {
+  const box = document.getElementById("local-tool-groups");
+  if (!box || !state.localTools) return;
+  const all = [...(state.pdfTool ? [state.pdfTool] : []), ...state.localTools];
+  fill(box, [false, true].map((installed) => {
+    const group = all.filter((tool) => Boolean(tool.installed) === installed);
+    return group.length ? [h("h3", {class: "setup-subhead"}, `${S(installed ? "installed" : "not_installed")} (${group.length})`),
+      h("div", {class: "card tool-list", "data-installed": String(installed)},
+        group.map((tool) => (tool === state.pdfTool ? pdfToolRow(tool) : localToolRow(tool))))] : null;
+  }));
 }
 
 // Known once both answers are there: the tools of this computer and the PDF reader.
@@ -338,6 +367,17 @@ function askConfirm(title, lines, ok, danger) {
   });
 }
 
+// Buttons that each show one panel: [[key, title, body]]. pick(key) keeps the choice for the next drawing.
+function setupTabs(name, chosen, pick, tabs) {
+  const panels = tabs.map(([key, , body]) => h("div", {class: "setup-tab stack", "data-tab-panel": key, hidden: key !== chosen}, body));
+  const buttons = tabs.map(([key, title]) => h("button", {type: "button", "data-tab-key": key, "aria-pressed": String(key === chosen), onclick: () => {
+    pick(key);
+    panels.forEach((panel) => (panel.hidden = panel.dataset.tabPanel !== key));
+    buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.tabKey === key)));
+  }}, title));
+  return [h("div", {class: "setup-seg", "data-tabs": name, role: "group"}, buttons), panels];
+}
+
 // --- setup: local models (Ollama) and text recognition (Tesseract OCR); both optional --------------------
 async function loadLocal() {
   clearTimeout(state.localPoll);
@@ -362,11 +402,9 @@ async function loadLocal() {
   const ollama = data.tools.find((x) => x.id === "ollama");
   state.localTools = Object.keys(TOOL_TEXT).map((id) => data.tools.find((x) => x.id === id)).filter(Boolean);
   localToolsStatus();
-  setupStatus("models", models ? S("models_installed_count", {count: models.installed.length}) : S("not_installed"));
-  fill($("#local-tools"),
-    h("p", {class: "muted local-head"}, S("local_intro")),
-    h("div", {class: "card tool-list"}, state.pdfTool ? pdfToolRow(state.pdfTool) : h("div", {id: "pdf-tool", hidden: true}),
-      state.localTools.map(localToolRow)));
+  setupStatus("models", models ? S("setup_models_count", {count: models.installed.length}) : S("not_installed"));
+  fill($("#local-tools"), h("p", {class: "muted local-head"}, S("local_intro")), h("div", {class: "stack", id: "local-tool-groups"}));
+  drawLocalTools();
   fill($("#local-models"), ollamaCard(ollama, models, pull));
   // An install job: the whole section again (its log grows). A download: only its progress line, so that the
   // buttons stay in place (a click on Cancel is not lost to a redraw); the section again when it ends.
@@ -472,17 +510,12 @@ function modelManager(models, pull) {
         : !pull.error && !pull.cancelled && chatsWith(pull.name) ? chatButton(pull.name) : null),
     h("div", {class: "track", "aria-hidden": "true"}, h("div", {class: "fill" + (pull.error ? " failed" : pull.cancelled ? " stopped" : ""), "data-w": pull.done && !pull.error ? 100 : pull.percent || 0})),
     h("progress", {max: 100, value: pull.percent || 0, class: "visually-hidden", "aria-label": S("pull_progress", {name: pull.name})})) : null;
-  // An accordion: the installed models (open), Ollama's own library and Hugging Face (folded). A part stays as the user left it when
-  // the card is drawn again (a download redraws it every second); with no model yet the recommended ones are open.
-  const fold = (key, title, openFirst, ...body) => {
-    const open = state.modelFolds && key in state.modelFolds ? state.modelFolds[key] : openFirst;
-    return h("details", {class: "model-fold", open, ontoggle: (e) => { (state.modelFolds = state.modelFolds || {})[key] = e.currentTarget.open; }},
-      h("summary", {}, title), h("div", {class: "stack"}, ...body));
-  };
+  // One source at a time: the installed models, Ollama's own library, Hugging Face. The chosen one stays when the card
+  // is drawn again (a download redraws it every second); with no model yet the recommended ones are chosen.
+  const chosen = state.modelTab || (!models.installed.length && models.running ? "recommended" : "installed");
   const rest = models.recommended.filter((m) => tooBig(m) || m.kind === "embedding");
-  const el = h("section", {class: "models-box stack"},
-    progress,
-    fold("installed", S("models_installed_count", {count: models.installed.length}), models.installed.length > 0 || !models.running,
+  const tabs = setupTabs("model", chosen, (key) => { state.modelTab = key; }, [
+    ["installed", S("models_installed_count", {count: models.installed.length}), [
       models.installed.length ? h("ul", {class: "plain model-list"}, models.installed.map((m) => h("li", {class: "row"},
         h("code", {}, m.name), toolsBadge((m.capabilities || []).includes("tools")), h("span", {class: "small muted grow"}, `${gb(m.size)}${m.modified ? " · " + fmtTime(Date.parse(m.modified) / 1000) : ""}`),
         chatsWith(m.name) ? chatButton(m.name) : null,
@@ -491,8 +524,8 @@ function modelManager(models, pull) {
           if (!await askConfirm(S("delete"), [S("model_delete_confirm", {name: m.name})], S("delete"), true)) return;
           if (await act(b, () => api("POST", "/api/ollama/delete", {name: m.name}))) { toast(S("deleted")); loadLocal(); }
         }}, S("delete")))))
-        : h("p", {class: "small muted"}, S(models.running ? "no_local_models" : "ollama_not_running"))),
-    fold("recommended", S("models_from_ollama"), !models.installed.length && models.running,
+        : h("p", {class: "small muted"}, S(models.running ? "no_local_models" : "ollama_not_running"))]],
+    ["recommended", S("models_from_ollama"), [
       h("p", {class: "small muted"}, S("models_recommended"), " · ",
         h("a", {href: "https://ollama.com/library", target: "_blank", rel: "noopener noreferrer"}, "↗ " + S("ollama_library"))),
       // One line per model: those that this computer runs well; the others (too big, or not for chatting) folded.
@@ -501,8 +534,9 @@ function modelManager(models, pull) {
         recTable(rest, tooBig, start, pull)) : null,
       h("form", {class: "row custom-model", onsubmit: (e) => { e.preventDefault(); start($("button", e.currentTarget), custom.value.trim()); }},
         h("label", {}, S("custom_model")), custom, h("button", {type: "submit", class: "btn", disabled: pulling}, S("download"))),
-      h("p", {class: "small muted"}, S("one_pull_note"))),
-    fold("huggingface", S("models_from_hf"), false, hfPanel(models, tooBig, start, pull)));
+      h("p", {class: "small muted"}, S("one_pull_note"))]],
+    ["huggingface", S("models_from_hf"), hfPanel(models, tooBig, start, pull)]]);
+  const el = h("section", {class: "models-box stack"}, progress, tabs);
   el.querySelectorAll(".fill[data-w]").forEach((x) => (x.style.width = x.dataset.w + "%"));
   return el;
 }
