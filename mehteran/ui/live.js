@@ -79,6 +79,7 @@ const ICONS = {
   key: ["M8 11.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M11 12.7 19.5 4", "M16 7.5l2.7 2.7"],
   gauge: ["M4 17a8.5 8.5 0 1 1 16 0", "M12 15.5l3.8-5"],
   info: ["M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z", "M12 11v5", "M12 7.8h.01"],
+  walk: ["M6 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z", "M18 7.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z", "M8 18.5h7.5a3.25 3.25 0 0 0 0-6.5h-7a3.25 3.25 0 0 1 0-6.5H16"],
   book: ["M5 5.5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0-2 2Z", "M5 19.5a2 2 0 0 0 2 1.5h12v-3.5"],
   skill: ["M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z", "M12 6.5V20"],  // an open book
   // the team of a chat (its lead, the Mehterbaşı, is a player: band.js): a tuğ, the horsetail standard carried before the band
@@ -688,7 +689,8 @@ function drawFooter() {
   const button = h("button", {type: "button", class: "chat-icon", id: "about-open", "aria-label": S("footer_version") + ", " + S("footer_data"), title: `v${INFO.version}`,
     "aria-expanded": "false", "aria-controls": "about-pop"}, `v${INFO.version}`, footerState.stale ? h("span", {class: "warn-dot", "aria-hidden": "true"}) : null);
   const close = popover(button, pop);
-  fill(foot, h("button", {type: "button", class: "chat-icon", id: "docs-open", "aria-label": S("footer_docs"), title: S("footer_docs"), onclick: () => openDocs()}, icon("book"), h("span", {}, S("footer_docs"))), button, pop);
+  const tours = typeof tourStart === "function" ? h("button", {type: "button", class: "chat-icon", id: "tour-open", onclick: tourStart}, icon("walk"), h("span", {}, S("tour_open"))) : null;
+  fill(foot, tours, h("button", {type: "button", class: "chat-icon", id: "docs-open", "aria-label": S("footer_docs"), title: S("footer_docs"), onclick: () => openDocs()}, icon("book"), h("span", {}, S("footer_docs"))), button, pop);
 }
 
 async function setUpFooter() {

@@ -20,6 +20,7 @@
       "use/run-a-workflow",
       "use/results",
       "use/chat",
+      "use/memory",
       "use/usage-limits",
       "use/local-models",
       "use/video-series",

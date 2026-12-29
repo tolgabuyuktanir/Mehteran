@@ -14,7 +14,7 @@ const TEXT = {
     claim: "Your AI workflows, on your computer.",
     start: "Quick start", star: "View on GitHub",
     columns: [
-      ["Product", [["Features", "/#features"], ["How it works", "/#how"], ["Templates", "/#templates"], ["AI tools and cost", "/#tools"], ["What's new", `${REPO}#whats-new`]]],
+      ["Product", [["Features", "/#features"], ["Product tour", "/#tour"], ["Chat", "/#tour-chat"], ["Projects", "/#tour-project"], ["Templates", "/#templates"], ["AI tools and cost", "/#tools"], ["What's new", `${REPO}#whats-new`]]],
       ["Documentation", [["All pages", "/docs/"], ["Install", "/docs/start/install/"], ["Build a workflow", "/docs/build/build-a-workflow/"], ["Workflow file reference", "/docs/reference/workflow-file/"], ["Troubleshooting", "/docs/help/troubleshooting/"]]],
       ["Community", [["Discussions", `${REPO}/discussions`], ["Report a problem", `${REPO}/issues/new/choose`], ["Contributing", `${REPO}/blob/main/CONTRIBUTING.md`], ["Roadmap", `${REPO}/blob/main/ROADMAP.md`]]],
       ["Project", [["Source code", REPO], ["npm package", "https://www.npmjs.com/package/mehteran"], ["Security", `${REPO}/blob/main/SECURITY.md`], ["Code of conduct", `${REPO}/blob/main/CODE_OF_CONDUCT.md`], ["MIT license", `${REPO}/blob/main/LICENSE`]]],
@@ -26,7 +26,7 @@ const TEXT = {
     claim: "Yapay zekâ iş akışlarınız, kendi bilgisayarınızda.",
     start: "Hızlı başlangıç", star: "GitHub'da görün",
     columns: [
-      ["Ürün", [["Özellikler", "/#features"], ["Nasıl çalışır", "/#how"], ["Şablonlar", "/#templates"], ["Araçlar ve maliyet", "/#tools"], ["Yenilikler", `${REPO}/blob/main/README.tr.md#yenilikler`]]],
+      ["Ürün", [["Özellikler", "/#features"], ["Ürün turu", "/#tour"], ["Sohbet", "/#tour-chat"], ["Projeler", "/#tour-project"], ["Şablonlar", "/#templates"], ["Araçlar ve maliyet", "/#tools"], ["Yenilikler", `${REPO}/blob/main/README.tr.md#yenilikler`]]],
       ["Belgeler", [["Bütün sayfalar", "/docs/"], ["Kurulum", "/docs/start/install/"], ["İş akışı oluşturma", "/docs/build/build-a-workflow/"], ["İş akışı dosyası başvurusu", "/docs/reference/workflow-file/"], ["Sorun giderme", "/docs/help/troubleshooting/"]]],
       ["Topluluk", [["Tartışmalar", `${REPO}/discussions`], ["Sorun bildirin", `${REPO}/issues/new/choose`], ["Katkı rehberi", `${REPO}/blob/main/CONTRIBUTING.tr.md`], ["Yol haritası", `${REPO}/blob/main/ROADMAP.md#yol-haritası-yapılacaklar`]]],
       ["Proje", [["Kaynak kod", REPO], ["npm paketi", "https://www.npmjs.com/package/mehteran"], ["Güvenlik", `${REPO}/blob/main/SECURITY.md`], ["Davranış kuralları", `${REPO}/blob/main/CODE_OF_CONDUCT.md`], ["MIT lisansı", `${REPO}/blob/main/LICENSE`]]],

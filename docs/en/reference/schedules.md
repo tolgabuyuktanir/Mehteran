@@ -2,6 +2,8 @@
 
 ## Schedule a run
 
+A workflow can run by itself, for example every morning at 08:00.
+
 In the Run section of a workflow's page, fill in the inputs and choose "Run on a schedule instead of now". Then choose the days and a time (local time), "Every few hours" (1 to 168), or "Once, at" with a date and time in the future, and "Save the schedule". A one-off schedule starts once and is then shown as "done" ("time passed" when it did not start at its time), without "Resume"; "Edit" gives it a new time. When it was missed while Mehteran was closed, it starts when Mehteran opens. While "Run in the background" is off, the schedule form says so and turns it on with one click. The inputs, the model choices, "only models on this computer" and "save the results to a folder" are saved with the schedule.
 
 - The schedules are in the Runs tab, in the "Scheduled" group, and those of one workflow also in the Runs section of its page: the rule, the next time and the status of the last run. Each one has Pause/Resume, "Run now", Edit (the name and the rule; for a scheduled message also its text and model) and Delete. A click on a schedule opens its last run; a scheduled message (see [Chat, the memory and scheduled messages](chat.md)) opens its conversation.

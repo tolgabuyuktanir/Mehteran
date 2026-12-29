@@ -294,6 +294,7 @@ async function route() {
       : tab === "chat" ? showChat(parts.slice(1)) : showWorkflows(parts.slice(1));
     if (place !== undefined) scrollTo(0, place);  // at once, with what it showed last: later the user may have moved
     await shown;
+    if (hash === state.hash && typeof tourScreen === "function") tourScreen();  // tour.js: a note the first time a screen opens
   } catch (err) {
     toast(err.message, true);
   }

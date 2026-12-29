@@ -3,6 +3,7 @@ import {useBaseUrlUtils} from "@docusaurus/useBaseUrl";
 import useBrokenLinks from "@docusaurus/useBrokenLinks";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import Layout from "@theme/Layout";
+import ProductTour, {STOPS} from "../components/ProductTour";
 
 const TITLE = {en: "AI workflows on your own computer", tr: "Kendi bilgisayarınızda yapay zekâ iş akışları"};
 const DESCRIPTION = {
@@ -10,7 +11,7 @@ const DESCRIPTION = {
   tr: "Mehteran, tekrar tekrar kullanılabilen yapay zekâ iş akışlarını bilgisayarınızda, zaten kullandığınız araçlarla çalıştırır: Claude Code, Codex, Antigravity CLI ve yerel modeller. API faturası yok, kendi hesabı yok.",
 };
 
-const SECTIONS = ["start", "features", "how", "tools", "workflow-tour", "templates", "results", "privacy"];
+const SECTIONS = ["start", "features", "how", "tour", ...STOPS.map((stop) => `tour-${stop}`), "tools", "workflow-tour", "templates", "results", "privacy"];
 
 // The start page keeps its two languages side by side, so that a change of one shows the other to change.
 const useLocale = () => useDocusaurusContext().i18n.currentLocale;
@@ -34,6 +35,7 @@ export default function Home() {
               <Tr><p className="lede">Mehteran, zaten kullandığınız yapay zekâ araçlarını tekrar tekrar kullanılabilen iş akışlarına dönüştürür. Bir belgeyi okur, modele sorar, cevabı kontrol eder, bir kişinin onayını alır ve sonucu Word ya da PDF olarak kaydeder. Claude Code, Codex, Antigravity CLI ve yerel modellerle çalışır. Mehteran'ın kendisi ücretsizdir: zaten sahip olduğunuz planları, onların koşulları içinde kullanırsınız.</p></Tr>
               <div className="cta">
                 <a className="btn primary" href="#start"> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16" /></svg> <En>Get started</En><Tr>Başlayın</Tr> </a>
+                <a className="btn" href="#tour"><En>Take the tour</En><Tr>Turu gezin</Tr></a>
                 <Link className="btn" to="/docs/"><En>Read the docs</En><Tr>Belgeleri okuyun</Tr></Link>
               </div>
               <En><p className="hero-note">macOS, Windows and Linux · 78 ready-made templates · 18 interface languages</p></En>
@@ -290,7 +292,8 @@ export default function Home() {
             </div>
           </div>
         </section>
-        <section className="band" id="tools">
+        <ProductTour />
+        <section className="band alt" id="tools">
           <div className="wrap">
             <div className="section-head">
               <span className="eyebrow"><En>AI tools</En><Tr>Yapay zekâ araçları</Tr></span>

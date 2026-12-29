@@ -2048,3 +2048,19 @@ pre.json-view { font: var(--t-ui)/1.55 var(--mono); white-space: pre-wrap; overf
   .guide-side > summary { display: list-item; padding: 6px 4px; font-weight: 600; cursor: pointer; }
   .guide-steps { flex-direction: column; }
 }
+
+/* the guided first run and the tips (tour.js). The ring darkens the rest of the page but takes no clicks: all of it stays usable. */
+.tour-ring { position: fixed; z-index: 40; pointer-events: none; border-radius: var(--radius); outline: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgb(var(--shadow-color) / .38); }
+.tour-card { position: fixed; z-index: 41; width: min(340px, calc(100vw - 16px)); padding: 12px 16px 16px; box-shadow: var(--shadow-pop); }
+.tour-card:focus { outline: none; }
+.tour-card p { margin: 4px 0 0; font-size: var(--t-read); line-height: 1.5; }
+.tour-card > .btn { margin-top: 12px; }
+.tour-head { display: flex; align-items: center; justify-content: space-between; }
+.tip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--accent-soft); }
+.tip > svg { width: 18px; height: 18px; flex: none; color: var(--link); }
+.tip p { margin: 0; }
+.tip > .grow { min-width: min(240px, 100%); }
+.tour-offer { margin-top: 12px; padding: 14px 16px; background: var(--surface); border-color: var(--accent); }
+.chat-main > .tip, #workflow-editor > .tip { flex: none; margin: 8px var(--pad); }
+.side-about { flex-wrap: wrap; }
+.side-about #tour-open { flex: 1 0 100%; justify-content: flex-start; }

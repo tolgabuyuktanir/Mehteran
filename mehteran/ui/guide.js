@@ -79,7 +79,7 @@ function showGuidePage(id, anchor) {
   const order = [...guide.pages.keys()], at = order.indexOf(id);
   const step = (to, label) => (to ? h("button", {type: "button", class: "btn", onclick: () => showGuidePage(to)}, label(guide.pages.get(to).title)) : h("span", {}));
   fill(box, page, h("div", {class: "guide-steps"}, step(order[at - 1], (title) => "← " + title), step(order[at + 1], (title) => title + " →")));
-  fill($("#reader-tools"), h("a", {class: "btn", href: siteUrl(id === "README" ? "docs/" : `docs/${id}/`, guide.lang), target: "_blank", rel: "noopener noreferrer"},
+  fill($("#reader-tools"), h("button", {type: "button", class: "btn", onclick: () => { $("#reader").close(); chatAskGuide(); }}, S("guide_ask")), h("a", {class: "btn", href: siteUrl(id === "README" ? "docs/" : `docs/${id}/`, guide.lang), target: "_blank", rel: "noopener noreferrer"},
     S("guide_web") + " ↗"));
   guideContents();
   const side = document.querySelector(".guide-side");

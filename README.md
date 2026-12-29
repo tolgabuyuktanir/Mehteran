@@ -348,6 +348,7 @@ The documentation is the same in three places: on the [website](https://tolgabuy
 
 ## What's new
 
+- **December 29, 2026:** ask the chat [how to use Mehteran](docs/en/use/chat.md): the model answers from the user guide. A guided first run with a sample document, a [product tour](https://tolgabuyuktanir.github.io/Mehteran/#tour) on the website, and a new page about [the shared memory](docs/en/use/memory.md).
 - **December 29, 2026:** new documentation: one page for each topic, with a search, on the [website](https://tolgabuyuktanir.github.io/Mehteran/docs/), on GitHub and inside Mehteran.
 - **December 29, 2026:** [hooks](docs/en/reference/hooks.md): a command that runs by itself in a chat, such as a formatter or the tests, for every model, after you allowed it.
 - **December 29, 2026:** [Python code](docs/en/reference/python-steps.md) in a sandbox, as a workflow step and in the chat; AI steps can use [connections and skills](docs/en/reference/step-connections.md).

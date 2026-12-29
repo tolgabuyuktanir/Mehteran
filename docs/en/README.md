@@ -48,6 +48,7 @@ The interface has four tabs: **Workflows** (the library and the editor), **Runs*
 - [Run a workflow](use/run-a-workflow.md)
 - [Results and history](use/results.md)
 - [Chat](use/chat.md)
+- [The shared memory](use/memory.md)
 - [Usage limits and switching models](use/usage-limits.md)
 - [Local models and tools](use/local-models.md)
 - [Social video series](use/video-series.md)
