@@ -275,6 +275,7 @@
   // tests/test_mehteran_figure.py compares the two.
   const FIG = (function () {
     const MAX_ITEMS = 40, MAX_POINTS = 2000, MAX_BARS = 24, SAMPLES = 240, COLORS = 4;
+    const LETTER = 7.5;  // about the width of a letter of a label (13px, bold)
     const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
     const get = (o, k, d) => (has(o, k) ? o[k] : d);
     const bad = (why) => { throw new Error(why); };
@@ -463,6 +464,8 @@
         if (ylabel) out.push(el("text", {class: "fig-label", x: num(X(ay) + 8), y: num(Y(y1) - 6), "text-anchor": "start"}, [ylabel]));
       }
       const budget = {left: MAX_POINTS}, marks = [];
+      const taken = [];  // [x, y, weight]: what a point's label should not cover; a dot counts more than a piece of a line
+      const names = [];  // the labels of single points, placed at the end
       let curves = 0;
       for (const item of items) {
         if (!isObj(item)) bad("items: objects only");
@@ -478,18 +481,23 @@
           const pts = [];
           for (let k = 0; k <= SAMPLES; k++) { const x = a + (b - a) * k / SAMPLES; pts.push([x, fn(x)]); }
           const runs = clipSegments(pts, y0, y1);
+          for (const r of runs) for (const [x, y] of r) taken.push([X(x), Y(y), 1]);
           const d = runs.map((r) => "M" + r.map(([x, y]) => `${num(X(x))} ${num(Y(y))}`).join("L")).join("");
           if (d) out.push(el("path", {class: `fig-line fig-c${c}` + (dash ? " fig-dash" : ""), d}));
           if (label && runs.length) {
             const last = runs[runs.length - 1], [lx, ly] = last[last.length - 1];
-            marks.push(el("text", {class: `fig-text fig-t${c}`, x: num(Math.min(X(lx) + 4, width - 4)), y: num(Math.max(Y(ly) - 6, 12)),
-              "text-anchor": X(lx) > width - 60 ? "end" : "start"}, [label]));
+            const at = X(lx) + 4, wide = LETTER * [...label].length, fits = at + wide <= width;
+            marks.push(el("text", {class: `fig-text fig-t${c}`, x: num(fits ? at : Math.min(Math.max(at, wide + 4), width - 4)),
+              y: num(Math.max(Y(ly) - 6, 12)), "text-anchor": fits ? "start" : "end"}, [label]));
           }
         } else if (has(item, "line")) {
           const pts = points(item.line, "line", budget, false);
           const closed = flag(get(item, "closed", false), "closed"), fill = flag(get(item, "fill", false), "fill");
           if (pts.length < 2) bad("line: two points at least");
           const c = color(item, 0);
+          pts.concat(closed ? [pts[0]] : []).forEach(([xb, yb], n, all) => {
+            if (n) for (let k = 0; k <= 40; k++) taken.push([X(all[n - 1][0] + (xb - all[n - 1][0]) * k / 40), Y(all[n - 1][1] + (yb - all[n - 1][1]) * k / 40), 1]);
+          });
           const d = "M" + pts.map(([x, y]) => `${num(X(x))} ${num(Y(y))}`).join("L") + (closed ? "Z" : "");
           out.push(el("path", {class: `fig-line fig-c${c}` + (dash ? " fig-dash" : "") + (closed && fill ? ` fig-fill fig-f${c}` : ""), d}));
           if (label) {
@@ -503,9 +511,10 @@
           const mx = pts.reduce((s, p) => s + X(p[0]), 0) / pts.length, my = pts.reduce((s, p) => s + Y(p[1]), 0) / pts.length;
           for (const [x, y, name] of pts) {
             marks.push(el("circle", {class: `fig-dot fig-d${c}`, cx: num(X(x)), cy: num(Y(y)), r: "3.5"}));
+            taken.push([X(x), Y(y), 1000]);
             if (!name) continue;
             const dx = X(x) - mx, dy = Y(y) - my, length = Math.hypot(dx, dy);
-            if (pts.length < 3 || length < 1) { marks.push(el("text", {class: "fig-text", x: num(X(x) + 6), y: num(Y(y) - 6)}, [name])); continue; }
+            if (pts.length < 3 || length < 1) { names.push([X(x), Y(y), name]); continue; }
             const ux = dx / length, uy = dy / length;
             marks.push(el("text", {class: "fig-text", x: num(X(x) + 9 * ux), y: num(Y(y) + 9 * uy + 4 + 4 * uy),
               "text-anchor": ux > 0.35 ? "start" : ux < -0.35 ? "end" : "middle"}, [name]));
@@ -523,6 +532,19 @@
           if (!Array.isArray(at) || at.length !== 2) bad("at: [x, y]");
           marks.push(el("text", {class: "fig-text", x: num(X(number(at[0], "at"))), y: num(Y(number(at[1], "at"))), "text-anchor": "middle"}, [words]));
         } else bad("item: fn, line, points, circle or text");
+      }
+      for (const [px, py, name] of names) {
+        // Beside the point: the first of the four corners where the label covers the least.
+        const wide = LETTER * [...name].length;
+        let best = null;
+        for (const [right, below] of [[true, false], [false, false], [true, true], [false, true]]) {
+          const left = right ? px + 6 : px - 6 - wide, base = below ? py + 16 : py - 6;
+          let covered = taken.reduce((s, [x, y, w]) => s + (left <= x && x <= left + wide && base - 11 <= y && y <= base + 3 ? w : 0), 0);
+          if (left < 0 || left + wide > width || base < 11 || base > height) covered += 10000;
+          if (!best || covered < best.covered) best = {covered, right, base};
+        }
+        marks.push(el("text", {class: "fig-text", x: num(best.right ? px + 6 : px - 6), y: num(best.base),
+          "text-anchor": best.right ? "start" : "end"}, [name]));
       }
       return frame(width, height, alt, out.concat(marks));
     }
