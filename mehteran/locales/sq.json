@@ -1531,7 +1531,7 @@
   "hook_allow_title": "Ta lejoj këtë hook?",
   "hook_allow": "Lejo dhe ndize",
   "hook_allow_text": "Tani e tutje kjo komandë niset vetë, pa ju pyetur përsëri. Ajo mund të bëjë gjithçka që mund të bëni ju në këtë kompjuter, edhe të fshijë skedarë ose t'i dërgojë jashtë.",
-  "hook_allow_project": "Niset në dosjen e bisedës. Nëse nis skedarë të projektit, si testet e tij, ekzekuton edhe atë që një model ka shkruar atje.",
+  "hook_allow_project": "Niset në dosjen e bisedës. Nëse përdor skedarë të projektit, si testet ose cilësimet e tij, mund të ekzekutojë edhe atë që një model ose dikush tjetër ka shkruar atje.",
   "hook_allow_plugin": "Vjen nga një shtojcë. Lexoni më parë skedarët që përdor. Modelet ndjekin atë që thotë.",
   "hook_allowed": "\"{name}\" niset vetë tani e tutje.",
   "hook_runs": "Niset vetë",

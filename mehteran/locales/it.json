@@ -1531,7 +1531,7 @@
   "hook_allow_title": "Consentire questo hook?",
   "hook_allow": "Consenti e attiva",
   "hook_allow_text": "Da ora questo comando si avvia da solo, senza chiedertelo di nuovo. Può fare tutto ciò che puoi fare tu su questo computer, anche eliminare file o inviarli all'esterno.",
-  "hook_allow_project": "Si avvia nella cartella della chat. Se avvia file del progetto, come i suoi test, esegue anche ciò che un modello vi ha scritto.",
+  "hook_allow_project": "Si avvia nella cartella della chat. Se usa file del progetto, come i suoi test o le sue impostazioni, può eseguire anche ciò che un modello o qualcun altro vi ha scritto.",
   "hook_allow_plugin": "Viene da un plugin. Leggi prima i file che usa. I modelli seguono ciò che dice.",
   "hook_allowed": "\"{name}\" da ora si avvia da solo.",
   "hook_runs": "Si avvia da solo",

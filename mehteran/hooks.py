@@ -351,6 +351,12 @@ class Turn:
         return [h for h in load(self.home) if h["enabled"] and h["when"] == when and h["project"] in ("", self.project) and (self.outside or not h.get("plugin"))
                 and (h.get("event") != "SessionStart" or self.first and matches(h["matcher"], "startup"))]
 
+    def _each(self, when: str):
+        """at(), and each one only when it is still the same and allowed: the one before it may have taken minutes."""
+        for hook in self.at(when):
+            if hook in self.at(when):
+                yield hook
+
     def _run(self, hook: dict, inputs: list[dict], files: list[str] | None = None) -> list[tuple[int | None, str, str]]:
         """Runs the hook once for each input, and says it on the page. files: for FILES."""
         entry = {"name": hook["name"], "when": hook["when"], "status": "running", "code": None, "output": "", "seconds": 0.0}
@@ -393,8 +399,8 @@ class Turn:
     def _blocks(self, hook: dict, code, out: str, err: str) -> str:
         """Why a plugin's hook does not agree, or ""."""
         said = self._said(out)
-        if code == 2 or code and hook["strict"]:
-            return cut(err or out) or f"exit code {code}"
+        if code == 2 or code != 0 and hook["strict"]:
+            return cut(err or out) or ("no end in its time" if code is None else f"exit code {code}")
         if code == 0 and said.get("decision") == "block":
             return cut(str(said.get("reason") or "")) or "blocked"
         return ""
@@ -402,7 +408,7 @@ class Turn:
     def before(self, prompt: str) -> str:
         """What the model gets with the message. Raises Refused."""
         own, theirs = [], []
-        for hook in self.at("start"):
+        for hook in self._each("start"):
             event = hook.get("event") or "UserPromptSubmit"
             code, out, err = self._run(hook, [{"hook_event_name": event, **({"source": "startup"} if event == "SessionStart" else {"prompt": prompt})}])[0]
             if not hook.get("plugin"):
@@ -424,7 +430,7 @@ class Turn:
         there = [f for f in files if f["kind"] != "deleted" and (path := Path(self.folder, f["path"])).is_file() and not path.is_symlink() and inside(str(path), self.folder)
                  and not (system.IS_WINDOWS and re.search(r'[%"]', f["path"]))]  # its shell would read these signs, also between quotes
         told = []
-        for hook in self.at("changed"):
+        for hook in self._each("changed"):
             if hook.get("plugin"):
                 tool = next((name for name in ("Write", "Edit") if matches(hook["matcher"], name)), None)
                 results = self._run(hook, [self._as_call(tool, f) for f in there[:MOST_FILES]]) if tool and there else []
@@ -455,7 +461,7 @@ class Turn:
     def end(self, answer: str, again: bool) -> list[str]:
         """The reply is ready: what the model has to do now, for ask(). again: hooks sent the model back already."""
         told = []
-        for hook in self.at("end"):
+        for hook in self._each("end"):
             told += self._told(hook, self._run(hook, [{"hook_event_name": "Stop", "stop_hook_active": again, "last_assistant_message": answer}]))
         return told
 

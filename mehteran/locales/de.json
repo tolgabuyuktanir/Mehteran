@@ -1531,7 +1531,7 @@
   "hook_allow_title": "Diesen Hook erlauben?",
   "hook_allow": "Erlauben und einschalten",
   "hook_allow_text": "Dieser Befehl läuft ab jetzt von selbst, ohne Sie noch einmal zu fragen. Er kann alles, was Sie an diesem Computer können, auch Dateien löschen oder verschicken.",
-  "hook_allow_project": "Er läuft im Ordner des Chats. Startet er Dateien des Projekts, etwa die Tests, dann läuft auch, was ein Modell dort geschrieben hat.",
+  "hook_allow_project": "Er läuft im Ordner des Chats. Nutzt er Dateien des Projekts, etwa Tests oder Einstellungen, dann kann auch laufen, was ein Modell oder jemand anderes dort geschrieben hat.",
   "hook_allow_plugin": "Er kommt aus einem Plugin. Lesen Sie zuerst die Dateien, die er benutzt. Die Modelle folgen dem, was er sagt.",
   "hook_allowed": "„{name}“ läuft ab jetzt von selbst.",
   "hook_runs": "Läuft von selbst",

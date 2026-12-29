@@ -1531,7 +1531,7 @@
   "hook_allow_title": "Permitir este hook?",
   "hook_allow": "Permitir e ligar",
   "hook_allow_text": "A partir de agora este comando roda sozinho, sem perguntar de novo. Ele pode fazer tudo o que você pode fazer neste computador, inclusive apagar arquivos ou enviá-los para fora.",
-  "hook_allow_project": "Ele roda na pasta da conversa. Se iniciar arquivos do projeto, como os testes, também executa o que um modelo escreveu ali.",
+  "hook_allow_project": "Ele roda na pasta da conversa. Se usar arquivos do projeto, como os testes ou as configurações, também pode executar o que um modelo ou outra pessoa escreveu ali.",
   "hook_allow_plugin": "Ele vem de um plugin. Leia primeiro os arquivos que ele usa. Os modelos seguem o que ele diz.",
   "hook_allowed": "\"{name}\" roda sozinho a partir de agora.",
   "hook_runs": "Roda sozinho",

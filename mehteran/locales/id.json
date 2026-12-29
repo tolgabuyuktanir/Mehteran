@@ -1531,7 +1531,7 @@
   "hook_allow_title": "Izinkan hook ini?",
   "hook_allow": "Izinkan dan aktifkan",
   "hook_allow_text": "Mulai sekarang perintah ini berjalan sendiri tanpa bertanya lagi. Perintah ini dapat melakukan semua yang dapat Anda lakukan di komputer ini, termasuk menghapus berkas atau mengirimnya ke luar.",
-  "hook_allow_project": "Perintah ini berjalan di folder obrolan. Jika memulai berkas proyek, seperti pengujiannya, perintah ini juga menjalankan apa yang ditulis model di sana.",
+  "hook_allow_project": "Perintah ini berjalan di folder obrolan. Jika memakai berkas proyek, seperti pengujian atau pengaturannya, perintah ini juga dapat menjalankan apa yang ditulis model atau orang lain di sana.",
   "hook_allow_plugin": "Hook ini berasal dari plugin. Baca dahulu berkas yang dipakainya. Model mengikuti apa yang dikatakannya.",
   "hook_allowed": "\"{name}\" mulai sekarang berjalan sendiri.",
   "hook_runs": "Berjalan sendiri",

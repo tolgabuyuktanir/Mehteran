@@ -1531,7 +1531,7 @@
   "hook_allow_title": "Dozvoliti ovu kuku?",
   "hook_allow": "Dozvoli i uključi",
   "hook_allow_text": "Od sada se ova naredba pokreće sama i ne pita vas ponovo. Može sve što i vi možete na ovom računaru, pa i brisati datoteke ili ih slati van.",
-  "hook_allow_project": "Pokreće se u folderu razgovora. Ako pokreće datoteke projekta, na primjer testove, izvršava i ono što je model tamo napisao.",
+  "hook_allow_project": "Pokreće se u folderu razgovora. Ako koristi datoteke projekta, na primjer testove ili postavke, može izvršiti i ono što je model ili neko drugi tamo napisao.",
   "hook_allow_plugin": "Dolazi iz dodatka. Prvo pročitajte datoteke koje koristi. Modeli slijede ono što kaže.",
   "hook_allowed": "\"{name}\" se od sada pokreće sama.",
   "hook_runs": "Pokreće se sama",

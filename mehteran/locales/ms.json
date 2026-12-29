@@ -1531,7 +1531,7 @@
   "hook_allow_title": "Benarkan cangkuk ini?",
   "hook_allow": "Benarkan dan hidupkan",
   "hook_allow_text": "Mulai sekarang perintah ini berjalan sendiri tanpa bertanya lagi. Ia boleh melakukan semua yang anda boleh lakukan pada komputer ini, termasuk memadam fail atau menghantarnya keluar.",
-  "hook_allow_project": "Ia berjalan dalam folder sembang. Jika ia memulakan fail projek, seperti ujiannya, ia turut menjalankan apa yang ditulis oleh model di situ.",
+  "hook_allow_project": "Ia berjalan dalam folder sembang. Jika ia menggunakan fail projek, seperti ujian atau tetapannya, ia juga boleh menjalankan apa yang ditulis oleh model atau orang lain di situ.",
   "hook_allow_plugin": "Ia datang daripada pemalam. Baca dahulu fail yang digunakannya. Model mengikut apa yang dikatakannya.",
   "hook_allowed": "\"{name}\" berjalan sendiri mulai sekarang.",
   "hook_runs": "Berjalan sendiri",

@@ -1531,7 +1531,7 @@
   "hook_allow_title": "Autoriser ce hook ?",
   "hook_allow": "Autoriser et activer",
   "hook_allow_text": "Désormais, cette commande s'exécute d'elle-même, sans vous redemander. Elle peut faire tout ce que vous pouvez faire sur cet ordinateur, y compris supprimer des fichiers ou les envoyer ailleurs.",
-  "hook_allow_project": "Elle s'exécute dans le dossier de la discussion. Si elle lance des fichiers du projet, comme ses tests, elle exécute aussi ce qu'un modèle y a écrit.",
+  "hook_allow_project": "Elle s'exécute dans le dossier de la discussion. Si elle utilise des fichiers du projet, comme ses tests ou ses réglages, elle peut aussi exécuter ce qu'un modèle ou quelqu'un d'autre y a écrit.",
   "hook_allow_plugin": "Il vient d'un plugin. Lisez d'abord les fichiers qu'il utilise. Les modèles suivent ce qu'il dit.",
   "hook_allowed": "« {name} » s'exécute désormais de lui-même.",
   "hook_runs": "S'exécute de lui-même",

@@ -1531,7 +1531,7 @@
   "hook_allow_title": "Bu qarmağa icazə verilsin?",
   "hook_allow": "İcazə ver və aç",
   "hook_allow_text": "Bundan sonra bu əmr sizdən yenidən soruşmadan öz-özünə işləyir. Bu kompüterdə sizin edə bildiyiniz hər şeyi edə bilər, o cümlədən faylları silə və ya kənara göndərə bilər.",
-  "hook_allow_project": "Söhbətin qovluğunda işləyir. Layihənin fayllarını, məsələn testlərini işə salırsa, modelin orada yazdığını da işlədir.",
+  "hook_allow_project": "Söhbətin qovluğunda işləyir. Layihənin fayllarını, məsələn testlərini və ya ayarlarını istifadə edirsə, modelin və ya başqasının orada yazdığını da işlədə bilər.",
   "hook_allow_plugin": "Bir plagindən gəlir. Əvvəlcə istifadə etdiyi faylları oxuyun. Modellər onun dediyinə əməl edir.",
   "hook_allowed": "\"{name}\" bundan sonra öz-özünə işləyir.",
   "hook_runs": "Öz-özünə işləyir",

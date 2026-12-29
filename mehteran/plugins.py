@@ -454,7 +454,13 @@ def add(home: Path, token, names) -> dict:
         old = {s["name"] for s in skills.load(home) if s["plugin"] == plugin_id}
         if len(skills.load(home)) - len(old) + len(free) > skills.MAX_SKILLS:
             raise RunError([t("skill_too_many", limit=skills.MAX_SKILLS)])
-        _write_files(home, plugin_id, plugin["files"])
+        if before.get("hooks"):  # what the user allowed holds for the old files: no hook runs with the new ones before they are named
+            _save(home, {**state, plugin_id: {**before, "hooks": []}})
+        try:
+            _write_files(home, plugin_id, plugin["files"])
+        except RunError:
+            _save(home, state)
+            raise
         known = {s["name"]: s for s in before.get("servers") or []}
         servers = []
         for server in plugin["servers"]:

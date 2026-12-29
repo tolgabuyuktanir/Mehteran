@@ -1531,7 +1531,7 @@
   "hook_allow_title": "Allow this hook?",
   "hook_allow": "Allow and switch on",
   "hook_allow_text": "From now on this command runs by itself, without asking you again. It can do everything that you can do on this computer, also delete files or send them out.",
-  "hook_allow_project": "It runs in the folder of the chat. When it starts files of the project, such as its tests, it also runs what a model wrote there.",
+  "hook_allow_project": "It runs in the folder of the chat. When it uses files of the project, such as its tests or settings, it can also run what a model or somebody else wrote there.",
   "hook_allow_plugin": "It comes from a plugin. Read the files that it uses first. The models follow what it says.",
   "hook_allowed": "\"{name}\" runs by itself from now on.",
   "hook_runs": "Runs by itself",

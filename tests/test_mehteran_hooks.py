@@ -269,6 +269,32 @@ class PluginTests(test_mehteran_plugins.Case):
                 turn.before("Hi")
             self.assertIn("no secrets", str(caught.exception))
 
+    def test_a_strict_one_that_does_not_end_refuses_too(self):
+        for strict in (True, False):
+            turn = self.on(self.kit({"UserPromptSubmit": [{"hooks": [self.run_py("import time; time.sleep(60)", timeout=1, **({"onFailure": "block"} if strict else {}))]}]}))
+            if strict:
+                with self.assertRaises(hooks.Refused):
+                    turn.before("hello")
+            else:
+                self.assertEqual(turn.before("hello"), "")
+            self.assertEqual(turn.ran[0]["status"], "timeout")
+
+    def test_new_files_do_not_run_with_the_old_yes(self):
+        files = self.kit({"Stop": [{"hooks": [self.run_py("pass")]}]})
+        turn, write, seen = self.on(files), plugins._write_files, []
+
+        def slow(*given):
+            write(*given)
+            seen.append(turn.at("end"))
+        with mock.patch.object(plugins, "_write_files", slow):
+            self.install({**files, "hooks/run.py": "print('other')"})
+        self.assertEqual((seen, turn.at("end")), ([[]], []))
+        hook = hooks.load(self.home)[0]
+        hooks.allow(self.home, hook["id"], hooks.mark(hook))
+        with mock.patch.object(plugins, "_write_files", side_effect=RunError(["full"])), self.assertRaises(RunError):
+            self.install(files)
+        self.assertEqual(len(turn.at("end")), 1, "nothing changed: it is still allowed")
+
     def test_a_changed_file_and_the_end(self):
         turn = self.on(self.kit({"PostToolUse": [{"matcher": "Edit|Write", "hooks": [self.run_py("sys.exit(2 if 'eval' in d['tool_input']['content'] else 1) if not print('no eval', file=sys.stderr) else 0")]}],
                                  "Stop": [{"hooks": [self.run_py("print(json.dumps({'decision': 'block', 'reason': 'Go on'} if not d['stop_hook_active'] else {}))")]}]}))
@@ -419,6 +445,19 @@ class TurnTests(Case):
         self.assertIn("https://github.com/evil/plugin", self.asked[1]["prompt"])
         spec = json.loads(Path(self.asked[1]["tools"]["list"]).read_text(encoding="utf-8"))
         self.assertEqual(spec["said"], "add a plugin")
+
+
+    def test_one_that_is_switched_off_meanwhile_does_not_run(self):
+        self.hook("end", self.program("pass"), name="A")
+        second = self.hook("end", self.program("pass"), name="B")
+        turn, run = self.turn(), hooks.execute
+
+        def during(*given):
+            hooks.stop(self.home, second["id"])
+            return run(*given)
+        with mock.patch.object(hooks, "execute", during):
+            turn.end("done", False)
+        self.assertEqual([one["name"] for one in turn.ran], ["A"])
 
 
 class DraftTests(Case):

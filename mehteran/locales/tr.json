@@ -1531,7 +1531,7 @@
   "hook_allow_title": "Bu kancaya izin verilsin mi?",
   "hook_allow": "İzin ver ve aç",
   "hook_allow_text": "Bu komut artık size yeniden sormadan kendiliğinden çalışır. Bu bilgisayarda sizin yapabildiğiniz her şeyi yapabilir; dosya silebilir ya da dışarı gönderebilir.",
-  "hook_allow_project": "Sohbetin klasöründe çalışır. Projenin dosyalarını, örneğin testlerini başlatıyorsa bir modelin oraya yazdığını da çalıştırır.",
+  "hook_allow_project": "Sohbetin klasöründe çalışır. Projenin dosyalarını, örneğin testlerini ya da ayarlarını kullanıyorsa bir modelin ya da başkasının oraya yazdığını da çalıştırabilir.",
   "hook_allow_plugin": "Bir eklentiden geliyor. Önce kullandığı dosyaları okuyun. Modeller söylediğine uyar.",
   "hook_allowed": "\"{name}\" artık kendiliğinden çalışıyor.",
   "hook_runs": "Kendiliğinden çalışır",

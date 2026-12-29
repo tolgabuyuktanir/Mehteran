@@ -1531,7 +1531,7 @@
   "hook_allow_title": "¿Permitir este hook?",
   "hook_allow": "Permitir y activar",
   "hook_allow_text": "A partir de ahora este comando se ejecuta solo, sin volver a preguntarle. Puede hacer todo lo que usted puede hacer en este equipo, también borrar archivos o enviarlos fuera.",
-  "hook_allow_project": "Se ejecuta en la carpeta del chat. Si inicia archivos del proyecto, como sus pruebas, también ejecuta lo que un modelo escribió allí.",
+  "hook_allow_project": "Se ejecuta en la carpeta del chat. Si usa archivos del proyecto, como sus pruebas o su configuración, también puede ejecutar lo que un modelo u otra persona escribió allí.",
   "hook_allow_plugin": "Viene de un plugin. Lea primero los archivos que usa. Los modelos siguen lo que dice.",
   "hook_allowed": "«{name}» se ejecuta solo a partir de ahora.",
   "hook_runs": "Se ejecuta solo",
