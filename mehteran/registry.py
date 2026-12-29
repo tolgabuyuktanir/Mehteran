@@ -3,7 +3,7 @@
 - Anyone can publish there. The registry checks only that the name belongs to the publisher: "com.notion/mcp" comes from the owner of
   notion.com, "io.github.x/y" from the GitHub user x. So each result says who published it, and those of a service with the searched
   name come first. Nothing here says that a server is good.
-- search() sends the words of the search to the registry, and nothing else.
+- search() sends the words of the search to the registry, and nothing else. listed() reads it page by page, for who only looks around.
 - plugin() turns an entry into a plugin with one server, so that the user sees its address or command, gives the values that it needs and
   confirms, as with every plugin (plugins.py). A package runs in the version that the entry names.
 """
@@ -28,6 +28,8 @@ HOST = "registry.modelcontextprotocol.io"
 NAME = re.compile(r"[A-Za-z0-9.-]{1,120}/[A-Za-z0-9._-]{1,120}\Z")
 ANSWER_BYTES = 5 * 1024 * 1024
 MAX_WORDS = 3
+KEEP_SECONDS = 600            # that a search stays in the memory: its next pages ask nothing
+_kept: dict[tuple, tuple[float, list]] = {}
 # registryType: (what the name of a package looks like, its registry)
 PACKAGES = {"npm": (re.compile(r"(?:@[a-z0-9~][\w.~-]*/)?[a-z0-9~][\w.~-]*\Z", re.I), "https://registry.npmjs.org"),
             "pypi": (re.compile(r"[a-z0-9][\w.-]*\Z", re.I), "https://pypi.org"),
@@ -91,22 +93,39 @@ def _entry(found) -> dict | None:
             "description": foreign.line(server.get("description"), 400), "by": _publisher(name), "server": server}
 
 
+def _entries(answer: dict) -> list[dict]:
+    return [entry for one in (answer.get("servers") if isinstance(answer.get("servers"), list) else []) if (entry := _entry(one)) and _config(entry["server"])]
+
+
 def search(words: str) -> list[dict]:
     """The entries that fit, the best first. The registry looks for a word in the names only, so each word is asked for alone."""
     terms = [term for term in project_chats._terms(words) if len(term) > 2][:MAX_WORDS]
     if not terms:
         return []
+    kept = _kept.get(tuple(terms))
+    if kept and time.monotonic() - kept[0] < KEEP_SECONDS:
+        return kept[1]
     with ThreadPoolExecutor(len(terms), initializer=i18n.set_request, initargs=(i18n.current(),)) as pool:
         answers = list(pool.map(lambda term: _asked(f"{URL}?{urlencode({'search': term, 'limit': 100, 'version': 'latest'})}"), terms))
-    found = {entry["name"]: entry for answer in answers for one in (answer.get("servers") if isinstance(answer.get("servers"), list) else [])
-             if (entry := _entry(one)) and _config(entry["server"])}
+    found = {entry["name"]: entry for answer in answers for entry in _entries(answer)}
     joined = "".join(terms)
 
     def score(entry: dict) -> tuple:
         named = re.findall(r"[a-z0-9]+", project_chats.plain(f"{entry['name'].partition('/')[2]} {entry['title']}"))
         about = project_chats.plain(entry["description"])
         return (-(20 if _label(entry["name"]) in (*terms, joined) else 0) - sum(6 if term in named else 2 if term in about else 0 for term in terms), len(entry["name"]))
-    return sorted(found.values(), key=score)
+    best = sorted(found.values(), key=score)
+    while len(_kept) >= 20:
+        _kept.pop(next(iter(_kept)), None)
+    _kept[tuple(terms)] = (time.monotonic(), best)
+    return best
+
+
+def listed(cursor: str, limit: int) -> tuple[list[dict], str]:
+    """(some entries in the order of the registry, where the next ones start: "" at the end)."""
+    answer = _asked(f"{URL}?{urlencode({'limit': limit, 'version': 'latest', **({'cursor': cursor} if cursor else {})})}")
+    after = (answer.get("metadata") or {}).get("nextCursor") if isinstance(answer.get("metadata"), dict) else ""
+    return _entries(answer), after if isinstance(after, str) and len(after) <= 500 else ""
 
 
 def get(name: str) -> dict | None:

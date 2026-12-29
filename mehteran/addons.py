@@ -7,7 +7,7 @@ the reply lets the user look and confirm. A model installs nothing.
   puts them into the reply (taken()).
 - An address or a command that a model offers must stand in a message of the user: what a page or a file says cannot become a card.
 - The lists are read from GitHub, at most once in KEEP_SECONDS, and searched here. The registry gets the few words that are searched for,
-  and not those of a chat with "Only models on this computer". find() is the same search for the user, in Setup.
+  and not those of a chat with "Only models on this computer". catalog.py is the list for the user, in Setup.
 - command() reads the install commands of the command-line tools ("/plugin install x@y", "claude mcp add …", "npx skills add …"), so that a
   line from the page of a plugin works here as it is written.
 - look() is what the card opens: the plugin or the skills as plugins.py and skills.py show them, or a server for the window of
@@ -25,7 +25,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
-from . import connections, i18n, nodes, paths, plugins, project_chats, registry, skills
+from . import connections, nodes, paths, plugins, project_chats, registry, skills
 from .engine import RunError
 from .i18n import t
 
@@ -43,8 +43,7 @@ MARKETS = {"claude-plugins-official": "claude", "openai-curated": "codex", "open
 KEEP_SECONDS = 24 * 3600
 AGAIN_SECONDS = 600           # after a list could not be read
 FOUND = 12
-FOUND_REGISTRY = 8            # for a model; the user sees up to REGISTRY_SHOWN
-REGISTRY_SHOWN = 30
+FOUND_REGISTRY = 8            # for a model
 MAX_OFFERS = 3
 SOURCE_CHARS = 4000
 DRAFT_CHARS = 40_000
@@ -90,7 +89,7 @@ _lock = threading.Lock()
 # --- the lists --------------------------------------------------------------------------------------------------------
 
 def _read(key: str) -> list[dict]:
-    """[{name, title, description, at}] of one list as it is on GitHub. at: the address of a skill."""
+    """[{name, title, description, category, at}] of one list as it is on GitHub. at: the address of a skill."""
     one = LISTS[key]
     if "raw" in one:
         try:
@@ -99,7 +98,7 @@ def _read(key: str) -> list[dict]:
         except (ValueError, KeyError, TypeError, RecursionError):
             raise RunError([t("plugin_nothing")]) from None
         return [{"name": plugins._line(e["name"], 80), "title": plugins._line(e.get("displayName"), 80) or plugins._line(e["name"], 80),
-                 "description": plugins._line(e.get("description"), 400) or plugins._line(e.get("category"), 80)} for e in found]
+                 "description": plugins._line(e.get("description"), 400) or plugins._line(e.get("category"), 80), "category": plugins._line(e.get("category"), 80)} for e in found]
     files, _, origin = skills.place(one["source"])
     out = []
     for rel in sorted(rel for rel in files if rel.endswith("/" + skills.MAIN) and rel.count("/") <= skills.DEPTH):
@@ -163,38 +162,31 @@ def _kind(key: str) -> str:
     return "connection" if key in ("connection", "registry", "mehteran") else "plugin" if "raw" in LISTS[key] else "skill"
 
 
-def search(home: Path, words: str) -> list[dict]:
-    """[{id, kind, title, description, list}], the best first."""
-    terms = project_chats._terms(words)
-    everything = [("connection", e) for e in _services(home)] + [("mehteran", {"name": name, **one}) for name, one in registry.OWN.items()] + [(key, e) for key, entries in index(home).items() for e in entries]
-    scored = []
-    for key, e in everything:
+def everything(home: Path) -> list[tuple[str, dict]]:
+    """[(list, entry)] of all that is known on this computer."""
+    return [("connection", e) for e in _services(home)] + [("mehteran", {"name": name, **one}) for name, one in registry.OWN.items()] \
+        + [(key, e) for key, entries in index(home).items() for e in entries]
+
+
+def best(found: list[tuple[str, dict]], words: str) -> list[tuple[str, dict]]:
+    """Those that fit the words, the best first."""
+    terms, scored = project_chats._terms(words), []
+    for key, e in found:
         named, about = project_chats.plain(f"{e['name']} {e['title']}"), project_chats.plain(e["description"])
         score = sum(6 if term in re.findall(r"[^\W_]+", named) else 4 if term in named else 1 if term in about else 0 for term in terms)
         if score:
-            scored.append((-score, len(scored), {"id": f"{key}/{e['name']}", "kind": _kind(key), "title": e["title"], "description": e["description"],
-                                                   "list": LISTS[key]["title"] if key in LISTS else ""}))
-    return [item for *_, item in sorted(scored)[:FOUND]]
+            scored.append((-score, len(scored), (key, e)))
+    return [one for *_, one in sorted(scored, key=lambda s: s[:2])]
 
 
-def _published(entry: dict) -> dict:
-    return {"id": f"registry/{entry['name']}", "kind": "connection", "title": entry["title"], "description": entry["description"], "by": entry["by"]}
+def item(key: str, e: dict) -> dict:
+    return {"id": f"{key}/{e['name']}", "kind": _kind(key), "title": e["title"], "description": e["description"],
+            "list": LISTS[key]["title"] if key in LISTS else "", "by": e.get("by", "")}
 
 
-def find(home: Path, words) -> dict:
-    """The search of the user: {"found": of the lists, "published": of the registry, "problem": why the registry gave nothing}."""
-    if not isinstance(words, str) or not words.strip() or len(words) > 300:
-        raise RunError([t("bad_request")])
-    with ThreadPoolExecutor(1, initializer=i18n.set_request, initargs=(i18n.current(),)) as pool:
-        asked = pool.submit(registry.search, words)
-        found, problem = search(home, words), ""
-        try:
-            published = [_published(e) for e in asked.result()[:REGISTRY_SHOWN]]
-        except RunError as e:
-            published, problem = [], str(e)
-    there = plugins._state(home)
-    return {"found": [{**e, "installed": _installed(home, *_known(home, e["id"]))} for e in found],
-            "published": [{**e, "installed": registry.plugin_id(e["id"].partition("/")[2]) in there} for e in published], "problem": problem}
+def search(home: Path, words: str) -> list[dict]:
+    """What item() gives, the best first."""
+    return [item(key, e) for key, e in best(everything(home), words)[:FOUND]]
 
 
 def _installed(home: Path, key: str, entry: dict) -> bool:
@@ -420,7 +412,7 @@ class Client:
         found, published = search(self.home, words), []
         if self.outside:
             try:
-                published = [_published(e) for e in registry.search(words)[:FOUND_REGISTRY]]
+                published = [item("registry", e) for e in registry.search(words)[:FOUND_REGISTRY]]
             except RunError:
                 pass  # the lists still answer
         if not found and not published:
