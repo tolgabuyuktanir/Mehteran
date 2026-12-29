@@ -1,5 +1,5 @@
 """HTTP endpoints of the Chat tab: the conversations and their turns (chat.py), the projects (projects.py) and the
-memory (memory.py), the connections (connections.py) and the skills (skills.py).
+memory (memory.py), the connections (connections.py), the skills (skills.py) and the plugins (plugins.py).
 
 Every route goes through the route table of web.py, so the Host and token checks and the JSON limit apply. Replies
 stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the next piece of the reply.
@@ -7,7 +7,7 @@ stream by polling: POST /api/chat/<id>/state with {"offset", "after"} gives the 
 
 from pathlib import Path
 
-from . import chat, checkpoints, connections, folders, memory, projects, skills
+from . import addons, chat, checkpoints, connections, folders, mcp_signin, memory, plugins, projects, skills
 from . import providers as adapters
 from .http_errors import HTTPError
 from .i18n import t
@@ -19,8 +19,10 @@ def _checked(work):
     """work() with a missing conversation or fact as 404 and a running turn as 409 (any other RunError: 400)."""
     try:
         return work()
-    except (chat.NotFound, connections.Missing, memory.Missing, projects.Missing, skills.Missing) as e:
+    except (chat.NotFound, connections.Missing, memory.Missing, plugins.Missing, projects.Missing, skills.Missing) as e:
         raise HTTPError(404, e.messages[0]) from None
+    except connections.SignIn as e:
+        raise HTTPError(401, e.messages[0]) from None
     except (chat.Busy, checkpoints.Changed) as e:
         raise HTTPError(409, e.messages[0]) from None
 
@@ -228,7 +230,37 @@ def connection_list(app, m, body) -> dict:
 def connection_add(app, m, body) -> dict:
     """{"catalogue", "key" or "gh"} or {"server", "name", "key"}: opens the server, and keeps it when it answers."""
     fields = _fields(body, ("catalogue", "server", "name", "key"))
-    return connections.public(connections.add(app.home, gh=_flag(body, "gh"), **fields))
+    return connections.public(_checked(lambda: connections.add(app.home, gh=_flag(body, "gh"), **fields)))
+
+
+def signin_start(app, m, body) -> dict:
+    """{"id", "url"} of a sign-in in the browser: {"connection"} again for one that is there, {"server", "name"} for a new one, or
+    {"plugin", "server", "values"} for a server of a plugin."""
+    fields = _fields(body, ("connection", "plugin", "server", "name"))
+    if "plugin" in fields:
+        return _checked(lambda: plugins.sign_in(app.home, fields["plugin"], fields.get("server"), body.get("values") or {}))
+    return _checked(lambda: connections.sign_in(app.home, fields.get("connection", ""), fields.get("server", ""), fields.get("name", "")))
+
+
+def signin_status(app, m, body) -> dict:
+    return mcp_signin.status(m[1])
+
+
+def signin_cancel(app, m, body) -> dict:
+    mcp_signin.cancel(m[1])
+    return {"ok": True}
+
+
+def addon_card(app, m, body) -> dict:
+    """The texts of a card under a reply: {"id"} of a list, or {"source"} that the user wrote."""
+    return addons.card(app.home, body.get("id"), body.get("source"))
+
+
+def addon_look(app, m, body) -> dict:
+    """What the card opens: {"id"} or {"source"}. {"command"}: a message that may be an install command; {} when it is none."""
+    if "command" in body:
+        return addons.look(app.home, source=body["command"]) if addons.command(body["command"]) else {}
+    return addons.look(app.home, body.get("id"), body.get("source"))
 
 
 def connection_update(app, m, body) -> dict:
@@ -245,7 +277,7 @@ def connection_remove(app, m, body) -> dict:
 
 
 def skill_list(app, m, body) -> dict:
-    return skills.listing(app.home)
+    return {**skills.listing(app.home), "lists": [{"title": one["title"], "source": one["source"]} for one in addons.LISTS.values() if "raw" not in one]}
 
 
 def skill_get(app, m, body) -> dict:
@@ -257,9 +289,9 @@ def skill_create(app, m, body) -> dict:
 
 
 def skill_update(app, m, body) -> dict:
-    """{"enabled"}, or {"description", "text"} for a skill that the user wrote."""
-    if "enabled" in body:
-        return _checked(lambda: skills.switch(app.home, m[1], body["enabled"]))
+    """{"enabled"} or {"always"}, or {"description", "text"} for a skill that the user wrote."""
+    if "enabled" in body or "always" in body:
+        return _checked(lambda: skills.switch(app.home, m[1], body))
     return _checked(lambda: skills.write_own(app.home, m[1], body.get("description"), body.get("text"), False))
 
 
@@ -280,6 +312,38 @@ def skill_file(app, m, body) -> dict:
 
 def skill_add(app, m, body) -> dict:
     return {"skills": skills.add(app.home, body.get("token"), body.get("names"))}
+
+
+def plugin_list(app, m, body) -> dict:
+    return plugins.listing(app.home)
+
+
+def plugin_find(app, m, body) -> dict:
+    """{"source"}: a plugin, or a directory of plugins; nothing is kept yet."""
+    return plugins.find(app.home, body.get("source"))
+
+
+def plugin_pick(app, m, body) -> dict:
+    return plugins.pick(app.home, body.get("token"), body.get("index"))
+
+
+def plugin_file(app, m, body) -> dict:
+    """{"file"} with "token" (and "skill"), or with "plugin": one that is installed."""
+    return _checked(lambda: {"text": plugins.file_text(app.home, body.get("file"), body.get("token"), body.get("plugin"), body.get("skill"))})
+
+
+def plugin_add(app, m, body) -> dict:
+    return plugins.add(app.home, body.get("token"), body.get("skills"))
+
+
+def plugin_connect(app, m, body) -> dict:
+    """{"server", "values", "key"}: opens one server of the plugin, and keeps it when it answers."""
+    return _checked(lambda: plugins.connect(app.home, m[1], body.get("server"), body.get("values") or {}, body.get("key") or ""))
+
+
+def plugin_remove(app, m, body) -> dict:
+    _checked(lambda: plugins.remove(app.home, m[1]))
+    return {"ok": True}
 
 
 def memory_get(app, m, body) -> dict:
@@ -340,6 +404,11 @@ def routes(conv: str) -> list:
         ("PUT", rf"/api/connections/{CONNECTION}", connection_update),
         ("POST", rf"/api/connections/{CONNECTION}/check", connection_check),
         ("DELETE", rf"/api/connections/{CONNECTION}", connection_remove),
+        ("POST", r"/api/signin", signin_start),
+        ("GET", r"/api/signin/([0-9a-f]{32})", signin_status),
+        ("DELETE", r"/api/signin/([0-9a-f]{32})", signin_cancel),
+        ("POST", r"/api/addon-card", addon_card),
+        ("POST", r"/api/addon-look", addon_look),
         ("GET", r"/api/skills", skill_list),
         ("POST", r"/api/skills", skill_create),
         ("POST", r"/api/skill-find", skill_find),
@@ -348,6 +417,13 @@ def routes(conv: str) -> list:
         ("GET", rf"/api/skills/{SKILL}", skill_get),
         ("PUT", rf"/api/skills/{SKILL}", skill_update),
         ("DELETE", rf"/api/skills/{SKILL}", skill_remove),
+        ("GET", r"/api/plugins", plugin_list),
+        ("POST", r"/api/plugin-find", plugin_find),
+        ("POST", r"/api/plugin-pick", plugin_pick),
+        ("POST", r"/api/plugin-file", plugin_file),
+        ("POST", r"/api/plugin-add", plugin_add),
+        ("POST", rf"/api/plugins/{SKILL}/connect", plugin_connect),
+        ("DELETE", rf"/api/plugins/{SKILL}", plugin_remove),
         ("GET", r"/api/memory", memory_get),
         ("POST", r"/api/memory", memory_add),
         ("PUT", r"/api/memory", memory_set),

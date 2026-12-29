@@ -40,8 +40,15 @@ function connectionAdded(added, done) {
   if (state.tab === "setup") loadConnections();
 }
 
-// entry: a service of the catalogue that needs a token; null: any server that the user names.
-function connectionDialog(entry, done) {
+// entry: a service of the catalogue; null: any server that the user names. given: its address, command or JSON, when it is known.
+function connectionDialog(entry, done, given) {
+  if (entry && !entry.key) {
+    const status = h("p", {class: "small muted", role: "status"});
+    return projectDialog(entry.name, S("connection_add"), [h("p", {}, connectionText(entry.id)), status], async () => {
+      status.textContent = S("connection_connecting");
+      try { connectionAdded(await api("POST", "/api/connections", {catalogue: entry.id}), done); } finally { status.textContent = ""; }
+    });
+  }
   const text = (id, more) => h("input", {type: "text", id, autocomplete: "off", spellcheck: "false", ...more});
   const token = text("connection-token", {type: "password", maxlength: 4000, dir: "ltr"});
   const gh = entry && entry.gh ? h("input", {type: "checkbox", id: "connection-gh", checked: true}) : null;
@@ -55,6 +62,7 @@ function connectionDialog(entry, done) {
   draw();
   const server = h("textarea", {id: "connection-server", rows: 4, maxlength: 20000, required: true, dir: "ltr", spellcheck: "false", class: "mono",
     placeholder: "https://example.com/mcp\nnpx -y @example/server"});
+  server.value = given || "";
   const name = text("connection-name", {maxlength: 60, dir: "auto"});
   const body = entry ? [gh ? h("label", {class: "check"}, gh, h("span", {}, S("connection_gh"))) : null, own]
     : [projectField("connection-server", S("connection_server"), server, S("connection_custom_warn")), projectField("connection-name", S("connection_name"), name), field];
@@ -63,6 +71,11 @@ function connectionDialog(entry, done) {
     try {
       connectionAdded(await api("POST", "/api/connections", entry ? {catalogue: entry.id, ...(gh && gh.checked ? {gh: true} : {key: token.value})}
         : {server: server.value, name: name.value, key: token.value}), done);
+    } catch (err) {
+      if (err.status !== 401 || entry) throw err;
+      const added = await connectionSignIn(name.value || S("connection_custom"), {server: server.value, name: name.value});
+      if (!added) return false;
+      connectionAdded(added, done);
     } finally { status.textContent = ""; }
   });
   (entry ? gh || token : server).focus();
@@ -79,18 +92,24 @@ function connectionCard(c, open) {
     note ? h("p", {class: "small muted", id: id + "-note"}, note) : null);
   };
   const again = async (e) => { if (await act(e.currentTarget, () => api("POST", `/api/connections/${c.id}/check`, {}))) loadConnections(); };
+  const signIn = async (e) => {
+    const added = await act(e.currentTarget, () => connectionSignIn(c.name, {connection: c.id}));
+    $("#confirm-dialog").close();
+    if (added) connectionAdded(added);
+  };
   const remove = async () => {
     if (!(await askConfirm(S("connection_remove_title", {name: c.name}), [S("connection_remove_text")], S("remove"), true))) return;
     if (await act(null, () => api("DELETE", `/api/connections/${c.id}`, {}))) loadConnections();
   };
   return h("article", {class: "card box connection", "data-connection": c.id}, h("h3", {dir: "auto"}, c.name),
-    h("p", {class: "mono small muted", dir: "ltr"}, c.where),
+    h("p", {class: "mono small muted", dir: "ltr"}, c.where), c.plugin ? h("div", {class: "row"}, h("span", {class: "chip"}, S("plugin_of", {name: c.plugin}))) : null,
     check("enabled", S("connection_on")),
     c.tools.some((tool) => !tool.read) ? check("writes", S("connection_writes"), S("connection_writes_note", {name: c.name})) : null,
     h("details", {"data-id": c.id, open}, h("summary", {class: "small"}, S("connection_tools", {count: c.tools.length})),
       h("ul", {class: "connection-tools"}, c.tools.map((tool) => h("li", {class: "small"}, h("span", {class: "mono", dir: "ltr"}, tool.name), " ",
         h("span", {class: "chip"}, S(tool.read ? "connection_reads" : "connection_changes")))))),
     h("div", {class: "row"}, h("button", {type: "button", class: "btn small", onclick: again}, S("connection_check")),
+      c.signin ? h("button", {type: "button", class: "btn small", onclick: signIn}, S("signin_again_button")) : null,
       h("button", {type: "button", class: "btn small danger", onclick: remove}, S("remove"))));
 }
 

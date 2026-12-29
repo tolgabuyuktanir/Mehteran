@@ -7,7 +7,7 @@
 //   #workflows/edit/<source>/<id>           the visual editor (a built-in opens as your own unsaved copy)
 //   #runs  #runs/<run>                      the run history and one run (live)
 //   #chat  #chat/<conversation>             a new conversation, one conversation (chat.js)
-//   #setup[/<part>]                         accounts | models | tools | workflows | keys (setup.js: SETUP_PARTS)
+//   #setup[/<part>]                         a part of Setup; #setup alone: the first one, or the menu on a narrow screen (setup.js)
 // The addresses of earlier versions still work: #templates[/...], #workflow/..., #runs/new/<source>/<id>.
 // A run starts from the Run section of the workflow's page (openRun goes there): from a library card, the editor,
 // a run's "Run again".
@@ -288,7 +288,7 @@ async function route() {
   if (!(tab === "workflows" && parts[1] === "import")) closeDrawer();  // the drawer: the import, the Chat tab's memory
   if (hash !== "workflows/new" && $("#new-dialog").open) $("#new-dialog").close();  // its name is asked only there
   try {
-    if (tab === "setup") { showSetupPart(parts[1]); loadLocal(); loadProviders(); loadBackground(); loadVideoSettings(); loadConnections(); loadSkills(); }
+    if (tab === "setup") { showSetupPart(parts[1]); loadLocal(); loadProviders(); loadBackground(); loadVideoSettings(); loadConnections(); loadSkills(); loadPlugins(); }
     const shown = tab === "setup" ? loadTools() : tab === "runs" ? showRuns(parts.slice(1))
       : tab === "chat" ? showChat(parts.slice(1)) : showWorkflows(parts.slice(1));
     if (place !== undefined) scrollTo(0, place);  // at once, with what it showed last: later the user may have moved
@@ -488,7 +488,7 @@ function renderLibrary() {
   const tab = (value, label) => h("button", {type: "button", class: "pick view-tab", "aria-pressed": String(view === value),
     onclick: () => { state.libView = value; state.tplCategory = ""; state.tplOnly = null; renderLibrary(); }}, label);
   const builtin = state.templates.filter((t) => t.source === "builtin");
-  const categoriesOpen = Boolean(state.libCategories);
+  const categoriesOpen = state.libCategories !== false;  // in sight until closed
   const categoryList = h("div", {id: "category-list", class: "pick-chips cat-filter", role: "group",
     hidden: !categoriesOpen, "aria-label": S("filter_category")},
     chip("", S("all"), state.templates.length),
@@ -1133,33 +1133,33 @@ function drawProviders(data, save) {
           : h("span", {class: "badge good"}, S("tool_state_ready"));
     return h("tr", {class: p.installed ? "" : "off"},
       h("th", {scope: "row"}, p.label, h("div", {class: "small muted"}, S(p.local ? "sent_to_local" : "sent_to", {vendor: p.vendor}))),
-      h("td", {}, h("div", {class: "badges"}, status, p.billing === "api_key" && !p.problem ? billingBadge(p.billing) : null),
+      h("td", {"data-label": S("tool_state_column")}, h("div", {class: "badges"}, status, p.billing === "api_key" && !p.problem ? billingBadge(p.billing) : null),
         p.installed && p.billing && p.billing !== "api_key" ? h("div", {class: "small muted"}, S("billing_" + p.billing)) : null,
         p.key_dropped ? h("div", {class: "small muted"}, S("key_dropped")) : null),
-      h("td", {}, conc, p.in_use ? h("div", {class: "small muted"}, S("at_once", {count: p.in_use})) : null),
-      h("td", {}, key));
+      h("td", {"data-label": S("concurrency")}, conc, p.in_use ? h("div", {class: "small muted"}, S("at_once", {count: p.in_use})) : null),
+      h("td", {"data-label": S("api_key_column")}, key));
   });
   fill(el,
     h("p", {class: "muted providers-lead"}, S("providers_intro")),
+    ...setupTabs("providers", state.providerTab || "order", (key) => { state.providerTab = key; }, [
     // 1. Which model a workflow uses when it says "automatic": the order, and what it picks now.
-    h("section", {class: "providers-block"},
-      h("h3", {}, S("order_title")),
+    ["order", S("order_title"), h("section", {class: "providers-block"},
       h("p", {class: "small muted"}, S(data.order_is_default ? "order_default_note" : "order_note")),
       rows.length ? h("ol", {class: "plain order-list"}, rows) : h("p", {class: "small warn-text"}, S("order_empty")), add,
       h("ul", {class: "plain auto-list small"}, autoLine(AUTO_KINDS[0])),
       h("details", {class: "small"}, h("summary", {}, S("auto_more")),
-        h("ul", {class: "plain auto-list"}, AUTO_KINDS.slice(1).map(autoLine)), h("p", {class: "muted"}, S("auto_explain")))),
+        h("ul", {class: "plain auto-list"}, AUTO_KINDS.slice(1).map(autoLine)), h("p", {class: "muted"}, S("auto_explain"))))],
     // 2. Per tool: calls at once and "API key (billed)".
-    h("section", {class: "providers-block"},
-      h("h3", {}, S("tool_settings_title")), h("p", {class: "small muted"}, S("tool_settings_intro")),
+    ["tools", S("tool_settings_title"), h("section", {class: "providers-block"},
+      h("p", {class: "small muted"}, S("tool_settings_intro")),
       h("div", {class: "table-wrap"}, h("table", {class: "providers-table"},
         h("thead", {}, h("tr", {}, h("th", {scope: "col"}, S("provider")), h("th", {scope: "col"}, S("tool_state_column")),
           h("th", {scope: "col"}, S("concurrency")), h("th", {scope: "col"}, S("api_key_column")))),
-        h("tbody", {}, tools)))),
+        h("tbody", {}, tools))))],
     // 3. Scheduled and batch runs.
-    h("section", {class: "providers-block"}, unattendedForm(data, save)),
-    // 4. A local OpenAI-compatible server: few people have one, so it is folded.
-    h("details", {class: "providers-block providers-more"}, h("summary", {}, S("local_server_title")), localServerForm(data, save)),
+    ["unattended", S("unattended_title"), h("section", {class: "providers-block"}, unattendedForm(data, save))],
+    // 4. A local OpenAI-compatible server.
+    ["server", S("local_server_title"), h("section", {class: "providers-block"}, localServerForm(data, save))]]),
     h("p", {class: "small muted"}, S("providers_file_note")));
 }
 

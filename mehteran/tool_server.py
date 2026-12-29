@@ -1,5 +1,5 @@
 """The MCP server that gives a chat turn the tools of the user's connections, those for the tasks of other models (asks.py)
-those for the other chats of the project (project_chats.py) and the user's skills (skills.py): `python -I tool_server.py <tools.json>`.
+those for the other chats of the project (project_chats.py), the user's skills (skills.py) and what can be added (addons.py): `python -I tool_server.py <tools.json>`.
 
 The command-line tool of the turn (Claude Code, Codex, Antigravity) starts it and speaks MCP over stdio, one JSON-RPC message
 on each line. tools.json (connections.serve) names the data folder, the connections and whether only reading is allowed;

@@ -158,7 +158,7 @@ with TemporaryDirectory() as tmp:
             assert (folder / "chapter-1.md").is_file()
 
             # a tool that cannot open the folder says so
-            page.locator(".chat-pick-btn").first.click()
+            page.locator("#chat-head-pick .chat-pick-btn").click()
             page.locator(".chat-pick-sec", has_text="Codex").locator(".chat-pick-opt").first.click()
             page.get_by_text("needs a small add-on to open the project files").wait_for()
 
@@ -191,7 +191,7 @@ with TemporaryDirectory() as tmp:
 
             # a plain chat that may read a folder asks for it at once; the results of a run too. Both pick, none types
             page.goto(f"http://127.0.0.1:{port}/#chat")
-            page.locator(".chat-pick").first.wait_for()
+            page.locator("#chat-head-pick .chat-pick").wait_for()
             page.locator(".chat-lead .chat-plus, .chat-lead button").first.click()
             page.get_by_role("menuitemradio", name="Read a folder").click()
             picker.locator(".folder-choose:enabled").wait_for()

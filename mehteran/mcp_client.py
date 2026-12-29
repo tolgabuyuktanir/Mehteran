@@ -41,9 +41,9 @@ class McpError(Exception):
     """kind: "auth" (the token is missing or refused), "unreachable", "timeout", "program" (it did not start, or it ended),
     "protocol" (no MCP answer), "server" (the server's own error)."""
 
-    def __init__(self, kind: str, detail: str = "") -> None:
+    def __init__(self, kind: str, detail: str = "", challenge: str = "") -> None:
         super().__init__(f"{kind}: {detail}" if detail else kind)
-        self.kind, self.detail = kind, detail
+        self.kind, self.detail, self.challenge = kind, detail, challenge  # challenge: how the server wants a sign-in (mcp_signin.py)
 
 
 def hide(text: str, secrets) -> str:
@@ -108,7 +108,7 @@ class _Http:
                 except OSError:
                     body = b""
             if e.code in (401, 403):
-                raise McpError("auth", f"HTTP {e.code}") from None
+                raise McpError("auth", f"HTTP {e.code}", str(e.headers.get("WWW-Authenticate") or "")[:4000]) from None
             if e.code == 404 and self.session:
                 raise McpError("session", "") from None
             try:
@@ -330,7 +330,7 @@ class Client:
         detail = error.detail
         detail = hide(detail, self.server.get("secrets") or [])
         detail = " ".join(detail.split())  # cut after the secrets are out: a cut one would not be found
-        return McpError(error.kind, detail[-600:] if error.kind == "program" else detail[:600])
+        return McpError(error.kind, detail[-600:] if error.kind == "program" else detail[:600], error.challenge)
 
     def request(self, method: str, params: dict, seconds: float) -> dict:
         with self.lock:

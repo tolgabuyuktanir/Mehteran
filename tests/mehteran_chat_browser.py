@@ -146,19 +146,19 @@ with TemporaryDirectory() as tmp:
             assert text.startswith("# Word counter\n") and "Count the lines instead" in text, text
 
             # "only models on this computer" is a switch in the model panel; the button shows its shield
-            page.locator("#chat-head .chat-pick-btn").click()
+            page.locator("#chat-head-pick .chat-pick-btn").click()
             switch = page.get_by_role("switch", name="Only models on this computer")
             assert switch.get_attribute("aria-checked") == "false"
             switch.click()
             assert switch.get_attribute("aria-checked") == "true"
             assert page.locator(".chat-pick-panel .chat-pick-title").all_inner_texts() == ["Automatic"]  # no cloud tool
             page.keyboard.press("Escape")
-            assert page.locator("#chat-head .chat-pick-btn .chat-pick-shield").count() == 1
-            assert "Only models on this computer" in page.locator("#chat-head .chat-pick-btn").get_attribute("aria-label")
-            page.locator("#chat-head .chat-pick-btn").click()
+            assert page.locator("#chat-head-pick .chat-pick-btn .chat-pick-shield").count() == 1
+            assert "Only models on this computer" in page.locator("#chat-head-pick .chat-pick-btn").get_attribute("aria-label")
+            page.locator("#chat-head-pick .chat-pick-btn").click()
             switch.click()
             page.keyboard.press("Escape")
-            assert page.locator("#chat-head .chat-pick-shield").count() == 0
+            assert page.locator("#chat-head-pick .chat-pick-shield").count() == 0
             # the composer is one row ("+", the field, send) and one line under it
             assert page.locator("#chat-composer").bounding_box()["height"] <= 100
             assert "tall" not in page.locator(".chat-box").get_attribute("class")
@@ -171,7 +171,7 @@ with TemporaryDirectory() as tmp:
             pill = page.locator(".chat-pill")
             assert pill.inner_text() == "Team"
             assert "tall" in page.locator(".chat-box").get_attribute("class")  # the pill's row is under the field
-            assert page.locator("#chat-head .chat-pick-btn").get_attribute("aria-label").startswith("Mehterbaşı:")  # the model leads
+            assert page.locator("#chat-head-pick .chat-pick-btn").get_attribute("aria-label").startswith("Mehterbaşı:")  # the model leads
             if SHOTS:
                 page.screenshot(path=str(SHOTS / "chat-team-pill.png"))
             pill.get_by_role("button", name="Remove: Team").click()
@@ -199,10 +199,10 @@ with TemporaryDirectory() as tmp:
                 page.screenshot(path=str(SHOTS / "chat-new.png"))
             # "Automatic": which tool it takes and where the text goes are the panel's first line; under the composer is
             # no line while there is no problem
-            page.locator("#chat-head .chat-pick-btn").click()
+            page.locator("#chat-head-pick .chat-pick-btn").click()
             page.locator(".chat-pick-panel .chat-pick-opt").first.click()
             assert not page.locator("#chat-composer .chat-foot").is_visible()
-            page.locator("#chat-head .chat-pick-btn").click()
+            page.locator("#chat-head-pick .chat-pick-btn").click()
             note = page.locator(".chat-pick-panel .chat-pick-note").inner_text()
             assert note == "Automatic: claude · Sent to: Anthropic", note
             page.keyboard.press("Escape")

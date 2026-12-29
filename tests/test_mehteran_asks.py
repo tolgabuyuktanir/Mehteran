@@ -475,9 +475,11 @@ class TurnTests(HomeCase):
         self.assertIn("no result", reply["text"])
 
     def test_without_a_team_there_are_no_tools_and_the_session_is_not_shared(self):
-        self.assertEqual(self.send("TOOLS x")["text"], "new | chat | give_tasks,wait_for_tasks")
+        self.assertEqual(self.send("TOOLS x")["text"], "new | chat | give_tasks,wait_for_tasks,find_addons,offer_addon,offer_skill")
         self.assertEqual(self.send("Again")["text"], "resumed | chat")
-        self.assertEqual(self.send("TOOLS x", ask=False)["text"], "new | chat")
+        alone = self.send("TOOLS x", ask=False)["text"]
+        self.assertTrue(alone.startswith("new | chat"), alone)
+        self.assertNotIn("_tasks", alone)
         self.assertEqual(self.chats.messages(self.conv)[-1]["asks"], [])
 
     def test_a_retry_keeps_the_choice(self):

@@ -2,8 +2,10 @@
 
 - <data>/configurations/connections.json: [{id, name, source ("catalogue" | "custom"), url | command, enabled, writes,
   tools: [{name, title, description, inputSchema, read}], checked}]. connection-keys.json has what is secret:
-  {id: {"token" | "gh": true, "env": {}, "headers": {}}}. Both only the user may read. The secrets go to the server they
+  {id: {"token" | "gh": true | "oauth": {} (mcp_signin.py), "env": {}, "headers": {}}}. Both only the user may read. The secrets go to the server they
   belong to and nowhere else: not into an answer of the web interface, a prompt, a log or a command line.
+- A connection that came with a plugin (plugins.py) has "plugin": its id, and "shown": its address or command as the plugin gives it, with
+  placeholders. The user's secret values in them stand under "hidden" in connection-keys.json, so that no error shows them.
 - A connection is saved after it answered: the list of its tools is the one the user added, until the user checks it
   again. A server that changes its tools later does not change what the models see.
 - A chat turn gets the connections that are on, without those that its project or the chat switched off (active()).
@@ -15,6 +17,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -29,11 +32,12 @@ import time
 from pathlib import Path
 from urllib.parse import unquote_plus, urlsplit
 
-from . import asks, mcp_client, paths, project_chats, skills
+from . import asks, mcp_client, mcp_signin, paths, project_chats, skills
 from .engine import RunError
 from .i18n import t
 
 SERVER = "mehteran"
+ADDON_TOOLS = {"find_addons", "offer_addon", "offer_skill"}  # addons.py, which imports this module
 PREFIX = f"mcp__{SERVER}__"
 NAME_CHARS = 64 - len(PREFIX)  # the tools take names of at most 64 characters
 MAX_CONNECTIONS = 30
@@ -41,6 +45,8 @@ MAX_TOOLS = 200                # of one connection
 TOOL_BYTES = 40_000            # of one tool's description and fields
 OPEN_SECONDS = 120             # the first start of a program may download it (npx)
 CALL_SECONDS = 180
+LOCK_SECONDS = 60              # longer than a refresh takes
+EARLY_SECONDS = 60             # a sign-in is refreshed so long before it ends
 ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,19}\Z")
 TOOL_RE = re.compile(r"[A-Za-z0-9_./-]{1,128}\Z")
 SYSTEM = ("The user connected these services to Mehteran, and you have their tools (server \"mehteran\"): {names}. Use them when "
@@ -68,6 +74,10 @@ class Missing(RunError):
     """No connection has this id (the routes answer 404)."""
 
 
+class SignIn(RunError):
+    """The server wants a sign-in in the browser (the routes answer 401): sign_in() starts one."""
+
+
 # --- the files ---------------------------------------------------------------------------------------------------
 
 def _read(home: Path, name: str):
@@ -87,6 +97,32 @@ def _write(home: Path, name: str, data) -> None:
         paths.replace(Path(tmp), folder / name)
     finally:
         Path(tmp).unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def _writing(home: Path):
+    """One writer at a time, also among the processes of tool_server.py: a refresh of a sign-in writes connection-keys.json there."""
+    folder = Path(home) / "configurations"
+    folder.mkdir(parents=True, exist_ok=True)
+    file, end = folder / "connection-keys.lock", time.monotonic() + LOCK_SECONDS
+    with _lock:
+        while True:
+            try:
+                os.close(os.open(file, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                break
+            except (FileExistsError, PermissionError):
+                with contextlib.suppress(OSError):
+                    if time.time() - file.stat().st_mtime > LOCK_SECONDS:  # its process ended
+                        file.unlink()
+                        continue
+                if time.monotonic() > end:
+                    raise RunError([t("connection_busy")]) from None
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            with contextlib.suppress(OSError):
+                file.unlink()
 
 
 def load(home: Path) -> list[dict]:
@@ -237,17 +273,53 @@ def secret_parts(connection: dict) -> set[str]:
     return _in_address(connection["url"]) if connection.get("url") else set().union(*_in_command(connection["command"]))
 
 
+def _refreshed(home: Path, connection_id: str, oauth: dict) -> dict:
+    """The sign-in of a connection with a new access token, kept for the next one. Another process may have refreshed it meanwhile."""
+    try:
+        with _writing(home):
+            keys = _keys(home)
+            now = (keys.get(connection_id) or {}).get("oauth")
+            if isinstance(now, dict) and now.get("access") != oauth.get("access"):
+                return now
+            new = mcp_signin.refresh(oauth)
+            if isinstance(now, dict):
+                keys[connection_id] = {**keys[connection_id], "oauth": new}
+                _write(home, "connection-keys.json", keys)
+            else:  # add() has not saved it yet: it saves the new one
+                oauth.update(new)
+            return new
+    except mcp_signin.Failed as e:
+        raise mcp_client.McpError("auth" if e.again else "unreachable", "signin" if e.again else str(e)) from None
+    except RunError as e:
+        raise mcp_client.McpError("unreachable", str(e)) from None
+
+
 def _open(home: Path, connection: dict, key: dict, seconds: float, reading: bool) -> mcp_client.Client:
-    token = _gh_token() if key.get("gh") else str(key.get("token") or "")
+    """An open connection. A sign-in that ends soon, or that the server refuses, is refreshed first."""
+    oauth = key.get("oauth")
+    if not isinstance(oauth, dict):
+        return _opened(home, connection, key, seconds, reading)
+    fresh = _refreshed(home, connection["id"], oauth) if 0 < oauth.get("expires", 0) < time.time() + EARLY_SECONDS else oauth
+    try:
+        return _opened(home, connection, {**key, "oauth": fresh}, seconds, reading)
+    except mcp_client.McpError as e:
+        if e.kind != "auth" or fresh is not oauth:
+            raise
+    return _opened(home, connection, {**key, "oauth": _refreshed(home, connection["id"], oauth)}, seconds, reading)
+
+
+def _opened(home: Path, connection: dict, key: dict, seconds: float, reading: bool) -> mcp_client.Client:
+    oauth = key.get("oauth") or {}
+    token = _gh_token() if key.get("gh") else str(oauth.get("access") or key.get("token") or "")
     headers, env = dict(key.get("headers") or {}), dict(key.get("env") or {})
     if token:
         headers["Authorization"] = f"Bearer {token}"
     if reading:
         headers.update(_entry(connection).get("read_header") or {})
     where = {"url": connection["url"], "headers": headers} if connection.get("url") else \
-        {"command": connection["command"], "env": env, "cwd": str(Path(home) / "connections" / connection["id"])}
+        {"command": connection["command"], "env": env, "cwd": connection.get("cwd") or str(Path(home) / "connections" / connection["id"])}
     return mcp_client.Client({**where, "secrets": sorted(
-        {form for value in (token, *headers.values(), *env.values()) for form in _forms(value) if len(form) > 3}
+        {form for value in (token, *headers.values(), *env.values(), *(key.get("hidden") or []), oauth.get("refresh") or "", oauth.get("client_secret") or "") for form in _forms(value) if len(form) > 3}
         | {part for part in secret_parts(connection) if len(part) > 3}, key=len, reverse=True)}, seconds)
 
 
@@ -275,6 +347,8 @@ def _tools_of(home: Path, connection: dict, key: dict) -> list[dict]:
         finally:
             client.close()
     except mcp_client.McpError as e:
+        if e.kind == "auth" and connection.get("url") and not any(key.get(one) for one in ("token", "gh", "headers")):
+            raise SignIn([t("signin_again" if key.get("oauth") else "signin_needed", name=name)]) from None
         if e.kind == "auth":
             raise RunError([t("connection_gh_failed" if e.detail == "gh" else "connection_auth", name=name)]) from None
         kind = {"timeout": "connection_timeout", "program": "connection_program", "unreachable": "connection_unreachable"}.get(e.kind)
@@ -291,8 +365,9 @@ def _new_id(name: str, taken: set) -> str:
     return next(i for i in (base, *(f"{base}-{n}" for n in range(2, 100))) if i not in taken)
 
 
-def add(home: Path, catalogue="", server="", name="", key="", gh: bool = False) -> dict:
-    """Opens the server, and keeps it when it answered with its tools."""
+def add(home: Path, catalogue="", server="", name="", key="", gh: bool = False, plugin: dict | None = None, oauth: dict | None = None) -> dict:
+    """Opens the server, and keeps it when it answered with its tools. plugin: {"plugin", "shown", "hidden", "cwd"} of one that came with a plugin.
+    oauth: the sign-in that the user did in the browser (sign_in())."""
     token = _token(key)
     if catalogue:
         entry = next((e for e in CATALOGUE if e["id"] == catalogue), None)
@@ -309,17 +384,47 @@ def add(home: Path, catalogue="", server="", name="", key="", gh: bool = False) 
         name = " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", str(name or given)).split())[:60] or given[:60]
         taken = {c["id"] for c in load(home)} | {e["id"] for e in CATALOGUE}
         connection = {"id": _new_id(name, taken), "name": name, "source": "custom", **found}
+        if plugin:
+            connection |= {"plugin": plugin["plugin"], "shown": plugin["shown"], **({"cwd": plugin["cwd"]} if plugin.get("cwd") else {})}
+            secret |= {"hidden": plugin["hidden"]} if plugin["hidden"] else {}
     if token:
         secret = {**secret, "token": token}
+    if oauth:
+        secret, connection["signin"] = {**secret, "oauth": oauth}, True
     _room(home, connection)
     tools = _tools_of(home, connection, secret)
     connection |= {"enabled": True, "writes": False, "tools": tools, "checked": time.time()}
-    with _lock:
+    with _writing(home):
         _room(home, connection)
         keys = {k: v for k, v in _keys(home).items() if k != connection["id"]}
         _write(home, "connection-keys.json", {**keys, connection["id"]: secret} if secret else keys)
         _write(home, "connections.json", [*load(home), connection])
     return connection
+
+
+def sign_in(home: Path, connection_id="", server="", name="") -> dict:
+    """{"id", "url"} of a sign-in in the browser (mcp_signin.py), for a server that the user adds, or again for a connection."""
+    if connection_id:
+        connection = get(home, connection_id)
+        if not connection.get("url"):
+            raise RunError([t("bad_request")])
+        return mcp_signin.begin(connection["name"], connection["url"], {}, lambda oauth: public(_signed_in(home, connection_id, oauth)))
+    given, found, secret = parse(server)
+    if "url" not in found:
+        raise RunError([t("bad_request")])
+    return mcp_signin.begin(str(name or given)[:60], found["url"], secret.get("headers") or {},
+                            lambda oauth: public(add(home, server=server, name=name, oauth=oauth)))
+
+
+def _signed_in(home: Path, connection_id: str, oauth: dict) -> dict:
+    """A connection with a new sign-in in place of its old key."""
+    connection = get(home, connection_id)
+    with _writing(home):
+        keys = _keys(home)
+        old = {key: value for key, value in (keys.get(connection_id) or {}).items() if key in ("headers", "hidden")}
+        _write(home, "connection-keys.json", {**keys, connection_id: {**old, "oauth": oauth}})
+    tools = _tools_of(home, connection, {**old, "oauth": oauth})
+    return _change(home, connection_id, {"tools": tools, "checked": time.time(), "signin": True})
 
 
 def _room(home: Path, connection: dict) -> None:
@@ -331,7 +436,7 @@ def _room(home: Path, connection: dict) -> None:
 
 
 def _change(home: Path, connection_id: str, changes: dict) -> dict:
-    with _lock:
+    with _writing(home):
         found = load(home)
         connection = next((c for c in found if c["id"] == connection_id), None)
         if connection is None:
@@ -355,7 +460,7 @@ def check(home: Path, connection_id: str) -> dict:
 
 
 def remove(home: Path, connection_id: str) -> None:
-    with _lock:
+    with _writing(home):
         found = load(home)
         if all(c["id"] != connection_id for c in found):
             raise Missing([t("connection_not_found")])
@@ -368,12 +473,14 @@ def remove(home: Path, connection_id: str) -> None:
 
 def public(connection: dict) -> dict:
     """A connection for the web interface: no secret, and no address part that may hold one."""
-    if connection.get("url"):
+    if connection.get("shown"):
+        where = connection["shown"]
+    elif connection.get("url"):
         where = mcp_client.hide(re.split(r"[?#]", connection["url"])[0], _in_address(connection["url"]))  # it has no name or password (address_problem)
     else:
         command = connection["command"]
         where = " ".join(shlex.quote(part) if not found else mcp_client.hide(part, found) for part, found in zip(command, _in_command(command)))
-    return {**{key: connection.get(key) for key in ("id", "name", "source", "enabled", "writes", "checked")}, "where": where,
+    return {**{key: connection.get(key) for key in ("id", "name", "source", "plugin", "enabled", "writes", "checked", "signin")}, "where": where,
             "tools": [{"name": tool["name"], "title": tool["title"], "read": tool["read"]} for tool in connection["tools"]]}
 
 
@@ -430,15 +537,16 @@ def offered(home: Path, ids: list, reading: bool) -> dict[str, tuple[dict, dict]
 
 
 def serve(home: Path, folder: Path, found: list[dict], reading: bool, tasks: Path | None = None,
-          chats: dict | None = None, own_skills: bool = False) -> dict:
+          chats: dict | None = None, own_skills: bool = False, said: str | None = None) -> dict:
     """What a command-line tool needs to start tool_server.py: {"server" (for the Agent Client Protocol), "file" (for Claude
     Code), "list" (tools.json itself, for local_agent.py), "system" (for the model)}. tasks: the folder of asks.Served, when the
     model may give tasks to other models. chats: {"project", "chat", "only", "chats"} of project_chats.Client, when it may read
-    the project's other chats. own_skills: it may read the user's skills (skills.py)."""
+    the project's other chats. own_skills: it may read the user's skills (skills.py). said: the user's words, when it may offer
+    skills, plugins and connections (addons.py)."""
     folder.mkdir(parents=True, exist_ok=True)
     spec = folder / "tools.json"
     spec.write_text(json.dumps({"home": str(home), "ids": [c["id"] for c in found], "reading": reading,
-                                "tasks": str(tasks) if tasks else "", "chats": chats, "skills": own_skills}), encoding="utf-8")
+                                "tasks": str(tasks) if tasks else "", "chats": chats, "skills": own_skills, "said": said}), encoding="utf-8")
     args = ["-I", str(Path(__file__).with_name("tool_server.py")), str(spec)]
     config = folder / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {SERVER: {"command": sys.executable, "args": args,
@@ -455,6 +563,8 @@ def shown(home: Path, name: str) -> str:
         return t("project_chats_used")
     if name.removeprefix(PREFIX) in skills.Client.names:
         return t("skills_used")
+    if name.removeprefix(PREFIX) in ADDON_TOOLS:
+        return t("addons_used")
     connection, _, tool = name.removeprefix(PREFIX).partition("__")
     label = next((c["name"] for c in load(home) if c["id"] == connection), connection)
     return f"{label}: {tool}" if tool else name
@@ -462,7 +572,7 @@ def shown(home: Path, name: str) -> str:
 
 class Calls:
     """The calls of one turn (tool_server.py). A connection is opened at its first call and stays open. own: Mehteran's own
-    tools, each a client with `tools`, `names` and `call`: asks.Client, project_chats.Client, skills.Client."""
+    tools, each a client with `tools`, `names` and `call`: asks.Client, project_chats.Client, skills.Client, addons.Client."""
 
     def __init__(self, home: Path, ids: list, reading: bool, own: tuple = ()) -> None:
         self.home, self.reading, self.own = Path(home), reading, own
@@ -481,6 +591,9 @@ class Calls:
             own.append(project_chats.Client(home, **given["chats"]))
         if given.get("skills"):
             own.append(skills.Client(home))
+        if given.get("said") is not None:
+            from . import addons
+            own.append(addons.Client(home, str(Path(spec).parent), given["said"]))
         return cls(home, given["ids"], given["reading"] is not False, tuple(own))
 
     def own_tools(self) -> list[dict]:
@@ -510,9 +623,10 @@ class Calls:
                 try:
                     return client.call(tool["name"], arguments, CALL_SECONDS)
                 except mcp_client.McpError as e:
-                    if e.kind in ("session", "program"):
+                    ended = e.kind == "auth" and now.get("signin")  # _open() refreshes the sign-in
+                    if e.kind in ("session", "program") or ended:
                         self._drop(now["id"], client)
-                    if e.kind != "session" or attempt == 2:  # a session that the server forgot: the call was not done
+                    if not (e.kind == "session" or ended) or attempt == 2:  # a session that the server forgot: the call was not done
                         raise
         except mcp_client.McpError as e:
             return f"{now['name']} failed. {e}", True

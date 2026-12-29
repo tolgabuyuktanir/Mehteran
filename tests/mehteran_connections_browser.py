@@ -78,7 +78,7 @@ with TemporaryDirectory() as tmp:
             box.locator('[data-service="github"]').get_by_role("button").click()
             dialog.get_by_label("Access token").fill("wrong-token")
             dialog.get_by_role("button", name="Connect").click()
-            dialog.get_by_text("GitHub wants a valid access token").wait_for()
+            dialog.get_by_text("GitHub did not accept the access token").wait_for()
             shot("token")
             dialog.get_by_role("button", name="Cancel").click()
 

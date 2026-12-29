@@ -57,6 +57,7 @@ carries the text of those to the model.
 
 Offers (offers.py): a message sent with suggest=True lets the model name a workflow or a missing tool in a SUGGEST:
 line; the reply carries `offers`: [{kind: "workflow" | "tool" | "connection", id}]. The same offer comes once in a conversation.
+What a model offers with the tools of addons.py is there too: {kind: "addon", id | source} and {kind: "skill", name, description, text}.
 """
 
 from __future__ import annotations
@@ -73,7 +74,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import asks, checkpoints, connections, copies, folder_tools, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, schema, skills, team
+from . import addons, asks, checkpoints, connections, copies, folder_tools, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, schema, skills, team
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -1150,7 +1151,10 @@ class Chats:
                 reply["text"], facts = split_memory(answer)
                 reply["tools"] = self._tools(turn)
                 reply["memory"] = self._remember(turn, facts, session)
-                if offered and turn.suggest:
+                own = addons.taken(turn.folder / "tools", answer)
+                if own:
+                    reply["offers"] = own
+                elif offered and turn.suggest:
                     reply["offers"] = offers.checked(self.home, offered, [o for m in self._read(folder) for o in m.get("offers") or []])
         except nodes.Aborted:
             reply.update(status="stopped", text=cut_memory(self._streamed(turn)))  # a stopped reply proposes nothing
@@ -1244,6 +1248,15 @@ class Chats:
         may_read = able and self.tools_of(provider) and bool(skills.enabled(self.home))
         if may_read:
             tools_mark = f"{tools_mark} skills".strip()
+        # What the user can add from the chat (addons.py). Where no other tool is there, only for a message that may ask for it: the tools make a
+        # plain answer slower, and a small model on this computer has little room for them.
+        if able and self.tools_of(provider) and not turn.unattended and (
+                addons.WANTED.search("\n".join(m["text"] for m in messages[-3:] if m["role"] == "user"))
+                or style == "text" and (tools or chats or may_read or turn.ask or "addons" in known.get("tools", "").split())):
+            said = addons.said(messages)
+            tools_mark = f"{tools_mark} addons".strip()
+        else:
+            said = None
         # The tool's own session continues only with the same access, folder and connections: it was started with those rights.
         resume = style == "text" and bool(known.get("id")) and known.get("access") == access and known.get("folder") == where \
             and bool(known.get("ask")) == turn.ask and known.get("tools", "") == tools_mark
@@ -1253,7 +1266,7 @@ class Chats:
         work = folder / "work" / provider
         work.mkdir(parents=True, exist_ok=True)
         context = whole = model_context(spec, model)
-        runs_tools = style == "messages" and bool(tools or chats or may_read or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
+        runs_tools = style == "messages" and bool(tools or chats or may_read or said is not None or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
         if runs_tools:
             context //= 2
         timeout = self.engine.provider_cfg["general"].get("timeout", 1200) * (LEAD_TIME if turn.ask else 1)
@@ -1272,7 +1285,7 @@ class Chats:
             offer_seen = resume and known.get("offers") == offers.mark(offer)
             about = "\n\n".join([projects.block(project, access, chars), *([project_chats.SYSTEM] if chats else [])]) if project else ""
             about_seen = resume and known.get("project") == projects.mark(about)
-            known_skills = skills.block(self.home, chars) if may_read else ""
+            known_skills = skills.block(self.home, chars, may_read)
             skills_seen = resume and known.get("skills") == projects.mark(known_skills)
             before = "\n\n".join(part for part in ("" if seen else block, "" if about_seen else about, "" if skills_seen else known_skills,
                                                    "" if offer_seen else offer) if part)
@@ -1283,11 +1296,11 @@ class Chats:
                     "session": {"id": session_id, "resume": resume}, "stream": str(turn.stream), "result": str(turn.result),
                     "unattended": turn.unattended}
             served = self._serve_asks(folder, turn, conv, attempt, timeout) if turn.ask else None
-            if tools or served or chats or may_read:
+            if tools or served or chats or may_read or said is not None:
                 chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder,
-                                                  {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None, may_read)
+                                                  {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None, may_read, said)
                 leading = asks.SYSTEM + (("" if access != "edit" else asks.SYSTEM_APART if served.apart else asks.SYSTEM_ALONE) + asks.SYSTEM_END) if served else ""
-                chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], leading) if part)
+                chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], addons.SYSTEM if said is not None else "", leading) if part)
             if built["messages"] is not None:
                 first, *others = built["messages"]
                 parts = [chat["system"] + first["content"].removeprefix(CHAT_SYSTEM)]
