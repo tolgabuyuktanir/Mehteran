@@ -1403,9 +1403,10 @@ function chatDrawComposer(kept) {
     setTeam(!teamWanted);
   };
 
-  // The connections (connections.py) of this chat: all that are on, without those that the project or this chat left out.
+  // The connections (connections.py) of this chat: all that are on, without those that the project or this chat left out, and in a chat
+  // without a folder without those that work in one.
   let toolsOff = from.tools_off || [];
-  const connected = () => (chat.connections || []).filter((c) => !(project && (project.tools_off || []).includes(c.id)));
+  const connected = () => (chat.connections || []).filter((c) => !(project && (project.tools_off || []).includes(c.id)) && !(c.project && level === "chat"));
   const toolsBlocked = () => {
     const target = chatTargetFor(picker.read(), wanted), p = target.provider;
     if (chatNoTools(target)) return S("model_no_tools", {name: chatNoTools(target)});

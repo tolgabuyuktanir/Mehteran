@@ -23,6 +23,8 @@ def _checked(work):
         raise HTTPError(404, e.messages[0]) from None
     except connections.SignIn as e:
         raise HTTPError(401, e.messages[0]) from None
+    except connections.NoProgram as e:  # the page offers to install it (connections.js)
+        raise HTTPError(424, e.messages[0]) from None
     except (chat.Busy, checkpoints.Changed) as e:
         raise HTTPError(409, e.messages[0]) from None
 
@@ -57,7 +59,7 @@ def chat_list(app, m, body) -> dict:
     found = {name: adapters.ADAPTERS.get(spec.get("adapter") or "") for name, spec in app.engine.provider_cfg["providers"].items()}
     return {"conversations": app.chats.listing(),
             "tools": [name for name in app.engine.provider_cfg["providers"] if app.chats.tools_of(name)],
-            "connections": [{"id": c["id"], "name": c["name"]} for c in connections.load(app.home) if c.get("enabled") is True],
+            "connections": [{"id": c["id"], "name": c["name"], "project": c.get("project") is True} for c in connections.load(app.home) if c.get("enabled") is True],
             "skills": [{"name": s["name"], "description": s["description"]} for s in skills.enabled(app.home)],
             "no_tools": [f"{name}/{model}" for name, a in found.items() if a and a.id == "ollama" for model in adapters.status("ollama").get("no_tools") or []],
             "access": {name: list(app.chats.access_of(name)) for name in app.engine.provider_cfg["providers"]},

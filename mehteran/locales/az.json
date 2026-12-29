@@ -1451,7 +1451,15 @@
   "image_key_missing": "{service} API açarı yadda saxlanmayıb. Onu {place} bölməsində əlavə edin.",
   "image_local_not_ready": "“{tool}” hələ quraşdırılmayıb. Onu {place} bölməsində quraşdırın.",
   "image_texts": "Şəkildəki yazılar",
-  "opens_new_tab": "yeni tabda açılır"
+  "opens_new_tab": "yeni tabda açılır",
+  "setup_use_programs": "Daha çox MCP serveri işə salın",
+  "programs_about": "Bir çox MCP serveri uvx və ya npx ilə başlayır. Bu quraşdırma hər ikisini yalnız Mehteran üçün gətirir ki, bu serverləri bağlaya biləsiniz.",
+  "programs_install_title": "uv və Node.js quraşdırılsın?",
+  "programs_install_what": "uv {version} və Node.js-in ən yeni uzunmüddətli versiyası; yalnız burada çatışmayan quraşdırılır.",
+  "programs_install_source": "Mənbə: github.com/astral-sh/uv və nodejs.org; hər biri dərc olunmuş yoxlama cəmi ilə yoxlanılır. Administrator icazəsi lazım deyil.",
+  "connection_folder": "Söhbətin qovluğunda işləyir",
+  "connection_folder_add": "Layihə qovluğunu əlavə et",
+  "connection_folder_note": "Server qovluq istəyirsə, oraya {place} yazın. Onda hər söhbətdə həmin layihənin qovluğunda işləyir."
  },
  "messages": {
   "video_settings_invalid": "Açarı və ya səs ID-sini yoxlayın. Yalnız dəyəri, boşluqsuz yapışdırın.",

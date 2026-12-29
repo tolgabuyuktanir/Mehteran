@@ -134,7 +134,9 @@ class RegistryTests(Case):
                          [("profile", True, False, ""), ("home_dir", False, False, "/tmp"), ("API_TOKEN", True, True, ""), ("MODE", False, False, "calm")])
         self.assertEqual(server["problem"], "")
         with mock.patch.object(registry.shutil, "which", return_value=None):
-            self.assertIn("needs npx", addons.look(self.home, "registry/io.github.somebody/notion-files")["plugin"]["plugin"]["servers"][0]["problem"])
+            self.assertEqual(addons.look(self.home, "registry/io.github.somebody/notion-files")["plugin"]["plugin"]["servers"][0]["problem"], "", "connecting it offers npx")
+            docker = {"name": "x", "raw": {"command": ["docker", "run", "x"]}, "needs": [], "files": False, "problem": ""}
+            self.assertIn("needs docker", registry._plugin("x", "x", "", "", "x", "", docker)["servers"][0]["problem"])
         plugins.add(self.home, shown["token"], [])
         self.assertEqual(addons.installed(self.home), [{"what": "plugin", "id": "io-github-somebody-notion-files", "title": "Notion files"}])
         self.assertTrue(addons.find(self.home, "notion")["published"][0]["installed"])

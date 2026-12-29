@@ -1451,7 +1451,15 @@
   "image_key_missing": "لم يُحفظ مفتاح API لـ {service}. أضِفه في {place}.",
   "image_local_not_ready": "«{tool}» غير مثبّت بعد. ثبّته من تبويب {place}.",
   "image_texts": "النص في الصورة",
-  "opens_new_tab": "يُفتح في تبويب جديد"
+  "opens_new_tab": "يُفتح في تبويب جديد",
+  "setup_use_programs": "تشغيل المزيد من خوادم MCP",
+  "programs_about": "تبدأ خوادم MCP كثيرة بواسطة uvx أو npx. يجلب هذا كليهما، لـ Mehteran وحده، لتتمكن من ربط هذه الخوادم.",
+  "programs_install_title": "هل تريد تثبيت uv وNode.js؟",
+  "programs_install_what": "uv {version} وأحدث إصدار طويل الدعم من Node.js؛ ما ينقص هنا فقط.",
+  "programs_install_source": "المصدر: github.com/astral-sh/uv وnodejs.org، ويُفحص كل منهما بمجموع التحقق المنشور. لا حاجة إلى صلاحيات المسؤول.",
+  "connection_folder": "يعمل في مجلد المحادثة",
+  "connection_folder_add": "إضافة مجلد المشروع",
+  "connection_folder_note": "إذا احتاج الخادم إلى مجلد، فاكتب {place} هناك. عندها يعمل في كل محادثة في مجلد ذلك المشروع."
  },
  "messages": {
   "video_settings_invalid": "تحقق من المفتاح أو معرّف الصوت. الصق القيمة فقط، دون مسافات.",

@@ -19,7 +19,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote, urlencode, urlsplit
 
-from . import foreign, i18n, plugins, project_chats, urlfetch
+from . import foreign, i18n, plugins, programs, project_chats, urlfetch
 from .engine import RunError
 from .i18n import t
 
@@ -201,8 +201,9 @@ def _config(server: dict) -> tuple[dict, dict] | None:
             config = _package(one if isinstance(one, dict) else {}, options)
         except _Other:
             continue
-        ready.append((shutil.which(config["command"]) is None, len(ready), config, options))
-    return min(ready, key=lambda r: r[:2])[2:] if ready else None
+        missing = shutil.which(config["command"]) is None
+        ready.append((missing and not programs.brings([config["command"]]), missing, len(ready), config, options))
+    return min(ready, key=lambda r: r[:3])[3:] if ready else None
 
 
 def plugin(entry: dict) -> dict:
@@ -215,8 +216,9 @@ def plugin(entry: dict) -> dict:
 
 
 def _plugin(plugin_id: str, title: str, description: str, version: str, source: str, by: str, server: dict) -> dict:
-    if not server["problem"] and "command" in server["raw"] and shutil.which(server["raw"]["command"][0]) is None:
-        server["problem"] = t("addon_program", program=server["raw"]["command"][0])
+    command = server["raw"].get("command")
+    if not server["problem"] and command and shutil.which(command[0]) is None and not programs.brings(command):  # else connecting it offers the program
+        server["problem"] = t("addon_program", program=command[0])
     return {"id": plugin_id, "title": title, "description": description, "version": version, "source": source, "listed": "", "by": by,
             "skills": {}, "servers": [server], "files": {}, "left": ""}
 

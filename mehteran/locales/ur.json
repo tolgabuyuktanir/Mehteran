@@ -1451,7 +1451,15 @@
   "image_key_missing": "{service} کی کوئی API کلید محفوظ نہیں ہے۔ اسے {place} میں شامل کریں۔",
   "image_local_not_ready": "“{tool}” ابھی انسٹال نہیں ہے۔ اسے {place} ٹیب سے انسٹال کریں۔",
   "image_texts": "تصویر میں لکھا متن",
-  "opens_new_tab": "نئے ٹیب میں کھلتا ہے"
+  "opens_new_tab": "نئے ٹیب میں کھلتا ہے",
+  "setup_use_programs": "مزید MCP سرور چلائیں",
+  "programs_about": "بہت سے MCP سرور uvx یا npx سے شروع ہوتے ہیں۔ یہ دونوں کو صرف Mehteran کے لیے لاتا ہے تاکہ آپ ان سرورز کو جوڑ سکیں۔",
+  "programs_install_title": "uv اور Node.js انسٹال کریں؟",
+  "programs_install_what": "uv {version} اور Node.js کا تازہ ترین طویل مدتی ورژن؛ صرف وہ جو یہاں موجود نہیں۔",
+  "programs_install_source": "ماخذ: github.com/astral-sh/uv اور nodejs.org، ہر ایک شائع شدہ چیک سم سے جانچا جاتا ہے۔ ایڈمن کے حقوق درکار نہیں۔",
+  "connection_folder": "چیٹ کے فولڈر میں کام کرتا ہے",
+  "connection_folder_add": "پروجیکٹ کا فولڈر شامل کریں",
+  "connection_folder_note": "اگر سرور کو فولڈر چاہیے تو وہاں {place} لکھیں۔ پھر ہر چیٹ میں یہ اسی پروجیکٹ کے فولڈر میں کام کرتا ہے۔"
  },
  "messages": {
   "video_settings_invalid": "کلید یا آواز کی شناخت جانچیں۔ صرف قدر پیسٹ کریں، خالی جگہوں کے بغیر۔",

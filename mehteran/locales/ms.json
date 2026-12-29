@@ -1451,7 +1451,15 @@
   "image_key_missing": "Tiada kunci API {service} yang disimpan. Tambahkannya di {place}.",
   "image_local_not_ready": "“{tool}” belum dipasang. Pasangkannya dalam tab {place}.",
   "image_texts": "Teks dalam gambar",
-  "opens_new_tab": "dibuka dalam tab baharu"
+  "opens_new_tab": "dibuka dalam tab baharu",
+  "setup_use_programs": "Mulakan lebih banyak pelayan MCP",
+  "programs_about": "Banyak pelayan MCP bermula dengan uvx atau npx. Ini membawa kedua-duanya, untuk Mehteran sahaja, supaya anda boleh menyambungkan pelayan ini.",
+  "programs_install_title": "Pasang uv dan Node.js?",
+  "programs_install_what": "uv {version} dan versi jangka panjang terkini Node.js; hanya yang tiada di sini.",
+  "programs_install_source": "Sumber: github.com/astral-sh/uv dan nodejs.org, setiap satu disemak dengan checksum yang diterbitkan. Hak pentadbir tidak diperlukan.",
+  "connection_folder": "Bekerja dalam folder sembang",
+  "connection_folder_add": "Tambah folder projek",
+  "connection_folder_note": "Jika pelayan memerlukan folder, tulis {place} di situ. Dalam setiap sembang, ia kemudian bekerja dalam folder projek itu."
  },
  "messages": {
   "video_settings_invalid": "Semak kunci atau ID suara. Tampal nilai sahaja, tanpa ruang.",

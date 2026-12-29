@@ -1451,7 +1451,15 @@
   "image_key_missing": "Nenhuma chave de API da {service} está salva. Adicione-a em {place}.",
   "image_local_not_ready": "“{tool}” ainda não está instalado. Instale-o na aba {place}.",
   "image_texts": "Texto na imagem",
-  "opens_new_tab": "abre em uma nova aba"
+  "opens_new_tab": "abre em uma nova aba",
+  "setup_use_programs": "Iniciar mais servidores MCP",
+  "programs_about": "Muitos servidores MCP iniciam com uvx ou npx. Isto traz os dois, só para o Mehteran, para que você possa conectar esses servidores.",
+  "programs_install_title": "Instalar uv e Node.js?",
+  "programs_install_what": "uv {version} e a versão de longo prazo mais recente do Node.js; só o que falta aqui.",
+  "programs_install_source": "Fonte: github.com/astral-sh/uv e nodejs.org, cada um verificado com a soma de verificação publicada. Não são necessários direitos de administrador.",
+  "connection_folder": "Trabalha na pasta do chat",
+  "connection_folder_add": "Adicionar a pasta do projeto",
+  "connection_folder_note": "Se o servidor precisar de uma pasta, escreva {place} ali. Em cada chat, ele trabalha então na pasta desse projeto."
  },
  "messages": {
   "video_settings_invalid": "Verifique a chave ou o ID de voz. Cole apenas o valor, sem espaços.",

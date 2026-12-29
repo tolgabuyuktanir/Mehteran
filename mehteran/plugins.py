@@ -201,6 +201,8 @@ def _server(name: str, config: dict, options: dict) -> dict:
                 continue
             option = options.get(key.removeprefix("user_config."))
             option = option if isinstance(option, dict) else {}
+            if key == "CLAUDE_PROJECT_DIR" and not url:  # the folder of the chat (connections.py)
+                continue
             if key == "CLAUDE_PROJECT_DIR" or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", key):
                 return server
             if not colon and isinstance(option.get("default"), (str, int, float)):
@@ -492,7 +494,7 @@ def _filled(home: Path, plugin_id: str, server: dict, values: dict) -> dict:
         if need["required"] and not given[need["key"]]:
             raise RunError([t("plugin_value_missing", name=need["title"])])
     folder = Path(home).resolve() / "plugins" / plugin_id
-    given |= {**dict.fromkeys(ROOTS, str(folder / "files")), **dict.fromkeys(DATA, str(folder / "data"))}
+    given |= {**dict.fromkeys(ROOTS, str(folder / "files")), **dict.fromkeys(DATA, str(folder / "data")), "CLAUDE_PROJECT_DIR": connections.PROJECT}
 
     def fill(text: str) -> str:
         return PLACE.sub(lambda m: given[m[1].partition(":-")[0]], text)

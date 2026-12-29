@@ -1451,7 +1451,15 @@
   "image_key_missing": "Nuk është ruajtur asnjë çelës API i {service}. Shtojeni te {place}.",
   "image_local_not_ready": "“{tool}” nuk është instaluar ende. Instalojeni te skeda {place}.",
   "image_texts": "Teksti në figurë",
-  "opens_new_tab": "hapet në një skedë të re"
+  "opens_new_tab": "hapet në një skedë të re",
+  "setup_use_programs": "Nisni më shumë serverë MCP",
+  "programs_about": "Shumë serverë MCP nisen me uvx ose npx. Kjo i sjell të dy, vetëm për Mehteran, që t'i lidhni këta serverë.",
+  "programs_install_title": "Të instalohen uv dhe Node.js?",
+  "programs_install_what": "uv {version} dhe versioni më i ri afatgjatë i Node.js; vetëm ajo që mungon këtu.",
+  "programs_install_source": "Burimi: github.com/astral-sh/uv dhe nodejs.org, secili i kontrolluar me shumën e publikuar të kontrollit. Nuk duhen të drejta administratori.",
+  "connection_folder": "Punon në dosjen e bisedës",
+  "connection_folder_add": "Shto dosjen e projektit",
+  "connection_folder_note": "Nëse serveri kërkon një dosje, shkruani aty {place}. Atëherë në çdo bisedë punon në dosjen e atij projekti."
  },
  "messages": {
   "video_settings_invalid": "Kontrolloni çelësin ose ID-në e zërit. Ngjitni vetëm vlerën, pa hapësira.",

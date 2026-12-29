@@ -505,7 +505,7 @@ class PlatformTests(unittest.TestCase):
     def test_each_npm_tool_has_its_own_folder_on_path(self):
         root = Path("/app")
         dirs = runtime.bin_dirs(root)
-        self.assertEqual(len({str(d) for d in dirs}), 4)  # codex, gemini, node, the PDF reader
+        self.assertEqual(len({str(d) for d in dirs}), 5)  # codex, gemini, node, the PDF reader, uv
         self.assertTrue(all(str(d).startswith(str(root / ".runtime")) for d in dirs))
 
     def test_pdf_reader_install_checks_the_download_and_installs_poppler(self):
