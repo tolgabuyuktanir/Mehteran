@@ -1250,6 +1250,7 @@
   "addon_add": "Add",
   "addon_intro": "Choose from the list or search. What you add works with every model. You can also paste an address or an install command here.",
   "addon_field": "What do you want to add?",
+  "addon_placeholder": "For example: GitHub, PDF, Excel",
   "addon_search": "Search",
   "addon_by": "Published by {name}",
   "addon_there": "You have it",

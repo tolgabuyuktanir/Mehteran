@@ -1250,6 +1250,7 @@
   "addon_add": "Dodaj",
   "addon_intro": "Izaberite sa liste ili pretražite. Ono što dodate radi sa svakim modelom. Ovdje možete zalijepiti i adresu ili naredbu za instalaciju.",
   "addon_field": "Šta želite dodati?",
+  "addon_placeholder": "Na primjer: GitHub, PDF, Excel",
   "addon_search": "Traži",
   "addon_by": "Objavio: {name}",
   "addon_there": "Već imate",

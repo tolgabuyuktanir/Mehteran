@@ -1250,6 +1250,7 @@
   "addon_add": "Əlavə et",
   "addon_intro": "Siyahıdan seçin və ya axtarın. Əlavə etdiyinizi hər model istifadə edir. Bura ünvan və ya quraşdırma əmri də yapışdıra bilərsiniz.",
   "addon_field": "Nə əlavə etmək istəyirsiniz?",
+  "addon_placeholder": "Məsələn: GitHub, PDF, Excel",
   "addon_search": "Axtar",
   "addon_by": "Dərc edən: {name}",
   "addon_there": "Sizdə var",

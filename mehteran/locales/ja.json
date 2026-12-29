@@ -1250,6 +1250,7 @@
   "addon_add": "追加",
   "addon_intro": "一覧から選ぶか、検索してください。追加したものはすべてのモデルで使えます。アドレスやインストールコマンドを貼り付けることもできます。",
   "addon_field": "何を追加しますか?",
+  "addon_placeholder": "例: GitHub、PDF、Excel",
   "addon_search": "検索",
   "addon_by": "公開元:{name}",
   "addon_there": "追加済み",

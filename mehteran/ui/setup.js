@@ -1,45 +1,54 @@
 "use strict";
 
 // --- setup: its parts ------------------------------------------------------------------------------------
-// The page shows one part at a time (#setup/<part>). The menu shows each part's state, so that what is missing is in
-// sight without opening it. On a narrow screen #setup is the menu alone; on a wide one it is the first part.
+// #setup is the overview: the search (addons.js: drawSetupFind) and every part with its state, so that what is missing is in
+// sight without opening it. #setup/<part> shows that part alone, with a link back.
 const SETUP_PARTS = {accounts: "setup_accounts", models: "models_title", workflows: "setup_workflows", add: "addon_add", connections: "connections_title",
   skills: "skills_title", plugins: "plugins_title", tools: "local_title", background: "setup_background", keys: "video_settings_title"};
-const SETUP_GROUPS = [["setup_group_models", ["accounts", "models", "workflows"]], ["setup_group_abilities", ["add", "connections", "skills", "plugins"]],
+// "add" is not here: the search opens it.
+const SETUP_GROUPS = [["setup_group_models", ["accounts", "models", "workflows"]], ["setup_group_abilities", ["connections", "skills", "plugins"]],
   ["setup_group_computer", ["tools", "background", "keys"]]];
 const setupStates = {};  // part -> {text, warn}
 
 function showSetupPart(part) {
-  const known = Object.hasOwn(SETUP_PARTS, part || ""), before = state.setupPart || "accounts";
-  state.setupPart = known ? part : "accounts";
-  $("#setup-layout").classList.toggle("at-list", !known);
+  const known = Object.hasOwn(SETUP_PARTS, part || ""), before = state.setupPart;
+  state.setupPart = known ? part : "";
+  $("#setup-home").hidden = known;
+  $("#setup-parts").hidden = !known;
   document.querySelectorAll("#setup .setup-part").forEach((el) => (el.hidden = el.dataset.part !== state.setupPart));
   const nav = $("#setup-nav"), back = $("#setup-back");
   const focused = state.setupNavUsed || nav.contains(document.activeElement) || document.activeElement === back;
   state.setupNavUsed = false;
-  const open = (hash) => (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return;  // a new tab or window
-    e.preventDefault();  // the browser would scroll to the section with the id "setup", under the header
-    state.setupNavUsed = true;  // the new address takes the focus off the link: showSetupPart gives it back
-    go(hash);
-  };
-  back.onclick = open("setup");
-  const link = (id) => h("a", {href: "#setup/" + id, "data-part": id, "aria-current": id === state.setupPart ? "page" : null,
-    onclick: open("setup/" + id)}, h("b", {}, S(SETUP_PARTS[id])), h("span", {class: "setup-state"}));
-  fill(nav, SETUP_GROUPS.map(([group, ids]) => [h("div", {class: "setup-group"}, S(group)), ids.map(link)]));
-  if (focused) {
-    const current = $(`[data-part="${known ? state.setupPart : before}"]`, nav);
-    if (current.offsetParent) current.focus({preventScroll: true});
-    else {  // a narrow screen shows the part without the menu: its title
-      const title = $(`#setup .setup-part[data-part="${state.setupPart}"] > h2`);
-      title.tabIndex = -1;
-      title.focus({preventScroll: true});
-    }
+  back.hidden = !known;
+  back.onclick = (e) => setupOpen(e, "setup");
+  const link = (id) => h("a", {href: "#setup/" + id, "data-part": id, onclick: (e) => setupOpen(e, "setup/" + id)},
+    h("b", {}, S(SETUP_PARTS[id])), h("span", {class: "setup-state"}));
+  fill(nav, SETUP_GROUPS.map(([group, ids]) => h("section", {class: "setup-group"}, h("h3", {}, S(group)), h("div", {}, ids.map(link)))));
+  drawSetupFind();
+  placeOnboarding();
+  if (focused) {  // the link that was used is out of sight now: the title of the part, or the way back into it
+    const target = known ? $(`#setup .setup-part[data-part="${part}"] > h2`) : $(`[data-part="${before}"]`, nav) || $("#setup-find input");
+    if (known) target.tabIndex = -1;
+    target.focus({preventScroll: true});
   }
   Object.keys(setupStates).forEach(drawSetupStatus);
 }
 
-// The state of one part, under its name in the menu. The link stays in place (the keyboard focus is not lost).
+function setupOpen(e, hash) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return;  // a new tab or window
+  e.preventDefault();  // the browser would scroll to the section with the id "setup", under the header
+  state.setupNavUsed = true;  // showSetupPart moves the focus
+  go(hash);
+}
+
+// The first steps stand on the overview until all is ready; then their "done" line belongs to the accounts.
+function placeOnboarding() {
+  const box = $("#onboarding"), start = $("#setup-start"), first = !state.setupPart && !state.ready;
+  if (first && box.parentElement !== start) start.append(box);
+  else if (!first && box.parentElement === start) $("#tools").before(box);
+}
+
+// The state of one part, under its name on the overview. The link stays in place (the keyboard focus is not lost).
 function setupStatus(part, text, warn) {
   setupStates[part] = {text, warn: Boolean(warn)};
   drawSetupStatus(part);
@@ -114,6 +123,7 @@ const toolsReady = (data) => data.tools.every((tool) => !tool.required || tool.i
 function setReady(ready) {
   state.ready = ready;
   remember("mehteran.ready", ready ? "1" : "");
+  placeOnboarding();
   $("#setup-banner").hidden = ready || !(state.tab === "runs" || (state.tab === "workflows" && !isEditorHash(state.hash)));
 }
 

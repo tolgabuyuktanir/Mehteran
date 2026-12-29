@@ -37,13 +37,38 @@ function addonTools(tools, words, group) {
   }).filter((found) => !words || found.points >= Math.max(1, Math.min(2, asked.length))).sort((a, b) => b.points - a.points);
 }
 
+// The same search on Setup's overview: words or a group open the list, an address or a command its window.
+function drawSetupFind() {
+  const box = $("#setup-find");
+  if (box.children.length && box.dataset.lang === LANG) return;
+  box.dataset.lang = LANG;
+  const open = (ask) => { state.addonAsk = ask; state.setupNavUsed = true; go("setup/add"); };
+  const input = addonInput("setup-find-words"), button = h("button", {type: "submit", class: "btn primary"}, S("addon_search"));
+  const search = () => act(button, async () => {
+    const text = input.value.trim();
+    if (ADDON_COMMAND.test(text) || ADDON_SOURCE.test(text)) return addonOpen({source: text});
+    input.value = "";
+    open({words: text.slice(0, 300)});
+  });
+  fill(box, h("label", {for: "setup-find-words"}, S("addon_field")),
+    h("form", {class: "row addon-search", role: "search", onsubmit: (e) => { e.preventDefault(); search(); }}, input, button),
+    h("div", {class: "row", role: "group", "aria-label": S("addon_groups")}, h("button", {type: "button", class: "btn small", onclick: () => open({})}, S("all")),
+      Object.keys(ADDON_GROUPS).map((id) => h("button", {type: "button", class: "btn small", onclick: () => open({group: id})}, S("addon_group_" + id)))),
+    h("p", {class: "small muted"}, S("addon_intro")));
+}
+
+const addonInput = (id) => h("input", {type: "search", id, autocomplete: "off", spellcheck: "false", maxlength: 4000, dir: "auto", placeholder: S("addon_placeholder")});
+
 function loadAddons() {
   const box = $("#addons");
   if (state.setupPart !== "add") return;  // the lists are downloaded for who looks at them
-  if (box.children.length && box.dataset.lang === LANG) return;  // the page stays while the user looks at another part
+  const ask = state.addonAsk;  // from the overview: {words, group}
+  if (!ask && box.children.length && box.dataset.lang === LANG) return;  // the page stays while the user looks at another part
+  state.addonAsk = null;
   box.dataset.lang = LANG;
-  let kind = "all", group = "", words = "", trail = [""], turn = 0;  // trail: where each page up to this one starts
-  const input = h("input", {type: "search", id: "addon-words", autocomplete: "off", spellcheck: "false", maxlength: 4000, dir: "auto"});
+  let kind = "all", {group = "", words = ""} = ask || {}, trail = [""], turn = 0;  // trail: where each page up to this one starts
+  const input = addonInput("addon-words");
+  input.value = words;
   const button = h("button", {type: "submit", class: "btn primary"}, S("addon_search"));
   const status = h("p", {class: "small muted", role: "status"}), results = h("div", {class: "stack", id: "addon-results"});
   const kinds = h("div", {class: "setup-seg", role: "group", "aria-label": S("addon_kinds")}), groups = h("div", {class: "row", role: "group", "aria-label": S("addon_groups")});

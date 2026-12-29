@@ -149,9 +149,25 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             dialog.get_by_role("button", name="Cancel").click()
 
             # Setup: one search for all, with the public registry
-            page.locator('#setup-nav [data-part="add"]').click()
-            box = page.locator("#addons")
+            page.locator("#setup-back").click()
+            find, box = page.locator("#setup-find"), page.locator("#addons")
             rows, pager = box.locator("[data-addon]"), box.locator(".addon-pager")
+            shot("overview")
+            find.get_by_label("What do you want to add?").fill("npx -y @o/server")  # a command opens its window at once
+            page.keyboard.press("Enter")
+            dialog.locator("#connection-server").wait_for()
+            dialog.get_by_role("button", name="Cancel").click()
+            assert page.url.endswith("#setup")
+            find.get_by_label("What do you want to add?").fill("weekly reports")
+            find.get_by_role("button", name="Search").click()
+            box.locator('[data-addon="claude/report-kit"]').wait_for()
+            assert box.get_by_label("What do you want to add?").input_value() == "weekly reports" and page.url.endswith("#setup/add")
+            page.locator("#setup-back").click()
+            find.get_by_role("button", name="Databases").click()
+            box.locator('.addon-group[aria-pressed="true"]').get_by_text("Databases").wait_for()
+            assert box.get_by_label("What do you want to add?").input_value() == "", "the words of the search before are gone"
+            page.locator("#setup-back").click()
+            find.get_by_role("button", name="All").click()
             pager.get_by_text("Page 1 of").wait_for()
             shot("list")
             box.get_by_role("button", name="Plugins", exact=True).click()
