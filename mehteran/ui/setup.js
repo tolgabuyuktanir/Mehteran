@@ -660,7 +660,7 @@ const TOOL_TEXT = {
 };
 
 // Asks with the version, the source and the size, then starts the install (also from the Chat tab). Falsy: not started.
-async function installLocalTool(tool, button) {
+async function installLocalTool(tool, button, body) {  // body: {packages} of Python
   const text = TOOL_TEXT[tool.id];
   const ok = await askConfirm(S(text.ask), [
     S(text.what, {version: tool.pinned_version, ffmpeg: tool.ffmpeg_version || ""}),
@@ -669,7 +669,7 @@ async function installLocalTool(tool, button) {
     tool.poppler_first ? S("poppler_first_line") : null,
     tool.install_dir ? S("install_where", {path: tool.install_dir}) : null,
     tool.disk_free ? S("disk_free_line", {free: gb(tool.disk_free)}) : null], S("install"));
-  return ok && act(button, () => api("POST", `/api/local-tools/${tool.id}/install`));
+  return ok && act(button, () => api("POST", `/api/local-tools/${tool.id}/install`, body));
 }
 
 function localToolRow(tool) {

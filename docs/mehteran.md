@@ -237,6 +237,7 @@ The API of the Setup tab:
 | `POST /api/needs` `{template \| run, files: {input: [names]}}` or `{tools: [..]}` | `{tools, connections, skills, allow}`: the missing tools of a run, each with its `steps` and install `job`; the connections and skills that its AI steps name and that are missing; the connections that the user did not allow yet |
 | `POST /api/needs/allow` `{template \| run, allow: [names]}` | the user allows this workflow to read from its connections |
 | `GET /api/step-tools` | `{connections, skills}` that an AI step can name |
+| `POST /api/python-packages` `{packages}` | `{ready}`: whether the sandbox has these packages |
 | `POST /api/local-tools/(ollama\|ocr\|typst\|pandoc\|speech\|qpdf\|browser\|image\|codex-acp\|code-map\|programs\|python)/install` | starts the install job; `{message}` |
 | `POST /api/local-tools/ocr-languages/install` `{languages: [..]}` | adds language data |
 | `POST /api/local-tools/speech-models/install` `{models: [..]}` | adds speech models; 400 for an unknown name |
@@ -522,7 +523,15 @@ A **Run Python code** step (`code.python`) does the exact work that a model does
 - **Installing.** Setup → "Local tools" → "Run Python code" (50 MB), or `mehter install-local python`. Deno 2.9.10 and Pyodide 314.0.8 come from their GitHub releases, packages from cdn.jsdelivr.net and PyPI; every file is checked against a SHA-256 sum. Only finished packages are used: no installation script runs. Everything is in `<code folder>/.runtime/python`.
 - It is slower than Python on the computer itself: a step takes about 1 second to start, 3 to 6 seconds with pandas or Matplotlib.
 
-Code: `mehteran/pycode.py`, `mehteran/pycode_run.mjs`.
+**In the chat.** When the sandbox is installed, a model of the chat can run Python there too: Claude Code, Codex (with Codex ACP), Antigravity CLI and the local models that can call tools. Ask for a total, a chart or a changed table; you do not have to name Python.
+
+- **What the code gets.** Copies of the files that you attached in this chat, and of the files that earlier code of the chat made. When the chat works in a folder, the model can name files of that folder; the code gets copies of these. The code changes nothing in the folder.
+- **What you see.** Pictures stand under the reply; other files (Excel, CSV) are there to download. A chart that the code only shows is saved as `chart.png`. A reply shows at most 20 files and 100 MB. "Try again" replaces them.
+- **What is missing.** A model downloads nothing. When its code needs packages that are not there, a card under the reply names them; you install them and press "Try again". When the sandbox itself is missing and the suggestions are on, the reply offers it together with matplotlib, numpy, openpyxl and pandas.
+- **Limits.** One call runs at most 50 seconds. No call remembers the variables of the call before; it finds the files. A model that works on a task of another model does not get the tool. A local model gets the tool only when the message has a table or words such as "calculate" or "chart", or when it has other tools anyway, because tools take room in its context. Small local models use it less well: qwen2.5 sometimes writes the code into its answer and does not run it.
+- The sandbox has no network, so what the code reads leaves this computer only as what it prints, to the model that you chose. This holds for "Only models on this computer" too: there the model is a local one.
+
+Code: `mehteran/pycode.py`, `mehteran/pycode_run.mjs`, `mehteran/chat_code.py`.
 
 ## Chat, the memory and scheduled messages
 
@@ -710,7 +719,7 @@ The environment variable `MEHTERAN_HOME` replaces this folder. Subfolders:
 - `executions/<run>/`: one folder per run: `workflow.yaml` (the frozen copy), `inputs/` (the uploaded files; `inputs/<id>/<n>/` for each file of an input with several), `nodes/<node>/` (the outputs of each node, the prompt of each model call; a loop keeps each part's prompt and answer in `nodes/<node>/parts/`), `edited/` (the edited versions of results and their exports; only when the user edits a result).
 - `configurations/connections.json` and `connection-keys.json`: the connections of the chat, and their secrets.
 - `configurations/projects.json`: the list of the projects; their files are in their own folders. `checkpoints/<folder>/`: the kept states of a folder that a chat may change (see "Undo of file changes").
-- `conversations/<id>/`: one folder per conversation of the Chat tab: `conversation.json`, `messages.jsonl`, `files/<message>/` (attachments), `turns/<message>/` (the prompt, the answer and the live log of each reply) and `work/<tool>/` (the tool's empty working folder).
+- `conversations/<id>/`: one folder per conversation of the Chat tab: `conversation.json`, `messages.jsonl`, `files/<message>/` (attachments, and the files that the code of a reply made), `turns/<message>/` (the prompt, the answer and the live log of each reply) and `work/<tool>/` (the tool's empty working folder).
 - `databases/mehteran.sqlite3`: the state of every run and node (SQLite, WAL mode).
 - `databases/documents/<project>.sqlite3`: the index of a project's documents. It holds a copy of their texts.
 - `databases/code/<project>/`: the map of a project's code.

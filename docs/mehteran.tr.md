@@ -237,6 +237,7 @@ Kurulum sekmesinin API'si:
 | `POST /api/needs` `{template \| run, files: {girdi: [adlar]}}` ya da `{tools: [..]}` | `{tools, connections, skills, allow}`: bir çalıştırmanın eksik araçları, her biri `steps` ve kurulum işi `job` ile; yapay zekâ adımlarının kullandığı ve burada olmayan bağlantılar ve beceriler; henüz izin vermediğiniz bağlantılar |
 | `POST /api/needs/allow` `{template \| run, allow: [adlar]}` | kullanıcı, bu iş akışının bağlantılarından okumasına izin verir |
 | `GET /api/step-tools` | bir yapay zekâ adımının kullanabileceği `{connections, skills}` |
+| `POST /api/python-packages` `{packages}` | `{ready}`: korumalı alanda bu paketler var mı |
 | `POST /api/local-tools/(ollama\|ocr\|typst\|pandoc\|speech\|qpdf\|browser\|image\|codex-acp\|code-map\|programs\|python)/install` | kurulum işini başlatır; `{message}` |
 | `POST /api/local-tools/ocr-languages/install` `{languages: [..]}` | dil verisi ekler |
 | `POST /api/local-tools/speech-models/install` `{models: [..]}` | konuşma modeli ekler; bilinmeyen bir ad için 400 |
@@ -522,7 +523,15 @@ Kod `mehteran/step_tools.py` dosyasındadır.
 - **Kurulum.** Kurulum → "Yerel araçlar" → "Python kodu çalıştırma" (50 MB) ya da `mehter install-local python`. Deno 2.9.10 ve Pyodide 314.0.8 GitHub sürümlerinden, paketler cdn.jsdelivr.net ve PyPI'den gelir; her dosya bir SHA-256 özetiyle denetlenir. Yalnızca hazır paketler kullanılır: hiçbir kurulum betiği çalışmaz. Her şey `<kod klasörü>/.runtime/python` içindedir.
 - Bilgisayardaki Python'dan yavaştır: bir adımın başlaması yaklaşık 1 saniye, pandas ya da Matplotlib ile 3-6 saniye sürer.
 
-Kod: `mehteran/pycode.py`, `mehteran/pycode_run.mjs`.
+**Sohbette.** Korumalı alan kuruluysa sohbetteki model de orada Python çalıştırabilir: Claude Code, Codex (Codex ACP ile), Antigravity CLI ve araç çağırabilen yerel modeller. Bir toplam, bir grafik ya da değiştirilmiş bir tablo isteyin; Python'un adını anmanız gerekmez.
+
+- **Kodun aldığı şeyler.** Bu sohbete eklediğiniz dosyaların ve sohbetteki önceki kodun ürettiği dosyaların kopyaları. Sohbet bir klasörde çalışıyorsa model o klasörden dosya adı verebilir; kod bunların kopyalarını alır. Kod klasörde hiçbir şeyi değiştirmez.
+- **Gördüğünüz şeyler.** Resimler yanıtın altında durur; öteki dosyaları (Excel, CSV) oradan indirirsiniz. Kodun yalnızca gösterdiği bir grafik `chart.png` olarak kaydedilir. Bir yanıt en çok 20 dosya ve 100 MB gösterir. "Yeniden dene" bunların yerine yenilerini koyar.
+- **Eksik olanlar.** Model hiçbir şey indirmez. Kodu, kurulu olmayan paketlere ihtiyaç duyarsa yanıtın altındaki bir kart bunları söyler; siz kurar ve "Yeniden dene"ye basarsınız. Korumalı alanın kendisi eksikse ve öneriler açıksa yanıt onu matplotlib, numpy, openpyxl ve pandas ile birlikte önerir.
+- **Sınırlar.** Bir çağrı en çok 50 saniye çalışır. Hiçbir çağrı öncekinin değişkenlerini hatırlamaz; dosyaları bulur. Başka bir modelin verdiği görevi yapan model bu aracı almaz. Yerel bir model bu aracı yalnızca mesajda bir tablo ya da "hesapla", "grafik" gibi sözcükler varsa veya zaten başka araçları varsa alır, çünkü araçlar bağlamında yer kaplar. Küçük yerel modeller aracı daha zayıf kullanır: qwen2.5 bazen kodu çalıştırmaz, cevabına yazar.
+- Korumalı alanın ağı yoktur; bu yüzden kodun okudukları bu bilgisayardan yalnızca yazdırdıkları olarak, seçtiğiniz modele gider. Bu, "Yalnızca bu bilgisayardaki modeller" seçeneği için de geçerlidir: orada model yereldir.
+
+Kod: `mehteran/pycode.py`, `mehteran/pycode_run.mjs`, `mehteran/chat_code.py`.
 
 ## Sohbet, bellek ve zamanlanmış mesajlar
 
@@ -710,7 +719,7 @@ Mehteran verilerini kod klasörünün dışında tutar:
 - `executions/<çalıştırma>/`: her çalıştırma için bir klasör: `workflow.yaml` (dondurulmuş kopya), `inputs/` (yüklenen dosyalar; birden çok dosya alan bir girdide her dosya `inputs/<id>/<n>/` içinde), `nodes/<düğüm>/` (her düğümün çıktıları, her model çağrısının istemi; bir döngü her parçanın istemini ve cevabını `nodes/<düğüm>/parts/` içinde tutar), `edited/` (sonuçların düzenlenmiş sürümleri ve dışa aktarımları; yalnızca kullanıcı bir sonucu düzenlerse).
 - `configurations/connections.json` ve `connection-keys.json`: sohbetin bağlantıları ve gizli bilgileri.
 - `configurations/projects.json`: projelerin listesi; dosyaları kendi klasörlerindedir. `checkpoints/<klasör>/`: bir sohbetin değiştirebileceği klasörün saklanan hâlleri ("Dosya değişikliklerini geri alma" bölümüne bakın).
-- `conversations/<id>/`: Sohbet sekmesindeki her sohbet için bir klasör: `conversation.json`, `messages.jsonl`, `files/<mesaj>/` (ekler), `turns/<mesaj>/` (her yanıtın istemi, cevabı ve canlı günlüğü) ve `work/<araç>/` (aracın boş çalışma klasörü).
+- `conversations/<id>/`: Sohbet sekmesindeki her sohbet için bir klasör: `conversation.json`, `messages.jsonl`, `files/<mesaj>/` (ekler ve bir yanıtın kodunun ürettiği dosyalar), `turns/<mesaj>/` (her yanıtın istemi, cevabı ve canlı günlüğü) ve `work/<araç>/` (aracın boş çalışma klasörü).
 - `databases/mehteran.sqlite3`: her çalıştırmanın ve düğümün durumu (SQLite, WAL kipi).
 - `databases/documents/<proje>.sqlite3`: bir projenin belgelerinin dizini. Metinlerinin bir kopyasını tutar.
 - `databases/code/<proje>/`: bir projenin kodunun haritası.

@@ -21,8 +21,9 @@ from tests import mehteran_mcp_fake as fake
 from tests.mehteran_support import adapter_cfg, ready_tools, workflow
 
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-FLOW = workflow("  - {id: look, type: ai.cli, label: Look it up, config: {provider: claude, connections: [deepwiki, team-notes], skills: [house-style], "
-                "prompt: 'Compare the note with the project. TOOL=mcp__mehteran__deepwiki__notes_read'}}\n", [])
+FLOW = workflow("  - {id: look, type: ai.cli, label: Look it up, config: {provider: claude, connections: [deepwiki], skills: [house-style], "
+                "prompt: 'Read about the project. TOOL=mcp__mehteran__deepwiki__notes_read'}}\n"
+                "  - {id: compare, type: ai.cli, label: Compare, config: {provider: claude, connections: [team-notes], prompt: 'Compare it with the note.'}}\n", [["look", "compare"]])
 
 with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     home = Path(tmp) / "home"
@@ -87,10 +88,10 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             page.locator('[data-node="look"], [data-id="look"]').first.click()
             field = page.locator("#inspector fieldset[data-where$='.config.connections']")
             field.wait_for()
-            assert field.locator("input:checked").count() == 2
+            assert field.locator("input:checked").count() == 1
             shot("editor")
             field.locator("label", has_text="Team notes").click()
-            assert field.locator("input:checked").count() == 1
+            assert field.locator("input:checked").count() == 2
             assert not errors, errors
             browser.close()
         server.shutdown()
