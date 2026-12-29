@@ -649,15 +649,16 @@ const CHAT_INSTRUMENTS = {claude: "davul", gpt: "zurna", gemini: "boru", local: 
 // a team (the Mehterbaşı's mark after its name). said: "<name> said", the line that opens a team member's answer.
 // sent: a connection got something of it, so that it does not count as staying on this computer.
 function chatWho(model, extra, lead, said, sent) {
+const INSTRUMENT_NAMES = {davul: "Davul", zurna: "Zurna", boru: "Boru", kos: "Kös"};  // the same in every language
   const provider = chatProvider(model), tone = chatTone(provider);
   const label = provider ? provider.label || provider.name : S("chat_model_unknown");
   const rest = String(model || "").split("@")[0].split("/").slice(1).join("/");
   return h("div", {class: "chat-who " + tone},
-    h("span", {class: "chat-tile", "aria-hidden": "true", title: label},
-      CHAT_INSTRUMENTS[tone] ? icon(CHAT_INSTRUMENTS[tone]) : label.charAt(0).toLocaleUpperCase(LANG)),
+    CHAT_INSTRUMENTS[tone] && !said ? bandButton(h("span", {class: "chat-tile", "aria-hidden": "true"}, icon(CHAT_INSTRUMENTS[tone])), `${INSTRUMENT_NAMES[CHAT_INSTRUMENTS[tone]]}: ${label}`)  // band.js
+      : h("span", {class: "chat-tile", "aria-hidden": "true", title: label}, CHAT_INSTRUMENTS[tone] ? icon(CHAT_INSTRUMENTS[tone]) : label.charAt(0).toLocaleUpperCase(LANG)),
     h("span", {class: "chat-who-name"}, said ? S("chat_team_said", {name: label}) : label), rest ? h("span", {class: "mono chat-who-model"}, rest) : null,
     provider && provider.local && !sent ? h("span", {class: "local-tag", title: S("local_hint")}, S("local")) : null,
-    lead ? chatLeadTag() : null,
+    lead ? bandButton(chatLeadTag(), S("player_mehterbasi")) : null,
     extra ? h("span", {class: "small muted chat-who-time"}, extra) : null);
 }
 

@@ -941,6 +941,7 @@
   "schedule_delete_title": "删除计划“{name}”？",
   "schedule_delete_text": "之后不会再按它开始运行。它过去的运行记录会保留在历史中。",
   "schedule_deleted": "计划已删除。",
+  "band_open": "认识这支乐队",
   "weekday_0": "周一",
   "weekday_1": "周二",
   "weekday_2": "周三",

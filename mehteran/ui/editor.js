@@ -644,7 +644,7 @@ const Editor = (() => {
     const advanced = config.filter((spec) => !isBasic(n, spec));
     const note = UI["node_simple_" + n.type.replace(/\W/g, "_")] ? S("node_simple_" + n.type.replace(/\W/g, "_")) : info ? L(info.description) : S("unknown_type");
     const head = h("div", {class: "inspector-head simple-head", "data-where": where + ".label", "data-deep": "1"},
-      playerTile(n.type),
+      playerButton(n.type),
       h("div", {class: "grow"}, titleControl(n, where), h("p", {class: "muted small"}, [typeLabel(n.type), playerLine(n.type)].filter(Boolean).join(" · "))),
       h("button", {type: "button", class: "icon-btn danger", "data-edit": "1", onclick: deleteSelection, title: S("remove_node"), "aria-label": S("remove_node")}, "🗑"));
     const idInput = h("input", {type: "text", class: "mono", value: n.id, "data-key": where + ".id", spellcheck: "false"});

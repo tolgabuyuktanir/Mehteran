@@ -941,6 +941,7 @@
   "schedule_delete_title": "“{name}” zamanlaması silinsin mi?",
   "schedule_delete_text": "Artık bundan çalıştırma başlamaz. Geçmiş çalıştırmaları geçmişte kalır.",
   "schedule_deleted": "Zamanlama silindi.",
+  "band_open": "Mehter takımıyla tanışın",
   "weekday_0": "Pzt",
   "weekday_1": "Sal",
   "weekday_2": "Çar",

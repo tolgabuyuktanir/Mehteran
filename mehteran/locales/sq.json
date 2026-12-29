@@ -941,6 +941,7 @@
   "schedule_delete_title": "Të fshihet orari “{name}”?",
   "schedule_delete_text": "Nuk do të nisë më asnjë ekzekutim prej tij. Ekzekutimet e kaluara mbeten në historik.",
   "schedule_deleted": "Orari u fshi.",
+  "band_open": "Njihuni me bandën",
   "weekday_0": "Hën",
   "weekday_1": "Mar",
   "weekday_2": "Mër",

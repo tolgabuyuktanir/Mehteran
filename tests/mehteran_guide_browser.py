@@ -121,6 +121,14 @@ with TemporaryDirectory() as folder:
                     # The reader is the plain one again after the guide.
                     page.locator("#reader-close").click()
                     page.locator(".guide").wait_for(state="detached")
+
+                    # A player of the band, on a step: it opens the page of the band, with every player and instrument.
+                    page.goto(f"http://127.0.0.1:{port}/#workflows/builtin/document-explainer/steps")
+                    page.locator(".step-head .band-open").first.click()
+                    pane.locator(".guide-player").first.wait_for()
+                    assert page.evaluate("guide.page") == "reference/the-band" and pane.locator(".guide-player").count() == 14
+                    shot("band")
+                    page.locator("#reader-close").click()
                     assert not errors, errors
                     page.close()
                     print(f"{width}px {locale} OK")

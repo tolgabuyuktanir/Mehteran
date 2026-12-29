@@ -941,6 +941,7 @@
   "schedule_delete_title": "Supprimer la planification « {name} » ?",
   "schedule_delete_text": "Plus aucune exécution ne démarrera à partir d’elle. Ses exécutions passées restent dans l’historique.",
   "schedule_deleted": "Planification supprimée.",
+  "band_open": "Découvrez la fanfare",
   "weekday_0": "Lun",
   "weekday_1": "Mar",
   "weekday_2": "Mer",

@@ -787,7 +787,7 @@ function stepsList(tpl, source, id, marks) {
     return h("li", {class: "step-item" + (key ? " has-instr" : "")},
       h("span", {class: "step-n", "aria-hidden": "true"}, String(i + 1)),
       h("div", {class: "step-main"},
-        h("div", {class: "step-head"}, playerTile(n.type), h("b", {}, L(n.label) || n.id), h("span", {class: "small muted"}, typeLabel(n.type)),
+        h("div", {class: "step-head"}, playerButton(n.type), h("b", {}, L(n.label) || n.id), h("span", {class: "small muted"}, typeLabel(n.type)),
           marks && marks[n.id] ? h("span", {class: "badge " + (marks[n.id] === "new" ? "good" : "warn")}, S("change_mark_" + marks[n.id])) : null),
         about,
         !key ? null : about ? h("details", {class: "step-more", open: Boolean(marks && marks[n.id])},

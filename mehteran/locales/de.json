@@ -941,6 +941,7 @@
   "schedule_delete_title": "Den Zeitplan „{name}“ löschen?",
   "schedule_delete_text": "Daraus werden keine Läufe mehr gestartet. Seine bisherigen Läufe bleiben im Verlauf.",
   "schedule_deleted": "Zeitplan gelöscht.",
+  "band_open": "Lernen Sie die Kapelle kennen",
   "weekday_0": "Mo",
   "weekday_1": "Di",
   "weekday_2": "Mi",

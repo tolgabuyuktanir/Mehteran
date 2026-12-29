@@ -941,6 +941,7 @@
   "schedule_delete_title": "Eliminar o agendamento «{name}»?",
   "schedule_delete_text": "Deixam de começar execuções a partir dele. As suas execuções anteriores ficam no histórico.",
   "schedule_deleted": "Agendamento eliminado.",
+  "band_open": "Conheça a banda",
   "weekday_0": "Seg",
   "weekday_1": "Ter",
   "weekday_2": "Qua",

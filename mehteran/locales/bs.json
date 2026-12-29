@@ -941,6 +941,7 @@
   "schedule_delete_title": "Izbrisati raspored “{name}”?",
   "schedule_delete_text": "Iz njega se više neće pokretati nova pokretanja. Prošla pokretanja ostaju u historiji.",
   "schedule_deleted": "Raspored je izbrisan.",
+  "band_open": "Upoznajte orkestar",
   "weekday_0": "Pon",
   "weekday_1": "Uto",
   "weekday_2": "Sri",

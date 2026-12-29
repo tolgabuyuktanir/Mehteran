@@ -941,6 +941,7 @@
   "schedule_delete_title": "¿Eliminar la programación «{name}»?",
   "schedule_delete_text": "Ya no se iniciarán más ejecuciones desde ella. Sus ejecuciones anteriores se quedan en el historial.",
   "schedule_deleted": "Programación eliminada.",
+  "band_open": "Conozca la banda",
   "weekday_0": "Lun",
   "weekday_1": "Mar",
   "weekday_2": "Mié",

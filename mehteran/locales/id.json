@@ -941,6 +941,7 @@
   "schedule_delete_title": "Hapus jadwal “{name}”?",
   "schedule_delete_text": "Tidak ada eksekusi baru yang dimulai darinya. Eksekusi sebelumnya tetap ada di riwayat.",
   "schedule_deleted": "Jadwal dihapus.",
+  "band_open": "Kenali para pemain musiknya",
   "weekday_0": "Sen",
   "weekday_1": "Sel",
   "weekday_2": "Rab",

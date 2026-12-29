@@ -941,6 +941,7 @@
   "schedule_delete_title": "حذف الجدول «{name}»؟",
   "schedule_delete_text": "لن تبدأ أي تشغيلات أخرى منه. تبقى تشغيلاته السابقة في السجل.",
   "schedule_deleted": "تم حذف الجدول.",
+  "band_open": "تعرّف على الفرقة",
   "weekday_0": "الاثنين",
   "weekday_1": "الثلاثاء",
   "weekday_2": "الأربعاء",

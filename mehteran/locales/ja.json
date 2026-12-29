@@ -941,6 +941,7 @@
   "schedule_delete_title": "スケジュール「{name}」を削除しますか？",
   "schedule_delete_text": "このスケジュールからは新しい実行が開始されなくなります。過去の実行は履歴に残ります。",
   "schedule_deleted": "スケジュールを削除しました。",
+  "band_open": "楽隊を紹介",
   "weekday_0": "月",
   "weekday_1": "火",
   "weekday_2": "水",

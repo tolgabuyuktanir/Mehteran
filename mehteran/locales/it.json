@@ -941,6 +941,7 @@
   "schedule_delete_title": "Eliminare la pianificazione “{name}”?",
   "schedule_delete_text": "Non partiranno più esecuzioni da questa pianificazione. Le esecuzioni passate restano nella cronologia.",
   "schedule_deleted": "Pianificazione eliminata.",
+  "band_open": "Scoprite la banda",
   "weekday_0": "Lun",
   "weekday_1": "Mar",
   "weekday_2": "Mer",
