@@ -1575,8 +1575,8 @@ function chatDrawComposer(kept) {
         // in a project the files are what the user expects: that they are closed is said, and one press opens them
         : project && allowed.length > 1 ? h("button", {type: "button", class: "chat-pill project-closed", onclick: () => setLevel(allowed[allowed.length - 1])},
           icon("folder"), h("span", {}, accessLabel("chat"))) : null,
-      skills.map((name) => pill("skill", name, () => toggleSkill(name))));
       guided ? pill("book", S("chat_start_guide"), () => setGuide(false)) : null,
+      skills.map((name) => pill("skill", name, () => toggleSkill(name))));
     folderRow.hidden = level === "chat" || Boolean(project);
     const own = p && ["ollama", "openai-local"].includes(p.name);  // Mehteran runs the tools of these (local_agent.py)
     folderNote.textContent = level === "edit" ? S(own ? "folder_local_edit" : "chat_access_edit_note") : S(own ? "folder_local_read" : "chat_access_read_note");
@@ -1684,7 +1684,6 @@ function chatDrawComposer(kept) {
   grow();
 }
 
-function chatFilesProblem() {
 // "Ask about Mehteran", under an empty chat and in the guide: the message in the field is about the app itself.
 async function chatAskGuide() {
   if (sideOver()) sideDrawer(false);  // the guide was opened from the panel over the page
@@ -1697,6 +1696,7 @@ async function chatAskGuide() {
   chat.ui.text.focus();
 }
 
+function chatFilesProblem() {
   const max = Math.min(CHAT_MAX_FILES, INFO.max_files);
   if (chat.files.length > max) return S("files_too_many", {max});
   const big = chat.files.find((f) => f.size > INFO.upload_limit_mb * 1024 * 1024);
