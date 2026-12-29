@@ -26,4 +26,4 @@ Four templates carry an **Experimental** badge on their library card and a notic
 
 ## Stop, resume, retry
 
-Everything that runs has a stop button (■): in the run list, on the run page and in the header's activity list. **Resume** continues a failed, cancelled or interrupted run; the steps that finished are kept. A failed step can be retried alone. A run whose program ended (a closed terminal) shows as "interrupted" and can be resumed.
+Everything that runs has a stop button (■): in the run list, on the run page and in the list of what runs now, in the top bar. **Resume** continues a failed, cancelled or interrupted run; the steps that finished are kept. A failed step can be retried alone. A run whose program ended (a closed terminal) shows as "interrupted" and can be resumed.

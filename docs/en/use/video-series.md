@@ -2,7 +2,7 @@
 
 The **Social video series** template makes one narrated video per topic, with captions burned in, for Instagram, YouTube, TikTok or WhatsApp. Choose **Reels / Shorts / Status** for about 20 seconds or **Standard video** for about 40 seconds.
 
-1. On the **Setup** tab, open **Image and video services** at the bottom of the page. Paste your OpenAI API key (scene images) and your ElevenLabs API key (narration). Optional: enter an ElevenLabs voice ID, for example a native narrator for the narration language.
+1. On the **Setup** tab, open **Image and video services**. Paste your OpenAI API key (scene images) and your ElevenLabs API key (narration). Optional: enter an ElevenLabs voice ID, for example a native narrator for the narration language.
 2. Install FFmpeg and Pango on this computer. The first step of the workflow checks them before any model call.
 3. Write up to 8 topics, one per line, and start the run.
 4. Approve the script. Then listen to the first sentence and approve the voice. Only then are all the videos rendered.

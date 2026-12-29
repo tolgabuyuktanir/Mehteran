@@ -1048,7 +1048,7 @@
   "step_model": "下载模型",
   "step_model_done": "这台电脑上已有模型",
   "step_model_none": "还没有模型",
-  "step_model_hint": "模型只需下载一次（1–5 GB）；之后无需联网也能使用。",
+  "step_model_hint": "模型只需下载一次；之后无需联网也能使用。",
   "pull_recommended": "下载推荐的模型（{name}）",
   "config_details": "配置详情",
   "welcome_sample": "用示例文档试试",
@@ -1550,7 +1550,8 @@
   "chat_hooks": "钩子：{count}",
   "chat_hook_runs": "钩子“{name}”正在运行",
   "hook_model_stopped": "检查之后模型无法继续：{error}",
-  "addon_hook": "钩子"
+  "addon_hook": "钩子",
+  "side_toggle": "显示或隐藏侧边栏"
  },
  "messages": {
   "video_settings_invalid": "请检查密钥或声音 ID。只粘贴值本身，不要带空格。",

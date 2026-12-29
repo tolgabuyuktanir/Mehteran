@@ -91,14 +91,15 @@ async function cleanupRuns(button, days, refresh, pruneUsage) {
 }
 
 // One run of the list: its name (or the workflow's), its main input and its time; a stop button while it works.
-function historyRow(r, selected, refresh) {
-  const mark = badge(r.waiting_quota ? "waiting_quota" : r.status);
-  const sub = [r.main_input, fmtTime(r.created)].filter(Boolean).join(" · ");
-  return h("li", {class: "rl-item"}, h("button", {type: "button", class: r.id === selected ? "active" : "", title: r.note || null,
-    "aria-current": r.id === selected ? "true" : null, onclick: () => go("runs/" + r.id)},
-    h("span", {class: "rl-main"}, h("span", {class: "rl-name"}, r.label || r.main_input || r.workflow_name),
-      h("span", {class: "small muted rl-sub"}, r.label ? sub : fmtTime(r.created))),
-    mark),
+// alone: the only run of its workflow; it has no group head, so the row shows the workflow's tile and name.
+function historyRow(r, selected, refresh, alone) {
+  const name = r.label || r.main_input || r.workflow_name, about = alone ? (name === r.workflow_name ? "" : r.workflow_name) : r.label ? r.main_input : "";
+  const tpl = alone && templateOf(r);  // app.js
+  const kind = tpl ? tpl.category || (tpl.source === "user" ? "mine" : "other") : "other";
+  return h("li", {class: "rl-item cat-" + kind}, h("button", {type: "button", class: r.id === selected ? "active" : "", title: r.note || null,
+    "aria-current": r.id === selected ? "true" : null, onclick: () => go("runs/" + r.id)}, alone ? iconTile(kind) : null,
+    h("span", {class: "rl-name", dir: "auto"}, name), h("span", {class: "small muted rl-sub", dir: "auto"}, about || ""),
+    badge(r.waiting_quota ? "waiting_quota" : r.status), h("span", {class: "small muted rl-time"}, fmtTime(r.created))),
     FINAL.has(r.status) ? null : stopButton(S("stop_named", {name: runTitle(r)}), (b) => stopRun(b, r.id, refresh)));
 }
 
@@ -149,9 +150,9 @@ function historyList(runs, selected) {
         if (seen.has(r.batch)) continue;
         seen.add(r.batch);
         rows.push(batchRow(list.filter((x) => x.batch === r.batch).reverse(), selected, draw));
-      } else rows.push(historyRow(r, selected, draw));
+      } else rows.push(historyRow(r, selected, draw, list.length === 1));
     }
-    items.push(...historyGroup("w:" + key, list[0].workflow_name, rows, list.length, draw));
+    items.push(...(list.length === 1 && !list[0].batch ? rows : historyGroup("w:" + key, list[0].workflow_name, rows, list.length, draw)));
   }
   const plans = (state.schedules || []).filter((p) => !runHistory.query.trim() || fold(p.name).includes(fold(runHistory.query.trim())));
   if (plans.length) items.unshift(...historyGroup("schedules", S("schedules_title"), plans.map((p) => scheduleRow(p, draw)), plans.length, draw));
@@ -348,7 +349,7 @@ async function loadBackground() {
   if (!panel) return;
   let st;
   try { st = await api("GET", "/api/background"); } catch (err) { return fill(panel, problemsBox(err)); }
-  setupStatus("background", S(st.enabled ? "background_enabled" : "background_disabled"));
+  setupStatus("background", S(st.enabled ? "background_enabled" : "background_disabled"), false, S(st.enabled ? "background_enabled" : "background_disabled"));
   const change = async (b, enabled) => {
     if (!enabled && st.this_server && !(await askConfirm(S("background_stop_title"), [S("background_stop_text")], S("background_turn_off"), true))) return;
     const res = await act(b, () => api("PUT", "/api/background", {enabled}));

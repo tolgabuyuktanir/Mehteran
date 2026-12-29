@@ -1048,7 +1048,7 @@
   "step_model": "Preuzmi model",
   "step_model_done": "Model je na ovom računaru",
   "step_model_none": "Još nema modela",
-  "step_model_hint": "Model se preuzima samo jednom (1–5 GB); poslije radi bez interneta.",
+  "step_model_hint": "Model se preuzima samo jednom; poslije radi bez interneta.",
   "pull_recommended": "Preuzmi preporučeni model ({name})",
   "config_details": "Detalji konfiguracije",
   "welcome_sample": "Isprobaj s primjerom dokumenta",
@@ -1550,7 +1550,8 @@
   "chat_hooks": "Kuke: {count}",
   "chat_hook_runs": "Kuka \"{name}\" radi",
   "hook_model_stopped": "Nakon provjere model nije mogao nastaviti: {error}",
-  "addon_hook": "Kuka"
+  "addon_hook": "Kuka",
+  "side_toggle": "Prikaži ili sakrij bočnu ploču"
  },
  "messages": {
   "video_settings_invalid": "Provjerite ključ ili ID glasa. Zalijepite samo vrijednost, bez razmaka.",

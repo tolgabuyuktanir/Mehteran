@@ -1048,7 +1048,7 @@
   "step_model": "Bir model indirin",
   "step_model_done": "Bilgisayarda bir model var",
   "step_model_none": "Henüz model yok",
-  "step_model_hint": "Model bir kez indirilir (1–5 GB); sonra internet olmadan çalışır.",
+  "step_model_hint": "Model bir kez indirilir; sonra internet olmadan çalışır.",
   "pull_recommended": "Önerilen modeli indir ({name})",
   "config_details": "Yapılandırma ayrıntıları",
   "welcome_sample": "Örnek belgeyle deneyin",
@@ -1550,7 +1550,8 @@
   "chat_hooks": "Kancalar: {count}",
   "chat_hook_runs": "\"{name}\" kancası çalışıyor",
   "hook_model_stopped": "Bir denetimden sonra model devam edemedi: {error}",
-  "addon_hook": "Kanca"
+  "addon_hook": "Kanca",
+  "side_toggle": "Yan paneli göster ya da gizle"
  },
  "messages": {
   "video_settings_invalid": "Anahtarı veya ses kimliğini kontrol edin. Yalnızca değeri boşluksuz yapıştırın.",

@@ -7,9 +7,10 @@ function historyUrl(before = "") {
 
 async function showRuns(parts) {
   const selected = parts[0];
-  const back = $(".run-back");
-  const returning = !selected && !back.hidden;
-  back.hidden = !selected;
+  const bar = $("#run-bar"), back = $(".run-back");
+  const returning = !selected && !bar.hidden;
+  bar.hidden = !selected;
+  fill($("#run-title"));
   $(".runs-layout > .book-list").hidden = Boolean(selected);
   $(".runs-layout").classList.remove("no-runs");
   if (selected) {
@@ -18,9 +19,11 @@ async function showRuns(parts) {
   }
   fill($("#run"));
   const query = runHistory.query;
-  const [runs, plans] = await Promise.all([api("GET", historyUrl()), api("GET", "/api/schedules").catch(() => [])]);
+  const [runs, plans, templates] = await Promise.all([api("GET", historyUrl()), api("GET", "/api/schedules").catch(() => []),
+    state.templates.length ? state.templates : api("GET", "/api/templates").catch(() => [])]);  // the tiles of the rows
   if (state.hash !== "runs" || query !== runHistory.query) return;
   state.schedules = plans;
+  state.templates = templates;
   runHistory.end = runs.length < 200;
   renderRunList(runs, null);
   if (returning) $(".run-search").focus();
@@ -49,8 +52,8 @@ async function showSavedRunForm(id) {
     const run = await api("GET", `/api/runs/${id}`);
     if (state.hash !== `runs/${id}/again`) return;
     const [source, template] = run.template.split(":");
-    fill(body, h("button", {type: "button", class: "btn small", onclick: () => go("runs/" + id)}, S("cancel_action")),
-      h("h2", {}, run.workflow_name), h("p", {class: "muted"}, S("saved_run_version")),
+    fill($("#run-title"), h("h2", {}, run.workflow_name));
+    fill(body, h("button", {type: "button", class: "btn small", onclick: () => go("runs/" + id)}, S("cancel_action")), h("p", {class: "muted"}, S("saved_run_version")),
       runForm({name: run.workflow_name, description: run.description, input_specs: run.input_specs,
         model: {privacy: run.local_only ? "local" : ""}}, source || "user", template || run.workflow_id, run));
   } catch (err) {
@@ -164,16 +167,34 @@ async function showRun(runId, keep) {
   const finished = run.graph.nodes.filter((g) => ["succeeded", "skipped"].includes(run.nodes[g.id].status)).length;
   const overall = h("div", {class: "run-progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(run.graph.nodes.length),
     "aria-valuenow": String(finished), "aria-label": S("progress")}, h("div", {class: "fill" + (waiting.length ? " wait" : ""), "data-w": run.graph.nodes.length ? Math.round(100 * finished / run.graph.nodes.length) : 0}));
+  fill($("#run-title"), h("h2", {dir: "auto", title: run.label || run.workflow_name}, run.label || run.workflow_name), badge(run.status), live ? h("span", {class: "dot", title: S("live")}) : null,
+    actions.length ? h("div", {class: "row run-actions"}, actions) : null);
+  const ids = [h("code", {}, run.id), run.template ? h("code", {}, run.template) : null];
+  // A file input's value is its stored path, or a list of paths for a several-files input.
+  const given = Object.entries(run.inputs).map(([k, v]) => {
+    const spec = (run.input_specs || []).find((one) => (one.id || one.name) === k);
+    return h("li", {}, h("span", {class: "muted"}, (spec && L(spec.label)) || k), h("span", {class: "grow"}, (Array.isArray(v) ? v : [v]).map((x, i) => [i ? ", " : "",
+      typeof x === "string" && x.startsWith("inputs/") ? h("a", {href: fileUrl(runId, x, true)}, x.split("/").pop())
+        : x === "auto" ? S("auto_kind_auto") : spec && spec.type === "language" && isLang(x) ? langName(x) : (String(x ?? "") || "–")])));
+  });
+  // Beside the results: the steps (a click shows one below), what the run was given, its ids.
+  const facts = outputs.length ? h("aside", {class: "run-facts"},
+    h("section", {class: "card"}, h("h3", {}, S("palette_steps"), h("span", {class: "small muted"}, `${finished}/${run.graph.nodes.length}`)),
+      h("ol", {class: "fact-steps"}, run.graph.nodes.map((g) => {
+        const n = run.nodes[g.id], info = run.node_info[g.id];
+        return h("li", {}, h("button", {type: "button", onclick: () => pick(g.id)}, runMark(n.status),  // live.js
+          h("span", {class: "grow"}, L(info.label) || g.id, run.providers[g.id] ? h("span", {class: "small muted"}, (providerInfo(run.providers[g.id].split("@")[0].split("/")[0]) || {}).label || run.providers[g.id]) : null),
+          h("span", {class: "small muted"}, n.started ? duration(n.started, n.finished || Date.now() / 1000) : "")));
+      }))),
+    given.length ? h("section", {class: "card"}, h("h3", {}, S("inputs_used")), h("ul", {class: "fact-list"}, given)) : null,
+    h("p", {class: "fact-ids"}, ids)) : null;
   fill($("#run"),
     h("div", {class: "run-head"},
       h("div", {class: "stack"},
-        h("div", {class: "book-title"}, h("h2", {}, run.label || run.workflow_name), badge(run.status), live ? h("span", {class: "dot", title: S("live")}) : null),
         h("p", {class: "row small muted"}, h("span", {}, S("started"), ": ", fmtTime(run.started || run.created)),
           h("span", {}, S("col_duration"), ": ", duration(run.started, run.finished)),
-          h("span", {}, S("nodes_done", {done, total: run.graph.nodes.length})), h("code", {}, run.id),
-          run.template ? h("code", {}, run.template) : null),
-        runNotes(run)),  // history.js: the run's name and note, where its results were saved
-      actions.length ? h("div", {class: "row run-actions"}, actions) : null),
+          h("span", {}, S("nodes_done", {done, total: run.graph.nodes.length})), outputs.length ? null : ids),
+        runNotes(run))),  // history.js: the run's name and note, where its results were saved
     failed.length ? failNotice(run, failed, openSwitch, runId) : run.error ? h("div", {class: "notice bad"}, h("b", {}, S("error")), " ", run.error) : null,
     live ? overall : null,
     waiting.length ? h("section", {class: "quota-notice"}, h("h3", {}, S("status_waiting_quota")),
@@ -193,7 +214,7 @@ async function showRun(runId, keep) {
       return h("div", {class: "notice warn row refine-left"}, h("span", {class: "grow"}, S("refine_left", {step: label})),
         h("button", {type: "button", class: "btn small", onclick: () => openReader(runId, run.nodes[g.id].outputs.issues, `${label} · ${S("port_issues")}`)}, S("read")));
     }),
-    outputs.length ? resultsBox(run, runId, outputs) : null,
+    outputs.length ? h("div", {class: "result-cols"}, resultsBox(run, runId, outputs), facts) : null,
     flowFold(run, runId, h("div", {class: "run-cols"},  // history.js: one line for a finished run
       h("div", {class: "run-main"},
         h("section", {class: "card box run-graph"}, h("div", {class: "row run-graph-head"}, h("h3", {}, S("graph")),
@@ -202,10 +223,7 @@ async function showRun(runId, keep) {
         h("section", {class: "card box timeline"}, h("h3", {}, S("progress")), h("ol", {class: "tl"}, timeline)),
         liveLogPanel(run, runId)),  // live.js: the selected (or working) step's log, kept between redraws
       h("aside", {class: "run-aside"}, nodePanel(run, runId, post)))),
-    // A file input's value is its stored path, or a list of paths for a several-files input.
-    h("details", {class: "logbox"}, h("summary", {}, S("inputs_used")), h("ul", {class: "plain"}, Object.entries(run.inputs).map(([k, v]) =>
-      h("li", {}, h("code", {}, k), ": ", (Array.isArray(v) ? v : [v]).map((x, i) => [i ? ", " : "",
-        typeof x === "string" && x.startsWith("inputs/") ? h("a", {href: fileUrl(runId, x, true)}, x.split("/").pop()) : (String(x ?? "") || "–")]))))),
+    outputs.length || !given.length ? null : h("details", {class: "logbox"}, h("summary", {}, S("inputs_used")), h("ul", {class: "fact-list"}, given)),
     h("details", {class: "logbox"}, h("summary", {}, S("all_files")), h("ul", {class: "plain"}, (run.artifacts || []).map((a) =>
       h("li", {}, h("a", {href: fileUrl(runId, a.path, true)}, a.path), h("span", {class: "small muted"}, ` ${Math.ceil(a.size / 1024)} KB`))))),
     eventHistory(runId, run.events));

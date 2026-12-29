@@ -76,10 +76,13 @@ with TemporaryDirectory() as folder:
                     page.goto(f"http://127.0.0.1:{port}/#chat")
                     page.locator("#chat-input").fill("my draft")
                     page.goto(f"http://127.0.0.1:{port}/#setup/unknown")  # an address nobody knows: the overview
-                    nav, parts = page.locator("#setup-nav a"), page.locator("#setup .setup-part")
+                    # the links to the parts: in the side panel; on a phone (the panel is a drawer) on the overview
+                    links = "#setup-nav [data-part{}]" if width < 861 else "#side-setup [data-side-part{}]"
+                    nav, parts = page.locator("#setup-nav a" if width < 861 else "#side-setup a:not([data-side-part=''])"), page.locator("#setup .setup-part")
                     back, find = page.locator("#setup-back"), page.locator("#setup-find input")
                     nav.first.wait_for()
                     assert nav.count() == 10 and parts.count() == 11, "the search opens the eleventh part"
+                    assert page.locator("#setup-nav").is_visible() is (width < 861), "the parts are listed once"
                     assert find.is_visible() and not back.is_visible() and page.locator("#setup .setup-part:visible").count() == 0
                     page.wait_for_function("() => [...document.querySelectorAll('#setup-nav .setup-state')].every(e => e.textContent.trim())", timeout=15000)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the overview scrolls the page sideways"
@@ -96,13 +99,13 @@ with TemporaryDirectory() as folder:
                             assert page.locator(".tool-list .local-tool[data-id=ollama]").count() == 0
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{part} scrolls the page sideways"
                         back.click()  # the focus goes to the link of the part that was open
-                        page.wait_for_function("part => document.activeElement.matches(`#setup-nav [data-part=${part}]`)", arg=part)
+                        page.wait_for_function("link => document.activeElement.matches(link)", arg=links.format("=" + part))
                     nav.nth(0).focus()
                     page.keyboard.press("Enter")
                     page.wait_for_function("() => location.hash === '#setup/accounts' && scrollY === 0 && document.activeElement.matches('[data-part=accounts] > h2')")
                     back.focus()
                     page.keyboard.press("Enter")
-                    page.wait_for_function("() => location.hash === '#setup' && document.activeElement.matches('#setup-nav [data-part=accounts]')")
+                    page.wait_for_function("link => location.hash === '#setup' && document.activeElement.matches(link)", arg=links.format("=accounts"))
                     page.goto(f"http://127.0.0.1:{port}/#setup/models")
                     folds = page.locator("#local-models .setup-tab")
                     tab = page.locator("#local-models .setup-seg button")
@@ -190,7 +193,7 @@ with TemporaryDirectory() as folder:
                 assert page.locator("#setup-start").bounding_box()["y"] < page.locator("#setup-find").bounding_box()["y"]
                 if SHOTS:
                     page.screenshot(path=SHOTS / "setup-first.png", full_page=True)
-                page.locator("#setup-nav [data-part=accounts]").click()
+                page.locator("#side-setup [data-side-part=accounts]").click()
                 page.locator("[data-part=accounts] .primary-choice").first.wait_for()  # the part is not empty then
                 page.locator("#setup-back").click()
                 page.locator("#setup-start .primary-choice").first.wait_for()

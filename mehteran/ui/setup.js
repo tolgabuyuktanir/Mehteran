@@ -14,20 +14,22 @@ function showSetupPart(part) {
   const known = Object.hasOwn(SETUP_PARTS, part || ""), before = state.setupPart;
   state.setupPart = known ? part : "";
   $("#setup-home").hidden = known;
+  $("#setup-title").hidden = known;  // a part has its own title
   $("#setup-parts").hidden = !known;
   document.querySelectorAll("#setup .setup-part").forEach((el) => (el.hidden = el.dataset.part !== state.setupPart));
   const nav = $("#setup-nav"), back = $("#setup-back");
-  const focused = state.setupNavUsed || nav.contains(document.activeElement) || document.activeElement === back;
+  const focused = state.setupNavUsed || nav.contains(document.activeElement) || $("#side-setup").contains(document.activeElement) || document.activeElement === back;
   state.setupNavUsed = false;
   back.hidden = !known;
   back.onclick = (e) => setupOpen(e, "setup");
   const link = (id) => h("a", {href: "#setup/" + id, "data-part": id, onclick: (e) => setupOpen(e, "setup/" + id)},
-    h("b", {}, S(SETUP_PARTS[id])), h("span", {class: "setup-state"}));
+    kindTile(id), h("b", {}, S(SETUP_PARTS[id])), h("span", {class: "setup-state"}));
   fill(nav, SETUP_GROUPS.map(([group, ids]) => h("section", {class: "setup-group"}, h("h3", {}, S(group)), h("div", {}, ids.map(link)))));
   drawSetupFind();
+  drawSetupList();
   placeOnboarding();
   if (focused) {  // the link that was used is out of sight now: the title of the part, or the way back into it
-    const target = known ? $(`#setup .setup-part[data-part="${part}"] > h2`) : $(`[data-part="${before}"]`, nav) || $("#setup-find input");
+    const target = known ? $(`#setup .setup-part[data-part="${part}"] > h2`) : [$(`[data-part="${before}"]`, nav), $(`#side-setup [data-side-part="${before}"]`)].find((el) => el && el.offsetParent) || $("#setup-find input");
     if (known) target.tabIndex = -1;
     target.focus({preventScroll: true});
   }
@@ -49,9 +51,11 @@ function placeOnboarding() {
 }
 
 // The state of one part, under its name on the overview. The link stays in place (the keyboard focus is not lost).
-function setupStatus(part, text, warn) {
-  setupStates[part] = {text, warn: Boolean(warn)};
+// short: the same in the narrow side panel, a number ("3/12") or nothing.
+function setupStatus(part, text, warn, short = "") {
+  setupStates[part] = {text, warn: Boolean(warn), short: String(short ?? "")};
   drawSetupStatus(part);
+  sideSetupState(part);  // live.js
 }
 
 function drawSetupStatus(part) {
@@ -83,7 +87,7 @@ async function loadTools() {
   $("#tools").hidden = Boolean($("#onboarding .primary-choices"));  // the question first, then the tools
   setReady(ready);
   setupStatus("accounts", ready ? S("setup_ready", {count: data.tools.filter((tool) => tool.provider && tool.installed && tool.signed_in).length
-    + (data.primary === "ollama" ? 1 : 0)}) : S("setup_unfinished"), !ready);
+    + (data.primary === "ollama" ? 1 : 0)}) : S("setup_unfinished"), !ready, ready ? data.tools.filter((tool) => tool.provider && tool.installed && tool.signed_in).length + (data.primary === "ollama" ? 1 : 0) : "");
   // The general intro only for a copy set up before the account question; the steps or the done line say the rest.
   $("#setup-intro").hidden = ready || Boolean(data.primary) || !data.tools.some((tool) => tool.provider && tool.signed_in);
   // The AI tools two by two; the PDF reader (no account, no limits) with the other tools of this computer below.
@@ -111,7 +115,7 @@ async function localState() {
   const fits = ((models && models.recommended) || []).filter((m) => m.kind !== "embedding" && (!memory || m.ram <= memory * 0.6));
   const suggested = fits.filter((m) => m.languages.includes(LANG)).pop() || fits.pop();
   const pull = tools.pull || {};
-  return {installed: tool.installed, job: tool.job, models: chat.length, suggested: suggested && suggested.name,
+  return {installed: tool.installed, job: tool.job, models: chat.length, suggested: suggested && suggested.name, size: suggested && suggested.size,
     pull, pulling: Boolean(pull.name && !pull.done)};
 }
 
@@ -156,6 +160,8 @@ async function signIn(button, tool) {
   loadTools();
 }
 
+const chatStart = () => h("button", {type: "button", class: "btn", onclick: () => go("chat")}, S("chat_new"));  // the other way to start
+
 function onboarding(data, ready) {
   const anySignedIn = data.tools.some((tool) => tool.provider && tool.signed_in);
   if (!data.primary && (state.askPrimary || (!anySignedIn && !ready))) return choosePrimary();
@@ -183,7 +189,7 @@ function onboarding(data, ready) {
         local.pulling || !local.suggested ? null : h("div", {class: "row"}, h("button", {type: "button", class: "btn primary", onclick: async (e) => {
           await act(e.currentTarget, () => api("POST", "/api/ollama/pull", {name: local.suggested}));
           loadTools();
-        }}, S("pull_recommended", {name: local.suggested})))]});
+        }}, S("pull_recommended", {name: `${local.suggested}, ${gb(local.size)}`})))]});
   } else {
     steps.push({done: signedIn === needed.length, title: S("step_signin"), detail: S("step_signin_done", {done: signedIn, total: needed.length}),
       body: [h("p", {class: "small muted"}, S(state.signInUntil > Date.now() ? "watching_signin" : mine ? "step_signin_one" : "step_signin_hint")),
@@ -193,13 +199,13 @@ function onboarding(data, ready) {
         mine && mine.sign_in_help ? h("p", {class: "small muted"}, mine.sign_in_help) : null]});
   }
   steps.push({done: data.runs > 0, title: S("step_run"), detail: S("step_run_done", {count: data.runs}),
-    body: [h("div", {class: "row"}, h("button", {type: "button", class: "btn primary", onclick: () => go("workflows")}, S("go_workflows")))]});
+    body: [h("div", {class: "row"}, h("button", {type: "button", class: "btn primary", onclick: () => go("workflows")}, S("go_workflows")), chatStart())]});
   const now = steps.findIndex((st) => !st.done);
   const chosen = data.primary ? h("p", {class: "small muted primary-line"}, S("primary_chosen", {name: primaryName(data.primary)}), " · ", changeLink()) : null;
   if (ready || now === -1) {
     return [h("div", {class: "ready-line"}, h("span", {class: "jnode done", "aria-hidden": "true"}, "✓"),
       h("div", {class: "stack"}, h("b", {}, S("all_done")), chosen),
-      h("button", {type: "button", class: "btn primary", onclick: () => go("workflows")}, S("go_workflows")))];
+      h("button", {type: "button", class: "btn primary", onclick: () => go("workflows")}, S("go_workflows")), chatStart())];
   }
   return [h("h3", {}, S("start_title")), h("p", {class: "muted"}, S("start_intro")), chosen,
     h("ol", {class: "onboard"}, steps.map((st, i) => h("li", {class: `onboard-step ${st.done ? "done" : ""} ${i === now ? "current" : ""} ${i > now ? "later" : ""}`},
@@ -235,7 +241,9 @@ function drawLocalTools() {
 function localToolsStatus() {
   if (!state.localTools || !state.pdfTool) return;
   const all = [state.pdfTool, ...state.localTools];
-  setupStatus("tools", S("setup_installed_count", {count: all.filter((tool) => tool.installed).length, total: all.length}), !state.pdfTool.installed);
+  drawSetupList();  // addons.js
+  setupStatus("tools", S("setup_installed_count", {count: all.filter((tool) => tool.installed).length, total: all.length}), !state.pdfTool.installed,
+    `${all.filter((tool) => tool.installed).length}/${all.length}`);
 }
 
 function pdfToolRow(tool) {
@@ -245,26 +253,35 @@ function pdfToolRow(tool) {
   }});
 }
 
-// One small tool: what it is for, its name and version, and its state or the install button. What it does stands there
-// until it is installed; then it is under "Details", with the tool's own settings (more). open: "Details" starts open.
+// The subject of a local tool, as a tile in its colour (live.js ICONS).
+const toolTile = (id) => iconTile({python: "data", "code-map": "developers", "codex-acp": "developers", programs: "developers", browser: "web", speech: "chat", image: "media"}[id] || "documents");
+
+// One small tool in a row: what it is for, its name and version, what it does, and its state or the install button. The
+// settings of an installed one (more) are under "Details". open: "Details" starts open.
 function toolRow(tool, {title, name, about, required, install, warnings = [], more, jobs, open}) {
   const running = Boolean(tool.job && tool.job.running), failed = Boolean(tool.job && !running && tool.job.code !== 0);
   const opened = state.toolOpen = state.toolOpen || {};  // as the user left it: a running install draws the list again
   return h("article", {class: "tool-row local-tool", id: tool.id === "pdf" ? "pdf-tool" : null, "data-id": tool.id},
-    h("div", {class: "tool-row-head"},
+    h("div", {class: "tool-row-head"}, toolTile(tool.id),
       h("div", {class: "tool-row-name"}, h("h3", {}, title),
         h("span", {class: "small muted"}, [name === title ? "" : name, versionOf(tool.version), sourceText(tool)].filter(Boolean).join(" · "))),
+      h("p", {class: "small muted tool-about"}, about),
       required && !tool.installed ? need(true) : null,
       tool.installed && !failed ? h("span", {class: "badge good"}, S("installed"))
         : h("button", {type: "button", class: "btn" + (required ? " primary" : ""), disabled: running, "aria-label": `${S("install")}: ${title}`, onclick: install},
           S(running ? "installing" : "install"))),
     warnings.length ? h("div", {class: "badges"}, warnings.map((key) => h("span", {class: "badge warn"}, S(key)))) : null,
-    tool.installed ? null : h("p", {class: "small muted"}, about),
     running || failed ? (tool.id === "pdf" ? h("pre", {class: "log"}, tool.job.log.slice(-4000)) : jobBox(tool.job, tool.id)) : null,
     jobs,
-    tool.installed ? h("details", {class: "tool-more", open: tool.id in opened ? opened[tool.id] : Boolean(open),
+    tool.installed && more ? h("details", {class: "tool-more", open: tool.id in opened ? opened[tool.id] : Boolean(open),
       ontoggle: (e) => { opened[tool.id] = e.currentTarget.open; }}, h("summary", {class: "small"}, S("details")),
-    h("div", {class: "stack"}, h("p", {class: "small muted"}, about), more)) : null);
+    h("div", {class: "stack"}, more)) : null);
+}
+
+// An AI tool, as a tile in its colour with its instrument (chat.js).
+function aiTile(provider) {
+  const tone = chatTone({name: provider}) || "local";
+  return h("span", {class: "kind-tile hue-" + {claude: "olive", gpt: "teal", gemini: "violet", local: "slate"}[tone]}, icon(CHAT_INSTRUMENTS[tone]));
 }
 
 function toolCard(tool, terminal) {
@@ -317,23 +334,26 @@ function toolCard(tool, terminal) {
     : h("div", {class: "small muted"}, S("quota_last", {time: fmtTime(q.since)}))) : null;
   // A tool that is ready: its name, one status line and "Test"; the rest under "Details".
   const ready = tool.installed && (!tool.provider || tool.signed_in) && !running && !(job && job.code !== 0);
-  if (ready) {
-    const test = actions.find((b) => b.textContent === S("test"));
+  // One that is not installed and that nothing needs is as short, with "Install".
+  const offered = !tool.installed && !tool.required && !job;
+  if (ready || offered) {
+    const test = ready ? actions.find((b) => b.textContent === S("test")) : actions[0];
+    if (offered) test.classList.remove("primary");
     return h("article", {class: "card tool compact", "data-id": tool.id},
-      h("div", {class: "tool-head"}, h("h3", {}, tool.name), h("span", {class: "muted small"}, versionOf(tool.version))),
-      h("div", {class: "badges"}, h("span", {class: "badge good"}, S(tool.provider ? "signed_in" : "installed")),
+      h("div", {class: "tool-head"}, aiTile(tool.provider), h("h3", {}, tool.name), h("span", {class: "muted small"}, versionOf(tool.version))),
+      h("div", {class: "badges"}, h("span", {class: "badge " + (ready ? "good" : "state")}, S(offered ? "not_installed" : tool.provider ? "signed_in" : "installed")),
         tool.billing === "api_key" ? billingBadge(tool.billing) : null),
-      tool.sign_in_info ? h("div", {class: "small muted"}, tool.sign_in_info) : null,
+      tool.sign_in_info || offered ? h("div", {class: "small muted"}, offered ? tool.requirements : tool.sign_in_info) : null,
       quota && q.until > Date.now() / 1000 ? quota : null,
-      tool.provider ? usageMini(canonicalProvider(tool.provider)) : null,  // live.js: what is left of its limit, without opening Details
+      ready && tool.provider ? usageMini(canonicalProvider(tool.provider)) : null,  // live.js: what is left of its limit, without opening Details
       h("div", {class: "tool-foot"},
         h("details", {class: "tool-more"}, h("summary", {class: "small"}, S("details")),
-          h("div", {class: "stack"}, h("div", {class: "uses"}, uses), h("div", {class: "small muted"}, tool.requirements),
+          h("div", {class: "stack"}, h("div", {class: "uses"}, uses), offered ? null : h("div", {class: "small muted"}, tool.requirements),
             tool.provider ? usageSlot(canonicalProvider(tool.provider)) : null, keyForm, h("div", {class: "actions"}, actions.filter((b) => b !== test)))),
         test));
   }
   return h("article", {class: "card tool", "data-id": tool.id},
-    h("div", {class: "tool-head"}, h("h3", {}, tool.name), h("span", {class: "muted small"}, versionOf(tool.version))),
+    h("div", {class: "tool-head"}, aiTile(tool.provider), h("h3", {}, tool.name), h("span", {class: "muted small"}, versionOf(tool.version))),
     h("div", {class: "badges"},
       need(tool.required),
       h("span", {class: "badge " + (tool.installed ? "good" : "bad")}, S(tool.installed ? "installed" : "not_installed")),
@@ -412,7 +432,7 @@ async function loadLocal() {
   const ollama = data.tools.find((x) => x.id === "ollama");
   state.localTools = Object.keys(TOOL_TEXT).map((id) => data.tools.find((x) => x.id === id)).filter(Boolean);
   localToolsStatus();
-  setupStatus("models", models ? S("setup_models_count", {count: models.installed.length}) : S("not_installed"));
+  setupStatus("models", models ? S("setup_models_count", {count: models.installed.length}) : S("not_installed"), false, models && models.installed.length);
   fill($("#local-tools"), h("p", {class: "muted local-head"}, S("local_intro")), h("div", {class: "stack", id: "local-tool-groups"}));
   drawLocalTools();
   fill($("#local-models"), ollamaCard(ollama, models, pull));
@@ -735,7 +755,8 @@ function drawVideoSettings(settings, notice = "") {
     ["elevenlabs_key", "video_elevenlabs_key"],
     ["voice_id", "video_voice_id"],
   ];
-  setupStatus("keys", S("setup_ready", {count: fields.filter(([key]) => ["saved", "environment"].includes(settings.sources[key]) && key !== "voice_id").length}));
+  const there = fields.filter(([key]) => ["saved", "environment"].includes(settings.sources[key]) && key !== "voice_id").length;
+  setupStatus("keys", S("setup_ready", {count: there}), false, there);
   const controls = new Map();
   const status = h("p", {class: "small", role: "status"}, notice);
   const update = async (button, changes) => {

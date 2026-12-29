@@ -184,7 +184,7 @@ const STATUS_TONE = {succeeded: "good", failed: "bad", rejected: "bad", running:
   cancelled: "warn", interrupted: "warn", skipped: "", pending: ""};
 // A status word starts with a capital in a badge; in a sentence it stays as written.
 const capital = (text) => text.charAt(0).toLocaleUpperCase(LANG) + text.slice(1);
-const badge = (status) => h("span", {class: "badge " + (STATUS_TONE[status] || "")}, capital(S("status_" + status)));
+const badge = (status) => h("span", {class: `badge state s-${status} ${STATUS_TONE[status] || ""}`}, capital(S("status_" + status)));
 const typeLabel = (type) => L(NODE_TYPES[type] && NODE_TYPES[type].label) || type;
 // The second line of a box: the type and the id; only the id when the title already is the type.
 const nodeSub = (n) => (L(n.label) && L(n.label) !== typeLabel(n.type) ? `${typeLabel(n.type)} · ${n.id}` : n.id);
@@ -283,6 +283,7 @@ async function route() {
     t.tabIndex = t.dataset.tab === tab ? 0 : -1;
   });
   document.querySelectorAll("main > .panel").forEach((p) => (p.hidden = p.id !== tab));
+  sideShow(tab);  // live.js
   // null: not known yet in this browser (the first check of the tools answers in a few seconds): no banner until then
   $("#setup-banner").hidden = state.ready !== false || !(tab === "runs" || (tab === "workflows" && !editing));
   if (!(tab === "workflows" && parts[1] === "import")) closeDrawer();  // the drawer: the import, the Chat tab's memory
@@ -307,12 +308,14 @@ async function loadTemplateList() {
 // The workflows run last (from the run history), newest first; only those still in the library.
 // "Recent runs": the newest runs, each with its workflow (a run whose workflow is gone, or that the search hides, is
 // left out). The runs of one batch count once, by the newest. Two runs of one workflow with other files are two rows.
+// The workflow of a run. A run of a merged template names its old id: the template lists it under "aliases".
+const templateOf = (run) => (state.templates || []).find((t) => `${t.source}:${t.id}` === run.template
+  || (t.source === "builtin" && (t.aliases || []).some((old) => `builtin:${old}` === run.template)));
+
 function recentRuns(limit = 5) {
   const batches = new Set(), out = [];
   for (const run of state.recentRuns || []) {
-    // a run of a merged template names its old id: the template lists it under "aliases"
-    const item = (state.templates || []).find((t) => `${t.source}:${t.id}` === run.template
-      || (t.source === "builtin" && (t.aliases || []).some((old) => `builtin:${old}` === run.template)));
+    const item = templateOf(run);
     if (!item || !templateMatches(item) || (run.batch && batches.has(run.batch))) continue;
     if (run.batch) batches.add(run.batch);
     out.push({run, item});
@@ -335,13 +338,11 @@ function recentSection() {
     const name = L(wf.name) || wf.id, title = run.label || run.main_input || name;
     const status = run.waiting_quota ? "waiting_quota" : run.status, done = FINAL.has(run.status);
     const error = run.status === "failed" && run.error ? String(run.error).split("\n")[0] : "";
-    const kind = wf.source === "user" ? "mine" : wf.category || "other";
+    const kind = wf.category || (wf.source === "user" ? "mine" : "other");
     return h("li", {class: `recent-item cat-${kind}`}, iconTile(kind),
-      h("div", {class: "recent-main"},
-        h("button", {type: "button", class: "linkish recent-title", onclick: () => go("runs/" + run.id)}, title),
-        h("span", {class: "small muted recent-sub"}, [title !== name ? name : null, fmtTime(run.created)].filter(Boolean).join(" · "),
-          error ? h("span", {class: "warn-text recent-error"}, " · " + error) : null)),
-      badge(status),
+      h("button", {type: "button", class: "linkish recent-title", onclick: () => go("runs/" + run.id)}, title),
+      h("span", {class: "muted recent-sub", title: error || null}, title !== name ? name : "", error ? h("span", {class: "warn-text recent-error"}, (title !== name ? " · " : "") + error) : null),
+      badge(status), h("span", {class: "muted recent-time"}, fmtTime(run.created)),
       h("div", {class: "row recent-acts"},
         h("button", {type: "button", class: "btn small", onclick: () => go("runs/" + run.id),
           "aria-label": S(status === "succeeded" ? "results" : "open") + ": " + title}, S(status === "succeeded" ? "results" : "open")),
@@ -441,6 +442,7 @@ async function showWorkflows(parts) {
   if (page) {
     if (!state.templates.length) fill($("#wf-body"), skeleton("cards"));  // live.js: shapes until the list comes
     await loadTemplateList();  // the favorite star and the title come from the list
+    renderFilters();
     return showWorkflowPage(parts[0], parts[1], parts[2]);
   }
   if (!state.templates.length) fill($("#template-grid"), skeleton("cards"));  // live.js: shapes until the list comes
@@ -478,35 +480,36 @@ function needsLine(item) {
   return parts.join(" · ");
 }
 
-function renderLibrary() {
+// The views and categories, as rows of the side panel (or in the library's bar on a narrow screen). On a workflow's page a
+// choice goes back to the library.
+function renderFilters() {
   if (!state.libView) state.libView = hasOwnWork() ? "mine" : "all";
-  const view = state.libView;
+  const view = $("#library").hidden ? "" : state.libView;
+  const show = () => ($("#library").hidden ? go("workflows") : renderLibrary());
   const categories = [...new Set(state.templates.filter((t) => t.source === "builtin").map((t) => t.category || ""))]
     .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), LANG));
-  const chip = (value, label, count) => h("button", {type: "button", class: "pick", "aria-pressed": String(state.tplCategory === value && !state.tplOnly),
-    onclick: () => { state.tplCategory = value; state.tplOnly = null; renderLibrary(); }}, label, h("span", {class: "count"}, " " + count));
-  const tab = (value, label) => h("button", {type: "button", class: "pick view-tab", "aria-pressed": String(view === value),
-    onclick: () => { state.libView = value; state.tplCategory = ""; state.tplOnly = null; renderLibrary(); }}, label);
+  // A row: an icon (a category's in its colour), the name, how many.
+  const pick = (cls, mark, on, label, count, choose) => h("button", {type: "button", class: "pick " + cls, "aria-pressed": String(on),
+    onclick: () => { Object.assign(state, {tplCategory: "", tplOnly: null}, choose); show(); }}, icon(mark), h("span", {class: "side-name"}, label), h("span", {class: "count"}, " " + count));
   const builtin = state.templates.filter((t) => t.source === "builtin");
-  const categoriesOpen = state.libCategories !== false;  // in sight until closed
-  const categoryList = h("div", {id: "category-list", class: "pick-chips cat-filter", role: "group",
-    hidden: !categoriesOpen, "aria-label": S("filter_category")},
-    chip("", S("all"), state.templates.length),
-    categories.map((c) => chip(c, categoryLabel(c), builtin.filter((t) => t.category === c).length)),
-    state.tplOnly ? h("button", {type: "button", class: "pick", "aria-pressed": "true",
-      onclick: () => { state.tplOnly = null; renderLibrary(); }}, state.tplOnly.label, h("span", {class: "count"}, " ✕")) : null);
   fill($("#template-filters"), h("div", {class: "pick-chips view-switch", role: "group", "aria-label": S("library_view")},
-    tab("mine", S("view_mine")), tab("all", S("view_templates")),
-    view === "all" ? h("button", {type: "button", class: "btn small", "aria-expanded": String(categoriesOpen),
-      "aria-controls": "category-list", onclick: (e) => {
-        state.libCategories = categoryList.hidden;
-        categoryList.hidden = !state.libCategories;
-        e.currentTarget.setAttribute("aria-expanded", String(state.libCategories));
-      }}, S("filter_category")) : null), view === "all" ? categoryList : null);
+    pick("view-tab", "mine", view === "mine", S("view_mine"), state.templates.filter((t) => t.source === "user" || t.favorite).length, {libView: "mine"}),
+    pick("view-tab", "other", view === "all" && !state.tplCategory && !state.tplOnly, S("view_templates"), builtin.length, {libView: "all"}),
+    state.tplOnly ? pick("", "other", true, state.tplOnly.label, "✕", {libView: "all"}) : null),
+  h("h3", {class: "side-label", id: "category-title"}, S("filter_category")),
+  h("div", {id: "category-list", class: "pick-chips cat-filter", role: "group", "aria-labelledby": "category-title"},
+    categories.map((c) => pick("cat-" + (c || "other"), ICONS[c] ? c : "other", view === "all" && state.tplCategory === c && !state.tplOnly, categoryLabel(c),
+      builtin.filter((t) => (t.category || "") === c).length, {libView: "all", tplCategory: c}))));
+  sideFavorites();  // live.js
+}
+
+function renderLibrary() {
+  renderFilters();
+  const view = state.libView;
   $("#template-search").value = state.tplQuery;
   const searching = Boolean(state.tplQuery.trim());
   const group = (cls, title, items, extra) => h("section", {class: "lib-group " + cls}, h("h3", {class: "lib-group-title"}, title,
-    h("span", {class: "muted small"}, S(state.libView === "mine" ? "count_workflows" : "count_templates", {count: items.length}))), extra || null, h("div", {class: "lib-grid"}, items.map((x) => (typeof x === "function" ? x() : templateCard(x)))));
+    h("span", {class: "muted small"}, S(state.libView === "mine" ? "count_workflows" : "count_templates", {count: items.length}))), extra || null, h("div", {class: view === "mine" ? "lib-rows" : "lib-grid"}, items.map(templateCard)));
   const sections = [];
   let total = 0;
   if (view === "mine") {
@@ -519,8 +522,8 @@ function renderLibrary() {
     if (favs.length) { sections.push(group("lib-favorites", "★ " + S("favorites"), favs)); total += favs.length; }
     if (own.length) { sections.push(group("", S("my_templates"), own)); total += own.length; }
     if (drafts.length) { sections.push(group("", S("drafts"), drafts)); total += drafts.length; }
-    if (!sections.length) sections.push(h("div", {class: "empty"}, searching ? S("no_templates_match") : S("mine_empty"),
-      searching ? null : h("div", {class: "row"}, h("button", {type: "button", class: "btn small primary", onclick: () => { state.libView = "all"; renderLibrary(); }}, S("view_templates")))));
+    if (!sections.length) sections.push(searching ? h("div", {class: "empty"}, S("no_templates_match")) : h("p", {class: "muted"}, S("mine_empty")));
+    if (!searching) sections.push(startSection());
   } else {
     const visible = state.templates.filter(templateMatches);
     const plain = !state.tplCategory && !searching && !state.tplOnly;
@@ -557,17 +560,24 @@ document.addEventListener("keydown", (e) => {
   if (menu) { menu.open = false; $("summary", menu).focus(); }
 });
 
+// Under the user's own workflows: a few templates to start from, each a small card that opens its page.
+function startSection() {
+  const builtin = state.templates.filter((t) => t.source === "builtin");
+  return h("section", {class: "lib-group lib-start"}, h("div", {class: "lib-group-title recent-head"}, h("h3", {}, S("start_here")),
+    h("button", {type: "button", class: "linkish small", onclick: () => { state.libView = "all"; renderLibrary(); scrollTo(0, 0); }}, `${S("view_templates")} (${builtin.length})`)),
+  h("div", {class: "lib-grid"}, builtin.filter((t) => t.tier === "core").slice(0, 12).map((item) => h("a", {class: `tpl-card tpl-mini cat-${item.category || "other"}`, href: `#workflows/builtin/${item.id}`},
+    iconTile(item.category || "other"), h("span", {class: "tpl-mini-text"}, h("span", {class: "tpl-name"}, L(item.name) || item.id), h("span", {class: "tpl-desc", title: L(item.description)}, L(item.description)))))));
+}
+
 function templateCard(item) {
   const open = () => go(`workflows/${item.source}/${item.id}`);
-  const kind = item.source === "user" ? "mine" : item.category || "other";
+  const kind = item.category || (item.source === "user" ? "mine" : "other");
   const badges = [
     item.draft ? h("span", {class: "badge warn"}, S("draft")) : null,
     item.tier === "experimental" ? h("span", {class: "badge warn", title: S("experimental_note")}, S("experimental")) : null,
-    item.source === "user" && item.category ? h("span", {class: "badge"}, categoryLabel(item.category)) : null,
     item.valid || item.draft ? null : h("span", {class: "badge bad"}, S("invalid"))].filter(Boolean);
   return h("article", {class: `tpl-card cat-${kind}`},
     h("button", {type: "button", class: "tpl-open", onclick: open, "aria-label": S("details_of", {name: L(item.name) || item.id})},
-      // The group heading names the category of a built-in; one of your own shows its category here.
       h("span", {class: "tpl-head"}, iconTile(kind), h("span", {class: "tpl-name"}, L(item.name) || item.id)),
       h("span", {class: "tpl-desc"}, L(item.description) || item.id),
       item.valid && resultLine(item) ? h("span", {class: "small tpl-result"}, h("b", {}, S("card_result")), " ", resultLine(item)) : null,
@@ -593,10 +603,9 @@ function welcomeGo(choice, title) {
   state.tplQuery = "";
   state.libView = "all";
   state.tplCategory = choice.action === "category" ? choice.category : "";
-  state.libCategories = true;
   state.tplOnly = choice.action === "templates" ? {ids: choice.templates, label: title} : null;
   renderLibrary();
-  $(".lib-tools").scrollIntoView({behavior: calm() ? "auto" : "smooth", block: "start"});
+  $("#template-grid").scrollIntoView({behavior: calm() ? "auto" : "smooth", block: "start"});
 }
 
 function drawWelcome() {
@@ -604,13 +613,14 @@ function drawWelcome() {
   if (!line || !welcome) return;
   const titles = {document: S("welcome_document_title"), writing: S("welcome_writing_title"), data: S("welcome_data_title"),
     education: S("welcome_education_title"), research: S("welcome_research_title")};
-  const chip = (label, onclick) => h("button", {type: "button", class: "chip", onclick}, label);
+  const kinds = {document: "documents", writing: "writing", data: "data", education: "education", research: "research"};
+  const chip = (label, onclick, kind) => h("button", {type: "button", class: "chip start-chip cat-" + kind, onclick}, icon(kind), label);
   fill(line, !welcome.show ? null : [h("span", {class: "small muted"}, S("home_or_start")),
     welcome.choices.filter((choice) => titles[choice.id]).flatMap((choice) => [
-      chip(titles[choice.id], () => welcomeGo(choice, titles[choice.id])),
+      chip(titles[choice.id], () => welcomeGo(choice, titles[choice.id]), kinds[choice.id]),
       // A first try without looking for a file: the run form opens with a short sample document in it.
       choice.id === "document" && !(state.recentRuns || []).length
-        ? chip(S("welcome_sample"), () => { state.sampleRun = true; welcomeGo(choice, titles.document); }) : null]),
+        ? chip(S("welcome_sample"), () => { state.sampleRun = true; welcomeGo(choice, titles.document); }, "documents") : null]),
     h("button", {type: "button", class: "linkish small", onclick: async (e) => {
       if (!await act(e.currentTarget, () => api("PUT", "/api/welcome", {dismissed: true}))) return;
       welcome = {show: false};
@@ -689,7 +699,11 @@ function wfActions(tpl, source, id, item) {
         if (await act(null, () => api("DELETE", `/api/templates/user/${id}`))) { toast(S("deleted")); go("workflows"); }
       }, "danger") : null));
   document.addEventListener("click", (e) => { if (!menu.contains(e.target)) close(); });
-  fill($("#wf-actions"), favoriteButton({...item, source, id, name: tpl.name}, () => wfActions(tpl, source, id, {...item, favorite: !item.favorite})), menu);  // live.js
+  fill($("#wf-actions"), favoriteButton({...item, source, id, name: tpl.name}, () => {
+    item.favorite = !item.favorite;
+    sideFavorites();  // live.js
+    wfActions(tpl, source, id, item);
+  }), menu);  // live.js
 }
 
 // A copy of a workflow among the user's own, under the first free "<id>-copy" name; its Instructions open.
@@ -1118,7 +1132,7 @@ function drawProviders(data, save) {
         : h("span", {class: "warn-text"}, S("auto_none_short")));
   };
   const auto = data.auto && data.auto[AUTO_KINDS[0]];
-  setupStatus("workflows", auto ? `${S("auto_kind_auto")}: ${auto.name}` : S("auto_none_short"), !auto);
+  setupStatus("workflows", auto ? `${S("auto_kind_auto")}: ${auto.name}` : S("auto_none_short"), !auto, auto ? S("auto_kind_auto") : "");
   // One row per tool: its state and the two settings (calls at once, API key). How much is left is on the cards above.
   const tools = data.providers.map((p) => {
     const sizes = Array.from({length: 8}, (_, i) => i + 1);
@@ -1542,16 +1556,15 @@ function resultsBox(run, runId, outputs) {
       .map(([port, path]) => ({port, path})));
   const shown = FINAL.has(run.status) && texts.length ? texts[0] : null;
   return h("section", {class: "card box results-box"},
-    h("div", {class: "row results-head"}, h("h3", {}, S("results")),
-      shown ? h("button", {type: "button", class: "btn small", onclick: () => openCompare(run, texts[0].id)}, "⇄ " + S("compare_action")) : null),
-    h("div", {class: "row result-files"},
+    h("div", {class: "row results-head"}, h("h3", {}, S("results")), h("div", {class: "row result-files"},
       outputs.filter((o) => o !== shown && !isImage(o.path) && !isVideo(o.path)).map((o) => isMarkdown(o.path)
         ? h("span", {class: "result-item"},
           h("button", {type: "button", class: "btn", title: S("read"), onclick: () => openReader(runId, o.path, name(o))}, name(o)),
           h("a", {class: "btn", href: fileUrl(runId, o.path, true), title: S("download"), "aria-label": `${S("download")}: ${name(o)}`}, "↓"))
         : h("a", {class: "btn", href: fileUrl(runId, o.path, true)}, "↓ " + name(o))),
       saved.filter((f) => !outputs.some((o) => o !== shown && o.path === f.path)).map((f) => h("a", {class: "btn small", href: fileUrl(runId, f.path, true), title: f.path.split("/").pop()}, "↓ " + (FORMAT_NAMES[f.port] || f.port))),
-      shown && !saved.some((f) => f.path === shown.path) ? h("a", {class: "btn small", href: fileUrl(runId, shown.path, true)}, "↓ " + name(shown)) : null),
+      shown && !saved.some((f) => f.path === shown.path) ? h("a", {class: "btn small", href: fileUrl(runId, shown.path, true)}, "↓ " + name(shown)) : null,
+      shown ? h("button", {type: "button", class: "btn small", onclick: () => openCompare(run, texts[0].id)}, "⇄ " + S("compare_action")) : null)),
     h("div", {class: "result-images"}, outputs.filter((o) => isImage(o.path)).map((o) => resultImage(runId, o.path, name(o))),
       outputs.filter((o) => isVideo(o.path)).map((o) => resultVideo(runId, o.path, name(o)))),
     shown ? resultPreview(runId, shown, name(shown)) : null);
@@ -1898,8 +1911,7 @@ async function boot() {
   setInterval(checkStale, 20000);
   $("#stale-restart").addEventListener("click", (e) => restartServer(e.currentTarget));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkStale(); });
-  // The height of the header, for the screens that fill the window (the editor) and the sticky parts below it.
-  new ResizeObserver(() => document.documentElement.style.setProperty("--top-h", $("#top").offsetHeight + "px")).observe($("#top"));
+  setUpSide();  // live.js: the side panel
   let types;
   const registry = await api("GET", "/api/languages");
   LANGUAGES = registry.languages;
@@ -1915,8 +1927,9 @@ async function boot() {
     const tabs = [...$(".tabs").querySelectorAll(".tab")];
     const index = tabs.indexOf(e.target);
     if (index < 0) return;
+    // one under the other in the panel, side by side over the page on a narrow screen: all four arrows work in both
     const direction = document.documentElement.dir === "rtl" ? -1 : 1;
-    const offsets = {ArrowLeft: -direction, ArrowRight: direction, Home: -index, End: tabs.length - 1 - index};
+    const offsets = {ArrowLeft: -direction, ArrowRight: direction, ArrowUp: -1, ArrowDown: 1, Home: -index, End: tabs.length - 1 - index};
     if (!(e.key in offsets)) return;
     e.preventDefault();
     const next = tabs[(index + offsets[e.key] + tabs.length) % tabs.length];
@@ -1934,10 +1947,10 @@ async function boot() {
     if (e.target !== e.currentTarget) return;
     if (state.tab === "workflows") go("workflows"); else closeDrawer();
   });
-  setUpActivity();  // live.js: the header's indicator of what runs now
-  setUpUsageChip();  // live.js: the header's remaining usage of each AI tool
+  setUpActivity();  // live.js: what runs now
+  setUpUsageChip();  // live.js: the remaining usage of each AI tool
   document.querySelectorAll("[data-icon]").forEach((el) => el.replaceWith(iconTile(el.dataset.icon)));  // live.js
-  setUpFooter();  // live.js: the footer (version, data folder, the guide)
+  setUpFooter();  // live.js: the guide, the data folder, the version
   document.addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
     const target = e.target;

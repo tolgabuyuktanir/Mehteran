@@ -1048,7 +1048,7 @@
   "step_model": "Unduh model",
   "step_model_done": "Ada model di komputer ini",
   "step_model_none": "Belum ada model",
-  "step_model_hint": "Model diunduh sekali saja (1–5 GB); setelah itu berfungsi tanpa internet.",
+  "step_model_hint": "Model diunduh sekali saja; setelah itu berfungsi tanpa internet.",
   "pull_recommended": "Unduh model yang disarankan ({name})",
   "config_details": "Detail konfigurasi",
   "welcome_sample": "Coba dengan dokumen contoh",
@@ -1550,7 +1550,8 @@
   "chat_hooks": "Hook: {count}",
   "chat_hook_runs": "Hook \"{name}\" sedang berjalan",
   "hook_model_stopped": "Setelah pemeriksaan, model tidak dapat melanjutkan: {error}",
-  "addon_hook": "Hook"
+  "addon_hook": "Hook",
+  "side_toggle": "Tampilkan atau sembunyikan panel samping"
  },
  "messages": {
   "video_settings_invalid": "Periksa kunci atau ID suara. Tempel hanya nilainya, tanpa spasi.",

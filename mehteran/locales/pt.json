@@ -1048,7 +1048,7 @@
   "step_model": "Baixar um modelo",
   "step_model_done": "Há um modelo neste computador",
   "step_model_none": "Ainda sem modelo",
-  "step_model_hint": "O modelo é baixado uma só vez (1–5 GB); depois funciona sem internet.",
+  "step_model_hint": "O modelo é baixado uma só vez; depois funciona sem internet.",
   "pull_recommended": "Baixar o modelo recomendado ({name})",
   "config_details": "Detalhes da configuração",
   "welcome_sample": "Experimentar com um documento de exemplo",
@@ -1550,7 +1550,8 @@
   "chat_hooks": "Hooks: {count}",
   "chat_hook_runs": "O hook \"{name}\" está rodando",
   "hook_model_stopped": "Depois de uma verificação, o modelo não conseguiu continuar: {error}",
-  "addon_hook": "Hook"
+  "addon_hook": "Hook",
+  "side_toggle": "Mostrar ou ocultar o painel lateral"
  },
  "messages": {
   "video_settings_invalid": "Verifique a chave ou o ID de voz. Cole apenas o valor, sem espaços.",

@@ -11,14 +11,16 @@ async function loadConnections() {
   let data;
   try { data = await api("GET", "/api/connections"); }
   catch (err) { return fill(box, problemsBox(err), h("button", {type: "button", class: "btn", onclick: loadConnections}, S("retry"))); }
+  state.connectionData = data;
+  drawSetupList();  // addons.js
   const found = data.connections, open = [...box.querySelectorAll("details[open]")].map((el) => el.dataset.id);
-  setupStatus("connections", found.length ? S("connections_count", {count: found.length}) : S("connections_none"));
+  setupStatus("connections", found.length ? S("connections_count", {count: found.length}) : S("connections_none"), false, found.length);
   const free = data.catalogue.filter((e) => !found.some((c) => c.id === e.id));
   fill(box, h("p", {class: "muted"}, S("connections_intro")),
     found.length ? h("div", {class: "stack"}, found.map((c) => connectionCard(c, open.includes(c.id)))) : null,
-    h("div", {class: "rec-grid"}, free.map((e) => h("article", {class: "rec-card", "data-service": e.id}, h("h3", {}, e.name),
-      h("p", {class: "small muted"}, connectionText(e.id)), connectionButton(e))),
-    h("article", {class: "rec-card", "data-service": "custom"}, h("h3", {}, S("connection_custom")), h("p", {class: "small muted"}, S("connection_custom_about")),
+    h("div", {class: "rec-grid"}, free.map((e) => h("article", {class: "rec-card", "data-service": e.id}, kindTile("connections"), h("h3", {}, e.name),  // live.js
+      h("div", {}, h("p", {class: "small muted"}, connectionText(e.id))), connectionButton(e))),
+    h("article", {class: "rec-card", "data-service": "custom"}, kindTile("connections"), h("h3", {}, S("connection_custom")), h("div", {}, h("p", {class: "small muted"}, S("connection_custom_about"))),
       h("button", {type: "button", class: "btn small", onclick: () => connectionDialog(null)}, S("connection_add")))));
 }
 

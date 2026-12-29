@@ -42,17 +42,16 @@ with TemporaryDirectory() as folder:
                     assert recent.count() == 1
                     assert page.locator(".recent-item").get_by_role("button", name="Yeniden çalıştır").count() == 1, "A finished run offers Run again"
                     search = page.locator("#template-search")
+                    if width < 861:  # the search and the views are in the drawer
+                        page.locator("#side-toggle").click()
                     search.fill("document-summary")
                     assert recent.count() == 1, "Searching hides matching recent runs"
                     assert page.locator("#library-count").inner_text() == "", "Runs are not counted as workflows"
                     search.fill("no match here")
                     assert recent.count() == 0
                     page.locator(".view-tab").last.click()
-                    toggle = page.locator('[aria-controls="category-list"]')
-                    if toggle.get_attribute("aria-expanded") == "true":
-                        toggle.click()
                     search.fill("document")
-                    assert toggle.get_attribute("aria-expanded") == "false", "Search reopened collapsed categories"
+                    page.locator("#template-grid .tpl-card").first.wait_for()
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     print(f"{width}px OK")
                     page.close()

@@ -137,7 +137,11 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:  # a last request ma
 
                     # the place on the page
                     page.goto(base + "#workflows")
+                    if width < 861:  # the views are in the drawer
+                        page.locator("#side-toggle").click()
                     page.locator(".view-tab").last.click()
+                    if width < 861:
+                        page.keyboard.press("Escape")
                     until(page, "document.documentElement.scrollHeight > 3000")
                     page.evaluate("scrollTo(0, 900)")
                     page.wait_for_timeout(200)  # as a person: the browser reports the scroll in its next frame

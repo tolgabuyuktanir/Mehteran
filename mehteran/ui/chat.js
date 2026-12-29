@@ -285,9 +285,8 @@ function chatSetUp() {
   if (chat.ready) return;
   chat.ready = true;
   const thread = $("#chat-thread"), jump = $("#chat-jump");
-  for (const slot of document.querySelectorAll("#chat [data-chat-icon]")) slot.appendChild(icon(slot.dataset.chatIcon));
+  for (const slot of document.querySelectorAll("[data-chat-icon]")) slot.appendChild(icon(slot.dataset.chatIcon));
   $("#chat-new").addEventListener("click", () => go("chat"));
-  $("#chat-scrim").addEventListener("click", () => chatSide(false));
   $("#chat-filter").addEventListener("input", (e) => { chat.query = e.target.value; chatDrawList(); chatSearchSoon(); });
   document.addEventListener("keydown", chatKeys);
   // files dropped anywhere on the chat go to the composer
@@ -306,13 +305,6 @@ function chatSetUp() {
     e.preventDefault();
     chat.ui.addFiles(e.dataTransfer.files);
     chat.ui.text.focus();
-  });
-  $("#chat-layout").addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !$("#chat-layout").classList.contains("side-open")) return;
-    e.preventDefault();  // the Escape closed the drawer: it does not also stop a reply (chatKeys)
-    chatSide(false);
-    const toggle = $(".chat-side-toggle");
-    if (toggle) toggle.focus();
   });
   // The thread follows the end until the user scrolls up, and again once they are back at the end. A thread that
   // only got lower (the composer grew) or longer did not move up: that is not the user.
@@ -340,13 +332,14 @@ function chatKeys(e) {
   if (mod && e.shiftKey && !e.altKey && key === "o") { e.preventDefault(); go("chat"); return; }
   if (mod && !e.shiftKey && !e.altKey && key === "k") {
     e.preventDefault();
-    if (matchMedia("(max-width: 860px)").matches) chatSide(true);  // the list is a drawer there
+    if (sideOver()) sideDrawer(true);  // live.js: the list is in a drawer there
+    else if (document.body.classList.contains("side-closed")) $("#side-toggle").click();
     $("#chat-filter").focus();
     $("#chat-filter").select();
     return;
   }
   const field = e.target.closest && e.target.closest("input, textarea, select, [contenteditable], .chat-pick-panel, .chat-menu");
-  if (key === "Escape" && chat.running && !$("#chat-layout").classList.contains("side-open") && (!field || field === chat.ui.text)) {
+  if (key === "Escape" && chat.running && !document.body.classList.contains("side-open") && (!field || field === chat.ui.text)) {
     e.preventDefault();
     chat.ui.stop();
     return;
@@ -387,10 +380,10 @@ async function showChat(parts) {
   if (kept && chat.wantModel) kept.model = chat.wantModel;  // "Chat" on a model of the Setup tab (setup.js: chatButton)
   chat.wantModel = null;
   Object.assign(chat, {id, project, conv: null, messages: [], lastId: 0, running: false, files: kept ? kept.files : [], follow: true});
-  chatSide(false);
   chatLoadList();  // the list and the thread come on their own
   loadUsage();
-  if (!chat.projects) await projectsLoad();  // the composer and the head need the project's name, folder and rights
+  // the composer and the head need the project's name, folder and rights; it may be made in another tab after the last read
+  if (!chat.projects || (project && !projectById(project))) await projectsLoad();
   if (epoch !== chat.epoch) return;
   if (project && !projectById(project)) return go("chat");
   loadProviderStates().then(() => { if (epoch === chat.epoch && chat.ui) chat.ui.sync(); });
@@ -537,15 +530,6 @@ function chatActivity(chats, idle) {
   if (idle || ids(chats) !== ids(chat.list.filter((c) => c.running))) chatLoadList();
 }
 
-// Under 860px the list is a drawer over the thread.
-function chatSide(open) {
-  $("#chat-layout").classList.toggle("side-open", open);
-  $("#chat-scrim").hidden = !open;
-  const toggle = $(".chat-side-toggle");
-  if (toggle) toggle.setAttribute("aria-expanded", String(open));
-  if (open) $("#chat-new").focus();
-}
-
 function chatRename(conv) {
   const dialog = $("#confirm-dialog");
   const title = h("input", {type: "text", id: "chat-title-input", maxlength: 120, value: conv.title || "", dir: "auto"});
@@ -584,13 +568,11 @@ function chatDrawHead() {
   const conv = chat.conv, project = projectNow();
   $("#chat-new").title = `${S("chat_new")} (${chatKeyName("O", true)})`;
   $("#chat-filter").title = `${S("chat_filter")} (${chatKeyName("K")})`;
-  chat.title = h("h2", {class: "chat-title visually-hidden", dir: "auto"}, conv ? chatName(conv) : S("chat_new_title"));
+  chat.title = h("h2", {class: "chat-title", dir: "auto"}, conv ? chatName(conv) : S("chat_new_title"));
   // a scheduled conversation: its schedules are in the Runs tab's list
   chat.clock = h("button", {type: "button", class: "linkish small chat-head-clock", hidden: !(conv && conv.schedule),
     "aria-label": S("chat_scheduled"), title: S("chat_scheduled"), onclick: () => go("runs")}, icon("clock"), h("span", {}, S("chat_scheduled")));
   fill($("#chat-head"),
-    h("button", {type: "button", class: "chat-icon chat-side-toggle", "aria-label": S("chat_conversations"), title: S("chat_conversations"),
-      "aria-expanded": "false", "aria-controls": "chat-side", onclick: () => chatSide(true)}, icon("sidebar")),
     chat.title, project ? projectHead(project) : null, chat.clock, h("span", {class: "grow"}),
     conv ? h("button", {type: "button", class: "chat-icon", "aria-label": S("chat_export"), title: S("chat_export"),
       onclick: chatExport}, icon("download")) : null,
@@ -1689,7 +1671,7 @@ function chatDrawComposer(kept) {
   }}, S(key));
   const starters = project ? null : h("div", {class: "chat-starters"}, starter("chat_start_summary", true), starter("chat_start_fix"), starter("chat_start_mail"));
   fill($("#chat-composer"), box, starters, h("div", {class: "chat-foot"}, where, addon, setup, hint),
-    INFO && !(INFO.providers || []).length ? h("p", {class: "small warn-text"}, S("no_providers")) : null);
+    INFO && !(INFO.providers || []).length ? h("p", {class: "small warn-text"}, S("no_providers"), " ", h("button", {type: "button", class: "btn small", onclick: () => go("setup")}, S("go_setup"))) : null);
   sync();
   drawFiles();
   drawSend();

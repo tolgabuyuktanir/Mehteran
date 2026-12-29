@@ -13,7 +13,7 @@ async function loadPlugins() {
   catch (err) { return fill(box, problemsBox(err), h("button", {type: "button", class: "btn", onclick: loadPlugins}, S("retry"))); }
   const card = (id, title, about, run) => h("article", {class: "rec-card", "data-plugin-from": id}, h("h3", {}, title), h("p", {class: "small muted"}, about),
     h("button", {type: "button", class: "btn small", "aria-label": `${S("skill_look")}: ${title}`, onclick: run}, S("skill_look")));
-  setupStatus("plugins", data.plugins.length ? S("plugins_count", {count: data.plugins.length}) : S("connections_none"));
+  setupStatus("plugins", data.plugins.length ? S("plugins_count", {count: data.plugins.length}) : S("connections_none"), false, data.plugins.length);
   fill(box, h("p", {class: "muted"}, S("plugins_intro")),
     data.plugins.length ? h("div", {class: "stack"}, data.plugins.map(pluginCard)) : null,
     h("div", {class: "rec-grid"}, card("directory", S("plugin_directory"), S("plugin_directory_about"), (e) => pluginLook(e.currentTarget, data.directory)),
