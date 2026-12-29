@@ -152,7 +152,7 @@ class Stopped(CallError):
 
 
 def _stream(argv: list, stdin: str, timeout: float, cwd: Path, env: dict, on_output,
-            guard=None) -> tuple[int, str, str]:
+            guard=None, live_input=None) -> tuple[int, str, str]:
     """Runs argv with stdin; each line of stdout goes to on_output(line) as it arrives (an error there never stops
     the call). Raises subprocess.TimeoutExpired after timeout seconds (the tool is killed). guard(line) -> a reason
     or None: a reason kills the tool at once and raises Stopped."""
@@ -166,6 +166,11 @@ def _stream(argv: list, stdin: str, timeout: float, cwd: Path, env: dict, on_out
         try:
             with proc.stdin:
                 proc.stdin.write(stdin)
+                if live_input:
+                    proc.stdin.flush()
+                    for line in live_input.lines():
+                        proc.stdin.write(line)
+                        proc.stdin.flush()
         except OSError:  # the tool ended without reading all of it
             pass
 
@@ -176,6 +181,8 @@ def _stream(argv: list, stdin: str, timeout: float, cwd: Path, env: dict, on_out
     def read_lines() -> None:
         for line in proc.stdout:
             out.append(line)
+            if live_input:
+                live_input.observe(line)
             reason = guard(line) if guard else None
             if reason and not stopped:
                 stopped.append(reason)
@@ -218,6 +225,9 @@ def _stream(argv: list, stdin: str, timeout: float, cwd: Path, env: dict, on_out
         if proc.poll() is None:
             kill()
         raise
+    finally:
+        if live_input:
+            live_input.close()
     if stopped:
         raise Stopped(stopped[0])
     return proc.returncode, "".join(out), "".join(err)
@@ -314,8 +324,12 @@ def _run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, tim
                                                 model or spec.get("model") or "", effort, prompt, timeout, on_output)
             else:
                 stdin = adapter.stdin(prompt) if chat is None else adapter.chat_stdin(prompt, chat)
+                live_input = None
+                if adapter.id == "claude" and chat and chat.get("live_input"):
+                    from .claude_input import LiveInput
+                    live_input = LiveInput(Path(chat["live_input"]))
                 code, stdout, stderr = _stream(argv, stdin, timeout, cwd, env, on_output,
-                                               agent.get("guard") if agent else None)
+                                               agent.get("guard") if agent else None, live_input)
         except subprocess.TimeoutExpired:
             raise CallError(t("no_answer_in_time", seconds=int(timeout))) from None
         except FileNotFoundError:

@@ -147,6 +147,47 @@ class ChatCase(HomeCase):
 
 
 class TurnTests(ChatCase):
+    def test_claude_can_take_a_text_message_during_a_reply(self):
+        self.chats = Chats(self.adapter_engine())
+        conv = self.chats.create()["id"]
+        self.chats.send(conv, "LIVE_INPUT_TEST Start a draft", "claude")
+        token = self.wait_for(lambda: self.chats.state(conv).get("live_input"))
+        self.assertTrue(self.chats.busy(conv))
+        with self.assertRaises(chat.Busy):
+            self.chats.steer(conv, "stale-token", "Wrong turn")
+        with self.assertRaises(RunError):
+            self.chats.steer(conv, token, "/clear")
+        mid = self.chats.steer(conv, token, "Keep it short")
+        messages = self.done(conv)
+        self.assertEqual([m["role"] for m in messages], ["user", "user", "assistant"])
+        self.assertEqual(messages[1]["id"], mid)
+        self.assertEqual(messages[1]["source"], "steer")
+        self.assertEqual(messages[2]["text"], "Updated draft: Keep it short")
+        self.assertFalse(messages[2].get("live_unconfirmed"))
+        with self.assertRaises(chat.Busy):
+            self.chats.steer(conv, token, "Too late")
+
+    def test_a_live_message_without_a_matching_result_stays_in_history(self):
+        self.chats = Chats(self.adapter_engine())
+        conv = self.chats.create()["id"]
+        self.chats.send(conv, "LIVE_INPUT_TEST LIVE_INPUT_UNCONFIRMED", "claude")
+        token = self.wait_for(lambda: self.chats.state(conv).get("live_input"))
+        mid = self.chats.steer(conv, token, "Keep this instruction")
+        messages = self.done(conv)
+        self.assertEqual(messages[1]["text"], "Keep this instruction")
+        self.assertEqual(messages[2]["live_unconfirmed"], [mid])
+        self.assertFalse(self.chats.get(conv)["sessions"]["claude"]["id"])
+
+    def test_claude_can_answer_a_live_message_in_its_next_turn(self):
+        self.chats = Chats(self.adapter_engine())
+        conv = self.chats.create()["id"]
+        self.chats.send(conv, "LIVE_INPUT_TEST LIVE_INPUT_NEXT_TURN", "claude")
+        token = self.wait_for(lambda: self.chats.state(conv).get("live_input"))
+        self.chats.steer(conv, token, "Add a heading")
+        reply = self.done(conv)[-1]
+        self.assertEqual(reply["text"], "First draft\n\nUpdated draft: Add a heading")
+        self.assertFalse(reply.get("live_unconfirmed"))
+
     def test_a_second_model_gets_the_first_models_reply(self):
         conv = self.chats.create()
         first = self.say(conv["id"], "TASK:one say something", "fake/small")

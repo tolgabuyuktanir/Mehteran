@@ -157,6 +157,8 @@ class Claude(Adapter):
         else:
             return None
         argv += ["--output-format", "stream-json", "--verbose", "--include-partial-messages"]
+        if chat.get("live_input"):
+            argv += ["--input-format", "stream-json"]
         session = chat.get("session") or {}
         if session.get("id"):
             argv += ["--resume" if session.get("resume") else "--session-id", str(session["id"])]
@@ -166,10 +168,21 @@ class Claude(Adapter):
             argv += ["--effort", effort]
         return argv
 
+    def chat_stdin(self, prompt: str, chat: dict) -> str:
+        if chat.get("live_input"):
+            from .claude_input import message
+            return message(prompt, chat["live_prompt_id"])
+        return super().chat_stdin(prompt, chat)
+
     def chat_parse(self, code: int, stdout: str, stderr: str, out_file: Path, chat: dict) -> tuple[str, str, dict]:
         answer, error = self.parse(code, stdout, stderr, out_file)
         seen = list(events(stdout))
-        result = next((e for e in reversed(seen) if e.get("type") == "result"), {})
+        results = [e for e in seen if e.get("type") == "result"]
+        result = results[-1] if results else {}
+        if chat.get("live_input") and answer:
+            answers = [e["result"].strip() for e in results if e.get("subtype") == "success"
+                       and not e.get("is_error") and isinstance(e.get("result"), str) and e["result"].strip()]
+            answer = "\n\n".join(answers)
         errors = " ".join(str(e) for e in result.get("errors") or []) if isinstance(result.get("errors"), list) else ""
         if errors and not answer and errors not in error:
             error = (error + "\n" + errors).strip()
@@ -178,7 +191,8 @@ class Claude(Adapter):
         # The session was not found: by the message, or because the call ended before a session started.
         lost = resume and not answer and (_NO_SESSION in error or (bool(result) and not started))
         session = result.get("session_id") if answer else ""
-        denied = [str(d.get("tool_name")) for d in result.get("permission_denials") or [] if isinstance(d, dict)]
+        checked = results if chat.get("live_input") else [result]
+        denied = [str(d.get("tool_name")) for e in checked for d in e.get("permission_denials") or [] if isinstance(d, dict)]
         return answer, error, {"session": session if isinstance(session, str) else "", "resume_failed": lost,
                                "denied": denied}
 

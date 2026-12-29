@@ -3,7 +3,7 @@
 The Chat tab as a user meets it every day: the list grouped by day, a search that finds a word in the messages, a code
 block's "copy", "Edit" on the last message (also with ↑), Esc that stops a reply, a pasted screenshot, the export,
 the model picker in the head with its "only models on this computer" switch and the line on where the text goes, the composer's "+" menu and its pills,
-a composer of one row (in the middle of a new chat on a wide screen), and the keys for a new chat and the search. With a folder, screenshots of the list and the thread are saved there.
+a stable composer, queued messages, and the keys for a new chat and the search. With a folder, screenshots of the list and the thread are saved there.
 """
 
 import json
@@ -122,6 +122,41 @@ with TemporaryDirectory() as tmp:
             page.locator(".chat-stopped").wait_for(timeout=20000)
             assert not page.locator(".chat-msg.user .chat-edit").is_hidden()
 
+            # Follow-ups wait while the band plays. Typing and wrapping keep the send button still.
+            field = page.locator("#chat-input")
+            field.fill("TASK:slow SLEEP=30 First message")
+            field.press("Enter")
+            march = page.locator(".chat-march")
+            march.wait_for()
+            assert march.locator(".chat-march-player").count() == 11
+            assert march.locator('[data-player="mehterbasi"]').count() == 1
+            assert march.locator('[data-player="davulcu"] .chat-march-mallet').count() == 1
+            send = page.get_by_role("button", name="Send", exact=True)
+            position = send.bounding_box()
+            field.fill("TASK:next Second message\n" + "more text " * 80)
+            after = send.bounding_box()
+            assert abs(after["x"] - position["x"]) <= 1 and abs(after["y"] - position["y"]) <= 1
+            field.press("Enter")
+            queued = page.locator(".chat-queue li")
+            queued.first.wait_for()
+            assert "Second message" in queued.first.inner_text()
+            field.fill("Third message")
+            field.press("Enter")
+            field.fill("TASK:removed Remove from queue")
+            field.press("Enter")
+            assert page.locator(".chat-queue").evaluate("el => el.scrollWidth <= el.clientWidth")  # a long message is cut at its end
+            queued.nth(2).get_by_role("button", name="Remove").click()
+            field.fill("A draft for later")
+            field.press("Escape")
+            merged = page.locator(".chat-msg.user .chat-text").filter(has_text="Second message")
+            merged.wait_for()
+            assert "\n\nThird message" in merged.text_content()
+            assert page.locator(".chat-msg.user .chat-text").filter(has_text="Third message").count() == 1
+            page.locator(".chat-queue").wait_for(state="hidden")
+            assert field.input_value() == "A draft for later"
+            assert not page.get_by_text("Remove from queue", exact=False).count()
+            field.fill("")
+
             # a pasted screenshot is attached with its own name; text that is pasted stays text
             page.locator("#chat-input").focus()
             page.evaluate("""() => {
@@ -159,9 +194,8 @@ with TemporaryDirectory() as tmp:
             switch.click()
             page.keyboard.press("Escape")
             assert page.locator("#chat-head-pick .chat-pick-shield").count() == 0
-            # the composer is one row ("+", the field, send) and one line under it
+            # the empty composer fits the input, its toolbar and the note beneath it
             assert page.locator("#chat-composer").bounding_box()["height"] <= 100
-            assert "tall" not in page.locator(".chat-box").get_attribute("class")
 
             # "+": the team is chosen in its menu and shows as a pill, which takes it off again
             plus = page.get_by_role("button", name="Add files and more")
@@ -170,7 +204,7 @@ with TemporaryDirectory() as tmp:
             assert page.locator(".chat-menu").is_hidden()
             pill = page.locator(".chat-pill")
             assert pill.inner_text() == "Team"
-            assert "tall" in page.locator(".chat-box").get_attribute("class")  # the pill's row is under the field
+            assert pill.bounding_box()["y"] > page.locator("#chat-input").bounding_box()["y"]
             assert page.locator("#chat-head-pick .chat-pick-btn").get_attribute("aria-label").startswith("Mehterbaşı:")  # the model leads
             if SHOTS:
                 page.screenshot(path=str(SHOTS / "chat-team-pill.png"))
@@ -181,12 +215,12 @@ with TemporaryDirectory() as tmp:
             page.keyboard.press("Escape")  # the menu closes, the focus goes back to "+"
             assert page.locator(".chat-menu").is_hidden()
             assert page.evaluate("document.activeElement.getAttribute('aria-label')") == "Add files and more"
-            # a long message puts the field over the row
+            # the field grows with a long message and goes back
+            height = page.locator("#chat-input").bounding_box()["height"]
             page.locator("#chat-input").fill("one\ntwo\nthree")
-            assert "tall" in page.locator(".chat-box").get_attribute("class")
+            assert page.locator("#chat-input").bounding_box()["height"] > height + 30
             page.locator("#chat-input").fill("")
-            page.locator("#chat-input").dispatch_event("input")
-            assert "tall" not in page.locator(".chat-box").get_attribute("class")
+            assert page.locator("#chat-input").bounding_box()["height"] == height
 
             # the key for a new chat
             page.keyboard.press("ControlOrMeta+Shift+O")
@@ -278,7 +312,7 @@ with TemporaryDirectory() as tmp:
             page.goto(f"http://127.0.0.1:{port}/#chat/{narrow}")
             page.locator(".chat-code-bar").wait_for()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            assert page.locator(".chat-box").bounding_box()["height"] <= 64  # one row on a phone too
+            assert page.locator(".chat-box").bounding_box()["height"] <= 100
             if SHOTS:
                 page.screenshot(path=str(SHOTS / "chat-narrow.png"))
             assert not errors, errors

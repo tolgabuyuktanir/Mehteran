@@ -30,11 +30,13 @@
 
 const CHAT_ACCESS = ["chat", "read", "edit"];
 const CHAT_MAX_FILES = 10;  // chat.py: files per message
+const CHAT_MAX_TEXT = 200_000;  // chat.py: characters per message
 const CHAT_RENDER_MS = 40;   // the shortest time between two Markdown drawings of a streaming reply
 const CHAT_REVEAL_FRAMES = 9;  // a piece that arrives is shown over about this many frames (one poll at 60 fps)
 
 const chat = {id: null, conv: null, list: [], access: {}, listKey: null, query: "", messages: [], lastId: 0,
-  running: false, sending: false, offset: 0, text: "", shown: 0, stream: null, poll: null, reveal: 0, renderedAt: 0,
+  queues: new Map(),
+  running: false, sending: false, liveInput: "", offset: 0, text: "", shown: 0, stream: null, poll: null, reveal: 0, renderedAt: 0,
   asking: false, again: false, epoch: 0, fastUntil: 0, follow: true, top: 0, files: [], drafts: new Map(), ui: null, col: null, title: null, clock: null, ready: false,
   found: null, foundFor: "", searchTimer: 0, pointerOpen: false, project: null, projects: null, projectRoot: "", vscode: false};
 
@@ -368,7 +370,7 @@ function chatSearchSoon() {
 function chatLeave() {
   clearTimeout(chat.poll);
   cancelAnimationFrame(chat.reveal);
-  Object.assign(chat, {poll: null, reveal: 0, epoch: chat.epoch + 1, asking: false, again: false, stream: null, offset: 0, text: "", shown: 0});
+  Object.assign(chat, {poll: null, reveal: 0, epoch: chat.epoch + 1, asking: false, again: false, liveInput: "", stream: null, offset: 0, text: "", shown: 0});
 }
 
 async function showChat(parts) {
@@ -379,7 +381,7 @@ async function showChat(parts) {
   const kept = id === chat.id && project === chat.project && chat.ui ? {model: chat.ui.picker.read(), ...chat.ui.settings(), files: chat.files} : null;
   if (kept && chat.wantModel) kept.model = chat.wantModel;  // "Chat" on a model of the Setup tab (setup.js: chatButton)
   chat.wantModel = null;
-  Object.assign(chat, {id, project, conv: null, messages: [], lastId: 0, running: false, files: kept ? kept.files : [], follow: true});
+  Object.assign(chat, {id, project, conv: null, messages: [], lastId: 0, sentId: 0, running: false, files: kept ? kept.files : [], follow: true});
   chatLoadList();  // the list and the thread come on their own
   loadUsage();
   // the composer and the head need the project's name, folder and rights; it may be made in another tab after the last read
@@ -559,6 +561,7 @@ async function chatDelete(button, conv) {
   const lines = [S("chat_delete_text"), conv.schedule ? S("chat_delete_scheduled") : null].filter(Boolean);
   if (!(await askConfirm(S("chat_delete_title", {name: chatName(conv)}), lines, S("delete"), true))) return;
   if (!(await act(button, () => api("DELETE", `/api/chat/${conv.id}`, {})))) return;
+  chat.queues.delete(conv.id);
   toast(S("chat_deleted"));
   if (conv.id === chat.id) go("chat"); else chatLoadList();
 }
@@ -639,7 +642,10 @@ function chatAppend(messages, facts) {
 
 function chatFollow() {
   const thread = $("#chat-thread");
-  if (chat.follow) thread.scrollTop = thread.scrollHeight;
+  if (chat.follow) {
+    thread.scrollTop = thread.scrollHeight;
+    chat.top = thread.scrollTop;
+  }
 }
 
 // The band's instrument that marks a reply of each tool family (live.js ICONS); another tool keeps its initial.
@@ -689,6 +695,7 @@ function chatUserMessage(m) {
       m.team === true || m.ask === true ? h("span", {class: "chat-team-mark"}, icon("tug"), S("chat_team")) : null,
       (m.skills || []).map((name) => h("span", {class: "chat-team-mark"}, icon("skill"), name)),
       m.source === "schedule" ? h("span", {class: "chat-from-schedule"}, icon("clock"), S("chat_from_schedule")) : null,
+      m.source === "steer" ? h("span", {}, S("chat_live_message")) : null,
       m.edited ? h("span", {}, S("chat_edited")) : null, chatTime(m.created),
       m.text ? chatCopyButton(() => m.text, "chat_message_copied") : null, edit));
 }
@@ -763,6 +770,7 @@ function chatReply(m, facts) {
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
     !failed && m.error ? h("p", {class: "small warn-text"}, S("hook_model_stopped", {error: m.error})) : null,  // after a check: the reply stands
+    m.live_unconfirmed?.length ? h("p", {class: "small warn-text"}, S("chat_live_unconfirmed", {count: m.live_unconfirmed.length})) : null,
     (m.hooks || []).length ? chatHooks(m.hooks) : null, chatMade(m), chatChanges(m),
     (m.offers || []).map((o) => (o.kind === "packages" ? chatPythonOffer(o.names, m) : o.kind === "tool" && o.id === "python" ? chatPythonOffer(CHAT_PACKAGES, m, true) : o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : o.kind === "addon" ? chatAddonOffer(o) : o.kind === "skill" ? chatSkillOffer(o) : o.kind === "hook" ? chatHookOffer(o) : o.kind === "remove" ? chatRemoveOffer(o) : chatWorkflowOffer(o.id, m.id))),
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
@@ -1154,12 +1162,12 @@ async function chatRetry(button, model, text) {
 
 // Earlier turns that stayed on this computer would now go to a cloud model: asked first, as switchBox does. team: the
 // chosen model can give tasks to the other models, also when it is a local one itself.
-async function chatCloudOk(model, team) {
+async function chatCloudOk(model, team, localOnly = chat.ui?.picker.isLocal()) {
   const last = [...chat.messages].reverse().find((m) => m.role === "assistant" && m.status === "ok");
   if (!last || !chatIsLocal(last.model)) return true;
   const target = chatTarget(model);
   if (!target.local) return askConfirm(S("chat_cloud_title"), [S("chat_cloud_confirm", {provider: target.label})], S("chat_cloud_go"));
-  if (!team || (chat.ui && chat.ui.picker.isLocal())) return true;
+  if (!team || localOnly) return true;
   // the team of the last reply was outside already: only a task that ended well was surely sent
   if ([...(last.asks || []), ...((last.team && last.team.tasks) || [])].some((t) => t.status === "ok" && !chatIsLocal(t.model))) return true;
   const outside = (p) => !(providerInfo(p.name) || {}).problem && (!p.local || (p.models || []).some(chatCloudName));
@@ -1194,14 +1202,24 @@ async function chatPoll() {
 }
 
 function chatApply(st) {
+  const messages = st.messages || [];
+  // A state request made before a send was acknowledged can finish after it.
+  if (chat.sentId > chat.lastId && !messages.some((message) => message.id >= chat.sentId)) return;
   const running = Boolean(st.running);
+  const liveInput = running && st.live_input || "";
+  if (liveInput !== chat.liveInput) {
+    chat.liveInput = liveInput;
+    chat.ui?.drawSend();
+  }
+  const started = running && !chat.stream;
   const kept = !running && chat.stream ? chatOpenParts(chat.stream.el) : [];
-  if (!running && chat.stream) chatStreamEnd(st.messages || []);
-  if ((st.messages || []).length) chatAppend(st.messages);
+  if (!running && chat.stream) chatStreamEnd(messages);
+  if (messages.length) chatAppend(messages);
   if (kept.length) chatOpenAgain(chat.col.lastElementChild, kept);
   if (running) chatStreamUpdate(st);
   if (running !== chat.running) chatSetRunning(running);
-  chatFollow();
+  if (started || messages.length) chatFollow();
+  if (!running) chatDrain();
 }
 
 function chatSetRunning(running) {
@@ -1214,7 +1232,7 @@ function chatSetRunning(running) {
 
 function chatStreamUpdate(st) {
   if (!chat.stream) {
-    const body = h("div", {class: "chat-stream-body"}, h("span", {class: "chat-dots", "aria-hidden": "true"}, h("i"), h("i"), h("i")));
+    const body = h("div", {class: "chat-stream-body"}, marchingBand());
     const tools = h("div", {class: "small muted chat-meta", hidden: true});
     const who = h("div", {class: "chat-who-slot"});
     const phase = h("p", {class: "chat-team-phase", hidden: true});
@@ -1371,7 +1389,7 @@ function chatStreamEnd(messages) {
 function chatDrawComposer(kept) {
   const project = projectNow();
   const conv = chat.conv || (project ? {access: project.access, privacy: project.privacy, model: project.model} : {}), key = chatDraftKey(), from = kept || conv;
-  const text = h("textarea", {id: "chat-input", class: "chat-input", rows: 1, dir: "auto", maxlength: 200000,
+  const text = h("textarea", {id: "chat-input", class: "chat-input", rows: 1, dir: "auto", maxlength: CHAT_MAX_TEXT,
     placeholder: project ? S("project_placeholder", {name: project.name}) : S("chat_placeholder"), "aria-label": S("chat_message")});
   text.value = chat.drafts.get(key) || "";
   text.addEventListener("input", () => { chat.drafts.set(chatDraftKey(), text.value); grow(); });
@@ -1548,11 +1566,11 @@ function chatDrawComposer(kept) {
   });
   menu.addEventListener("focusout", (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget) && e.relatedTarget !== plus) closeMenu(false); });
 
-  const pills = h("div", {class: "chat-pills"});
   // A question about Mehteran: the model gets the parts of the user guide that fit (guide_help.py).
   let guided = false;
   const setGuide = (on) => { guided = on; sync(); };
 
+  const pills = h("div", {class: "chat-pills"});
   const pill = (name, label, off, why) => h("span", {class: "chat-pill" + (why ? " off" : ""), title: why || null},
     name ? icon(name) : null, h("span", {}, label),
     h("button", {type: "button", class: "chat-pill-x", "aria-label": `${S("remove")}: ${label}`, title: S("remove"),
@@ -1626,46 +1644,35 @@ function chatDrawComposer(kept) {
   say("");
   const send = h("button", {type: "button", class: "chat-send", "aria-label": S("chat_send"), title: `${S("chat_send")} (Enter)`, onclick: () => { chatSend(); text.focus(); }},
     icon("up"));
-  const stop = h("button", {type: "button", class: "chat-send chat-stop", hidden: true, "aria-label": S("chat_stop"), title: `${S("chat_stop")} (Esc)`, onclick: async (e) => {
+  const stop = h("button", {type: "button", class: "chat-send chat-stop", "aria-label": S("chat_stop"), title: `${S("chat_stop")} (Esc)`, onclick: async (e) => {
     await act(e.currentTarget, () => api("POST", `/api/chat/${chat.id}/cancel`, {}));
   }}, h("span", {class: "chat-stop-mark", "aria-hidden": "true"}));
-  // "Send" keeps its place while a reply is written, and "Stop" comes before it: a message sent then (a click where
-  // "Send" always is) stopped the reply when "Stop" took that place. A send while a reply runs only says to wait.
-  // With nothing to send it is pale (not disabled: Enter on an empty field does nothing either).
-  let waitSaid = false;
+  const steer = h("button", {type: "button", class: "btn small chat-steer", hidden: true, onclick: () => chatSteer()}, S("chat_live_send"));
+  // Keep the stop button's space so the other controls stay in place when a reply begins or ends.
   const drawSend = () => {
     const held = document.activeElement === stop;
-    stop.hidden = !chat.running;
-    send.disabled = chat.sending;
+    stop.classList.toggle("inactive", !chat.running);
+    send.disabled = chat.sending && !chat.queues.get(chat.id)?.length;
     send.classList.toggle("idle", !text.value.trim() && !chat.files.length);
+    steer.hidden = !chat.liveInput;
+    steer.disabled = chat.sending || !text.value.trim() || Boolean(chat.files.length);
+    if (steer.hidden && document.activeElement === steer) text.focus({preventScroll: true});
     if (held && !chat.running) send.focus();  // the hidden button's focus
-    if (waitSaid && !chat.running) { waitSaid = false; say(""); }
-  };
-  const sayWait = () => { waitSaid = true; say(S("chat_wait_reply"), true); };
-
-  // One row while the message is one line and nothing is chosen: "+", the field, send. A longer message, or a pill,
-  // puts the field over the row; the box stays so until the field is empty (it does not jump back and forth).
-  let tallText = false;
-  const shape = () => {
-    const cs = getComputedStyle(text);
-    const line = parseFloat(cs.lineHeight) || 24;
-    if (!text.value) tallText = false;
-    else if (!tallText) tallText = text.value.includes("\n") || text.scrollHeight > line * 1.5 + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-    box.classList.toggle("tall", tallText || pills.childElementCount > 0);
   };
   function grow() {
-    text.style.height = "auto";
-    shape();
+    if (CSS.supports("field-sizing", "content")) return;
+    const scroll = text.scrollTop;
     text.style.height = "auto";
     text.style.height = text.scrollHeight + "px";
+    text.scrollTop = scroll;
   }
   text.addEventListener("input", drawSend);
 
   const box = h("div", {class: "chat-box"}, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
-    h("div", {class: "chat-acts"}, h("span", {class: "chat-box-pick", id: "chat-head-pick"}, picker), stop, send), h("div", {class: "chat-more"}, teamNote, folderRow, status), menu);
+    h("div", {class: "chat-acts"}, h("span", {class: "chat-box-pick", id: "chat-head-pick"}, picker), steer, stop, send), h("div", {class: "chat-more"}, teamNote, folderRow, status), menu);
   // a file dropped on the chat (chatSetUp) is added here
-  chat.ui = {text, picker, sync, say, sayWait, drawSend, drawFiles, grow, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles,
-    stop: () => { if (!stop.hidden && !stop.disabled) stop.click(); },
+  chat.ui = {text, picker, sync, say, drawSend, drawFiles, grow, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles, drawQueue,
+    stop: () => { if (chat.running && !stop.disabled) stop.click(); },
     settings: () => ({access: level, folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",
       tools_off: toolsOff})};
   // under the box, only when there is one: a tool's problem, a usage limit
@@ -1677,11 +1684,32 @@ function chatDrawComposer(kept) {
   }}, S(key));
   const starters = project ? null : h("div", {class: "chat-starters"}, starter("chat_start_summary", true), starter("chat_start_fix"), starter("chat_start_mail"),
     h("button", {type: "button", class: "btn small guide-start", onclick: chatAskGuide}, S("chat_start_guide")));
-  fill($("#chat-composer"), box, starters, h("div", {class: "chat-foot"}, where, addon, setup, hint),
+  const queueList = h("ul", {class: "chat-queue", "aria-live": "polite"});
+  function drawQueue() {
+    const queue = chat.queues.get(chat.id) || [];
+    queueList.hidden = !queue.length;
+    fill(queueList, queue.map((entry) => h("li", {},
+      h("span", {class: "small muted"}, entry.error || S("status_queued")),
+      h("span", {class: "chat-queued-text", dir: "auto"}, entry.body.text || entry.files.map((file) => file.name).join(", ")),
+      entry.paused ? h("button", {type: "button", class: "btn small", onclick: () => {
+        entry.paused = false;
+        entry.error = "";
+        drawQueue();
+        chatDrain();
+      }}, S("retry")) : null,
+      h("button", {type: "button", class: "chat-icon", disabled: entry.sending, "aria-label": S("remove"), title: S("remove"), onclick: () => {
+        queue.splice(queue.indexOf(entry), 1);
+        if (!queue.length) chat.queues.delete(chat.id);
+        drawQueue();
+        chatDrain();
+      }}, icon("close")))));
+  }
+  fill($("#chat-composer"), queueList, box, starters, h("div", {class: "chat-foot"}, where, addon, setup, hint),
     INFO && !(INFO.providers || []).length ? h("p", {class: "small warn-text"}, S("no_providers"), " ", h("button", {type: "button", class: "btn small", onclick: () => go("setup")}, S("go_setup"))) : null);
   sync();
   drawFiles();
   drawSend();
+  drawQueue();
   grow();
 }
 
@@ -1697,18 +1725,18 @@ async function chatAskGuide() {
   chat.ui.text.focus();
 }
 
-function chatFilesProblem() {
+function chatFilesProblem(files = chat.files) {
   const max = Math.min(CHAT_MAX_FILES, INFO.max_files);
-  if (chat.files.length > max) return S("files_too_many", {max});
-  const big = chat.files.find((f) => f.size > INFO.upload_limit_mb * 1024 * 1024);
+  if (files.length > max) return S("files_too_many", {max});
+  const big = files.find((f) => f.size > INFO.upload_limit_mb * 1024 * 1024);
   if (big) return S("file_too_large_ui", {name: big.name, limit: INFO.upload_limit_mb});
-  if (chat.files.reduce((sum, f) => sum + f.size, 0) > INFO.files_limit_mb * 1024 * 1024) return S("files_too_large_ui", {limit: INFO.files_limit_mb});
+  if (files.reduce((sum, f) => sum + f.size, 0) > INFO.files_limit_mb * 1024 * 1024) return S("files_too_large_ui", {limit: INFO.files_limit_mb});
   return null;
 }
 
 // The conversation of this screen on the server, with the composer's settings: made with the first message.
-async function chatEnsure(model, epoch) {
-  const {project, ...want} = chat.ui.settings();
+async function chatEnsure(model, epoch, settings = chat.ui.settings()) {
+  const {project, ...want} = settings;
   if (!chat.id) {
     if (project) Object.assign(want, {project});
     const conv = await api("POST", "/api/chat", {model, ...want});
@@ -1729,16 +1757,78 @@ async function chatEnsure(model, epoch) {
   return id;
 }
 
-async function chatSend() {
+function chatDrain() {
+  const queue = chat.queues.get(chat.id);
+  if (!chat.ui || chat.running || chat.sending || !queue?.length || queue[0].paused) return;
+  const [first, ...waiting] = queue;
+  const options = ({body, settings}) => JSON.stringify({...body, text: "", settings});
+  const firstOptions = options(first);
+  const entries = [first];
+  let text = first.body.text, files = first.files;
+  // Use consecutive messages only. A changed model or permission starts a new request.
+  for (const entry of waiting) {
+    if (entry.paused || options(entry) !== firstOptions) break;
+    const combinedText = [text, entry.body.text].filter(Boolean).join("\n\n");
+    const combinedFiles = [...files, ...entry.files];
+    if (combinedText.length > CHAT_MAX_TEXT || chatFilesProblem(combinedFiles)) break;
+    entries.push(entry);
+    text = combinedText;
+    files = combinedFiles;
+  }
+  chatSend({entries, body: {...first.body, text}, files, settings: first.settings});
+}
+
+async function chatSteer() {
+  const ui = chat.ui, token = chat.liveInput, epoch = chat.epoch, id = chat.id;
+  if (!ui || !token || !id || chat.sending || chat.files.length) return;
+  const draft = ui.text.value, text = draft.trim();
+  if (!text) return;
+  chat.sending = true;
+  ui.drawSend();
+  ui.say("");
+  try {
+    await api("POST", `/api/chat/${id}/steer`, {token, text});
+    if (epoch !== chat.epoch) return;
+    if (ui.text.value === draft) {
+      ui.text.value = "";
+      chat.drafts.delete(chatDraftKey());
+      ui.grow();
+    }
+    chatPollSoon(0);
+  } catch (err) {
+    if (epoch === chat.epoch) ui.say(err.message, true);
+  } finally {
+    chat.sending = false;
+    chat.ui?.drawSend();
+    if (epoch === chat.epoch) ui.text.focus({preventScroll: true});
+  }
+}
+
+async function chatSend(queued) {
   const ui = chat.ui;
-  if (ui && chat.running) return ui.sayWait();  // the message stays in the field
-  if (!ui || chat.sending) return;
-  const text = ui.text.value.trim(), model = ui.picker.read(), files = chat.files.slice(), ask = ui.team() && ui.leads(), team = ui.team() && !ask, suggest = ui.suggest(), skills = ui.skills(), guide = ui.guide();
+  const queue = chat.queues.get(chat.id) || [];
+  if (!ui || (chat.sending && (queued || !queue.length))) return;
+  const ask = ui.team() && ui.leads(), team = ui.team() && !ask;
+  const body = queued ? queued.body : {text: ui.text.value.trim(), model: ui.picker.read(), team, ask,
+    suggest: ui.suggest(), skills: ui.skills(), guide: ui.guide()};
+  const {text, model} = body, files = queued ? queued.files : chat.files.slice();
+  const settings = queued ? queued.settings : ui.settings();
   if (!text && !files.length) return;
-  const problem = chatFilesProblem();
+  const problem = !queued && chatFilesProblem();
   if (problem) return ui.say(problem, true);
   const epoch = chat.epoch;
-  if (!files.length && ADDON_COMMAND.test(text)) {  // an install command: no model is needed for it
+  const clearDraft = () => {
+    if (ui.text.value.trim() === text) {
+      ui.text.value = "";
+      chat.drafts.delete(chatDraftKey());
+      ui.clearSkills();
+      ui.grow();
+    }
+    chat.files = chat.files.filter((file) => !files.includes(file));
+    ui.drawFiles();
+  };
+  if (!queued && !files.length && ADDON_COMMAND.test(text)) {  // an install command: no model is needed for it
+    if (chat.sending) return;
     chat.sending = true;
     ui.say(S("plugin_looking"));
     try {
@@ -1747,29 +1837,44 @@ async function chatSend() {
     finally { chat.sending = false; }
     if (epoch !== chat.epoch) return;
   }
-  if (!(await chatCloudOk(model, ui.team())) || epoch !== chat.epoch) return;
+  if (!queued && (chat.running || queue.length)) {
+    queue.push({body, files, settings});
+    chat.queues.set(chat.id, queue);
+    clearDraft();
+    ui.drawQueue();
+    chatDrain();
+    return;
+  }
   chat.sending = true;
+  if (queued) {
+    for (const entry of queued.entries) entry.sending = true;
+    ui.drawQueue();
+  }
   ui.drawSend();
   ui.say("");
   chatMarkLast();
   const made = !chat.id;
   let id = null;
   try {
-    id = await chatEnsure(model, epoch);
+    if (!(await chatCloudOk(model, body.ask || body.team, settings.privacy === "local")) || epoch !== chat.epoch) {
+      if (queued && epoch === chat.epoch) queued.entries[0].paused = true;
+      return;
+    }
+    id = await chatEnsure(model, epoch, settings);
     const ids = [];
     for (const file of files) {
       if (epoch === chat.epoch) ui.say(S("uploading", {name: file.name}));
       ids.push((await api("PUT", `/api/uploads?file=${encodeURIComponent(file.name)}`, undefined, file)).upload);
     }
-    await api("POST", `/api/chat/${id}/messages`, {text, model, files: ids, team, ask, suggest, skills, guide});
+    const sent = await api("POST", `/api/chat/${id}/messages`, {...body, files: ids});
     remember("mehteran.chatModel", model);
-    chat.drafts.delete(id);
+    if (queued) {
+      queue.splice(0, queued.entries.length);
+      if (!queue.length) chat.queues.delete(id);
+    }
     if (epoch !== chat.epoch) return;
-    ui.text.value = "";
-    ui.clearSkills();
-    ui.grow();
-    chat.files = [];
-    ui.drawFiles();
+    chat.sentId = sent.id;
+    if (!queued) clearDraft();
     ui.say("");
     chat.follow = true;
     chat.sending = false;
@@ -1791,10 +1896,12 @@ async function chatSend() {
         chatDrawHead();
       }
     }
-    if (epoch === chat.epoch) ui.say(err.message, true);
+    if (queued) Object.assign(queued.entries[0], {paused: true, error: err.message});
+    else if (epoch === chat.epoch) ui.say(err.message, true);
   } finally {
+    if (queued) for (const entry of queued.entries) entry.sending = false;
     chat.sending = false;
-    if (chat.ui) chat.ui.drawSend();
+    if (chat.ui) { chat.ui.drawSend(); chat.ui.drawQueue(); }
     if (epoch === chat.epoch) chatMarkLast();
   }
 }

@@ -65,12 +65,53 @@ const PLAYERS = {"document.extract": "sancaktar", "ai.cli": "zurnaci", "ai.map":
   "approval": "mehterbasi", "document.export": "borucu", "share.x": "borucu", "image.generate": "koscu",
   "video.make": "koscu", "video.series": "koscu", "video.preview": "koscu", "video.check": "koscu"};
 
+// The logo and the chat's waiting indicator use the same crescent and player positions.
+const BAND_BOX = "0 0 712 104";
+const BAND_CRESCENT = "M8 71Q356 128 704 71";
+const BAND_FORMATION = [
+  ["tugcu"], ["sancaktar"], ["borucu"], ["zurnaci"], ["davulcu"], ["mehterbasi"], ["zilci"], ["nakkareci"], ["koscu"],
+  ["zurnaci", true], ["cevgenci", true],
+].map(([name, turned], i, row) => {
+  const mid = (row.length - 1) / 2;
+  const x = i * 64 + 4, y = +(26 - 22 * ((i - mid) / mid) ** 2).toFixed(1);
+  return {name, transform: `translate(${turned ? x + 64 : x} ${y})${turned ? " scale(-1 1)" : ""} scale(.92)`};
+});
+
+function bandElement(tag, attrs) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+  return el;
+}
+
+function drawMusician(target, name, playing = false) {
+  const parts = BAND[name];
+  if (name === "davulcu" && playing) {
+    const [hem, robe, cap, face, upper, head, lower, ...drum] = parts;
+    // Split the original stroke at the hand, where the mallet pivots.
+    target.append(
+      bandElement("path", {d: pen([hem, robe, cap, face, upper.slice(0, -1), lower.slice(1), ...drum])}),
+      bandElement("path", {class: "chat-march-mallet", d: pen([upper.slice(-2), head, lower.slice(0, 2)])}));
+  } else {
+    target.append(bandElement("path", {d: pen(parts)}));
+  }
+}
+
 function musician(name) {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg"), line = document.createElementNS(ns, "path");
-  for (const [k, v] of Object.entries({viewBox: "0 0 64 64", class: "musician", "aria-hidden": "true", focusable: "false"})) svg.setAttribute(k, v);
-  line.setAttribute("d", pen(BAND[name]));
-  svg.appendChild(line);
+  const svg = bandElement("svg", {viewBox: "0 0 64 64", class: "musician", "aria-hidden": "true", focusable: "false"});
+  drawMusician(svg, name);
+  return svg;
+}
+
+function marchingBand() {
+  const svg = bandElement("svg", {viewBox: BAND_BOX, class: "chat-march", "aria-hidden": "true", focusable: "false"});
+  svg.append(bandElement("path", {class: "chat-march-crescent", d: BAND_CRESCENT}));
+  for (const {name, transform} of BAND_FORMATION) {
+    const position = bandElement("g", {transform});
+    const player = bandElement("g", {class: "chat-march-player", "data-player": name});
+    drawMusician(player, name, true);
+    position.append(player);
+    svg.append(position);
+  }
   return svg;
 }
 
