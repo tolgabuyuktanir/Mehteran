@@ -320,13 +320,17 @@ class FolderTests(ConnectionCase):
     def test_the_name_of_a_folder_is_never_read_as_a_command(self):
         bad = "/w/a; touch x", "/w/$(id)", "/w/`id`", "/w/a'b", "/w/a&b", "/w/a\nb"
         for command in (["sh", "-c", "cd ${PROJECT} && server"], ["/bin/bash", "-lc", "server ${PROJECT}"], ["cmd", "/c", "npx", "x", "${PROJECT}"],
-                        ["env", "zsh", "-c", "server ${PROJECT}"], ["python3", "-c", "run('${PROJECT}')"], ["node", "-e", "run('${PROJECT}')"]):
+                        ["env", "zsh", "-c", "server ${PROJECT}"], ["python3", "-c", "run('${PROJECT}')"], ["node", "-e", "run('${PROJECT}')"],
+                        ["npx", "--call", "server ${PROJECT}"], ["npx", "--call=server ${PROJECT}"], ["python3", "-Ic", "run('${PROJECT}')"], ["node", "-pe", "'${PROJECT}'"],
+                        ["node", "--eval='${PROJECT}'"], ["env", "-S", "server ${PROJECT}"], ["deno", "eval", "${PROJECT}"], ["other", "run it in ${PROJECT}"],
+                        ["pwsh", "-File", "x.ps1", "${PROJECT}"], ["cmd.exe", "/c", "${PROJECT}/x"]):
             for folder in bad:
                 with self.assertRaises(McpError, msg=(command, folder)):
                     connections._placed({"command": command}, {}, folder)
             self.assertIn("/w/my work-2/çay", " ".join(connections._placed({"command": command}, {}, "/w/my work-2/çay")[0]["command"]))
-        for folder in bad:  # an argument of its own: nothing reads it as a command
-            self.assertEqual(connections._placed({"command": ["npx", "x", "${PROJECT}"]}, {}, folder)[0]["command"][2], folder)
+        for folder in bad:  # a path of its own: nothing reads it as a command
+            for part in ("${PROJECT}", "${PROJECT}/a/b.db", "--root=${PROJECT}", "--db-path=${PROJECT}/a.db"):
+                self.assertEqual(connections._placed({"command": ["npx", "-y", "x", part]}, {}, folder)[0]["command"][3], part.replace("${PROJECT}", folder))
         with mock.patch.object(connections.sys, "platform", "win32"):  # npx is a .cmd file there, which cmd.exe reads
             for folder in ("C:\\a&b", "C:\\%PATH%", 'C:\\a"b'):
                 with self.assertRaises(McpError):
