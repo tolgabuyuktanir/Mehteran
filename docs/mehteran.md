@@ -201,6 +201,8 @@ They are optional and are installed only when you ask (the Setup tab, or the com
 
 **qpdf** repairs damaged PDFs and removes the encryption of PDFs that open without a password. When `document.extract` cannot read a PDF (pdftotext fails), it lets qpdf write a repaired copy and reads that; without qpdf the first error stands. Install: the pinned conda-forge package `qpdf=12.4.2` (about 6 MB download) into `.runtime/qpdf`.
 
+**graphify** makes the map of a project's code ("Map of your code", see Projects). It gets a Python environment of its own in `.runtime/code-map` (about 170 MB), from PyPI, at the versions and SHA-256 sums of `mehteran/code_map_lock.txt`; only finished packages are taken, so no install script runs. It needs Python 3.11.5 or newer.
+
 The conda-forge installs (speech to text, qpdf) need micromamba; when it is missing, Mehteran's tool installer brings it with Poppler first (the confirmation says so).
 
 **Recommended Ollama models** also list a vision model (`qwen2.5vl:7b`, 6.0 GB) and an embedding model (`bge-m3:567m`, 1.2 GB), labelled as such. Mehteran's steps do not send images to a model yet, and an embedding model cannot be a step's model. The embedding model is used for the search in the documents of a project; the vision model is listed for later use.
@@ -216,6 +218,7 @@ The conda-forge installs (speech to text, qpdf) need micromamba; when it is miss
 ./mehter install-local qpdf                       install qpdf
 ./mehter install-local browser                    install the browser of agent steps (Playwright MCP)
 ./mehter install-local codex-acp                  let Codex work in the folder of a chat (Codex ACP)
+./mehter install-local code-map                   the map of a project's code (graphify)
 ./mehter browser-signin [url]                     open Chrome with the profile of agent steps, to sign in
 ```
 
@@ -228,10 +231,10 @@ The API of the Setup tab:
 | `PUT /api/setup/primary` `{primary}` | `claude`, `codex`, `antigravity`, `ollama` or `""`: saves it, puts that tool first in `order` (not `ollama`), starts the install of what is missing (for `ollama` also the Ollama install job); `""` clears the choice. `{primary, message?}`; 400 for another value |
 | `GET /api/local-tools` | `{tools: [ollama, ocr, typst, pandoc, speech, qpdf], pull}` (below) |
 | `POST /api/needs` `{template \| run, files: {input: [names]}}` or `{tools: [..]}` | `{tools}`: the missing tools of a run, each with its `steps` and install `job` |
-| `POST /api/local-tools/(ollama\|ocr\|typst\|pandoc\|speech\|qpdf\|browser\|image\|codex-acp)/install` | starts the install job; `{message}` |
+| `POST /api/local-tools/(ollama\|ocr\|typst\|pandoc\|speech\|qpdf\|browser\|image\|codex-acp\|code-map)/install` | starts the install job; `{message}` |
 | `POST /api/local-tools/ocr-languages/install` `{languages: [..]}` | adds language data |
 | `POST /api/local-tools/speech-models/install` `{models: [..]}` | adds speech models; 400 for an unknown name |
-| `POST /api/local-tools/(ollama\|ocr\|ocr-languages\|typst\|pandoc\|speech\|speech-models\|qpdf\|browser\|image\|codex-acp)/cancel` | stops that job; `{cancelled}` |
+| `POST /api/local-tools/(ollama\|ocr\|ocr-languages\|typst\|pandoc\|speech\|speech-models\|qpdf\|browser\|image\|codex-acp\|code-map)/cancel` | stops that job; `{cancelled}` |
 | `GET /api/ollama/models` | `{running, installed: [{name, size, modified}], recommended: [{name, size, ram, languages, notes: {tr, en}, installed}], memory, disk_free}` (starts Ollama when it is installed) |
 | `POST /api/ollama/pull` `{name, force?}` | `{started, warnings}`; 409 with `problems` when the disk is too full or a download runs |
 | `GET /api/ollama/pull` | `{name, status, completed, total, percent, done, error, cancelled, started}` |
@@ -485,6 +488,11 @@ Two more templates use a read-only agent to search sites and compare what they f
   - A small local model seldom searches by itself. Mehteran therefore searches for it and sends the best parts with your message.
   - The chat must be able to read the folder. Hidden files and folders, links, `node_modules`, the folders of git and files over 100 MB (5 MB for plain text) are left out. One project can have 5,000 documents. A scanned PDF needs Tesseract, an OpenDocument or RTF file needs Pandoc.
   - "Models may search the project's documents" in "Project settings" switches this off and deletes the index. Removing the project deletes it too.
+- **The map of the code.** Install "Map of your code" once (Setup, "Local tools" or "Add"). A model can then ask, in every project with code: who calls a function, what a change of it touches, how one function reaches another, what is in a file, which files import it, and which parts are central. The answers are short lines with file and line. The reply says "Used: Map of the code".
+  - [graphify](https://github.com/Graphify-Labs/graphify) makes the map on this computer from the code itself, without a model. The first map of a project with 235 files took 5 seconds; after a change it is brought up to date before the next question.
+  - The map is kept in Mehteran's data folder. Nothing is written into the project. What a model asks for goes to its provider, as any file that it reads.
+  - The map comes from reading the code, not from running it. A call that is made only by name at run time can be missing.
+  - "Models may use the map of the code" in "Project settings" switches this off and deletes the map. Removing the project deletes it too.
 - **Tools.** Claude Code and Antigravity CLI can open the files, and Codex CLI after one small install that the composer offers. For a local model that can call tools Mehteran opens them. Another model (Gemini CLI, or a local model without tools) gets only `AGENTS.md` and `docs/status.md`; the composer says so. "Automatic" takes a tool that can open the files.
 - **"Open in VS Code"** opens the folder, or a changed file at its changed line. Without VS Code the file manager shows the folder. Mehteran never starts a file of the project.
 - **Choosing a folder.** You choose a folder instead of typing its path: here, for a chat that reads or edits a folder, and for the results of a run. The picker starts from your home folder, Desktop, Documents, Downloads, or the folder of your projects. It opens a folder with a press, makes a new one, and takes a pasted path. It lists only folders, without hidden ones; paste the path to open a hidden folder. On a Mac, macOS may ask once whether Mehteran may open Desktop, Documents or Downloads.
@@ -531,7 +539,7 @@ Two more templates use a read-only agent to search sites and compare what they f
 - **Limits.** 50 plugins; 2,000 files and 50 MB when a program of the plugin needs its files. A plugin that its list takes from npm cannot be read.
 
 **Adding.** Setup → "Add" is one search for plugins, skills and connections. The same field takes an address, an install command or the JSON of a server. You can also add all three in a chat, in your own words. A model only offers; you look and confirm, and nothing is installed, saved or removed before that.
-- **Where it looks.** First the lists of Claude Code, Codex, Anthropic's and OpenAI's skills, and the connections that Mehteran names. They are read from GitHub once a day and searched on this computer. Then the [public registry of MCP servers](https://registry.modelcontextprotocol.io), which gets the words of the search. A chat with "Only models on this computer" does not ask the registry. Nor does a local model that gets the facts and chats for local models only: its words stay here. You can search for yourself under Setup > Add.
+- **Where it looks.** Setup > Add also shows the local tools that fit, such as "Map of your code". First the lists of Claude Code, Codex, Anthropic's and OpenAI's skills, and the connections that Mehteran names. They are read from GitHub once a day and searched on this computer. Then the [public registry of MCP servers](https://registry.modelcontextprotocol.io), which gets the words of the search. A chat with "Only models on this computer" does not ask the registry. Nor does a local model that gets the facts and chats for local models only: its words stay here. You can search for yourself under Setup > Add.
 - **The public registry.** Anyone can publish there. Mehteran shows who did: "Published by notion.com" means that the owner of this domain published it. The server of the service itself comes first. Mehteran does not check what a server does. It starts a package (npm, PyPI or a container) in the version that the entry names; the program that starts it (`npx`, `uvx` or `docker`) must be on this computer.
 - **Qdrant** is in the list as a searchable memory on this computer: the models store notes and find them by their meaning. It needs `uvx` (the program uv), but no account.
 - **Ask.** "Find me a plugin for Notion": the model searches, and a card under its reply shows the one that fits. "Look inside" opens the same window as in Setup.
@@ -636,6 +644,7 @@ The environment variable `MEHTERAN_HOME` replaces this folder. Subfolders:
 - `conversations/<id>/`: one folder per conversation of the Chat tab: `conversation.json`, `messages.jsonl`, `files/<message>/` (attachments), `turns/<message>/` (the prompt, the answer and the live log of each reply) and `work/<tool>/` (the tool's empty working folder).
 - `databases/mehteran.sqlite3`: the state of every run and node (SQLite, WAL mode).
 - `databases/documents/<project>.sqlite3`: the index of a project's documents. It holds a copy of their texts.
+- `databases/code/<project>/`: the map of a project's code.
 - `configurations/`: what the Setup tab keeps: `providers.toml` (the account of Setup's first question, the model order, calls at once, "API key (billed)", the Ollama model and options; no secrets), `models.json` (the model lists read from the tools), `quota.json` (the last usage limit that a model test met), `memory.json` (the facts of the Chat tab's memory), `schedules.json` and `usage.json` (what Claude Code last reported about its limits).
 - `jobs/`: the logs of the installs started from the Setup tab.
 - `evals/`: the reports of `mehter eval`.

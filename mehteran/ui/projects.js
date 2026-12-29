@@ -137,6 +137,7 @@ function projectSettings(p) {
   const local = h("input", {type: "checkbox", checked: p.privacy === "local"});
   const shared = h("input", {type: "checkbox", id: "project-chats", checked: p.shared_chats !== false});
   const searched = h("input", {type: "checkbox", id: "project-documents", checked: p.search_documents !== false});
+  const mapped = h("input", {type: "checkbox", id: "project-code-map", checked: p.code_map !== false});
   const model = chatModelPicker(p.model || "auto");
   const connected = connectionChoice(p.tools_off || []);
   const remove = h("button", {type: "button", class: "btn danger project-remove", onclick: async () => {
@@ -155,9 +156,11 @@ function projectSettings(p) {
     h("div", {class: "stack"}, h("label", {class: "check"}, shared, h("span", {}, S("project_chats"))),
       h("p", {class: "small muted"}, S("project_chats_note"))),
     h("div", {class: "stack"}, h("label", {class: "check"}, searched, h("span", {}, S("project_documents"))),
-      h("p", {class: "small muted"}, S("project_documents_note"))), connected.el], async () => {
+      h("p", {class: "small muted"}, S("project_documents_note"))),
+    h("div", {class: "stack"}, h("label", {class: "check"}, mapped, h("span", {}, S("project_code_map"))),
+      h("p", {class: "small muted"}, S("project_code_map_note"), p.code_map_ready ? null : [" ", h("a", {href: "#setup/tools", onclick: () => dialog.close()}, S("code_map_install_title"))])), connected.el], async () => {
     await api("PUT", `/api/projects/${p.id}`, {name: name.value, access: access.value, privacy: local.checked ? "local" : "", model: model.read(),
-      tools_off: connected.read(), shared_chats: shared.checked, search_documents: searched.checked});
+      tools_off: connected.read(), shared_chats: shared.checked, search_documents: searched.checked, code_map: mapped.checked});
     await projectsLoad();
     route();  // the page and the composer show the new rights
   }, remove);

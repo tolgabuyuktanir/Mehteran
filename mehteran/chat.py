@@ -74,7 +74,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import addons, asks, checkpoints, connections, copies, doc_search, folder_tools, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, schema, skills, team
+from . import addons, asks, checkpoints, code_map, connections, copies, doc_search, folder_tools, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, schema, skills, team
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -624,6 +624,8 @@ class Chats:
             project = projects.update(self.home, project_id, changes)
         if not doc_search.searched(project):
             doc_search.forget(self.home, project_id)
+        if not code_map.mapped(project):
+            code_map.forget(self.home, project_id)
         return project
 
     def project_remove(self, project_id: str) -> None:
@@ -637,6 +639,7 @@ class Chats:
                     self._store(folder, {**conv, "project": "", "folder": "", "access": "chat"})
             projects.remove(self.home, project_id)
         doc_search.forget(self.home, project_id)
+        code_map.forget(self.home, project_id)
         self._drop_checkpoints()
 
     def _folder_free(self, where: str, edits_only: bool) -> None:
@@ -1253,6 +1256,9 @@ class Chats:
         documents = able and self.tools_of(provider) and access != "chat" and doc_search.offered(project)
         if documents:
             tools_mark = f"{tools_mark} documents".strip()
+        code = able and self.tools_of(provider) and access != "chat" and code_map.offered(project)
+        if code:
+            tools_mark = f"{tools_mark} code".strip()
         may_read = able and self.tools_of(provider) and bool(skills.enabled(self.home))
         if may_read:
             tools_mark = f"{tools_mark} skills".strip()
@@ -1260,7 +1266,7 @@ class Chats:
         # plain answer slower, and a small model on this computer has little room for them.
         if able and self.tools_of(provider) and not turn.unattended and (
                 addons.WANTED.search("\n".join(m["text"] for m in messages[-3:] if m["role"] == "user"))
-                or style == "text" and (tools or chats or documents or may_read or turn.ask or "addons" in known.get("tools", "").split())):
+                or style == "text" and (tools or chats or documents or code or may_read or turn.ask or "addons" in known.get("tools", "").split())):
             said = addons.said(messages)
             tools_mark = f"{tools_mark} addons".strip()
         else:
@@ -1274,7 +1280,7 @@ class Chats:
         work = folder / "work" / provider
         work.mkdir(parents=True, exist_ok=True)
         context = whole = model_context(spec, model)
-        runs_tools = style == "messages" and bool(tools or chats or documents or may_read or said is not None or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
+        runs_tools = style == "messages" and bool(tools or chats or documents or code or may_read or said is not None or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
         if runs_tools:
             context //= 2
         timeout = self.engine.provider_cfg["general"].get("timeout", 1200) * (LEAD_TIME if turn.ask else 1)
@@ -1291,7 +1297,7 @@ class Chats:
             seen = resume and known.get("memory_rev") == facts["rev"]
             offer = offers.block(self.home, local_model, chars, services=able and self.tools_of(provider) and not turn.local_only) if turn.suggest else ""
             offer_seen = resume and known.get("offers") == offers.mark(offer)
-            about = "\n\n".join([projects.block(project, access, chars), *([project_chats.SYSTEM] if chats else []), *([doc_search.SYSTEM] if documents else [])]) if project else ""
+            about = "\n\n".join([projects.block(project, access, chars), *([project_chats.SYSTEM] if chats else []), *([doc_search.SYSTEM] if documents else []), *([code_map.SYSTEM] if code else [])]) if project else ""
             about_seen = resume and known.get("project") == projects.mark(about)
             known_skills = skills.block(self.home, chars, may_read)
             skills_seen = resume and known.get("skills") == projects.mark(known_skills)
@@ -1304,10 +1310,10 @@ class Chats:
                     "session": {"id": session_id, "resume": resume}, "stream": str(turn.stream), "result": str(turn.result),
                     "unattended": turn.unattended}
             served = self._serve_asks(folder, turn, conv, attempt, timeout) if turn.ask else None
-            if tools or served or chats or documents or may_read or said is not None:
+            if tools or served or chats or documents or code or may_read or said is not None:
                 chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder,
                                                   {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None, may_read, said, not turn.local_only and not local_model,  # it may know what stays here: no word of it goes to the registry
-                                                  project["id"] if documents else "")
+                                                  project["id"] if documents else "", project["id"] if code else "")
                 leading = asks.SYSTEM + (("" if access != "edit" else asks.SYSTEM_APART if served.apart else asks.SYSTEM_ALONE) + asks.SYSTEM_END) if served else ""
                 chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], addons.SYSTEM if said is not None else "", leading) if part)
             if built["messages"] is not None:

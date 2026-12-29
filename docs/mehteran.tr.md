@@ -201,6 +201,8 @@ Yeni bir arayüz dili: `mehteran/languages.json` içindeki kaydına `"ui": true`
 
 **qpdf** bozuk PDF'leri onarır, parolasız açılan PDF'lerin şifrelemesini kaldırır. `document.extract` bir PDF'i okuyamazsa (pdftotext başarısız olursa) qpdf'e onarılmış bir kopya yazdırır ve onu okur; qpdf yoksa ilk hata geçerlidir. Kurulum: sabit sürümlü conda-forge paketi `qpdf=12.4.2` (yaklaşık 6 MB indirme) `.runtime/qpdf` içine.
 
+**graphify** bir projenin kodunun haritasını çıkarır ("Kodunuzun haritası", Projeler bölümüne bakın). PyPI'den, `mehteran/code_map_lock.txt` dosyasındaki sürümler ve SHA-256 sağlamalarıyla `.runtime/code-map` içindeki kendi Python ortamına kurulur (yaklaşık 170 MB). Yalnızca hazır paketler alınır; hiçbir kurulum betiği çalışmaz. Python 3.11.5 ya da daha yenisi gerekir.
+
 conda-forge kurulumları (konuşmayı metne çevirme, qpdf) micromamba ister; yoksa Mehteran'ın araç kurucusu onu önce Poppler ile birlikte kurar (onay penceresi bunu söyler).
 
 **Önerilen Ollama modelleri** arasında bir resim okuyan model (`qwen2.5vl:7b`, 6,0 GB) ve bir gömme (embedding) modeli (`bge-m3:567m`, 1,2 GB) de vardır, öyle etiketlidir. Mehteran'ın adımları henüz modele resim göndermez; gömme modeli de bir adımın modeli olamaz. Gömme modeli bir projenin belgelerinde arama için kullanılır; resim okuyan model ileride kullanılmak üzere listelenir.
@@ -216,6 +218,7 @@ conda-forge kurulumları (konuşmayı metne çevirme, qpdf) micromamba ister; yo
 ./mehter install-local qpdf                       qpdf'i kurar
 ./mehter install-local browser                    ajan adımlarının tarayıcısını kurar (Playwright MCP)
 ./mehter install-local codex-acp                  Codex'in bir sohbetin klasöründe çalışmasını sağlar (Codex ACP)
+./mehter install-local code-map                   bir projenin kodunun haritasını çıkaran aracı kurar (graphify)
 ./mehter browser-signin [url]                     oturum açmak için Chrome'u ajan adımlarının profiliyle açar
 ```
 
@@ -228,10 +231,10 @@ Kurulum sekmesinin API'si:
 | `PUT /api/setup/primary` `{primary}` | `claude`, `codex`, `antigravity`, `ollama` ya da `""`: kaydeder, o aracı `order` başına koyar (`ollama` değil), eksiklerin kurulumunu başlatır (`ollama` için Ollama kurulum işini de); `""` seçimi temizler. `{primary, message?}`; başka bir değer için 400 |
 | `GET /api/local-tools` | `{tools: [ollama, ocr, typst, pandoc, speech, qpdf], pull}` (aşağıda) |
 | `POST /api/needs` `{template \| run, files: {girdi: [adlar]}}` ya da `{tools: [..]}` | `{tools}`: bir çalıştırmanın eksik araçları; her biri `steps` ve kurulum işi `job` ile |
-| `POST /api/local-tools/(ollama\|ocr\|typst\|pandoc\|speech\|qpdf\|browser\|image\|codex-acp)/install` | kurulum işini başlatır; `{message}` |
+| `POST /api/local-tools/(ollama\|ocr\|typst\|pandoc\|speech\|qpdf\|browser\|image\|codex-acp\|code-map)/install` | kurulum işini başlatır; `{message}` |
 | `POST /api/local-tools/ocr-languages/install` `{languages: [..]}` | dil verisi ekler |
 | `POST /api/local-tools/speech-models/install` `{models: [..]}` | konuşma modeli ekler; bilinmeyen bir ad için 400 |
-| `POST /api/local-tools/(ollama\|ocr\|ocr-languages\|typst\|pandoc\|speech\|speech-models\|qpdf\|browser\|image\|codex-acp)/cancel` | o işi durdurur; `{cancelled}` |
+| `POST /api/local-tools/(ollama\|ocr\|ocr-languages\|typst\|pandoc\|speech\|speech-models\|qpdf\|browser\|image\|codex-acp\|code-map)/cancel` | o işi durdurur; `{cancelled}` |
 | `GET /api/ollama/models` | `{running, installed: [{name, size, modified}], recommended: [{name, size, ram, languages, notes: {tr, en}, installed}], memory, disk_free}` (kuruluysa Ollama'yı başlatır) |
 | `POST /api/ollama/pull` `{name, force?}` | `{started, warnings}`; disk çok doluysa ya da bir indirme sürüyorsa `problems` ile 409 |
 | `GET /api/ollama/pull` | `{name, status, completed, total, percent, done, error, cancelled, started}` |
@@ -485,6 +488,11 @@ Bir adım nasıl çalışır:
   - Küçük bir yerel model kendiliğinden pek arama yapmaz. Bu yüzden onun yerine Mehteran arar ve en uygun bölümleri mesajınızla birlikte gönderir.
   - Sohbetin klasörü okuyabilmesi gerekir. Gizli dosya ve klasörler, bağlantılar (link), `node_modules`, git'in klasörleri ve 100 MB'ı (düz metinde 5 MB'ı) aşan dosyalar dışarıda kalır. Bir projede en çok 5.000 belge aranır. Taranmış bir PDF için Tesseract, OpenDocument ya da RTF dosyası için Pandoc gerekir.
   - "Proje ayarları"ndaki "Modeller projenin belgelerinde arama yapabilir" bunu kapatır ve dizini siler. Projeyi kaldırmak da dizini siler.
+- **Kodun haritası.** "Kodunuzun haritası"nı bir kez kurun (Kurulum'da "Yerel araçlar" ya da "Ekle"). Bundan sonra kod içeren her projede model şunları sorabilir: bir işlevi kim çağırıyor, onu değiştirmek nereleri etkiler, bir işlevden ötekine nasıl gidiliyor, bir dosyada neler var, o dosyayı hangi dosyalar kullanıyor ve hangi parçalar merkezde. Yanıtlar, dosya ve satır içeren kısa satırlardır. Modelin yanıtında "Kullandı: Kodun haritası" yazar.
+  - Haritayı [graphify](https://github.com/Graphify-Labs/graphify) bu bilgisayarda, model kullanmadan, kodun kendisinden çıkarır. 235 dosyalı bir projenin ilk haritası 5 saniye sürdü; bir değişiklikten sonraki ilk soruda harita önce güncellenir.
+  - Harita Mehteran'ın veri klasöründe durur; projeye hiçbir şey yazılmaz. Modelin sorduğu bölüm, okuduğu her dosya gibi o modelin sağlayıcısına gider.
+  - Harita kodu çalıştırarak değil, okuyarak çıkar. Yalnızca çalışma anında adıyla yapılan bir çağrı haritada eksik olabilir.
+  - "Proje ayarları"ndaki "Modeller kodun haritasını kullanabilir" bunu kapatır ve haritayı siler. Projeyi kaldırmak da haritayı siler.
 - **Araçlar.** Dosyaları Claude Code ve Antigravity CLI, mesaj kutusunun önerdiği küçük bir kurulumdan sonra Codex CLI da açabilir. Araç çağırabilen yerel bir model için onları Mehteran açar. Başka bir model (Gemini CLI ya da araç çağıramayan yerel bir model) yalnızca `AGENTS.md` ve `docs/status.md` dosyalarını alır; mesaj kutusu bunu söyler. "Otomatik", dosyaları açabilen bir aracı seçer.
 - **"VS Code'da aç"** klasörü ya da değişen bir dosyayı değişen satırında açar. VS Code yoksa dosya yöneticisi klasörü gösterir. Mehteran projedeki bir dosyayı hiçbir zaman çalıştırmaz.
 - **Klasör seçme.** Klasörün yolunu yazmaz, klasörü seçersiniz: burada, bir klasörü okuyan ya da düzenleyen sohbette ve bir çalıştırmanın sonuçları için. Seçici ev klasörünüzden, Masaüstü, Belgeler ya da İndirilenler klasöründen ya da projelerinizin klasöründen başlar. Bir klasörü tek basışla açar, yeni klasör oluşturur ve yapıştırılan bir yolu kabul eder. Yalnızca klasörleri listeler, gizli olanları göstermez; gizli bir klasörü açmak için yolunu yapıştırın. Mac'te macOS, Mehteran'ın Masaüstü, Belgeler ya da İndirilenler klasörünü açıp açamayacağını bir kez sorabilir.
@@ -531,7 +539,7 @@ Bir adım nasıl çalışır:
 - **Sınırlar.** 50 eklenti; eklentinin bir programı dosyalarına ihtiyaç duyuyorsa 2.000 dosya ve 50 MB. Listesinin npm'den aldığı bir eklenti okunamaz.
 
 **Ekleme.** Kurulum → "Ekle", eklentiler, beceriler ve bağlantılar için tek aramadır. Aynı alan bir adresi, bir kurulum komutunu ya da bir sunucunun JSON'unu da alır. Üçünü de sohbette, kendi sözlerinizle de ekleyebilirsiniz. Model yalnızca önerir; siz bakar ve onaylarsınız. Ondan önce hiçbir şey kurulmaz, saklanmaz ya da kaldırılmaz.
-- **Nerede arar?** Önce Claude Code ve Codex listelerinde, Anthropic ve OpenAI becerilerinde ve Mehteran'ın adını verdiği bağlantılarda arar. Bunlar GitHub'dan günde bir kez okunur ve bu bilgisayarda aranır. Sonra [herkese açık MCP kayıt defterine](https://registry.modelcontextprotocol.io) bakar; arama sözcükleri oraya gider. "Yalnızca bu bilgisayardaki modeller" seçili bir sohbet kayıt defterine sormaz. Yalnızca yerel modellere açık bilgileri ve sohbetleri gören yerel bir model de sormaz: sözcükleri bu bilgisayarda kalır. Kendiniz Kurulum > Ekle bölümünde arayabilirsiniz.
+- **Nerede arar?** Kurulum > Ekle, "Kodunuzun haritası" gibi uygun yerel araçları da gösterir. Önce Claude Code ve Codex listelerinde, Anthropic ve OpenAI becerilerinde ve Mehteran'ın adını verdiği bağlantılarda arar. Bunlar GitHub'dan günde bir kez okunur ve bu bilgisayarda aranır. Sonra [herkese açık MCP kayıt defterine](https://registry.modelcontextprotocol.io) bakar; arama sözcükleri oraya gider. "Yalnızca bu bilgisayardaki modeller" seçili bir sohbet kayıt defterine sormaz. Yalnızca yerel modellere açık bilgileri ve sohbetleri gören yerel bir model de sormaz: sözcükleri bu bilgisayarda kalır. Kendiniz Kurulum > Ekle bölümünde arayabilirsiniz.
 - **Herkese açık kayıt defteri.** Oraya herkes yayımlayabilir. Mehteran kimin yayımladığını gösterir: "Yayımlayan: notion.com", bu alan adının sahibinin yayımladığı anlamına gelir. Servisin kendi sunucusu önce gelir. Mehteran bir sunucunun ne yaptığını denetlemez. Bir paketi (npm, PyPI ya da kapsayıcı) kaydın adını verdiği sürümle başlatır; onu başlatan program (`npx`, `uvx` ya da `docker`) bu bilgisayarda bulunmalıdır.
 - **Qdrant**, listede bu bilgisayardaki aranabilir bir hafıza olarak durur: modeller not saklar ve onları anlamlarıyla bulur. `uvx` (uv programı) ister, hesap istemez.
 - **İsteyin.** "Bana Notion için bir eklenti bul": model arar; yanıtın altındaki kart uygun olanı gösterir. "İçine bak", Kurulum'daki pencerenin aynısını açar.
@@ -636,6 +644,7 @@ Mehteran verilerini kod klasörünün dışında tutar:
 - `conversations/<id>/`: Sohbet sekmesindeki her sohbet için bir klasör: `conversation.json`, `messages.jsonl`, `files/<mesaj>/` (ekler), `turns/<mesaj>/` (her yanıtın istemi, cevabı ve canlı günlüğü) ve `work/<araç>/` (aracın boş çalışma klasörü).
 - `databases/mehteran.sqlite3`: her çalıştırmanın ve düğümün durumu (SQLite, WAL kipi).
 - `databases/documents/<proje>.sqlite3`: bir projenin belgelerinin dizini. Metinlerinin bir kopyasını tutar.
+- `databases/code/<proje>/`: bir projenin kodunun haritası.
 - `configurations/`: Kurulum sekmesinin sakladıkları: `providers.toml` (Kurulumun ilk sorusundaki hesap, model sırası, aynı anda çağrı sayısı, "API anahtarı (ücretli)", Ollama modeli ve seçenekleri; gizli bilgi yok), `models.json` (araçlardan okunan model listeleri), `quota.json` (bir model denemesinin karşılaştığı son kullanım sınırı), `memory.json` (Sohbet sekmesindeki belleğin bilgileri), `schedules.json` ve `usage.json` (Claude Code'un sınırları hakkında son bildirdiği).
 - `jobs/`: Kurulum sekmesinden başlatılan kurulumların günlükleri.
 - `evals/`: `mehter eval` raporları.

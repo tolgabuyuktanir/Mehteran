@@ -257,7 +257,7 @@
     <figure><div class="shot"><img src="assets/readme/en-chat.jpg" alt="The Chat tab: Claude Code answers with a table of risks, then Codex CLI gives a second opinion in the same conversation" width="1600" height="900" loading="lazy"></div><figcaption>Claude Code answers with a table and suggests a fact for the memory. The next message goes to Codex CLI, which gets Claude's reply too and gives a second opinion.</figcaption></figure>
     <ul>
       <li><b>Change the model on any message.</b> Mehteran keeps the conversation itself, so the new model gets the earlier messages too. <b>Try again with…</b> under the last message answers it again with the model you choose.</li>
-      <li><b>Projects</b>: a folder on your disk with its chats. <b>New project</b> makes a folder or takes an existing one; every chat in it works there. The rules in <code>AGENTS.md</code>, the state in <code>docs/status.md</code> and the titles of the decisions and notes go to every model of the project. A model can also search the project's other chats, whichever model wrote them; <b>Project settings</b> switches this off, and a chat with only local models stays closed. A model can search all documents of the folder at once (PDF, Word, Excel, PowerPoint, text) and names the file that the answer comes from. The index stays on your computer; with an embedding model in Ollama the search also finds the same meaning in other words. <b>Open in VS Code</b> opens the folder, or a changed file at its line. Claude Code and Antigravity CLI can open the files; other models get only those texts.</li>
+      <li><b>Projects</b>: a folder on your disk with its chats. <b>New project</b> makes a folder or takes an existing one; every chat in it works there. The rules in <code>AGENTS.md</code>, the state in <code>docs/status.md</code> and the titles of the decisions and notes go to every model of the project. A model can also search the project's other chats, whichever model wrote them; <b>Project settings</b> switches this off, and a chat with only local models stays closed. A model can search all documents of the folder at once (PDF, Word, Excel, PowerPoint, text) and names the file that the answer comes from. The index stays on your computer; with an embedding model in Ollama the search also finds the same meaning in other words. With <b>Map of your code</b> installed, every model can ask who calls a function and what a change touches. <b>Open in VS Code</b> opens the folder, or a changed file at its line. Claude Code and Antigravity CLI can open the files; other models get only those texts.</li>
       <li><b>Connections</b>: connect GitHub, web search, library documentation or any other MCP server once, in <b>Setup</b> → <b>Connections</b>; Claude Code, Codex, Antigravity CLI and the local models that can call tools can then use it. At first the models only read; <b>May also change things</b> lets them change things without asking you each time. A project and a chat can leave a connection out.</li>
       <li><b>Skills</b>: instructions for a kind of work, for example how your weekly report looks. Write one, or add some from a public repository on GitHub or a folder, in <b>Setup</b> → <b>Skills</b>; you read them before they are kept. The models that can use tools read the one that fits; the <b>+</b> menu gives one to any model. Mehteran never runs the scripts of a skill.</li>
       <li><b>Plugins</b>: skills and connections that belong together, installed once for every model in <b>Setup</b> → <b>Plugins</b>. Search the public directories of plugins for Claude Code and Codex, or give a repository on GitHub or a folder; plugins of Antigravity work too. You see what a plugin has before it is installed; one that runs a program on this computer can do what you can do, so install only what you trust.</li>
@@ -387,6 +387,7 @@ outputs:
         <tr><td>Pandoc</td><td>EPUB export, Word files with real equations, and reading <code>.odt</code> / <code>.rtf</code>.</td></tr>
         <tr><td>Speech to text</td><td>whisper.cpp with ffmpeg: turns audio and video files into text, on this computer.</td></tr>
         <tr><td>qpdf</td><td>Repairs damaged PDFs before they are read.</td></tr>
+        <tr><td>graphify</td><td>Makes a map of a project's code: every model can ask who calls a function and what a change touches.</td></tr>
       </tbody>
     </table></div>
 <pre><code>./mehter install-local ollama
@@ -394,7 +395,8 @@ outputs:
 ./mehter install-local typst
 ./mehter install-local pandoc
 ./mehter install-local speech base
-./mehter install-local qpdf</code></pre>
+./mehter install-local qpdf
+./mehter install-local code-map</code></pre>
     <p class="note">Mehteran sizes the context of each Ollama call to the prompt. When a document is still too long for the model, the step fails with a clear message instead of answering from a cut text. Use a loop step (<code>ai.map</code>) or a model with a larger context.</p>
   </section>
 
@@ -730,7 +732,7 @@ outputs:
     <figure><div class="shot"><img src="assets/readme/tr-chat.jpg" alt="Sohbet sekmesi: Claude Code risk tablosuyla yanıtlar, ardından Codex CLI aynı sohbette ikinci görüşü verir" width="1600" height="900" loading="lazy"></div><figcaption>Claude Code bir tabloyla yanıtlar ve belleğe bir bilgi önerir. Sonraki mesaj Codex CLI'a gider; Codex, Claude'un yanıtını da alır ve ikinci görüşü verir.</figcaption></figure>
     <ul>
       <li><b>Modeli her mesajda değiştirin.</b> Sohbeti Mehteran kendisi saklar; bu yüzden yeni model önceki mesajları da alır. Son mesajın altındaki <b>Başka modelle yeniden dene…</b> o mesajı seçtiğiniz modelle yeniden yanıtlar.</li>
-      <li><b>Projeler</b>: diskinizdeki bir klasör ve onun sohbetleri. <b>Yeni proje</b> bir klasör oluşturur ya da var olanı alır; içindeki her sohbet orada çalışır. <code>AGENTS.md</code> dosyasındaki kurallar, <code>docs/status.md</code> dosyasındaki durum ve kararlar ile notların başlıkları projenin her modeline gider. Model, projenin diğer sohbetlerinde de arama yapabilir; onları hangi modelin yazdığı fark etmez. Bunu <b>Proje ayarları</b> kapatır; yalnızca yerel modellerle çalışan bir sohbet kapalı kalır. Model, klasördeki bütün belgelerde (PDF, Word, Excel, PowerPoint, metin) tek seferde arama yapabilir ve yanıtın hangi dosyadan geldiğini yazar. Dizin bilgisayarınızda kalır; Ollama'da bir gömme (embedding) modeli varsa arama aynı anlama gelen başka sözleri de bulur. <b>VS Code'da aç</b> klasörü ya da değişen bir dosyayı ilgili satırında açar. Dosyaları Claude Code ve Antigravity CLI açabilir; öteki modeller yalnızca bu metinleri alır.</li>
+      <li><b>Projeler</b>: diskinizdeki bir klasör ve onun sohbetleri. <b>Yeni proje</b> bir klasör oluşturur ya da var olanı alır; içindeki her sohbet orada çalışır. <code>AGENTS.md</code> dosyasındaki kurallar, <code>docs/status.md</code> dosyasındaki durum ve kararlar ile notların başlıkları projenin her modeline gider. Model, projenin diğer sohbetlerinde de arama yapabilir; onları hangi modelin yazdığı fark etmez. Bunu <b>Proje ayarları</b> kapatır; yalnızca yerel modellerle çalışan bir sohbet kapalı kalır. Model, klasördeki bütün belgelerde (PDF, Word, Excel, PowerPoint, metin) tek seferde arama yapabilir ve yanıtın hangi dosyadan geldiğini yazar. Dizin bilgisayarınızda kalır; Ollama'da bir gömme (embedding) modeli varsa arama aynı anlama gelen başka sözleri de bulur. <b>Kodunuzun haritası</b> kuruluysa her model, bir işlevi kimin çağırdığını ve bir değişikliğin nereleri etkilediğini sorabilir. <b>VS Code'da aç</b> klasörü ya da değişen bir dosyayı ilgili satırında açar. Dosyaları Claude Code ve Antigravity CLI açabilir; öteki modeller yalnızca bu metinleri alır.</li>
       <li><b>Bağlantılar</b>: GitHub'ı, web aramasını, kütüphane belgelerini ya da başka bir MCP sunucusunu <b>Kurulum</b> → <b>Bağlantılar</b> bölümünde bir kez bağlayın; Claude Code, Codex, Antigravity CLI ve araç çağırabilen yerel modeller onu kullanabilir. Modeller başta yalnızca okur; <b>Değişiklik de yapabilsin</b>, size her seferinde sormadan değişiklik yapmalarına izin verir. Bir proje ya da sohbet bir bağlantıyı dışarıda bırakabilir.</li>
       <li><b>Beceriler</b>: bir iş türü için talimatlar, örneğin haftalık raporunuzun nasıl olacağı. <b>Kurulum</b> → <b>Beceriler</b> bölümünde kendiniz yazın ya da GitHub'daki açık bir depodan veya bir klasörden ekleyin; saklanmadan önce okursunuz. Araç kullanabilen modeller uygun olanı kendileri okur; <b>+</b> menüsü bir beceriyi istediğiniz modele verir. Mehteran bir becerinin betiklerini hiçbir zaman çalıştırmaz.</li>
       <li><b>Eklentiler</b>: birbirine ait beceriler ve bağlantılar; <b>Kurulum</b> → <b>Eklentiler</b> bölümünde her model için bir kez kurulur. Claude Code ve Codex eklentilerinin herkese açık dizinlerinde arayın ya da GitHub'daki bir depoyu veya bir klasörü verin; Antigravity eklentileri de çalışır. Kurmadan önce eklentide ne olduğunu görürsünüz; bu bilgisayarda program çalıştıran bir eklenti sizin yapabildiğiniz her şeyi yapabilir, bu yüzden yalnızca güvendiğinizi kurun.</li>
@@ -860,6 +862,7 @@ outputs:
         <tr><td>Pandoc</td><td>EPUB çıktısı, gerçek denklemli Word dosyaları ve <code>.odt</code> / <code>.rtf</code> okuma.</td></tr>
         <tr><td>Konuşmayı yazıya çevirme</td><td>whisper.cpp ve ffmpeg: ses ve video dosyalarını bu bilgisayarda metne çevirir.</td></tr>
         <tr><td>qpdf</td><td>Bozuk PDF'leri okunmadan önce onarır.</td></tr>
+        <tr><td>graphify</td><td>Bir projenin kodunun haritasını çıkarır: her model bir işlevi kimin çağırdığını ve bir değişikliğin nereleri etkilediğini sorabilir.</td></tr>
       </tbody>
     </table></div>
 <pre><code>./mehter install-local ollama
@@ -867,7 +870,8 @@ outputs:
 ./mehter install-local typst
 ./mehter install-local pandoc
 ./mehter install-local speech base
-./mehter install-local qpdf</code></pre>
+./mehter install-local qpdf
+./mehter install-local code-map</code></pre>
     <p class="note">Mehteran her Ollama çağrısının bağlam boyutunu isteme göre ayarlar. Belge model için yine de çok uzunsa adım, kesilmiş bir metinden cevap vermek yerine açık bir mesajla başarısız olur. Bir döngü adımı (<code>ai.map</code>) ya da bağlamı daha büyük bir model kullanın.</p>
   </section>
 
