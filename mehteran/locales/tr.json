@@ -2033,6 +2033,7 @@
   "step_connections_local": "bağlantı kullanan bir adım bu bilgisayarın dışındaki hizmetlere istek gönderir; bu yüzden \"Yalnızca bu bilgisayardaki modeller\" seçeneğiyle çalışamaz",
   "step_connections_model": "{name} bir adımda bağlantı kullanamıyor. Başka bir model seçin.",
   "step_connections_changed": "İş akışı ya da bağlantılar bu arada değişti. Listeye yeniden bakın.",
+  "step_connections_apart": "{names} bağlantıları tek adımda birlikte olamaz: birinde kendi verileriniz olabilir, diğerinden gelen bir metin de modele bunları dışarı gönderttirebilir. Bunları ayrı adımlara koyun",
   "step_tools_used": "Kullanılanlar: {names}",
   "step_tools_unused": "Model bağlantılarından hiçbirini kullanmadı."
  }

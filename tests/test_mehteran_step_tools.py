@@ -93,6 +93,17 @@ class CheckTests(StepCase):
         with mock.patch.object(step_tools, "takes_tools", lambda cfg, name: False):
             self.assertIn("nodes.ask", self.problems(flow(", connections: [notes]", "auto")), "`auto` has no model for it")
 
+    def test_a_step_does_not_mix_the_users_data_with_another_service(self):
+        self.notes()
+        connections.add(self.home, server=json.dumps({"mcpServers": {"Other": {"command": self.command[0], "args": self.command[1:]}}}))
+        both = flow(", connections: [notes, other]")
+        self.allow(both)
+        self.assertIn("nodes.ask: the connections Notes, Other", self.problems(both))
+        with mock.patch.object(connections, "apart", return_value=True):
+            run = self.engine_.start(both, launch=False)
+        self.engine_.launch(run)
+        self.assertEqual(self.engine_.wait(run, 60), "failed", "checked again when the step starts")
+
     def test_a_skill_that_is_missing(self):
         text = flow(", skills: [house-style]")
         self.assertIn("house-style", self.problems(text))
@@ -141,6 +152,16 @@ class RunTests(StepCase):
         self.engine_.launch(run)
         self.assertEqual(self.engine_.wait(run, 60), "failed")
 
+    def test_a_permission_that_is_gone_stops_a_run_that_goes_on_later(self):
+        self.notes()
+        self.allow()
+        run = self.engine_.start(READS, launch=False)
+        step_tools.forget(self.home, "test-flow")
+        with mock.patch.object(connections, "serve", side_effect=AssertionError("served")):
+            self.engine_.launch(run)
+            self.assertEqual(self.engine_.wait(run, 60), "failed")
+        self.assertIn("allow this first", str(self.engine_.get(run)["nodes"]["ask"]["error"]))
+
     def test_a_fact_that_stays_on_this_computer_is_not_given_to_a_step_with_connections(self):
         memory.add(self.home, "The code word is drum", local=True)
         memory.add(self.home, "I live by the sea")
@@ -154,7 +175,10 @@ class RunTests(StepCase):
 
     def test_a_local_model_gets_the_messages_and_its_context(self):
         self.notes()
+        self.allow()
         wf = schema.parse(READS)
+        (self.home / "executions" / "r").mkdir(parents=True)
+        (self.home / "executions" / "r" / "workflow.yaml").write_text(READS, encoding="utf-8")
         cfg = {"providers": {"ollama": {"api": "ollama", "options": {"num_ctx": 9000}}}}
         ctx = mock.Mock(config=wf.nodes["ask"]["config"], provider="ollama/small", provider_cfg=cfg, run_dir=self.home / "executions" / "r",
                         node_dir=self.home / "executions" / "r" / "ask")

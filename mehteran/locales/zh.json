@@ -2032,6 +2032,7 @@
   "step_connections_local": "使用连接的步骤会向这台电脑以外的服务发送请求，因此不能在“仅使用本机上的模型”模式下运行",
   "step_connections_model": "{name} 无法在步骤中使用连接。请选择其他模型。",
   "step_connections_changed": "工作流或连接在此期间发生了变化。请重新查看列表。",
+  "step_connections_apart": "连接 {names} 不能放在同一个步骤中：其中一个可能包含您自己的数据，而另一个返回的内容可能会让模型把这些数据发送出去。请把它们放到不同的步骤中",
   "step_tools_used": "已使用：{names}",
   "step_tools_unused": "模型没有使用任何连接。"
  }

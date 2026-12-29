@@ -2032,6 +2032,7 @@
   "step_connections_local": "langkah dengan sambungan menghantar permintaan kepada perkhidmatan di luar komputer ini, jadi ia tidak boleh berjalan dengan \"Hanya model pada komputer ini\"",
   "step_connections_model": "{name} tidak boleh menggunakan sambungan dalam satu langkah. Pilih model lain.",
   "step_connections_changed": "Aliran kerja atau sambungan telah berubah. Lihat semula senarai.",
+  "step_connections_apart": "sambungan {names} tidak boleh berada bersama dalam satu langkah: salah satunya mungkin mengandungi data anda sendiri, dan apa yang dipulangkan oleh sambungan lain boleh menyebabkan model menghantarnya ke luar. Letakkannya dalam langkah berasingan",
   "step_tools_used": "Digunakan: {names}",
   "step_tools_unused": "Model tidak menggunakan mana-mana sambungannya."
  }

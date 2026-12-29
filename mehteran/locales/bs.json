@@ -2032,6 +2032,7 @@
   "step_connections_local": "korak s vezama šalje zahtjeve servisima izvan ovog računara, pa ne može raditi uz \"Samo modeli na ovom računaru\"",
   "step_connections_model": "{name} ne može koristiti veze u koraku. Izaberite drugi model.",
   "step_connections_changed": "Radni tok ili veze su se u međuvremenu promijenili. Ponovo pogledajte listu.",
+  "step_connections_apart": "veze {names} ne mogu biti zajedno u jednom koraku: jedna od njih može sadržavati vaše podatke, a ono što druga vrati moglo bi navesti model da ih pošalje van. Stavite ih u odvojene korake",
   "step_tools_used": "Korišteno: {names}",
   "step_tools_unused": "Model nije koristio nijednu od svojih veza."
  }

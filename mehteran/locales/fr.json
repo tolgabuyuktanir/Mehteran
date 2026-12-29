@@ -2032,6 +2032,7 @@
   "step_connections_local": "une étape avec connexions envoie des requêtes à des services hors de cet ordinateur ; elle ne peut donc pas s'exécuter avec « Uniquement les modèles de cet ordinateur »",
   "step_connections_model": "{name} ne peut pas utiliser de connexions dans une étape. Choisissez un autre modèle.",
   "step_connections_changed": "Le flux de travail ou les connexions ont changé entre-temps. Relisez la liste.",
+  "step_connections_apart": "les connexions {names} ne peuvent pas être ensemble dans une même étape : l'une d'elles peut contenir vos propres données, et ce que l'autre renvoie pourrait amener le modèle à les envoyer à l'extérieur. Mettez-les dans des étapes séparées",
   "step_tools_used": "Utilisé : {names}",
   "step_tools_unused": "Le modèle n'a utilisé aucune de ses connexions."
  }

@@ -2032,6 +2032,7 @@
   "step_connections_local": "um passo com conexões envia pedidos a serviços fora deste computador, por isso não pode ser executado com \"Apenas modelos neste computador\"",
   "step_connections_model": "{name} não pode usar conexões num passo. Escolha outro modelo.",
   "step_connections_changed": "O fluxo ou as conexões mudaram entretanto. Veja a lista de novo.",
+  "step_connections_apart": "as conexões {names} não podem ficar juntas em um mesmo passo: uma delas pode conter seus próprios dados, e o que a outra devolve poderia levar o modelo a enviá-los para fora. Coloque-as em passos separados",
   "step_tools_used": "Usado: {names}",
   "step_tools_unused": "O modelo não usou nenhuma das suas conexões."
  }

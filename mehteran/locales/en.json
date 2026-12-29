@@ -2033,6 +2033,7 @@
   "step_connections_local": "a step with connections sends requests to services outside this computer, so it cannot run with \"Only models on this computer\"",
   "step_connections_model": "{name} cannot use connections in a step. Choose another model.",
   "step_connections_changed": "The workflow or the connections changed meanwhile. Look at the list again.",
+  "step_connections_apart": "the connections {names} cannot be together in one step: one of them may hold your own data, and what the other returns could make the model send it out. Put them in separate steps",
   "step_tools_used": "Used: {names}",
   "step_tools_unused": "The model used none of its connections."
  }

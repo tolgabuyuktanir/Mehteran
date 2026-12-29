@@ -2032,6 +2032,7 @@
   "step_connections_local": "un passaggio con connessioni invia richieste a servizi esterni a questo computer, quindi non può essere eseguito con \"Solo modelli su questo computer\"",
   "step_connections_model": "{name} non può usare connessioni in un passaggio. Scegli un altro modello.",
   "step_connections_changed": "Il flusso o le connessioni sono cambiati nel frattempo. Riguarda l'elenco.",
+  "step_connections_apart": "le connessioni {names} non possono stare insieme in un solo passaggio: una di esse può contenere i tuoi dati, e ciò che restituisce l'altra potrebbe indurre il modello a inviarli all'esterno. Mettile in passaggi separati",
   "step_tools_used": "Usato: {names}",
   "step_tools_unused": "Il modello non ha usato nessuna delle sue connessioni."
  }

@@ -2032,6 +2032,7 @@
   "step_connections_local": "një hap me lidhje u dërgon kërkesa shërbimeve jashtë këtij kompjuteri, prandaj nuk mund të punojë me \"Vetëm modelet në këtë kompjuter\"",
   "step_connections_model": "{name} nuk mund të përdorë lidhje në një hap. Zgjidhni një model tjetër.",
   "step_connections_changed": "Rrjedha e punës ose lidhjet kanë ndryshuar ndërkohë. Shihni përsëri listën.",
+  "step_connections_apart": "lidhjet {names} nuk mund të jenë bashkë në një hap: njëra prej tyre mund të përmbajë të dhënat tuaja dhe ajo që kthen tjetra mund ta shtyjë modelin t'i dërgojë jashtë. Vendosini në hapa të veçantë",
   "step_tools_used": "U përdor: {names}",
   "step_tools_unused": "Modeli nuk përdori asnjë nga lidhjet e tij."
  }
