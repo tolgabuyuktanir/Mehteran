@@ -646,6 +646,7 @@ const TOOL_TEXT = {
   "codex-acp": {use: "setup_use_codex_acp", title: "Codex ACP", about: "codex_acp_about", ask: "codex_acp_install_title", what: "codex_acp_install_what", source: "codex_acp_install_source"},
   "code-map": {use: "setup_use_code_map", title: "graphify", about: "code_map_about", ask: "code_map_install_title", what: "code_map_install_what", source: "code_map_install_source"},
   programs: {use: "setup_use_programs", title: "uv, Node.js", about: "programs_about", ask: "programs_install_title", what: "programs_install_what", source: "programs_install_source"},
+  python: {use: "setup_use_python", title: "Python (Pyodide, Deno)", about: "python_about", ask: "python_install_title", what: "python_install_what", source: "python_install_source"},
 };
 
 // Asks with the version, the source and the size, then starts the install (also from the Chat tab). Falsy: not started.

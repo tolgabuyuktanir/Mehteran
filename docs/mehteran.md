@@ -222,6 +222,7 @@ The conda-forge installs (speech to text, qpdf) need micromamba; when it is miss
 ./mehter install-local codex-acp                  let Codex work in the folder of a chat (Codex ACP)
 ./mehter install-local code-map                   the map of a project's code (graphify)
 ./mehter install-local programs                   uv and Node.js, which start many MCP servers
+./mehter install-local python                     the sandbox for Python code steps
 ./mehter browser-signin [url]                     open Chrome with the profile of agent steps, to sign in
 ```
 
@@ -233,11 +234,13 @@ The API of the Setup tab:
 | `POST /api/tools/install-missing` | installs the PDF reader and the tool of `primary` (no `primary`: the tools that the templates use); `{message}` |
 | `PUT /api/setup/primary` `{primary}` | `claude`, `codex`, `antigravity`, `ollama` or `""`: saves it, puts that tool first in `order` (not `ollama`), starts the install of what is missing (for `ollama` also the Ollama install job); `""` clears the choice. `{primary, message?}`; 400 for another value |
 | `GET /api/local-tools` | `{tools: [ollama, ocr, typst, pandoc, speech, qpdf], pull}` (below) |
-| `POST /api/needs` `{template \| run, files: {input: [names]}}` or `{tools: [..]}` | `{tools}`: the missing tools of a run, each with its `steps` and install `job` |
-| `POST /api/local-tools/(ollama\|ocr\|typst\|pandoc\|speech\|qpdf\|browser\|image\|codex-acp\|code-map\|programs)/install` | starts the install job; `{message}` |
+| `POST /api/needs` `{template \| run, files: {input: [names]}}` or `{tools: [..]}` | `{tools, connections, skills, allow}`: the missing tools of a run, each with its `steps` and install `job`; the connections and skills that its AI steps name and that are missing; the connections that the user did not allow yet |
+| `POST /api/needs/allow` `{template \| run, allow: [names]}` | the user allows this workflow to read from its connections |
+| `GET /api/step-tools` | `{connections, skills}` that an AI step can name |
+| `POST /api/local-tools/(ollama\|ocr\|typst\|pandoc\|speech\|qpdf\|browser\|image\|codex-acp\|code-map\|programs\|python)/install` | starts the install job; `{message}` |
 | `POST /api/local-tools/ocr-languages/install` `{languages: [..]}` | adds language data |
 | `POST /api/local-tools/speech-models/install` `{models: [..]}` | adds speech models; 400 for an unknown name |
-| `POST /api/local-tools/(ollama\|ocr\|ocr-languages\|typst\|pandoc\|speech\|speech-models\|qpdf\|browser\|image\|codex-acp\|code-map\|programs)/cancel` | stops that job; `{cancelled}` |
+| `POST /api/local-tools/(ollama\|ocr\|ocr-languages\|typst\|pandoc\|speech\|speech-models\|qpdf\|browser\|image\|codex-acp\|code-map\|programs\|python)/cancel` | stops that job; `{cancelled}` |
 | `GET /api/ollama/models` | `{running, installed: [{name, size, modified}], recommended: [{name, size, ram, languages, notes: {tr, en}, installed}], memory, disk_free}` (starts Ollama when it is installed) |
 | `POST /api/ollama/pull` `{name, force?}` | `{started, warnings}`; 409 with `problems` when the disk is too full or a download runs |
 | `GET /api/ollama/pull` | `{name, status, completed, total, percent, done, error, cancelled, started}` |
@@ -466,6 +469,60 @@ The template `research-to-x-post` puts these together: a read-only agent researc
 
 Two more templates use a read-only agent to search sites and compare what they find. **`listing-search`** (Find home or car listings): you give the kind (home or car), buy or rent, the location, the features you want and a budget; the agent searches the listing sites you list (by default sahibinden.com, hepsiemlak.com, emlakjet.com, arabam.com) with their own filters, a model writes a comparison table (each wanted feature ✓, ✗ or ?, the best match first, links to the listings), and a second model checks every listing against the agent's notes. **`stay-search`** (Find a place to stay): you give the place, the check-in and check-out dates, the guests, a budget and your wishes; the agent searches the hotel sites you list (by default booking.com, hotels.com, etstur.com, trivago.com.tr) for those dates and guests, and the comparison gives the total and nightly prices, rating, breakfast and cancellation terms. Both run their browser without a window. Neither books, signs in or contacts anyone; prices are those of the moment of the search. A site that asks for a sign-in, shows a captcha or blocks the agent is named in the report, so that you can look there by hand. A workflow with a browser agent cannot keep everything on this computer: its "Only models on this computer" box is off and says why, and "Model for every step" with another tool leaves the agent on Claude Code.
 
+## Connections and skills in AI steps
+
+An AI step (`ai.cli`) can name connections and skills of Mehteran:
+
+```yaml
+  - id: news
+    type: ai.cli
+    config:
+      provider: "{{inputs.model}}"
+      connections: [exa]
+      skills: [house-style]
+      prompt: "Look up the newest facts about {{inputs.topic}}. Name the source of each one."
+```
+
+- **What the model may do.** It only reads from these services, also when you allow a connection to change things in a chat: nobody reads along with a run. A connection that works in a project's folder cannot be used in a step.
+- **What is missing.** "Start the run" names the connections and skills that are not here. "Connect" adds a connection of Mehteran's own list that needs no key. For the others the window opens the list of Setup → "Add" in another tab. Nothing is added by itself.
+- **Your permission.** The first start asks whether this workflow may read from its connections. A text that the workflow works on could lead the model to send parts of it to one of these services, so allow only a workflow that you trust. The permission is stored on this computer for the id of the workflow and these connections. Another connection asks again, and so does a file that is imported. A schedule, a batch run and `./mehter run` need the permission before they start.
+- **Which models.** Claude Code, Codex (with Codex ACP), Antigravity CLI and the local models that can call tools. `auto` takes the first of them. With "Only models on this computer" such a step is refused, because the services are not on this computer.
+- **What was used.** The step's log says which tools the model used. "Test this step" is not there for a step with connections or skills.
+- **Skills.** The text of a skill is added before the instruction, as far as it fits.
+- **Descriptions.** "Describe it, I will build it" knows the connections and skills that you have, and the connections of Mehteran's own list.
+
+The code is in `mehteran/step_tools.py`.
+
+## Python code steps
+
+A **Run Python code** step (`code.python`) does the exact work that a model does badly: sums over a table, joining CSV and Excel files, a chart of numbers. No model is called. "Describe it" writes such a step, with its code, when the task needs one; you can also write or change the code in the editor.
+
+```yaml
+- id: sums
+  type: code.python
+  label: Add up the sales
+  config:
+    packages: |
+      pandas
+      matplotlib
+    code: |
+      import pandas as pd
+      table = pd.read_csv(inputs["data"])
+      total = table.groupby("city")["sales"].sum()
+      print(total.to_string())
+      total.plot.bar().figure.savefig("chart.png")
+```
+
+- **What the code finds.** `text`: the text of the connected steps. `texts`: the same by the id of the step. `inputs`: the fields of the run form; a file field is the name of the file, or a list of names. `files`: the names of all files. Copies of the files are in the current folder: those of the run form and those of the connected steps. Nothing is written into the code itself: `{{...}}` is not a reference there, so the text of a document can never become code.
+- **What comes out.** `text`: what the code prints; also the value of its last line, as in a notebook. `file`: the file that it saves in the current folder; several files come as one `.zip`. `image`: the first PNG or JPEG. Connect the step to "Export document", and its text and its chart are in the document.
+- **An error** of the code fails the step, with Python's message and the line. Correct the code and resume the run.
+- **Packages.** Write one per line, also with a version (`openpyxl>=3.1`), at most 30. "Start" names those that are missing and installs them after you agree; a run never downloads anything itself, so a scheduled run fails when they are missing. The step keeps the versions of the first installation. About 350 packages are built for the sandbox (NumPy, pandas, SciPy, scikit-learn, Matplotlib, Polars, DuckDB, OpenCV). Other packages work when they are pure Python; PyTorch and TensorFlow do not.
+- **The sandbox.** The code may come from somebody else's template or from a model, so it gets nothing of this computer. Python runs as WebAssembly ([Pyodide](https://pyodide.org), Python 3.14) inside a [Deno](https://deno.com) process of its own. That process has no right to the internet, to other programs, to the environment variables or to writing files. It may read only the sandbox and the copies of the files, and gives this right back before the code starts. A step stops after its timeout (300 seconds), when it needs more than about 4 GB of memory, or when it prints or saves too much (60 MB of files, 20 files). The files that go in may have 200 MB together.
+- **Installing.** Setup → "Local tools" → "Run Python code" (50 MB), or `mehter install-local python`. Deno 2.9.10 and Pyodide 314.0.8 come from their GitHub releases, packages from cdn.jsdelivr.net and PyPI; every file is checked against a SHA-256 sum. Only finished packages are used: no installation script runs. Everything is in `<code folder>/.runtime/python`.
+- It is slower than Python on the computer itself: a step takes about 1 second to start, 3 to 6 seconds with pandas or Matplotlib.
+
+Code: `mehteran/pycode.py`, `mehteran/pycode_run.mjs`.
+
 ## Chat, the memory and scheduled messages
 
 **Chat.** The Chat tab holds conversations with the models: the list on the left, the thread, and the composer. A reply appears as it is written, and each reply shows the model that wrote it.
@@ -511,7 +568,7 @@ Two more templates use a read-only agent to search sites and compare what they f
 - A turn with tools gets a context of at least 16,384 tokens, when the model and the memory allow it; `num_ctx` in the settings wins. When the connections have more tools than fit, the model gets those that fit the message, and a tool that finds the others. A turn makes at most 25 steps with tools.
 - A small model makes mistakes. In a trial on December 27, 2026, `qwen3:8b` did all seven tasks (read, change and make a file, use three connections). `qwen2.5:7b` read files well, but it did not always make the change it was asked for, and once it wrote made-up content. Look at the list of changed files, not only at the text of the reply.
 
-**Connections.** A connection is a service that the models can use in a chat, through its [MCP](https://modelcontextprotocol.io) server. You add it once, in Setup → "Connections", and Claude Code, Codex, Antigravity CLI and the local models that can call tools all get it. Codex needs Codex ACP for it. Gemini CLI, workflows, a team and a question to another model do not use connections yet.
+**Connections.** A connection is a service that the models can use in a chat, through its [MCP](https://modelcontextprotocol.io) server. You add it once, in Setup → "Connections", and Claude Code, Codex, Antigravity CLI and the local models that can call tools all get it. Codex needs Codex ACP for it. AI steps of workflows can read from them (see "Connections and skills in AI steps"). Gemini CLI, a team and a question to another model do not use connections yet.
 - **The list.** GitHub (it needs an access token, or your sign-in of the `gh` command line), Exa (web search), Context7, DeepWiki, Hugging Face and Microsoft Learn (no account needed).
 - **"Another service"** takes the address of any MCP server (`https://`, or `http://` on this computer), a command such as `npx -y <package>`, or the JSON that the server's page gives (`{"mcpServers": …}`). A command runs as a program on your computer, with your rights: add only what you trust.
 - **A server that needs a folder**, for example one for files, git or code: write `${PROJECT}` in the place of the folder, or press "Add the project folder". For example: `npx -y @modelcontextprotocol/server-filesystem ${PROJECT}`. You connect it once; in each chat it gets the folder of that chat's project. Mehteran also understands `$(pwd)`, `$PWD`, `${workspaceFolder}` and `${CLAUDE_PROJECT_DIR}`, so you can paste the command from the server's page.
@@ -755,7 +812,7 @@ Node types:
 | Type | Settings (`config`) | Outputs | Default retries / timeout |
 |---|---|---|---|
 | `document.extract` | `file` (exactly one file placeholder), `max_chars` (per file), `max_age_days` (feeds), `ocr` (`auto`, `always`, `never`), `ocr_languages`, `speech_model`, `speech_language` | `text` (empty when an optional file input was left empty; with several files, each between `<document name="<file>" index="<n>">` and `</document>`) | 0 / 3600 s |
-| `ai.cli` | `provider`, `prompt`, `output` (`text` or `json`), `json_schema` (optional, with `json`), `must_match` (optional, with `text`) | `text` (with `json`: the answer as pretty-printed JSON) | 2 / the `timeout` of the settings file (default 1200 s) |
+| `ai.cli` | `provider`, `prompt`, `output` (`text` or `json`), `json_schema` (optional, with `json`), `must_match` (optional, with `text`), `connections` and `skills` (optional, lists of ids) | `text` (with `json`: the answer as pretty-printed JSON) | 2 / the `timeout` of the settings file (default 1200 s) |
 | `condition` | `value` (the text to test; default: the connected text), `operator` (`ai`, `contains`, `not_contains`, `equals`, `regex`, `is_yes`, `empty`; default `contains`), `question` and `provider` (for `ai`), `match` (not for `ai`, `is_yes` and `empty`), `case_sensitive` (default false), `pass` (the text the branch carries; default: `value`) | `true` or `false`: only the branch taken, carrying `pass` or `value` | 0 / 60 s |
 | `ai.map` | `source`, `split` (`headings`, `paragraphs`, `chunks`, `files`), `chunk_chars` (500–200000, default 12000), `max_items` (1–200, default 50), `provider`, `prompt` (may use `{{item.text}}`, `{{item.title}}`, `{{item.index}}`, `{{item.count}}`), `heading` (default true) | `text`: the answers in order, each under `## <part title>` | 2 / the `timeout` of the settings file (default 1200 s), per model call |
 | `ai.refine` | `provider` (writes and corrects), `prompt`, `criteria` (optional), `review_provider` (checks; default: `provider`), `max_checks` (2 or 3, default 3) | `text`, `issues` (the problems that the last check still found; not there when it found none) | 2 / the `timeout` of the settings file (default 1200 s), per model call |
@@ -764,6 +821,7 @@ Node types:
 | `ai.agent` | `provider` (Claude Code), `prompt`, `sites` (one host per line), `mode` (`read`, `act`; `act` needs an approval before it), `headless` | `text` (the model's report) | 0 / 1800 s |
 | `share.x` | `text` (default: the connected text) | `text`, `url` (X's post window, filled in) | 0 / 60 s |
 | `document.export` | `source`, `title`, `lang`, `formats` (`md`, `docx`, `html`, `pdf`, `epub`, `eml`, `json`, `csv`, `xlsx`, `pptx`), `filename`, `converter` (`auto`, `builtin`, `pandoc`) | one file per format; Markdown tables become real tables in Word, HTML and PDF; `xlsx`: one sheet per Markdown table (named after the heading above it), the header row bold and frozen with a filter, numbers written in the language of the text (`1.234,56`, `%12` in Turkish) stored as numbers; `pptx`: a 16:9 deck with a title slide and one slide per heading (also after a `---` line), bullets, real tables, the lines of a quote (`> `) as speaker notes, and a smaller font or a second slide for long text; links (`[text](https://…)`, `<https://…>`) are links in HTML, PDF and the e-mail, and "text (address)" in Word; pictures (below) | 0 / 300 s |
+| `code.python` | `code`, `packages` (one per line) | `text` (what the code prints), `file` (what it saves; several files as a .zip), `image` (its first PNG or JPEG) | 0 / 300 s |
 | `image.generate` | `source` (`openai`: GPT Image 2.6; `gemini`: Nano Banana 3; `diagram`: the step's model writes an SVG drawing; `local`: Z-Image Turbo with stable-diffusion.cpp on this computer), `prompt` (the description; the connected texts are added after it), `shape` (`square` 1:1, `landscape` 3:2, `portrait` 2:3, `wide` 16:9, `tall` 9:16), `provider` (`diagram` only, then required) | `image` (a file: `image.png`, or `image.svg` for a diagram) | 1 / 600 s |
 | `video.make` | `script` (the narration; empty: the connected texts), `voice` (`local`: this computer's voice, macOS `say` or eSpeak NG; `elevenlabs`; `none`), `shape` (`wide` 1280×720, `tall` 720×1280, `square` 1080×1080), `lang` (the narration's language code; empty: the workflow's `language` input, else the interface's), `subtitles` (draw them into the video; default yes) | `video` (`video.mp4`), `subtitles` (`video.srt`) | 0 / 1800 s |
 
@@ -883,6 +941,8 @@ The check rejects: unknown keys at any level, duplicate ids or keys, connections
 - An .xlsx file is read with a guarded XML reader (`mehteran/common/documents.py`): no entity declarations, no part that unpacks to more than 100 MB.
 - Every file access is resolved inside the data folder; a path that leaves it is refused. Word and HTML results are only downloaded, never shown inside the interface. A Markdown result is shown formatted from DOM elements and text nodes; its raw HTML stays text and its links open only `http`/`https` addresses in a new tab without the opener.
 - Answers carry `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` and a strict Content-Security-Policy (no inline scripts or styles, no frames). No other page may frame Mehteran.
+- An AI step with connections only reads from them, and a run starts only after you allowed them for this workflow (see "Connections and skills in AI steps").
+- Python code of a `code.python` step runs in a sandbox without the internet, other programs and your files (see "Python code steps").
 - A `url` input reads only public addresses (see "Web pages" above): the guard checks every resolved address and every redirect, uses no proxy, and limits time and size.
 - Saving results to a folder writes only into a folder that the user typed and confirmed, never into a system folder or Mehteran's folders, and never over an existing file. Deleting a run removes only its folder inside the data folder, and never while a process drives the run.
 

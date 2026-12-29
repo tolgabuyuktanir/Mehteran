@@ -295,6 +295,7 @@ class Engine:
         own model unless every_step is Claude Code or `auto`). privacy "local" refuses a browser agent: it reads sites.
         unattended (a scheduled or batch run): `auto` takes only the models that unattended_problem accepts, and a
         model named by the workflow or the form that it refuses is a problem."""
+        from . import step_tools  # connections.py imports this module
         cfg = self.provider_cfg
         local_only = privacy == "local"
         auto: dict = {"nodes": {}, "candidates": {}}
@@ -318,6 +319,8 @@ class Engine:
                 found = choose(kind)
                 if agent:  # a browser agent: only Claude Code
                     found = [c for c in found if adapters.split(c)[0] == "claude"]
+                if key and (wf.nodes.get(key, {}).get("config") or {}).get("connections"):
+                    found = [c for c in found if step_tools.takes_tools(cfg, c)]
                 if not found:
                     problems.append(f"{where}: {t('auto_none_local' if kind == 'auto:local' else 'auto_none_unattended' if unattended else 'auto_none')}")
                     return name
@@ -355,6 +358,7 @@ class Engine:
                                                              f"nodes.{node_id}.config.review_provider", key=f"{node_id}:review")
                 if agent and adapters.split(providers[node_id])[0] != "claude":
                     problems.append(f"nodes.{node_id}: {t('agent_needs_claude', name=providers[node_id])}")
+        problems += step_tools.problems(self.home, wf, providers, cfg, local_only)
         return providers, auto
 
     def resolve_model(self, name: str) -> str:
@@ -381,15 +385,16 @@ class Engine:
         specs = [cfg["providers"].get(provider) or {} for cfg in (own, settings.provider_config() if "source" in own else own)]
         return all(adapters.destination(provider, model or spec.get("model") or "", spec)["local"] for spec in specs)
 
-    def memory_text(self, name: str, provider_cfg: dict) -> str:
+    def memory_text(self, name: str, provider_cfg: dict, sends: bool = False) -> str:
         """The user's memory for a workflow step's prompt (memory.block): the facts the user saved, a `local` fact only
         for a model on this computer, at most a quarter of its context; no request to propose a fact (nobody answers
-        it in a run). Read at each attempt: a fact changed during a run counts from the next call."""
+        it in a run). Read at each attempt: a fact changed during a run counts from the next call. sends: the step has
+        connections, so its model may send on what it knows, and gets only what a model outside this computer gets."""
         from . import memory  # memory.py imports this module
         provider, model, _ = adapters.split(name)
         spec = provider_cfg["providers"].get(provider) or {}
         # by the run's settings and by the settings now: the user may have marked a server as `forwards` since the start
-        local = adapters.destination(provider, model or spec.get("model") or "", spec)["local"] and self.is_local(name)
+        local = adapters.destination(provider, model or spec.get("model") or "", spec)["local"] and self.is_local(name) and not sends
         return memory.block(memory.load(self.home), local, propose=False,
                             chars=memory.limit(model_context(spec, model or spec.get("model") or "")))
 
@@ -829,9 +834,9 @@ class Engine:
                 if wf.inputs[ident]["type"] == "file":
                     return "\n".join(str(run_dir / rel) for rel in _as_list(text) if rel)
                 return text
-            if nodes[ident]["status"] == "skipped" or (wf.nodes[ident]["type"] in ("condition", "ai.refine")
+            if nodes[ident]["status"] == "skipped" or (wf.nodes[ident]["type"] in ("condition", "ai.refine", "code.python")
                                                         and port not in nodes[ident]["outputs"]):
-                return ""  # a join: the branch that was not taken adds nothing; a check that found no problem
+                return ""  # a join: the branch that was not taken adds nothing; a check that found no problem; code that made no file
             rel = nodes[ident]["outputs"].get(port)
             if not rel:
                 raise NodeError(t("output_missing", ref=ref))
@@ -844,19 +849,19 @@ class Engine:
             return wrap_data(ref, text) if wrap else text
         return value
 
-    def _upstream(self, run: dict, wf: schema.Workflow, node_id: str, pictures: bool = False) -> list[tuple[str, str]]:
+    def _upstream(self, run: dict, wf: schema.Workflow, node_id: str, pictures: bool = False, files: bool = False) -> list[tuple[str, str]]:
         """The text outputs connected to node_id, in connection order: [(reference, label)]. A connection from a
         whole node brings its "text" output. With pictures (an export step): the picture of each connected image
-        step too, in the same order."""
+        or code step too, in the same order. With files (a code step): the connected files alone."""
         out: list[tuple[str, str]] = []
         for source, port in wf.incoming(node_id):
             ports = wf.ports(source)
-            names = [port] if port else (["text"] if "text" in ports else list(ports))
+            names = [port] if port else (["text", *(["image"] if pictures and "image" in ports else [])] if "text" in ports and not files else list(ports))
             label = i18n.localized(wf.nodes[source].get("label"), run["lang"]) or source
             for name in names:
                 ref = f"nodes.{source}.{name}"
-                picture = pictures and ports.get(name) == "file" and wf.nodes[source]["type"] == "image.generate"
-                if (ports.get(name) == "text" or picture) and ref not in (r for r, _ in out):
+                picture = pictures and name == "image" and ports.get(name) == "file"
+                if (ports.get(name) == "file" if files else ports.get(name) == "text" or picture) and ref not in (r for r, _ in out):
                     out.append((ref, label))
         return out
 
@@ -930,13 +935,13 @@ class Engine:
                       timeout=timeout, attempt=attempt, lang=run["lang"], files=self._files(run, wf), slots=slots,
                       progress=lambda message: (self.store.event(run_id, node_id, "progress", message),
                                                 livelog.append(log, str(message), stamp=True)),
-                      upstream=lambda pictures=False: self._upstream(run, wf, node_id, pictures),
+                      upstream=lambda pictures=False, files=False: self._upstream(run, wf, node_id, pictures, files),
                       input_types={i: spec["type"] for i, spec in wf.inputs.items()},
                       several_urls=frozenset(i for i, spec in wf.inputs.items()
                                              if spec["type"] == "url" and spec.get("multiple")),
                       record=lambda name, started, outcome, until=None, message="": (asked.append(name), self.store.record_call(
                           run_id, node_id, name, started, outcome, until, message)),
-                      log=log, memory=self.memory_text(provider, fresh["provider_cfg"]) if provider else "",
+                      log=log, memory=self.memory_text(provider, fresh["provider_cfg"], bool((node.get("config") or {}).get("connections"))) if provider else "",
                       blocked=limits(provider),
                       allowed=self.is_local if fresh["provider_cfg"].get("privacy") == "local" else None)
             if reviewer := fresh["providers"].get(review_key):

@@ -588,7 +588,9 @@ async function showImportPreview(text) {
     p.valid ? h("section", {class: "drawer-sec"}, h("h3", {}, S("preview_needs")),
       h("ul", {class: "plain"}, (p.models || []).map(modelRow), (p.local_tools || []).map(localRow),
         p.reads_web ? h("li", {class: "small"}, S("preview_web")) : null,
-        !(p.models || []).length && !(p.local_tools || []).length && !p.reads_web ? h("li", {class: "small muted"}, S("preview_needs_none")) : null)) : null,
+        (p.connections || []).length ? h("li", {class: "small"}, S("preview_connections", {names: p.connections.join(", ")})) : null,
+        (p.skills || []).length ? h("li", {class: "small"}, S("preview_skills", {names: p.skills.join(", ")})) : null,
+        !(p.models || []).length && !(p.local_tools || []).length && !p.reads_web && !(p.connections || []).length && !(p.skills || []).length ? h("li", {class: "small muted"}, S("preview_needs_none")) : null)) : null,
     (p.input_specs || []).length ? h("section", {class: "drawer-sec"}, h("h3", {}, S("inputs")), h("ul", {class: "plain"}, p.input_specs.map((spec) =>
       h("li", {}, h("b", {}, L(spec.label) || spec.id), " ", h("span", {class: "small muted"}, S("input_type_" + spec.type)))))) : null,
     (p.prompts || []).length ? h("section", {class: "drawer-sec"}, h("h3", {}, S("preview_prompts", {count: p.prompts.length})),

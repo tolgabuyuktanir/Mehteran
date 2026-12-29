@@ -135,7 +135,7 @@ class RefineModelTests(RefineCase):
 
     def test_a_fact_for_local_models_does_not_reach_the_second_model(self):
         engine = self.engine()
-        engine.memory_text = lambda name, cfg: "SECRET FACT" if name == "fake" else ""
+        engine.memory_text = lambda name, cfg, sends=False: "SECRET FACT" if name == "fake" else ""
         self.run_flow(self.flow(), PASSED, engine=engine)
         self.assertIn("SECRET FACT", self.prompt_of("text"))
         self.assertNotIn("SECRET FACT", self.prompt_of("review"))

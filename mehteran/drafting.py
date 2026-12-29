@@ -156,6 +156,8 @@ def schema_summary() -> str:
                 kind = "one of " + "|".join(value for value, _ in f.options)
             elif f.kind == "formats":
                 kind = "list of " + "|".join(nodes.FORMATS)
+            elif f.kind == "names":
+                kind = "list of ids"
             elif f.kind == "int":
                 kind = f"int {f.low}..{f.high}"
             fields.append(f"{key}{'*' if f.required else ''} ({kind})")
@@ -281,6 +283,18 @@ Rules of the workflow file (YAML):
   image step to its document.export step, in the order of the document: connections into an export step are put
   together in the order they are listed (for example the text, then the picture, then a second text). Word, PDF,
   PowerPoint, HTML and EPUB hold the picture.
+- Use code.python for exact work that a model does badly: sums and statistics over a table, joining or cleaning CSV and Excel
+  files, a chart of numbers. Its code is plain Python 3 written into config.code as a YAML "|" block, never with {{...}}
+  in it. The code finds these names: text (the text of the connected steps), texts (a dict by step id), inputs (a dict of
+  the run form; a file input is the name of the file, or a list of names), files (a list of names). The files are in the
+  current folder: read them by name, e.g. pandas.read_csv(inputs["data"]); no document.extract step is needed for that.
+  What the code prints is the text output, best as Markdown; a file that it saves in the current folder is the output
+  file, and its first PNG the output image. A result must never be quietly wrong: read dates by an exact format, 2026-03-17
+  first and then 17.03.2026 (never dayfirst=True or errors="coerce"), read amounts such as 1.234,56 too, and when a value
+  cannot be read, raise ValueError with its row; never skip a row. It has no internet, no programs and no input(). List its packages in
+  config.packages, one per line (pandas, matplotlib, openpyxl); most pure-Python packages work, torch and tensorflow do
+  not. Connect it to the document.export step to put its text and chart into the document. A step that explains the
+  numbers is an ai.cli step after it.
 - Use video.make only when the person asks for a video. Connect its image steps to it in the order of the scenes,
   then the step that writes the narration: one paragraph for each picture, in the same order. Its voice: local (free,
   this computer's voice) unless the person names ElevenLabs, or none for a silent video. List its video output
@@ -291,11 +305,11 @@ Rules of the workflow file (YAML):
 """
 
 
-def draft_prompt(description: str, lang: str) -> str:
+def draft_prompt(description: str, lang: str, own: str = "") -> str:
     return (
         f"{nodes.DATA_PREAMBLE}You write a workflow file for Mehteran, a program that runs AI workflows on a person's own "
         f"computer. A person described the workflow they want (the data block at the end). Write the complete "
-        f"workflow file for it.\n\n{RULES}\nNode types (* marks a required setting):\n{schema_summary()}\n\n"
+        f"workflow file for it.\n\n{RULES}{own}\nNode types (* marks a required setting):\n{schema_summary()}\n\n"
         f"Example 1:\n```yaml\n{EXAMPLE_DOCUMENT}```\n\nExample 2:\n```yaml\n{EXAMPLE_TEXT}```\n\n"
         f"Write name, description, every label and every prompt in {languages.english_name(lang)}. "
         f"Output only the YAML file in one ```yaml block, nothing before or after it.\n\n"
@@ -318,13 +332,13 @@ PREVIOUS_LIMIT = 60_000  # characters of the current workflow file sent with a c
 EDITOR_KEEPS = ("id", "based_on", "author", "privacy")  # a change in the editor: these stay as the editor has them
 
 
-def change_prompt(change: str, previous: str, lang: str) -> str:
-    """A change of a workflow that a model wrote before ("Change: make it shorter"): the same rules, the current file
+def change_prompt(change: str, previous: str, lang: str, own: str = "") -> str:
+    """own: step_tools.for_draft(). A change of a workflow that a model wrote before ("Change: make it shorter"): the same rules, the current file
     and the change, both as data."""
     return (
         f"{nodes.DATA_PREAMBLE}You change a workflow file for Mehteran, a program that runs AI workflows on a person's own "
         f"computer. The current file and the change the person asked for are the data blocks at the end. Write the "
-        f"complete changed workflow file.\n\n{RULES}\n"
+        f"complete changed workflow file.\n\n{RULES}{own}\n"
         f"Node types (* marks a required setting):\n{schema_summary()}\n\n"
         f"{CHANGE_RULES.format(language=languages.english_name(lang))}\n"
         f"Output only the YAML file in one ```yaml block, nothing before or after it.\n\n"
@@ -517,11 +531,11 @@ def read_answer(answer: str, taken: set[str], provider: str, previous: dict | No
 
 
 def draft(description: str, provider: str, taken: set[str], ask_model, lang: str | None = None, previous: str = "",
-          *, current: dict | None = None) -> dict:
+          *, current: dict | None = None, own: str = "") -> dict:
     """The draft of a workflow for a description. ask_model(prompt, stem) -> the model's answer (one call each time).
     At most two calls: the draft, and one repair when the draft does not pass the check. previous: the YAML of a
     workflow to change; the description is then the change asked for. current: the same workflow as the editor has it
-    (with its layout); it stays that workflow, so the answer cannot change whose it is or where its data may go."""
+    (with its layout); it stays that workflow, so the answer cannot change whose it is or where its data may go. own: step_tools.for_draft()."""
     description = str(description or "").strip()
     if not description:
         raise DraftError(t("draft_needs_description"))
@@ -529,7 +543,7 @@ def draft(description: str, provider: str, taken: set[str], ask_model, lang: str
         raise DraftError(t("draft_too_long", limit=DESCRIPTION_LIMIT))
     lang = lang or i18n.current()
     previous = str(previous or "").strip()
-    prompt = change_prompt(description, previous, lang) if previous else draft_prompt(description, lang)
+    prompt = change_prompt(description, previous, lang, own) if previous else draft_prompt(description, lang, own)
     if current is not None:
         changed, keep = current, EDITOR_KEEPS
     else:
@@ -556,7 +570,10 @@ def unused_fields(before: dict, after: dict) -> list:
     model may drop the text a step works on ({{inputs.message}}), and the file still passes the check."""
     def used(model: dict) -> set[str]:
         refs = placeholders.references(json.dumps(model.get("nodes"), ensure_ascii=False, default=str))
-        return {parsed[1] for ref in refs if (parsed := placeholders.parse(ref)) and parsed[0] == "inputs"}
+        code = " ".join(str(node["config"].get("code")) for node in model.get("nodes") or [] if isinstance(node, dict) and node.get("type") == "code.python"
+                        and isinstance(node.get("config"), dict))  # code names a field itself: inputs["data"]
+        return {parsed[1] for ref in refs if (parsed := placeholders.parse(ref)) and parsed[0] == "inputs"} \
+            | {item["id"] for item in model.get("inputs") or [] if re.search(rf"['\"]{re.escape(str(item.get('id')))}['\"]", code)}
 
     lost = used(before) - used(after)
     return [item.get("label") or item["id"] for item in after.get("inputs") or [] if item["id"] in lost]
@@ -580,9 +597,10 @@ def start_draft(jobs: Jobs, engine, description: str, provider: str, taken: set[
         raise DraftError(t("draft_needs_description"))
     if len(description) > DESCRIPTION_LIMIT:
         raise DraftError(t("draft_too_long", limit=DESCRIPTION_LIMIT))
+    from . import step_tools  # connections.py imports the engine
     return jobs.start("draft", lambda job: draft(description, provider, taken,
                                                   lambda prompt, stem: ask(engine, job, provider, prompt, stem),
-                                                  previous=previous, current=current))
+                                                  previous=previous, current=current, own=step_tools.for_draft(engine.home)))
 
 
 # --- "Test this step" ---------------------------------------------------------------------------------------

@@ -39,6 +39,8 @@ FILE_FORMATS = ("pdf", "docx", "pptx", "epub", "md", "txt", "csv", "tsv", "xlsx"
 MAX_FILES = 20  # files of one input with "multiple: true"
 MAX_URLS = 30   # addresses of one url input with "multiple: true" (one per line)
 TEXT_LIMIT = 200_000
+NAMES_LIMIT = 10  # connections or skills of one step
+NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 LIMITS = {"nodes": 100, "inputs": 30, "connections": 400, "outputs": 30}
 
 # The key orders are also the order in which the editor writes a workflow file (dump()).
@@ -382,7 +384,7 @@ def _nodes(value, add) -> dict[str, dict]:
                 if spec.required:
                     add(where, "missing")
                 continue
-            if spec.kind == "template" and not (isinstance(item, str) and len(item) <= TEXT_LIMIT):
+            if spec.kind in ("template", "code") and not (isinstance(item, str) and len(item) <= TEXT_LIMIT):
                 add(where, "bad_text")
             elif spec.kind == "localized":
                 _localized(item, where, add)
@@ -397,6 +399,9 @@ def _nodes(value, add) -> dict[str, dict]:
             elif spec.kind == "formats" and not (isinstance(item, list) and item and all(f in FORMATS for f in item)
                                                  and len(set(item)) == len(item)):
                 add(where, "bad_formats", formats=", ".join(FORMATS))
+            elif spec.kind == "names" and not (isinstance(item, list) and len(item) <= NAMES_LIMIT and len(set(map(str, item))) == len(item)
+                                               and all(isinstance(name, str) and NAME_RE.fullmatch(name) for name in item)):
+                add(where, "bad_names", most=NAMES_LIMIT)
         if node["type"] == "image.generate" and config.get("source") == "diagram" and not config.get("provider"):
             add(f"{here}.config.provider", "missing")  # a diagram is drawn by the step's model
     return nodes
@@ -493,6 +498,15 @@ def _type_rules(node_id: str, kind: str, config: dict, inputs: dict, nodes: dict
         from .ocr import LANG_RE
         if not LANG_RE.match(config["ocr_languages"].strip()):
             add(f"{here}.ocr_languages", "ocr_bad_languages", value=config["ocr_languages"])
+    if kind == "code.python":
+        from . import pycode
+        from .localtools import ToolError
+        if isinstance(config.get("code"), str) and not config["code"].strip():
+            add(f"{here}.code", "missing")
+        try:
+            pycode.packages(config["packages"] if isinstance(config.get("packages"), str) else "")
+        except ToolError as e:
+            add(f"{here}.packages", e.args[0].key, **e.args[0].params)
     if kind == "condition":
         operator = config.get("operator") or "contains"
         match = config.get("match")
@@ -628,7 +642,7 @@ def warnings(wf: Workflow) -> list[Problem]:
             if not str(config.get("script") or "").strip() and not any(
                     wf.ports(source).get(port or "text") == "text" for source, port in wf.incoming(node_id)):
                 out.append(Problem(f"nodes.{node_id}", "warn_step_no_input"))
-        elif node["type"] not in ("document.extract", "image.generate") and not wf.upstream[node_id]:
+        elif node["type"] not in ("document.extract", "image.generate", "code.python") and not wf.upstream[node_id]:
             named = [parsed for key, spec in node_type.config.items()
                      if spec.kind == "template" and spec.widget != "provider" and isinstance(config.get(key), str)
                      for ref in placeholders.references(config[key]) for parsed in [placeholders.parse(ref)]

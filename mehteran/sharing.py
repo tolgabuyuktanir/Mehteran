@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import estimate, i18n, schema, templates, yamlio
+from . import estimate, i18n, schema, step_tools, templates, yamlio
 from .nodes import REGISTRY
 
 AUTHOR_LIMIT = 80
@@ -108,6 +108,7 @@ def preview(text: str, home, cfg: dict) -> dict:
     found = estimate.estimate(wf, {}, cfg)
     out.update({"valid": True, "graph": wf.graph(), "input_specs": list(wf.inputs.values()),
                 "outputs": wf.data.get("outputs") or [], "prompts": _prompts(wf), "local_tools": _local_tools(wf),
+                "connections": list(step_tools.wanted(wf, "connections")), "skills": list(step_tools.wanted(wf, "skills")),
                 "models": found["models"], "reads_web": any(s["type"] == "url" for s in wf.inputs.values()),
                 "exists": any(templates._path(source, wf.id, home).exists() for source in templates.SOURCES)})
     return out

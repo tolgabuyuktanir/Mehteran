@@ -61,7 +61,7 @@ function pen(parts) {
 
 // The player of each kind of step.
 const PLAYERS = {"document.extract": "sancaktar", "ai.cli": "zurnaci", "ai.map": "davulcu", "ai.refine": "nakkareci",
-  "expense.validate": "nakkareci", "ai.agent": "tugcu", "text.merge": "zilci", "condition": "cevgenci",
+  "expense.validate": "nakkareci", "code.python": "nakkareci", "ai.agent": "tugcu", "text.merge": "zilci", "condition": "cevgenci",
   "approval": "mehterbasi", "document.export": "borucu", "share.x": "borucu", "image.generate": "koscu",
   "video.make": "koscu", "video.series": "koscu", "video.preview": "koscu", "video.check": "koscu"};
 

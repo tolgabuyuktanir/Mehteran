@@ -24,7 +24,7 @@ const addonBy = (by) => (by ? h("p", {class: "small muted plugin-where"}, S("add
 const ADDON_SOURCE = /:\/\/|^\s*\{|^\s*[\w.-]+\/[\w.-]+\s*$|^\s*(?:uvx|docker|node|python3?|deno|bun)\s+\S/;
 const ADDON_KINDS = [["all", "all"], ["connection", "connections_title"], ["plugin", "plugins_title"], ["skill", "skills_title"], ["tool", "local_title"]];
 // The local tools of each group (setup.js TOOL_TEXT); those of the others are chosen in catalog.py GROUPS.
-const ADDON_GROUPS = {code: ["code-map", "codex-acp", "programs"], documents: ["ocr", "typst", "pandoc", "qpdf"], data: [], design: ["image"], communication: ["speech"]};
+const ADDON_GROUPS = {code: ["code-map", "codex-acp", "programs", "python"], documents: ["ocr", "typst", "pandoc", "qpdf"], data: ["python"], design: ["image"], communication: ["speech"]};
 
 // The local tools of a group whose title, name or text has the words of the search; without words all of them.
 function addonTools(tools, words, group) {

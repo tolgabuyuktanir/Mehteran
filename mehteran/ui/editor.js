@@ -22,7 +22,7 @@ const Editor = (() => {
     lastKey: "", lastTime: 0, canvas: null, modelsLoaded: false};
   const SHORT = {"document.extract": "extract", "ai.cli": "ai", "text.merge": "merge", "approval": "approval", "document.export": "export",
     "condition": "condition", "ai.map": "loop", "ai.refine": "refine", "ai.agent": "agent", "share.x": "share",
-    "image.generate": "image", "video.make": "video"};
+    "image.generate": "image", "video.make": "video", "code.python": "code"};
   const arr = (v) => (Array.isArray(v) ? v : []);
   const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
   const nodes = () => arr(ed.model && ed.model.nodes).filter((n) => obj(n) && typeof n.id === "string");
@@ -86,7 +86,8 @@ const Editor = (() => {
   }
 
   async function load(source, id) {
-    const tpl = await api("GET", `/api/templates/${source}/${id}`);
+    const [tpl, own] = await Promise.all([api("GET", `/api/templates/${source}/${id}`), api("GET", "/api/step-tools").catch(() => ({}))]);
+    Object.assign(INFO, own);  // the connections and skills that a step can name
     Object.assign(ed, {source, id, isNew: false, fresh: false, origin: null, readOnly: false, storedYaml: tpl.yaml, sel: null, draft: Boolean(tpl.draft),
       mode: "visual", history: [], future: [], problems: [], warnings: [], ports: {}, canvas: null, wfTab: "general", draftBy: "", palOpen: false, tries: {}, revision: null});
     ed.model = obj(tpl.model) || {schema_version: 1, id, name: id, nodes: []};
@@ -610,6 +611,7 @@ const Editor = (() => {
   // Shown in the simple panel too: how a loop splits its text, and which file of the run form a step reads.
   const ALSO_BASIC = {"ai.map": ["split"], "document.extract": ["file"]};
   const isBasic = (n, spec) => (ALSO_BASIC[n.type] || []).includes(spec.name)
+    || spec.kind === "names" && (arr(n.config[spec.name]).length || arr(INFO[spec.widget]).length) > 0  // what the user has, or the step names
     || (spec.basic !== undefined ? spec.basic === true : (BASIC_FALLBACK[n.type] || []).includes(spec.name));
 
   function titleControl(n, where) {
@@ -637,7 +639,7 @@ const Editor = (() => {
     // The instruction (or question) first, the model last: what the step does, then who does it.
     // An image step starts with its source: what can be written below depends on it.
     const rank = (spec) => (n.type === "image.generate" && spec.name === "source" ? -1
-      : spec.widget === "provider" ? 2 : spec.kind === "template" || spec.kind === "localized" ? 0 : 1);
+      : spec.widget === "provider" ? 2 : ["template", "localized", "code"].includes(spec.kind) ? 0 : 1);
     const basic = config.filter((spec) => isBasic(n, spec)).sort((a, b) => rank(a) - rank(b));
     const advanced = config.filter((spec) => !isBasic(n, spec));
     const note = UI["node_simple_" + n.type.replace(/\W/g, "_")] ? S("node_simple_" + n.type.replace(/\W/g, "_")) : info ? L(info.description) : S("unknown_type");
@@ -757,7 +759,7 @@ const Editor = (() => {
   // --- "Test this step": one step runs alone (POST /api/editor/try), nothing is saved ------------------------
   // The texts of the steps before it come from the last run of this workflow, or are a pasted sample. The state of
   // a test is kept per step while the editor is open (ed.tries), so the answer stays when the panel is drawn again.
-  const canTry = (n) => !ed.readOnly && (n.type === "ai.cli" || (n.type === "condition" && obj(n.config) && n.config.operator === "ai"));
+  const canTry = (n) => !ed.readOnly && ((n.type === "ai.cli" && !arr(n.config && n.config.connections).length && !arr(n.config && n.config.skills).length) || (n.type === "condition" && obj(n.config) && n.config.operator === "ai"));
 
   function redrawTry(id) {
     const el = document.getElementById("try-" + id), n = nodeById(id);
@@ -945,12 +947,29 @@ const Editor = (() => {
             changed({keepInspector: true});
           }}), f))), help, h("span", {class: "field-problem small"}));
     }
+    if (spec.kind === "names") {
+      const have = arr(INFO[spec.widget]), chosen = () => arr(n.config[key]);
+      const all = [...have, ...chosen().filter((id) => !have.some((x) => x.id === id)).map((id) => ({id, name: id, gone: true}))];
+      return h("fieldset", {class: "plain fld", "data-where": w}, h("legend", {}, label),
+        h("div", {class: "checks"}, all.map((x) => h("label", {}, h("input", {type: "checkbox", checked: chosen().includes(x.id), "data-key": `${w}:${x.id}`,
+          onchange: (e) => {
+            setOrDelete(n.config, key, e.target.checked ? [...chosen(), x.id] : chosen().filter((id) => id !== x.id));
+            if (!chosen().length) delete n.config[key];
+            changed({keepInspector: true});
+          }}), x.name, x.gone ? h("span", {class: "small warn-text"}, " · " + S("step_not_here")) : null))),
+        all.length ? null : h("p", {class: "small muted"}, S("step_none_here")), help, h("span", {class: "field-problem small"}));
+    }
     if (spec.kind === "id") return field(label, textControl(() => n.config[key], (v) => setOrDelete(n.config, key, v.trim()), w, {mono: true, placeholder: n.id}), w, {hint, after: help});
     if (spec.kind === "bool") {
       const on = n.config[key] === undefined ? spec.default === true : n.config[key] === true;
       return h("div", {class: "fld", "data-where": w}, h("label", {class: "check"}, h("input", {type: "checkbox", checked: on, "data-key": w,
         onchange: (e) => { if (e.target.checked === (spec.default === true)) delete n.config[key]; else n.config[key] = e.target.checked; changed({keepInspector: true}); }}),
       label), help, h("span", {class: "field-problem small"}));
+    }
+    if (spec.kind === "code") {
+      const area = textControl(() => n.config[key], (v) => setOrDelete(n.config, key, v), w, {area: true, rows: spec.widget === "code" ? 14 : 3, mono: true});
+      Object.assign(area, {className: "mono", spellcheck: false, dir: "ltr", wrap: "off"});
+      return field(label, area, w, {hint, wide: true, after: help});
     }
     // A kind this page does not know yet: its value as text, so nothing is lost.
     return field(label, textControl(() => n.config[key], (v) => setOrDelete(n.config, key, v), w, {mono: true}), w, {hint, after: help});

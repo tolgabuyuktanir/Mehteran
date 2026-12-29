@@ -14,17 +14,19 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import languages, paths, tables, winjob
+from . import languages, livelog, paths, tables, winjob
 from .i18n import MESSAGES, message_of, t, text_of
 from .ollama import MODEL_NAME as OLLAMA_NAME
 from .placeholders import only_reference, references
@@ -62,7 +64,7 @@ class QuotaWait(NodeError):
 
 @dataclass
 class Field:
-    kind: str                  # template | localized | int | bool | choice | formats | id
+    kind: str                  # template | localized | int | bool | choice | formats | id | code (a text as it is: no placeholders) | names (a list of ids)
     required: bool = False
     default: object = None
     label: dict = field(default_factory=dict)   # for the editor's form
@@ -92,7 +94,8 @@ class Ctx:
     files: Callable[[str], tuple[list[Path], bool]] | None = None  # a file reference -> (paths, several allowed)
     slots: threading.Semaphore | None = None    # model calls at once per run
     progress: Callable[[str], None] | None = None  # a line for the run's event log
-    # the connected texts: [(reference, label)] in order; upstream(pictures=True) also the pictures of image steps
+    # the connected texts: [(reference, label)] in order; upstream(pictures=True) also the pictures of image and code steps,
+    # upstream(files=True) the connected files alone
     upstream: Callable[..., list[tuple[str, str]]] | None = None
     input_types: dict = field(default_factory=dict)  # workflow input id -> its type
     several_urls: frozenset = frozenset()       # the url inputs with "multiple: true" (one address per line)
@@ -408,14 +411,20 @@ def memory_part(ctx: Ctx) -> str:
 def _ai(ctx: Ctx) -> dict:
     if has_empty_input(ctx, str(ctx.config.get("prompt") or "")):
         raise NodeError(t("ai_input_empty"))
-    prompt = DATA_PREAMBLE + memory_part(ctx) + instruction(ctx)
+    from . import step_tools
+    prompt = DATA_PREAMBLE + memory_part(ctx) + step_tools.skill_part(ctx) + instruction(ctx)
     json_mode = ctx.config.get("output") == "json"
     if json_mode:
         prompt += json_request(str(ctx.config.get("json_schema") or ""))
     ctx.node_dir.mkdir(parents=True, exist_ok=True)
     stem = f"attempt-{ctx.attempt}"
     (ctx.node_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
-    answer = ask_model(ctx, ctx.node_dir / "prompt.txt", stem, shape=_shape(ctx) if json_mode else None)
+    chat = step_tools.chat(ctx, prompt, stem)
+    try:
+        answer = ask_model(ctx, ctx.node_dir / "prompt.txt", stem, chat=chat, shape=_shape(ctx) if json_mode and not chat else None)
+    finally:
+        if chat:
+            step_tools.ended(ctx, chat)
     if not json_mode:
         return {"text": _matched_answer(ctx, prompt, answer, stem)}
     return {"text": _json_answer(ctx, prompt, answer, stem)}
@@ -440,6 +449,67 @@ def _matched_answer(ctx: Ctx, prompt: str, answer: str, stem: str) -> str:
     if not re.search(pattern, answer, re.I):
         raise NodeError(t("format_failed", pattern=pattern))
     return answer
+
+
+# --- code.python: Python code in a sandbox (mehteran/pycode.py) ---------------------------------------------------
+
+def _python(ctx: Ctx) -> dict:
+    """The code finds the connected texts, the run form and the files under names (text, texts, inputs, files). Nothing is written into the
+    code itself, so that a document can never become code."""
+    from . import pycode
+    from .localtools import ToolError
+    from .pictures import KINDS
+    found: list[tuple[str, Path]] = []
+
+    def copied(ref: str) -> list[str]:
+        """The names under which the code finds the files of this reference."""
+        out = []
+        for path in ctx.files(ref)[0] if ctx.files else []:
+            name = first = pycode.file_name(path.name)
+            n = 1
+            while name.lower() in {other.lower() for other, _ in found}:
+                n += 1
+                name = f"{Path(first).stem}-{n}{Path(first).suffix}"
+            found.append((name, path))
+            out.append(name)
+        return out
+    given: dict = {}
+    for key, kind in ctx.input_types.items():
+        if kind == "file":
+            own = copied(f"inputs.{key}")
+            given[key] = own[0] if len(own) == 1 else own
+        elif kind != "provider":
+            given[key] = ctx.value(f"inputs.{key}")
+    for ref, _ in ctx.upstream(files=True) if ctx.upstream else []:
+        copied(ref)
+    texts = {parse_ref(ref)[1]: text for ref, _, text in upstream_texts(ctx)}
+    try:
+        text, made = pycode.run(
+            str(ctx.config.get("code") or ""),
+            {"text": joined_upstream(ctx, headings=False), "texts": texts, "inputs": given, "files": [name for name, _ in found]}, found,
+            pycode.packages(str(ctx.config.get("packages") or "")), ctx.timeout, ctx.abort, lambda said: ctx.log and livelog.append(ctx.log, said))
+    except InterruptedError:
+        raise Aborted() from None
+    except ToolError as e:
+        raise NodeError(message_of(e)) from None
+    folder = ctx.node_dir / "files"
+    shutil.rmtree(folder, ignore_errors=True)  # of an attempt before this one
+    folder.mkdir(parents=True)
+    for name, content in made.items():
+        (folder / name).write_bytes(content)
+    out: dict = {"text": text}
+    picture = next((name for name in made if Path(name).suffix.lower() in KINDS and not name.lower().endswith(".svg")), None)
+    others = [name for name in made if name != picture]
+    if picture:
+        out["image"] = folder / picture
+    if len(others) == 1:
+        out["file"] = folder / others[0]
+    elif others:
+        out["file"] = ctx.node_dir / f"{ctx.node_id}.zip"
+        with zipfile.ZipFile(out["file"], "w", zipfile.ZIP_DEFLATED) as pack:
+            for name in others:
+                pack.write(folder / name, name)
+    return out
 
 
 # --- ai.agent: a model that uses a browser (mehteran/browser.py) ------------------------------------------------
@@ -1391,7 +1461,15 @@ register(NodeType("ai.cli", {"provider": Field("template", True, label=_l("Model
                                                          "Optional, for a text answer: a regular expression, for example "
                                                          "'Disagreements: \\d+'. When the answer does not contain it, the "
                                                          "model is asked once more, then the step fails. Use it for a line "
-                                                         "that a condition reads."))},
+                                                         "that a condition reads.")),
+                             "connections": Field("names", label=_l("Bağlantılar", "Connections"), widget="connections",
+                                                  help=_l("Model bu adımda yalnızca bu hizmetlerden okur; hiçbir şeyi değiştirmez. İlk "
+                                                          "çalıştırmada izniniz istenir.",
+                                                          "The model only reads from these services in this step; it changes nothing. "
+                                                          "The first start asks for your permission.")),
+                             "skills": Field("names", label=_l("Beceriler", "Skills"), widget="skills",
+                                             help=_l("Model bu adımda bu becerilerin anlattığı gibi çalışır.",
+                                                     "The model works in this step as these skills say."))},
                   lambda c: {"text": "text"}, _ai, default_retries=2, default_timeout=1200,
                   label=_l("Yapay zekâ adımı", "AI step"),
                   description=_l("İstemi kurulu bir komut satırı aracıyla bir modele gönderir; cevabı verir.",
@@ -1424,6 +1502,22 @@ register(NodeType("share.x", {
     label=_l("X'te paylaş", "Share on X"),
     description=_l("X'in paylaşım penceresini metin doldurulmuş olarak açan bir bağlantı verir; 'Gönder'e siz basarsınız.",
                    "Gives a link that opens X's post window with the text filled in; you press 'Post'.")))
+register(NodeType("code.python", {
+    "code": Field("code", True, label=_l("Python kodu", "Python code"), widget="code", basic=True,
+                  help=_l("Kodun bulduğu adlar: text (bağlı adımların metni), texts (adım kimliğine göre), inputs (çalıştırma formu), files (dosya "
+                          "adları). Yazdırdığı metin adımın çıktısıdır; klasörüne kaydettiği dosyalar da çıktı olur.",
+                          "Names that the code finds: text (the text of the connected steps), texts (by the id of the step), inputs (the run form), "
+                          "files (the names of the files). What it prints is the step's output, and so are the files that it saves in its folder.")),
+    "packages": Field("code", label=_l("Paketler", "Packages"), widget="area", basic=True,
+                      help=_l("Her satıra bir Python paketi, örneğin pandas, matplotlib ya da openpyxl>=3.1. İlk çalıştırmadan önce size sorulur ve kurulur.",
+                              "One Python package per line, for example pandas, matplotlib or openpyxl>=3.1. You are asked before the first run, then they "
+                              "are installed."))},
+    lambda c: {"text": "text", "file": "file", "image": "file"}, _python, default_timeout=300,
+    label=_l("Python kodu çalıştır", "Run Python code"),
+    description=_l("Python kodunu korumalı bir alanda çalıştırır: hesaplar, tabloları işler, grafik çizer, dosya üretir. Kod internete, programlara ve "
+                   "dosyalarınıza ulaşamaz; yalnızca verilen dosyaların kopyalarını görür. Model çağırmaz.",
+                   "Runs Python code in a sandbox: it calculates, works on tables, draws charts and makes files. The code cannot reach the internet, "
+                   "programs or your files; it sees only copies of the files that it is given. No model is called.")))
 register(NodeType("text.merge", {"template": Field("template", label=_l("Şablon", "Template"), widget="area",
                                                   help=_l("Boşsa bağlı metinler başlıklarıyla sırayla birleştirilir.",
                                                           "Empty: the connected texts are joined in order, under their labels."))},

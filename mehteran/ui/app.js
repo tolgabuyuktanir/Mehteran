@@ -1420,7 +1420,8 @@ function runForm(tpl, source, id, priorRun) {
       // needs.js: the tools that these steps and files need are installed first, when the user agrees
       const names = {};
       for (const {spec, control} of fields) if (spec.type === "file") names[spec.id] = (spec.id === extra.batchInput ? extra.batchFiles : [control.read()].flat()).filter(Boolean).map((f) => f.name);
-      if (!(await ensureNeeds({...(priorRun ? {run: priorRun.id} : {template: `${source}:${id}`}), files: names}))) { submit.disabled = false; return; }
+      const ask = {...(priorRun ? {run: priorRun.id} : {template: `${source}:${id}`}), files: names};
+      if (!(await ensureStepTools(ask)) || !(await ensureNeeds(ask))) { submit.disabled = false; return; }
       if (rule) {
         const values = {};
         for (const {spec, control} of fields) if (spec.type !== "file") values[spec.id] = control.read();
