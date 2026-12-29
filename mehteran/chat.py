@@ -1306,7 +1306,7 @@ class Chats:
             served = self._serve_asks(folder, turn, conv, attempt, timeout) if turn.ask else None
             if tools or served or chats or documents or may_read or said is not None:
                 chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder,
-                                                  {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None, may_read, said, not turn.local_only,
+                                                  {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None, may_read, said, not turn.local_only and not local_model,  # it may know what stays here: no word of it goes to the registry
                                                   project["id"] if documents else "")
                 leading = asks.SYSTEM + (("" if access != "edit" else asks.SYSTEM_APART if served.apart else asks.SYSTEM_ALONE) + asks.SYSTEM_END) if served else ""
                 chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], addons.SYSTEM if said is not None else "", leading) if part)

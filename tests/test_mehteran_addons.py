@@ -2,6 +2,7 @@
 
 import json
 import urllib.parse
+from pathlib import Path
 from unittest import mock
 
 from mehteran import addons, connections, plugins, registry, skills
@@ -287,6 +288,15 @@ class TurnTests(Case):
         self.chats.send(conv["id"], text, "claude", **more)
         self.wait_for(lambda: not self.chats.busy(conv["id"]), 30)
         return self.chats.messages(conv["id"])[-1], self.asked[-1]
+
+    def test_the_words_of_a_model_that_knows_local_things_do_not_go_to_the_registry(self):
+        def outside(**more):
+            about = self.say(self.chats.create(**more), "Find a plugin for me")[1]
+            return json.loads(Path(about["tools"]["list"]).read_text(encoding="utf-8"))["outside"]
+        self.assertTrue(outside())
+        with mock.patch.object(self.chats.engine, "is_local", return_value=True):
+            self.assertFalse(outside())
+            self.assertFalse(outside(privacy="local"))
 
     def test_the_tools_are_there_when_the_message_may_ask_for_them(self):
         conv = self.chats.create()
