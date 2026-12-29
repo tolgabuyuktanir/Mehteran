@@ -751,6 +751,18 @@ class App:
                         self.home / "jobs" / f"install-{key}.log", env=env, cwd=paths.REPO)
         return {"message": t("install_started")}
 
+    def python_packages(self, m, body) -> dict:
+        """Are the Python packages of a chat's card there (chat_code.py)?"""
+        from . import pycode
+        from .localtools import ToolError
+        names = body.get("packages")
+        if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+            raise HTTPError(400, t("bad_request"))
+        try:
+            return {"ready": pycode.at_hand(pycode.packages("\n".join(names)))}
+        except ToolError as e:
+            raise HTTPError(400, str(e)) from None
+
     def local_install(self, m, body) -> dict:
         from . import ocr, pycode, speech
         from .localtools import ToolError
@@ -1410,6 +1422,7 @@ ROUTES = [
     ("GET", r"/api/node-types", App.node_types),
     ("GET", r"/api/local-tools", App.local_tools),
     ("GET", r"/api/step-tools", App.step_tools),
+    ("POST", r"/api/python-packages", App.python_packages),
     ("POST", r"/api/needs", App.needs),
     ("POST", r"/api/needs/allow", App.needs_allow),
     ("GET", r"/api/video-settings", App.video_settings_get),
@@ -1549,7 +1562,7 @@ def make_handler(app: App, port: int):
                 if method == "GET" and (m := FILE_RE.fullmatch(path)):
                     return self.send_file(m[1], m[2], bool(query.get("download")))
                 if method == "GET" and (m := CHAT_FILE_RE.fullmatch(path)):
-                    return self.send_chat_file(m[1], int(m[2]), m[3])
+                    return self.send_chat_file(m[1], int(m[2]), m[3], bool(query.get("download")))
                 if method == "GET" and (m := TEMPLATE_DOWNLOAD_RE.fullmatch(path)):
                     text = templates.read(m[1], m[2], app.home)
                     return self.send(200, text.encode("utf-8"), "application/x-yaml",
@@ -1630,11 +1643,15 @@ def make_handler(app: App, port: int):
             data = path.read_bytes()
             # A picture of an image step is shown on the run page: a raster image only when its bytes are one, and a
             # drawing (cleaned by images.svg_clean) with a sandbox, so it can never run anything here.
-            kind = IMAGE_TYPES.get(path.suffix.lower())
+            return self.send_picture(data, path.name, download)
+
+        def send_picture(self, data: bytes, name: str, download: bool):
+            """A picture is shown; any other file is only downloaded."""
+            kind = IMAGE_TYPES.get(Path(name).suffix.lower())
             if kind and not download and data.startswith(IMAGE_MAGIC[kind]):
                 return self.send(200, data, kind, {"Content-Security-Policy": "sandbox"} if kind == "image/svg+xml" else None)
             return self.send(200, data, "application/octet-stream",
-                             {"Content-Disposition": f"attachment; filename*=UTF-8''{name}"})
+                             {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
 
         def send_video(self, path: Path):
             """The MP4 of a video step, played on the run page. A player asks for it in parts (Range: bytes=a-b);
@@ -1656,13 +1673,12 @@ def make_handler(app: App, port: int):
                 body = stream.read(end - start + 1)
             return self.send(206, body, "video/mp4", {"Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{size}"})
 
-        def send_chat_file(self, conv_id: str, message_id: int, name: str):
+        def send_chat_file(self, conv_id: str, message_id: int, name: str, download: bool):
             try:
                 data = chat_routes._checked(lambda: app.chats.file(conv_id, message_id, name)).read_bytes()
             except OSError:  # the conversation was deleted meanwhile
                 raise HTTPError(404, t("file_not_found")) from None
-            return self.send(200, data, "application/octet-stream",
-                             {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
+            return self.send_picture(data, name, download)
 
         def static(self, method: str, path: str):
             if method != "GET":

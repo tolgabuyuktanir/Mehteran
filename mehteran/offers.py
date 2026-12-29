@@ -27,6 +27,9 @@ TOOLS = {"ocr": "scanned PDFs and images (text recognition)", "speech": "audio a
          "pandoc": ".odt and .rtf files"}
 MISSING = {"ocr_needed": "ocr", "ocr_missing": "ocr", "ocr_need_poppler": "ocr", "speech_missing": "speech",
            "speech_no_model": "speech", "pandoc_missing": "pandoc"}
+PYTHON = "python"  # no kind of file: the sandbox that runs code (chat_code.py)
+PYTHON_INTRO = ("You cannot run code in this chat yet. When the user asks for a chart, for a file made by code or for an exact calculation over much data, "
+                "do what you can without it and end your reply with the last line `SUGGEST: tool python`: the user can then install it.")
 INTRO = ("Mehteran also has ready workflows: each one asks for the user's files or text, makes several model calls (often "
          "with a check) and saves a document. When the user wants a piece of work that one of the workflows below is made "
          "for, answer the message as usual and end your reply with a separate last line of the form `SUGGEST: workflow "
@@ -65,7 +68,7 @@ def workflows(home: Path) -> list[dict]:
 
 def missing_tools() -> list[str]:
     from . import needs
-    return [name for name in TOOLS if not needs.READY[name]()]
+    return [name for name in (*TOOLS, PYTHON) if not needs.READY[name]()]
 
 
 def missing_services(home: Path) -> list[str]:
@@ -78,15 +81,16 @@ def _id(ref: str) -> str:
     return ref.removeprefix(f"{templates.BUILTIN}:")
 
 
-def block(home: Path, local_model: bool, chars: int, services: bool = False) -> str:
+def block(home: Path, local_model: bool, chars: int, services: bool = False, python: bool = False) -> str:
     """The part of a prompt that asks for an offer; "" when it would take more than `chars`. services: the tool that answers
-    can use connections."""
+    can use connections. python: it can run code, when the sandbox is there."""
     from .nodes import wrap_data
     lines = [f"{_id(w['ref'])}: {' '.join(str(i18n.localized(w['name'])).split())[:120]}" for w in workflows(home)
              if local_model or not w["local"]]
-    tools = ", ".join(f"{name} = {TOOLS[name]}" for name in missing_tools())
+    missing = missing_tools()
+    tools = ", ".join(f"{name} = {TOOLS[name]}" for name in missing if name in TOOLS)
     named = ", ".join(f"{name} = {SERVICES[name]}" for name in missing_services(home)) if services else ""
-    text = "\n".join([INTRO, *([TOOL_INTRO.format(tools=tools)] if tools else []),
+    text = "\n".join([INTRO, *([TOOL_INTRO.format(tools=tools)] if tools else []), *([PYTHON_INTRO] if python and PYTHON in missing else []),
                       *([SERVICE_INTRO.format(services=named)] if named else []), wrap_data("workflows", "\n".join(lines))])
     return text if len(text) <= chars else ""
 

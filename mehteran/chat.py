@@ -58,6 +58,9 @@ carries the text of those to the model.
 Offers (offers.py): a message sent with suggest=True lets the model name a workflow or a missing tool in a SUGGEST:
 line; the reply carries `offers`: [{kind: "workflow" | "tool" | "connection", id}]. The same offer comes once in a conversation.
 What a model offers with the tools of addons.py is there too: {kind: "addon", id | source} and {kind: "skill", name, description, text}, {kind: "remove", what, id}.
+
+Python (chat_code.py): with the sandbox of pycode.py installed, the model can run code. What the code saves is in the `files` of the reply; for packages
+that are not there the reply offers {kind: "packages", names}.
 """
 
 from __future__ import annotations
@@ -74,7 +77,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import addons, asks, checkpoints, code_map, connections, copies, doc_search, folder_tools, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, schema, skills, team
+from . import addons, asks, chat_code, checkpoints, code_map, connections, copies, doc_search, folder_tools, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -514,7 +517,7 @@ class Chats:
                 for m in messages]
 
     def file(self, conv_id: str, message_id: int, name: str) -> Path:
-        """A file that the user attached to a message: only a name that the message has."""
+        """A file that the user attached to a message, or that code of a reply made: only a name that the message has."""
         folder = self._dir(conv_id)
         message = next((m for m in self._read(folder) if m["id"] == message_id), None)
         path = paths.inside(folder / "files" / str(message_id), name)
@@ -1017,6 +1020,8 @@ class Chats:
                     conv["last_id"] = max(conv["last_id"], dropped["id"])  # its id is not used again
                 conv["updated"] = time.time()
                 self._store(folder, conv)
+            if dropped:
+                shutil.rmtree(folder / "files" / str(dropped["id"]), ignore_errors=True)
             turn = self._begin(folder, messages[-1]["id"], resolved, False, conv)
             turn.ask = messages[-1]["ask"] is True and self.leads(resolved)
             # the user's choice was made for the kind of model that was asked first (off at first for a local one)
@@ -1049,6 +1054,7 @@ class Chats:
         turn.folder.mkdir(parents=True, exist_ok=True)
         for old in (turn.stream, turn.result):  # a retry: the earlier attempt's reply
             old.unlink(missing_ok=True)
+        shutil.rmtree(turn.folder / "tools", ignore_errors=True)  # and its offers and files
         self.turns[folder.name] = turn
         return turn
 
@@ -1159,7 +1165,7 @@ class Chats:
                 reply["text"], facts = split_memory(answer)
                 reply["tools"] = self._tools(turn)
                 reply["memory"] = self._remember(turn, facts, session)
-                own = addons.taken(turn.folder / "tools", answer)
+                own = addons.taken(turn.folder / "tools", answer) + chat_code.offer(turn.folder / "tools")
                 if own:
                     reply["offers"] = own
                 elif offered and turn.suggest:
@@ -1194,6 +1200,7 @@ class Chats:
                 try:
                     conv = self._load(folder)
                     reply["id"] = self._next_id(folder, conv)
+                    reply["files"] = self._made(folder, turn, reply["id"])
                     if session is not None:  # the tool's session has seen everything up to its own reply
                         provider = adapters.split(turn.model)[0]
                         replaced = str((conv["sessions"].get(provider) or {}).get("id") or "")
@@ -1212,6 +1219,21 @@ class Chats:
                 callback(self._public(conv), shown(reply))
             except Exception as e:  # noqa: BLE001 - a notification must not break the turn
                 print(f"[mehteran chat] {type(e).__name__}: {e}", flush=True)
+
+    @staticmethod
+    def _made(folder: Path, turn: Turn, reply_id: int) -> list[dict]:
+        """Moves what the code of this turn made (chat_code.py) to the files of its reply: [{name, size}]."""
+        out, place = [], folder / "files" / str(reply_id)
+        for path in chat_code.made(turn.folder / "tools"):
+            try:
+                place.mkdir(parents=True, exist_ok=True)
+                size = path.stat().st_size
+                paths.replace(path, place / path.name)
+            except OSError as e:  # the reply is worth more than its file
+                print(f"[mehteran chat] {type(e).__name__}: {e}", flush=True)
+                continue
+            out.append({"name": path.name, "size": size})
+        return out
 
     def _answer(self, folder: Path, turn: Turn) -> tuple[str, dict, dict]:
         """(the model's answer, the worker's result.json, the tool session to remember)."""
@@ -1271,6 +1293,11 @@ class Chats:
             tools_mark = f"{tools_mark} addons".strip()
         else:
             said = None
+        # Python in the sandbox (chat_code.py): it sends nothing out, so it needs no other right. For a model on this computer as above.
+        python = chat_code.given(folder, messages) if able and self.tools_of(provider) and pycode.ready() and (
+            style == "text" or tools or chats or documents or code or may_read or turn.ask or access != "chat" or chat_code.wanted(messages)) else None
+        if python is not None:
+            tools_mark = f"{tools_mark} python".strip()
         # The tool's own session continues only with the same access, folder and connections: it was started with those rights.
         resume = style == "text" and bool(known.get("id")) and known.get("access") == access and known.get("folder") == where \
             and bool(known.get("ask")) == turn.ask and known.get("tools", "") == tools_mark
@@ -1280,7 +1307,7 @@ class Chats:
         work = folder / "work" / provider
         work.mkdir(parents=True, exist_ok=True)
         context = whole = model_context(spec, model)
-        runs_tools = style == "messages" and bool(tools or chats or documents or code or may_read or said is not None or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
+        runs_tools = style == "messages" and bool(tools or chats or documents or code or may_read or said is not None or python is not None or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
         if runs_tools:
             context //= 2
         timeout = self.engine.provider_cfg["general"].get("timeout", 1200) * (LEAD_TIME if turn.ask else 1)
@@ -1295,7 +1322,8 @@ class Chats:
                 resume = False  # the session was given a fact that is deleted, switched off or changed now: a new one
             block = memory.block(facts, local_model, propose=not turn.unattended and memory.proposes(facts, self.engine.is_local(turn.model)), chars=chars)
             seen = resume and known.get("memory_rev") == facts["rev"]
-            offer = offers.block(self.home, local_model, chars, services=able and self.tools_of(provider) and not turn.local_only) if turn.suggest else ""
+            offer = offers.block(self.home, local_model, chars, services=able and self.tools_of(provider) and not turn.local_only,
+                                 python=able and self.tools_of(provider)) if turn.suggest else ""
             offer_seen = resume and known.get("offers") == offers.mark(offer)
             about = "\n\n".join([projects.block(project, access, chars), *([project_chats.SYSTEM] if chats else []), *([doc_search.SYSTEM] if documents else []), *([code_map.SYSTEM] if code else [])]) if project else ""
             about_seen = resume and known.get("project") == projects.mark(about)
@@ -1310,12 +1338,12 @@ class Chats:
                     "session": {"id": session_id, "resume": resume}, "stream": str(turn.stream), "result": str(turn.result),
                     "unattended": turn.unattended}
             served = self._serve_asks(folder, turn, conv, attempt, timeout) if turn.ask else None
-            if tools or served or chats or documents or code or may_read or said is not None:
+            if tools or served or chats or documents or code or may_read or said is not None or python is not None:
                 chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder,
                                                   {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None, may_read, said, not turn.local_only and not local_model,  # it may know what stays here: no word of it goes to the registry
-                                                  project["id"] if documents else "", project["id"] if code else "", access, where)
+                                                  project["id"] if documents else "", project["id"] if code else "", access, where, python)
                 leading = asks.SYSTEM + (("" if access != "edit" else asks.SYSTEM_APART if served.apart else asks.SYSTEM_ALONE) + asks.SYSTEM_END) if served else ""
-                chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], addons.SYSTEM if said is not None else "", leading) if part)
+                chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], addons.SYSTEM if said is not None else "", chat_code.SYSTEM if python is not None else "", leading) if part)
             if built["messages"] is not None:
                 first, *others = built["messages"]
                 parts = [chat["system"] + first["content"].removeprefix(CHAT_SYSTEM)]
@@ -1673,7 +1701,8 @@ class Chats:
             try:
                 text = (folder / "turns" / str(message["id"]) / f"file-{n}.txt").read_text(encoding="utf-8")
             except OSError:
-                parts.append(f"[attached file: {item['name']}]")  # its text could not be read in that turn
+                if message["role"] == "user":  # else code of the reply made it (chat_code.py): a small model would write such a line itself
+                    parts.append(f"[attached file: {item['name']}]")  # its text could not be read in that turn
                 continue
             parts.append(nodes.wrap_data(f"file: {item['name']}", text))
         return "\n\n".join(parts)

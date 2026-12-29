@@ -612,7 +612,7 @@ function chatExport() {
     if (m.role === "user") parts.push(`## ${S("chat_you")} · ${chatTime(m.created)}`, m.text, files);
     else if (m.team && (m.team.status === "proposed" || m.team.status === "dismissed")) continue;
     else parts.push(`## ${chatModelName(String(m.model || "").split("@")[0]) || S("chat_model_unknown")} · ${chatTime(m.created)}`,
-      m.status === "failed" ? `> ${m.error || S("chat_failed")}` : m.text);
+      m.status === "failed" ? `> ${m.error || S("chat_failed")}` : m.text, files);
   }
   const blob = new Blob([parts.filter(Boolean).join("\n\n") + "\n"], {type: "text/markdown;charset=utf-8"});
   const link = h("a", {href: URL.createObjectURL(blob), download: `${(conv.title || "chat").replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim().slice(0, 80) || "chat"}.md`});
@@ -768,7 +768,7 @@ function chatReply(m, facts) {
   const memo = (m.memory || []).filter((f) => !facts || facts.has(f.id))
     .map((f) => (facts ? {...f, suggested: facts.get(f.id).suggested === true} : f));
   const copy = m.text ? chatCopyButton(() => m.text, "chat_copied") : null;
-  const body = m.text ? chatCodeBars(Markdown.render(m.text)) : null;
+  const body = m.text ? chatCodeBars(Markdown.render(chatNoLinks(m))) : null;
   if (body) body.classList.add("chat-md");
   return h("article", {class: "chat-msg assistant" + (failed ? " failed" : ""), "data-id": m.id},
     chatWho(m.model, chatTime(m.created), Boolean(team) || (m.asks || []).length > 0, false, (m.tools || []).some((name) => name.includes(": "))),  // connections.shown
@@ -779,8 +779,8 @@ function chatReply(m, facts) {
     m.status === "stopped" ? h("p", {class: "small muted chat-stopped"}, "■ " + S("chat_stopped")) : null,
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
-    chatChanges(m),
-    (m.offers || []).map((o) => (o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : o.kind === "addon" ? chatAddonOffer(o) : o.kind === "skill" ? chatSkillOffer(o) : o.kind === "remove" ? chatRemoveOffer(o) : chatWorkflowOffer(o.id, m.id))),
+    chatMade(m), chatChanges(m),
+    (m.offers || []).map((o) => (o.kind === "packages" ? chatPythonOffer(o.names, m) : o.kind === "tool" && o.id === "python" ? chatPythonOffer(CHAT_PACKAGES, m, true) : o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : o.kind === "addon" ? chatAddonOffer(o) : o.kind === "skill" ? chatSkillOffer(o) : o.kind === "remove" ? chatRemoveOffer(o) : chatWorkflowOffer(o.id, m.id))),
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
     m.memory_left > 0 ? h("p", {class: "small muted chat-memory-left"}, S("chat_memory_left", {count: m.memory_left})) : null,
     h("div", {class: "small muted chat-meta"}, copy,
@@ -869,6 +869,62 @@ async function chatFile(conv, message, name) {
   const res = await fetch(`/api/chat/${conv}/files/${message}/${encodeURIComponent(name)}`, {headers: {"X-Token": TOKEN, "X-Lang": LANG}});
   if (!res.ok) throw new Error(S("request_failed", {status: res.status}));
   return new File([await res.blob()], name);
+}
+
+// The text without the pictures that stand under it anyway: a small model writes ![chart](chart.png).
+const chatNoLinks = (m) => (m.files || []).reduce((text, f) => ["", "./", "/work/", "sandbox:/work/"].reduce((left, at) =>
+  left.replace(/!\[[^\]\n]*\]\(([^)\n]*)\)/g, (all, to) => (to === at + f.name ? "" : all)), text), m.text);
+// What Python code of a reply made (chat_code.py): its pictures, then the other files.
+const chatFileUrl = (id, name, download) => `/api/chat/${chat.conv.id}/files/${id}/${encodeURIComponent(name)}?token=${encodeURIComponent(TOKEN)}` + (download ? "&download=1" : "");
+function chatMade(m) {
+  const files = m.files || [], pictures = files.filter((f) => /\.(png|jpe?g|webp|svg)$/i.test(f.name));
+  const save = (f, ...inside) => h("a", {class: "btn small", href: chatFileUrl(m.id, f.name, true), download: f.name, "aria-label": `${S("download")}: ${f.name}`}, ...inside);
+  // a drawing may have links: it is only shown as a picture, where they do nothing
+  const opens = (f, img) => (/\.svg$/i.test(f.name) ? img : h("a", {href: chatFileUrl(m.id, f.name), target: "_blank", rel: "noopener"}, img, h("span", {class: "visually-hidden"}, ` (${S("opens_new_tab")})`)));
+  return files.length ? h("section", {class: "chat-made", "aria-label": S("chat_made")},
+    pictures.map((f) => h("figure", {class: "result-image"},
+      opens(f, h("img", {src: chatFileUrl(m.id, f.name), alt: f.name, onload: chatFollow})),
+      h("figcaption", {}, h("div", {class: "row"}, h("span", {class: "small", dir: "auto"}, f.name), save(f, "↓"))))),
+    pictures.length < files.length ? h("div", {class: "row"}, files.filter((f) => !pictures.includes(f)).map((f) =>
+      save(f, "↓ ", h("span", {dir: "auto"}, f.name), h("span", {class: "small muted"}, fileSize(f.size || 0))))) : null) : null;
+}
+
+// Python for the chat: the sandbox with the usual packages (sandbox), or the packages that a reply's code needs.
+const CHAT_PACKAGES = ["matplotlib", "numpy", "openpyxl", "pandas"];  // chat_code.USUAL
+function chatPythonOffer(names, m, sandbox) {
+  const row = h("div", {class: "row", "aria-live": "polite"});
+  const list = h("p", {class: sandbox ? "small" : "chat-offer-title"}, sandbox ? S("needs_packages") + " " : null, h("span", {class: "mono", dir: "ltr"}, names.join(", ")));
+  const card = chatOfferCard("data", S(sandbox ? "chat_offer_tool" : "chat_offer_packages"), sandbox ? h("p", {class: "chat-offer-title"}, S("setup_use_python")) : null,
+    sandbox ? h("p", {class: "small"}, S("python_about")) : list, sandbox ? list : h("p", {class: "small"}, S("chat_packages_about")), row);
+  let started = false;
+  const last = () => chat.messages.length && chat.messages.at(-1).id === m.id;
+  const install = async (e) => {
+    const button = e.currentTarget;
+    if (await (sandbox ? installLocalTool((await api("GET", "/api/local-tools")).tools.find((x) => x.id === "python"), button, {packages: [names]})
+      : act(button, () => api("POST", "/api/local-tools/python/install", {packages: [names]})))) draw();
+  };
+  const draw = async () => {
+    let tool, ready = false;
+    try {
+      tool = (await api("GET", "/api/local-tools")).tools.find((x) => x.id === "python");
+      ready = (await api("POST", "/api/python-packages", {packages: names})).ready;
+    } catch { tool = null; }
+    if (tool && tool.job && tool.job.running) {
+      started = true;
+      if (!row.querySelector(".spinner")) fill(row, h("span", {class: "spinner", "aria-hidden": "true"}), h("span", {class: "small"}, S("installing")));
+      setTimeout(() => { if (card.isConnected) draw(); }, 1500);
+      return;
+    }
+    if (ready) {
+      return fill(row, h("span", {class: "small"}, "✓ " + S("chat_offer_ready")),
+        last() ? h("button", {type: "button", class: "btn small primary", onclick: (e) => { if (last()) chatRetry(e.currentTarget, m.model); else e.currentTarget.remove(); }}, S("chat_retry_go")) : null);
+    }
+    const why = started && tool && tool.job ? tool.job.log.trim().split("\n").pop().slice(0, 300) : "";
+    fill(row, tool ? h("button", {type: "button", class: "btn small primary", onclick: install}, S("install")) : null,
+      started || !tool ? h("span", {class: "small warn-text"}, S("chat_offer_failed"), why ? ` ${why}` : null) : null);
+  };
+  draw();
+  return card;
 }
 
 // Installed from here as on the Setup tab: the same question first, then the install job, asked for until it ends.

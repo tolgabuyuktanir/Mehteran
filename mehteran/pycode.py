@@ -14,12 +14,14 @@ Everything is in <code folder>/.runtime/python: deno/, pyodide/, wheels/, sets/.
 
 from __future__ import annotations
 
+import ast
 import base64
 import binascii
 import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -141,6 +143,53 @@ def _with_needs(known: dict, names: list[str]) -> dict:
     return out
 
 
+def _keep(wanted: list[str], info: dict, found: dict) -> None:
+    target = _set_file(wanted)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_suffix(f".{secrets.token_hex(4)}.part")
+    part.write_text(json.dumps({"info": info, "packages": found}), encoding="utf-8")
+    paths.replace(part, target)
+
+
+def at_hand(wanted: list[str]) -> bool:
+    """Can run() have these packages without a download? Also when they are there for another list: then this one is kept as a set of its own."""
+    if prepared(wanted):
+        return True
+    names = [_plain(REQUIREMENT.match(one)[1]) for one in wanted]
+    if not ready() or names != wanted:  # a version: only the list that was asked for
+        return False
+    for file in [_pyodide() / "pyodide-lock.json", *sorted((_base() / "sets").glob("*.json"))]:
+        try:
+            known = json.loads(file.read_text(encoding="utf-8"))
+            found = _with_needs(known["packages"], names)
+            if set(names) <= set(found) and all((_base() / "wheels" / one["file_name"]).is_file() for one in found.values()):
+                _keep(wanted, known["info"], found)
+                return True
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return False
+
+
+def imported(code: str) -> list[str]:
+    """The packages that the code imports, as far as Pyodide's list or a kept set names them."""
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError, RecursionError):
+        return []  # the run says what is wrong
+    names = {alias.name.partition(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
+    names |= {(node.module or "").partition(".")[0] for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and not node.level}
+    out = set()
+    for file in [_pyodide() / "pyodide-lock.json", *sorted((_base() / "sets").glob("*.json"))]:
+        try:
+            for name, one in json.loads(file.read_text(encoding="utf-8"))["packages"].items():
+                if found := names & set(one.get("imports") or []):
+                    out.add(_plain(name))
+                    names -= found
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return sorted(out)
+
+
 def _resolve(wanted: list[str], core: dict) -> tuple[dict, dict]:
     """(the packages with all that they need, {name: address}). Pyodide's own packages need no question to PyPI."""
     if all(name in core["packages"] for name in wanted):
@@ -180,11 +229,7 @@ def prepare(wanted: list[str]) -> None:
                 with tempfile.TemporaryDirectory(dir=wheels) as tmp:
                     download_verified(addresses[name], Path(tmp) / one["file_name"], one["sha256"])
                     os.replace(Path(tmp) / one["file_name"], wheels / one["file_name"])
-        target = _set_file(wanted)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        part = target.with_suffix(".part")
-        part.write_text(json.dumps({"info": core["info"], "packages": found}), encoding="utf-8")
-        os.replace(part, target)
+        _keep(wanted, core["info"], found)
 
 
 def install(wanted: list[str] | None = None) -> None:
@@ -240,7 +285,10 @@ def _call(job: dict, seconds: float, abort: threading.Event | None, files: list[
                 str(Path(__file__).resolve().with_name("pycode_run.mjs")), str(place / "job.json")]
         env = {"DENO_DIR": str(place / "deno"), "HOME": tmp, "USERPROFILE": tmp, "TMPDIR": tmp, "TEMP": tmp, "TMP": tmp, "NO_COLOR": "1", "DENO_NO_UPDATE_CHECK": "1",
                **({"SYSTEMROOT": os.environ["SYSTEMROOT"]} if sys.platform == "win32" and "SYSTEMROOT" in os.environ else {})}
-        proc = subprocess.Popen(argv, cwd=place, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **system.new_process_group())
+        if sys.platform != "win32":  # code without an end does not go on when Mehteran is killed
+            argv = ["/bin/sh", "-c", 'ulimit -t "$0"; exec "$@"', str(int(8 * seconds) + 60), *argv]
+        # In the group of its parent, so that it ends with it.
+        proc = subprocess.Popen(argv, cwd=place, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **system.hidden_window())
         lines, errors, size, over = [], [b""], [0], threading.Event()
 
         def read() -> None:
@@ -280,7 +328,7 @@ def _call(job: dict, seconds: float, abort: threading.Event | None, files: list[
                 raise ToolError(t("python_too_much"))
         finally:
             if proc.poll() is None:
-                system.stop_tree(proc.pid)
+                proc.kill()
                 proc.wait(10)
             for reader in readers:
                 reader.join(5)

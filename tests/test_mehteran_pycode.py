@@ -271,6 +271,14 @@ class RealTests(unittest.TestCase):
         with self.assertRaises(ToolError):
             pycode.prepare(["torch"])
 
+    @unittest.skipUnless(REAL, "downloads packages")
+    def test_a_chart_that_was_not_saved_is_saved(self):
+        pycode.prepare(["matplotlib"])
+        draw = "import matplotlib.pyplot as plt\nplt.plot([1, 2])\n"
+        made = pycode.run(draw + "plt.show()", {}, [], ["matplotlib"], 90)[1]
+        self.assertEqual((list(made), made["chart.png"][:4]), (["chart.png"], b"\x89PNG"))
+        self.assertEqual(list(pycode.run(draw + "plt.savefig('own.svg')", {}, [], ["matplotlib"], 90)[1]), ["own.svg"])
+
 
 if __name__ == "__main__":
     unittest.main()

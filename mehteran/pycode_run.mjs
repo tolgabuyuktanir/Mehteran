@@ -59,6 +59,16 @@ try {
   const last = await start(job.code, python.globals);
   flush();
   if (last !== undefined && last !== null) say({ text: `${last}\n` });  // as in a notebook
+  // A chart that was drawn and not saved (plt.show()) is saved, as a notebook shows it.
+  if (!list().some(([name, mark]) => /\.(png|jpe?g|svg|pdf|webp)$/i.test(name) && before.get(name) !== mark)) {
+    try {
+      python.runPython(`
+import sys
+if "matplotlib.pyplot" in sys.modules:
+    for n in sys.modules["matplotlib.pyplot"].get_fignums()[:10]:
+        sys.modules["matplotlib.pyplot"].figure(n).savefig("chart.png" if n == 1 else f"chart-{n}.png")`, { globals: python.toPy({}) });
+    } catch { /* it cannot be drawn */ }
+  }
 } catch (error) {
   problem = String(error.message || error);
 }
