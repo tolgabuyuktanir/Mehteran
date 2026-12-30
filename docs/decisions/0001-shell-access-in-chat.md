@@ -8,6 +8,14 @@ Tarih: 2026-12-30 · Durum: Kabul edildi, uygulandı (gerçek araçlarla denenme
 > komut karta düşer. Aşağıda "yine sorulan komutlar" listesine dayanan cümleler bu kipin eski hâlini anlatır; liste artık yalnızca
 > önek kalıplarını sınırlar. Claude Code ile commit ve push gerçek çağrıyla denendi.
 
+> **İkinci değişiklik, 2026-12-30:** Daraltılmış kip fazla soruyordu; kullanıcı Claude Code nasıl çalışıyorsa öyle çalışmasını istedi.
+> "Otomatik" kipte Claude Code artık kendi otomatik kipinde başlar (`--permission-mode auto`). `command_guard.py` kesin kuralları
+> uygular (veri klasörü, "hep izin ver" kalıpları, gözetimsiz tur) ve kalan komutlarda karar vermez; kararı Claude Code'un güvenlik
+> denetimi verir. Claude Code'un soracağı yer (`PermissionRequest`), otomatik kipin açılamadığı oturum ve veri klasörüne varabilecek
+> bir yol (`reaches_home()`) karta düşer. Gerçek çağrıda görüldü: `Read` yasağı tek başına yetmiyor, `cat data*/…/k*.json` yasaklı
+> dosyayı okudu; `reaches_home()` ve `autoMode.hard_deny` bunun için var. Codex kendi korumalı alanını kullanır; Antigravity'de böyle
+> bir denetim olmadığı için orada `known_safe()` geçerli kalır.
+
 ## Bağlam
 
 Kullanıcı, ChatGPT Desktop ve Claude Desktop'ta yaptığı her şeyi Mehteran'da da yapabilmek istiyor. Bunun en büyük eksiği komut

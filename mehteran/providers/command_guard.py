@@ -4,8 +4,11 @@ Each command that a model wants to run is decided here (decide()):
 - A command that names Mehteran's data folder is refused: the keys of the connections are there (connection-keys.json).
 - A command that the user allowed for always (`allowed`, kept by the project or the chat) runs.
 - Nobody reads along with an unattended turn (a schedule): any other command is refused.
-- "auto": only a simple command that is known to be harmless runs (known_safe(): reading commands and "git add", "git commit" and
-  the like, inside the folder); any other command is asked. A list of dangerous commands cannot be complete, so there is none here.
+- "auto": a simple command that is known to be harmless runs (known_safe(): reading commands and "git add", "git commit" and
+  the like, inside the folder). For any other command there is no list of dangerous ones, for it cannot be complete: Claude Code
+  decides with the safety check of its own auto mode (run() gives no decision; claude.py starts it in that mode), and the user is
+  asked where Claude Code would ask (its PermissionRequest hook), where it is not in that mode, and for a path that may lead to
+  Mehteran's data folder (reaches_home()). A tool without such a check (Agent Client Protocol) asks the user.
 - "ask" and "manual": the user is asked.
 "manual" asks for each file change too (edit_question(); "always" on one allows the other changes of that turn: spec "edits_ok").
 The page calls the modes "Manual" (manual), "Accept edits" (ask) and "Auto" (auto).
@@ -15,12 +18,13 @@ Asking (ask()): the question is a file <asks>/<id>.ask ({id, kind, command, cwd,
 card (chat.Chats.state) and the user's answer comes back as <id>.answer ({"choice": "once" | "always" | "deny"}, chat.Chats.approve).
 No answer within the time of the spec, or a file <asks>/stop (the turn ended or was stopped), is a refusal.
 
-Who calls it: Claude Code runs this file as a PreToolUse hook of the shell tools (`python -I command_guard.py <spec>`, claude.py)
+Who calls it: Claude Code runs this file as a PreToolUse hook (in "auto" as a PermissionRequest hook too) of the shell tools (`python -I command_guard.py <spec>`, claude.py)
 and gets the decision as JSON on stdout; the Agent Client Protocol (acp.py) calls decide() and ask() in the worker's process.
 The spec is a JSON file of the turn: {"mode", "allowed", "asks", "home", "folder", "unattended", "seconds", "edits_ok", "no_commands"}.
 Standard library only: it runs with -I, outside the package. A failure refuses the command (fail closed).
 """
 
+import fnmatch
 import json
 import os
 import re
@@ -330,6 +334,42 @@ def _names_path(command: str, home: str) -> bool:
     return any(len(form) > 2 and form.replace("\\", "/").rstrip("/").lower() in text for form in forms)
 
 
+def reaches_home(command: str, home: str, cwd: str) -> bool:
+    """May a path of the command lead to Mehteran's data folder: a pattern that fits it ("~/Library/App*/x"), a link to it, or a
+    folder above it ("grep -r key ~")? A path is read from the folder of the command and from each folder that the line changes to
+    ("cd a && cat ../x"); a change to a folder that is not written out plainly ("cd", "cd $X", "cd - ", "popd") is asked. A path that
+    a program builds is not seen here."""
+    if not home:
+        return False
+    user = os.path.expanduser("~")
+    homes = [form.replace("\\", "/").lower().rstrip("/").split("/") for form in {os.path.abspath(home), os.path.realpath(home)}]
+    plain = re.sub(r"\\(.)", r"\1", command) if os.sep == "/" else command
+    # a quoted or escaped space may belong to a path ("Application\ Support"), or part the words of a script ("sh -c '...'"): both
+    kept_spaces = re.sub(r"\\ |\"[^\"]*\"|'[^']*'", lambda found: found[0].replace("\\ ", " ").replace(" ", "\0"), command)
+    starts = [cwd]
+    moves = re.sub(r"\\(.)", r"\1", kept_spaces.replace('"', "").replace("'", "")) if os.sep == "/" else kept_spaces.replace('"', "").replace("'", "")
+    for found in re.finditer(r"(?<![\w./-])(cd|pushd|popd|-C)(?![\w./-])(?:[ \t]+(?:--[ \t]+)?(~?[\w./@+\0-]+)(?=[ \t]*(?:$|[;&|)\n])))?", moves):
+        if found[2] and not found[2].startswith("-") and found[1] != "popd":
+            target = os.path.expanduser(found[2].replace("\0", " "))
+            starts += [os.path.join(start, target) for start in list(starts)[:64]]
+        elif found[1] != "-C":  # the home folder, an earlier folder, or one that the shell builds: what follows starts there
+            return True
+    words_seen = set()
+    for text in (plain, kept_spaces):
+        text = re.sub(r"\$(HOME\b|\{HOME\})", lambda _: user.replace(" ", "\0"), text.replace('"', "").replace("'", ""))
+        words_seen.update(word.replace("\0", " ") for word in re.split(r"[\s;&|<>()`=,]+", text) if word)
+    paths = {os.path.normpath(os.path.join(start, os.path.expandvars(os.path.expanduser(word)))) for word in words_seen for start in starts}
+    for path in paths:
+        for form in {path, os.path.realpath(path)}:
+            # what the shell fills in may be anything; an empty last part ("/") is a folder above every other
+            parts = [re.sub(r"[$\[{].*", "*", part) for part in form.replace("\\", "/").lower().rstrip("/").split("/")]
+            deep = next((i for i, part in enumerate(parts) if "**" in part), len(parts))  # "**" fits any number of folders
+            parts = parts[:deep]
+            if any(all(fnmatch.fnmatchcase(own, part) for own, part in zip(kept, parts)) for kept in homes):
+                return True
+    return False
+
+
 def decide(command: str, spec: dict, cwd: str = "") -> tuple:
     """("allow" | "deny" | "ask", the reason for a refusal). cwd: where the command would run (else the folder)."""
     text = norm(command)
@@ -479,11 +519,15 @@ def write_spec(path: str, spec: dict) -> None:
 
 def run(spec_path: str, call: dict) -> tuple:
     """The decision on one call of Claude Code: ("allow" | "deny" | "" for no decision, reason). A shell call is decided here; a
-    file change only waits for the user in "manual" (folder_guard.py keeps it inside the folder either way)."""
+    file change only waits for the user in "manual" (folder_guard.py keeps it inside the folder either way), and where Claude Code
+    itself asks (a PermissionRequest)."""
     spec = load_spec(spec_path)
+    requested = call.get("hook_event_name") == "PermissionRequest"
     tool, given = call.get("tool_name"), call.get("tool_input") or {}
     if tool in FILE_TOOLS:
-        if not edits_asked(spec):
+        if requested and spec.get("edits_ok"):
+            return "allow", ""
+        if not requested and not edits_asked(spec):
             return "", ""
         path = given.get("file_path") or given.get("notebook_path") if isinstance(given, dict) else None
         if not isinstance(path, str) or not path:
@@ -500,21 +544,27 @@ def run(spec_path: str, call: dict) -> tuple:
     verdict, reason = decide(command, placed(spec, cwd), cwd)
     if verdict != "ask":
         return verdict, reason
+    if spec.get("mode") == "auto" and call.get("permission_mode") == "auto" and not requested and \
+            not reaches_home(command, str(spec.get("home") or ""), cwd or str(spec.get("folder") or "")):
+        return "", ""  # the safety check of Claude Code's auto mode decides
     if ask(spec, command, str(call.get("cwd") or ""), str(call.get("tool_name"))):
         return "allow", ""
     return "deny", "The user did not allow this command. Do not run it another way; go on without it, or ask the user."
 
 
 def main() -> int:
+    call = {}
     try:
-        verdict, reason = run(sys.argv[1], json.load(sys.stdin))
+        call = json.load(sys.stdin)
+        verdict, reason = run(sys.argv[1], call)
     except Exception:  # noqa: BLE001 - a call or a spec that cannot be read refuses the command
         verdict, reason = "deny", "Mehteran could not check this command."
     if not verdict:
         return 0
-    out = {"hookEventName": "PreToolUse", "permissionDecision": verdict}
-    if reason:
-        out["permissionDecisionReason"] = reason
+    if isinstance(call, dict) and call.get("hook_event_name") == "PermissionRequest":
+        out = {"hookEventName": "PermissionRequest", "decision": {"behavior": verdict, **({"message": reason} if reason else {})}}
+    else:
+        out = {"hookEventName": "PreToolUse", "permissionDecision": verdict, **({"permissionDecisionReason": reason} if reason else {})}
     sys.stdout.write(json.dumps({"hookSpecificOutput": out}))
     return 0
 
