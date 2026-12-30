@@ -98,12 +98,20 @@ with TemporaryDirectory() as tmp:
             assert asked == [("codex", "edit", str(root / "drum-book"))], asked
             shot("ready")
 
+            # where the project allows no commands Codex only reads, for it runs some without a question; the page says why
+            projects.update(home, project["id"], {"commands": ""})
+            page.reload()
+            page.locator('#chat-composer .chat-mode[data-mode="read"]').wait_for()
+            assert "Accept edits" not in page.locator(".chat-mode-select option").all_inner_texts()
+            page.locator(".chat-pill", has_text="Commands are off in this project").wait_for()
+            shot("commands-off")
+
             have.clear()
             jobs.clear()
             plain = app.chats.create(model="codex")  # without a project: nothing is said until the menu is opened
             page.goto(f"http://127.0.0.1:{port}/#chat/{plain['id']}")
             page.locator("#chat-composer textarea").wait_for()
-            page.wait_for_function("chat.accessTool && chat.accessTool.codex")
+            page.wait_for_function("() => chat.accessTool && chat.accessTool.codex")
             assert not addon.is_visible()
             page.get_by_role("button", name="More", exact=False).last.click()
             page.get_by_role("menuitem", name="Let Codex work in a folder…").click()

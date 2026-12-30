@@ -2077,6 +2077,7 @@
   "chat_privacy_refused": "«{name}» nuk ekzekutohet në këtë kompjuter; kjo bisedë pranon vetëm modele në këtë kompjuter.",
   "chat_unattended_edit": "Një mesazh i planifikuar nuk mund t'i ndryshojë skedarët. Zgjidhni «Lexo një dosje» ose «Vetëm bisedë» për këtë bisedë.",
   "chat_access_unsupported": "{name} ofron këtu vetëm bisedë të thjeshtë. Zgjidhni një mjet tjetër, ose zgjidhni «Vetëm bisedë».",
+  "chat_commands_off_unsupported": "{name} nuk mund të ndryshojë skedarë pa ekzekutuar komanda, dhe ato janë të çaktivizuara në këtë projekt. Zgjidhni vetëm leximin ose një mjet tjetër, ose lejoni komandat te cilësimet e projektit.",
   "chat_model_no_tools": "{name} nuk mund të përdorë mjete, vetëm bisedon. Zgjidhni një model tjetër në këtë kompjuter (për shembull qwen3), ose «Vetëm bisedë».",
   "chat_nothing_to_retry": "Nuk ka asnjë mesazh për t'iu përgjigjur sërish.",
   "chat_restart_busy": "Po shkruhet një përgjigje në bisedë; rinisni kur të ketë përfunduar.",

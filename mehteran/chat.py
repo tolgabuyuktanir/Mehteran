@@ -811,6 +811,12 @@ class Chats:
         adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
         return bool(adapter) and bool(adapter.chat_commands)
 
+    def runs_unasked(self, provider: str) -> bool:
+        """Does this provider's tool run commands without a question when it may change files (its adapter's chat_runs_unasked)?"""
+        spec = self.engine.provider_cfg["providers"].get(provider) or {}
+        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        return bool(adapter) and bool(adapter.chat_runs_unasked)
+
     def manual_of(self, provider: str) -> bool:
         """Can this provider's tool wait for the user before each file change ("Manual"; its adapter's chat_manual)?"""
         spec = self.engine.provider_cfg["providers"].get(provider) or {}
@@ -861,7 +867,7 @@ class Chats:
         asked = (model if isinstance(model, str) else "").strip() or conv["model"] or "auto"
         access = conv["access"]
         if conv["project"]:
-            projects.get(self.home, conv["project"])  # gone: the chat has no folder and no rules
+            project = projects.get(self.home, conv["project"])  # gone: the chat has no folder and no rules
         resolved = self._model(asked, conv["privacy"] == "local", unattended, access)
         if access != "chat":
             if not conv["folder"] or not Path(conv["folder"]).is_dir():
@@ -875,6 +881,8 @@ class Chats:
                 raise RunError([t("chat_access_unsupported", name=adapters.split(resolved)[0])])
             if access == "edit" and conv.get("commands") == "manual" and not self.manual_of(adapters.split(resolved)[0]):
                 raise RunError([t("chat_manual_unsupported", name=adapters.split(resolved)[0])])  # it would change files without asking
+            if access == "edit" and conv["project"] and not project.get("commands") and self.runs_unasked(adapters.split(resolved)[0]):
+                raise RunError([t("chat_commands_off_unsupported", name=adapters.split(resolved)[0])])
             if not self.can_use_tools(resolved):
                 raise RunError([t("chat_model_no_tools", name=resolved)])
         return resolved
@@ -1616,7 +1624,7 @@ class Chats:
                 chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder,
                                                   {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None, may_read, said, not turn.local_only and not local_model,  # it may know what stays here: no word of it goes to the registry
                                                   project["id"] if documents else "", project["id"] if code else "", access, where, python)
-                leading = asks.SYSTEM + (("" if access != "edit" else asks.SYSTEM_APART if served.apart else asks.SYSTEM_ALONE) + asks.SYSTEM_END) if served else ""
+                leading = asks.SYSTEM + (("" if "edit" not in served.files else asks.SYSTEM_APART if served.apart else asks.SYSTEM_ALONE) + asks.SYSTEM_END) if served else ""
                 chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], addons.SYSTEM if said is not None else "", chat_code.SYSTEM if python is not None else "", leading) if part)
             if built["messages"] is not None:
                 first, *others = built["messages"]
@@ -1671,7 +1679,8 @@ class Chats:
         # The lead's call holds a place of its own tool and only waits: a task for the same tool takes none, or the two would
         # wait for each other. So these tasks have places of their own.
         places = threading.Semaphore(max(1, (self.engine.provider_cfg["providers"][lead].get("concurrency") or 2) - 1))
-        apart, joining = conv["access"] == "edit" and copies.fits(self.home, turn.where), threading.Lock()
+        edits = conv["access"] == "edit" and conv["commands"] != "manual"
+        apart, joining = edits and copies.fits(self.home, turn.where), threading.Lock()
         kept: dict[int, dict] = {}  # of the tasks that ended well: what a follow-up needs to go on (_task)
         calls: list[tuple[str, Path]] = []
         attached: dict[str, Path] = {}  # name: its text (_extract). Of two files with one name the later one counts
@@ -1686,6 +1695,8 @@ class Chats:
         def one(item: dict, number: int, abort: threading.Event, seconds: float, stop: threading.Event) -> str:
             name = self._model(item["model"], conv["privacy"] == "local", False)  # checked again: a tool may have been signed out
             provider, own = adapters.split(name)[0], adapters.split(name)[0] == lead
+            if item["files"] == "edit" and project and not project.get("commands") and self.runs_unasked(provider):
+                raise RunError([t("chat_commands_off_unsupported", name=provider)])
             while own and not places.acquire(timeout=0.2):
                 if abort.is_set() or stop.is_set():
                     raise nodes.Aborted()
@@ -1717,7 +1728,8 @@ class Chats:
             for provider, session in sorted(sessions):
                 self._drop_session(provider, session)
 
-        files = ("none",) if conv["access"] == "chat" else ("read",) if conv["access"] == "read" else ("read", "edit")
+        # "manual": nobody is asked about the changes of a task, so only the lead changes files (the user is asked about each)
+        files = ("none",) if conv["access"] == "chat" else ("read", "edit") if edits else ("read",)
         return asks.Served(base, models, files, timeout, turn.lang, turn.asks, self.lock, one, apart, after, tuple(attached))
 
     def _as_entry(self, turn: Turn, item: dict, change):

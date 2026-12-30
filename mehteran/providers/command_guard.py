@@ -179,6 +179,10 @@ def _inside(path: str, folder: str) -> bool:
     return real == root or real.startswith(root.rstrip(os.sep) + os.sep)
 
 
+def _same(path: str, other: str) -> bool:
+    return os.path.normcase(os.path.realpath(path)) == os.path.normcase(os.path.realpath(other))
+
+
 def _own_program(name: str, cwd: str, folder: str) -> bool:
     """The program is the computer's, not a file of the folder that has its name."""
     found = shutil.which(name)
@@ -211,40 +215,45 @@ def _holds_repository(top: str) -> bool:
     return False
 
 
-def _own_git_folder(cwd: str, folder: str) -> bool:
+def _own_git_folder(cwd: str, folder: str) -> str:
     """Looked at with plain reads before git starts, for git itself opens what these files name (also on the network): the nearest
-    .git from cwd up to the folder is a real folder that points nowhere else."""
+    .git from cwd up to the folder is a real folder that points nowhere else. The folder that has it, or "" when it does not hold."""
     at, last = os.path.realpath(cwd), os.path.realpath(folder)
     while not os.path.lexists(os.path.join(at, ".git")):
         if at == last or os.path.dirname(at) == at or os.path.lexists(os.path.join(at, "HEAD")):  # HEAD: maybe a bare repository
-            return False
+            return ""
         at = os.path.dirname(at)
     own = os.path.join(at, ".git")
     if _link(own) or not os.path.isdir(own) or os.path.lexists(os.path.join(at, "HEAD")) \
             or any(os.path.lexists(os.path.join(own, *name)) for name in (("commondir",), ("objects", "info", "alternates"))):
-        return False
+        return ""
     # git passes over a .git that is not whole and takes another one; a link in it leads what git reads and writes elsewhere
     if not os.path.isfile(os.path.join(own, "HEAD")) or not all(os.path.isdir(os.path.join(own, name)) for name in ("objects", "refs")):
-        return False
+        return ""
     for count, (root, folders, files) in enumerate(os.walk(own, onerror=_failed)):
         if count >= MAX_WALK or any(_link(os.path.join(root, name)) for name in (*folders, *files)):
-            return False
+            return ""
+    with open(os.path.join(own, "HEAD"), encoding="utf-8", errors="replace") as f:
+        if not re.fullmatch(r"(ref: refs/[^\s\0]+|[0-9a-f]{40}|[0-9a-f]{64})\n?", f.read(1000)):
+            return ""
     with open(os.path.join(own, "config"), encoding="utf-8", errors="replace") as f:
-        return not re.search(r"\[\s*include|worktree", f.read(), re.I)
+        return "" if re.search(r"\[\s*include|worktree", f.read(), re.I) else at
 
 
 def _plain_repository(cwd: str, folder: str) -> bool:
     """git here starts no other program: the repository is inside the folder and has no hook, submodule or setting that does."""
     def git(*args) -> str:
         done = subprocess.run(["git", "-c", "core.fsmonitor=false", *args], cwd=cwd, capture_output=True, encoding="utf-8", timeout=10, check=True,
-                              stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                              stdin=subprocess.DEVNULL, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return done.stdout
     try:
-        if not _own_git_folder(cwd, folder):
+        found = _own_git_folder(cwd, folder)
+        if not found:
             return False
+        env = {**os.environ, "GIT_CEILING_DIRECTORIES": os.path.dirname(found)}  # git looks for no other repository above this one
         top, own, common, hooks = git("rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir", "--git-path", "hooks").splitlines()
         common = os.path.join(cwd, common)
-        if not all(_inside(path, folder) for path in (top, own, common)):
+        if not _same(top, found) or not all(_inside(path, folder) for path in (top, own, common)):
             return False
         if os.path.lexists(os.path.join(top, ".gitmodules")) or _holds_repository(top):
             return False

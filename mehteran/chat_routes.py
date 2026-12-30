@@ -65,6 +65,7 @@ def chat_list(app, m, body) -> dict:
             "access": {name: list(app.chats.access_of(name)) for name in app.engine.provider_cfg["providers"]},
             "commands": [name for name in app.engine.provider_cfg["providers"] if app.chats.commands_of(name)],
             "manual": [name for name in app.engine.provider_cfg["providers"] if app.chats.manual_of(name)],
+            "unasked": [name for name in app.engine.provider_cfg["providers"] if app.chats.runs_unasked(name)],
             "access_tool": {name: adapter.access_tool for name, adapter in found.items() if adapter and adapter.access_tool}}
 
 

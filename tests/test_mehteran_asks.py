@@ -13,7 +13,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mehteran_support import HomeCase  # noqa: E402
 
-from mehteran import asks, connections, local_agent, nodes, team  # noqa: E402
+from mehteran import asks, connections, local_agent, nodes, projects, team  # noqa: E402
 from mehteran.chat import Chats  # noqa: E402
 from mehteran.engine import RunError  # noqa: E402
 
@@ -319,6 +319,23 @@ class TurnTests(HomeCase):
         self.assertEqual([i["status"] for i in reply["asks"]], ["ok", "ok"])
         self.assertEqual(reply["asks"][0]["text"], "new | chat")
         self.assertIn("not in the list", self.send(self.give(task("Hello", "lead")))["text"])
+
+    def test_in_manual_a_task_only_reads(self):
+        (self.folder / "a.txt").write_text("start\n")
+        self.conv = self.chats.create(access="edit", folder=str(self.folder), commands="manual")["id"]
+        reply = self.send(self.give(task("WRITE a.txt other", "other", files="edit")), self.give(task("READ a.txt", "other", files="read")))
+        self.assertIn("only these kinds of file access: read", reply["text"])  # nobody would be asked about its changes
+        self.assertEqual([i["text"] for i in reply["asks"]], ["new | read | sees start"])
+        self.assertEqual((self.folder / "a.txt").read_text(), "start\n")
+
+    def test_a_task_for_a_tool_that_runs_commands_unasked_changes_nothing_where_they_are_off(self):
+        project = projects.create(self.home, "P", folder=str(self.folder), docs=False, commands="")
+        self.conv = self.chats.create(project=project["id"], access="edit")["id"]
+        with mock.patch.object(self.chats, "runs_unasked", lambda provider: provider == "other"):
+            reply = self.send(self.give(task("WRITE a.txt other", "other", files="edit"), task("Hello", "other", files="read")))
+        self.assertEqual([i["status"] for i in reply["asks"]], ["failed", "ok"])
+        self.assertIn("commands are off", reply["asks"][0]["error"])
+        self.assertFalse((self.folder / "a.txt").exists())
 
     def test_a_task_changes_files_and_the_message_is_undone_as_one(self):
         self.in_folder("edit")

@@ -19,7 +19,9 @@ from mehteran_support import HomeCase  # noqa: E402
 from mehteran import projects, toolstream  # noqa: E402
 from mehteran.chat import Busy, Chats  # noqa: E402
 from mehteran.providers import acp, command_guard  # noqa: E402
+from mehteran.engine import RunError  # noqa: E402
 from mehteran.providers.claude import EDIT_DENIED, Claude  # noqa: E402
+from mehteran.providers.codex import Codex  # noqa: E402
 
 GUARD = Path(command_guard.__file__)
 
@@ -233,6 +235,14 @@ class Auto(HomeCase):
             own.rename(self.tmp / "kept")
             own.write_text("gitdir: //host/x", encoding="utf-8")
             self.assertEqual(self.verdict("git status"), "ask")
+
+    def test_git_does_not_start_when_it_would_take_the_repository_above(self):
+        inner = self.work / "in"
+        self.git("init", "-q", str(inner))
+        for head in ("garbage", "", "ref: elsewhere", "0" * 39):
+            (inner / ".git" / "HEAD").write_text(head, encoding="utf-8")
+            with mock.patch.object(command_guard.subprocess, "run", side_effect=AssertionError("git started")):
+                self.assertEqual(self.verdict("git status", str(inner)), "ask", head)
 
     def test_a_folder_below_the_repositorys_top_works(self):
         inner = self.work / "docs"
@@ -459,6 +469,22 @@ class Kept(HomeCase):
         self.assertEqual(self.chats.get(conv["id"])["commands"], "ask")
         projects.update(self.home, project["id"], {"commands": ""})  # the user's own choice stays
         self.assertEqual(self.chats.get(conv["id"])["commands"], "")
+
+    def test_a_tool_that_runs_commands_unasked_changes_no_files_where_they_are_off(self):
+        project = projects.create(self.home, "P", folder=str(self.work), commands="")
+        conv = self.chats.create(project=project["id"], access="edit", commands="ask")
+        with mock.patch.object(self.chats, "access_of", return_value=("chat", "read", "edit")), \
+                mock.patch.object(self.chats, "can_use_tools", return_value=True), \
+                mock.patch.object(self.chats, "runs_unasked", return_value=True):
+            with self.assertRaisesRegex(RunError, "commands"):
+                self.chats.check(self.chats.get(conv["id"]), "fake", False)
+            self.chats.update(conv["id"], {"access": "read"})  # reading stays
+            self.assertEqual(self.chats.check(self.chats.get(conv["id"]), "fake", False), "fake")
+            self.chats.update(conv["id"], {"access": "edit"})
+            projects.update(self.home, project["id"], {"commands": "ask"})
+            self.assertEqual(self.chats.check(self.chats.get(conv["id"]), "fake", False), "fake")
+        self.assertTrue(Codex.chat_runs_unasked)
+        self.assertFalse(Claude.chat_runs_unasked)
 
     def test_an_answer_without_a_waiting_command_is_refused(self):
         conv = self.chats.create(access="edit", folder=str(self.work), commands="ask")

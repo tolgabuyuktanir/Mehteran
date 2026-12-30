@@ -2078,6 +2078,7 @@
   "chat_privacy_refused": "'{name}' bu bilgisayarda çalışmıyor; bu sohbet yalnızca bu bilgisayardaki modelleri kabul eder.",
   "chat_unattended_edit": "Zamanlanmış mesaj dosyaları değiştiremez. Bu sohbet için \"Bir klasörü okusun\" ya da \"Yalnızca sohbet\" seçin.",
   "chat_access_unsupported": "{name} burada yalnızca düz sohbet sunuyor. Başka bir araç ya da \"Yalnızca sohbet\" seçin.",
+  "chat_commands_off_unsupported": "{name} komut çalıştırmadan dosya değiştiremiyor ve bu projede komutlar kapalı. \"Klasörü okusun\" modunu ya da başka bir araç seçin veya proje ayarlarından komutlara izin verin.",
   "chat_model_no_tools": "{name} araç kullanamıyor, yalnızca sohbet edebilir. Bu bilgisayardan başka bir model (örneğin qwen3) ya da \"Yalnızca sohbet\" seçin.",
   "chat_nothing_to_retry": "Yeniden yanıtlanacak bir mesaj yok.",
   "chat_restart_busy": "Bir sohbet yanıtı yazılıyor; bitince yeniden başlatın.",

@@ -2078,6 +2078,7 @@
   "chat_privacy_refused": "'{name}' does not run on this computer; this conversation accepts only models on this computer.",
   "chat_unattended_edit": "A scheduled message cannot change files. Choose \"Read a folder\" or \"Chat only\" for this conversation.",
   "chat_access_unsupported": "{name} offers only plain chat here. Choose another tool, or choose \"Chat only\".",
+  "chat_commands_off_unsupported": "{name} cannot change files without running commands, and commands are off in this project. Choose \"Read a folder\", another tool, or allow commands in the project settings.",
   "chat_model_no_tools": "{name} cannot use tools: it only chats. Choose another model on this computer (for example qwen3), or \"Chat only\".",
   "chat_nothing_to_retry": "There is no message to answer again.",
   "chat_restart_busy": "A chat reply is being written; restart when it has finished.",

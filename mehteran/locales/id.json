@@ -2077,6 +2077,7 @@
   "chat_privacy_refused": "'{name}' tidak berjalan di komputer ini; percakapan ini hanya menerima model di komputer ini.",
   "chat_unattended_edit": "Pesan terjadwal tidak dapat mengubah berkas. Pilih \"Membaca folder\" atau \"Hanya obrolan\" untuk percakapan ini.",
   "chat_access_unsupported": "{name} hanya menawarkan obrolan biasa di sini. Pilih alat lain, atau pilih \"Hanya obrolan\".",
+  "chat_commands_off_unsupported": "{name} tidak dapat mengubah berkas tanpa menjalankan perintah, dan perintah dimatikan di proyek ini. Pilih mode baca atau alat lain, atau izinkan perintah di pengaturan proyek.",
   "chat_model_no_tools": "{name} tidak bisa memakai alat, hanya mengobrol. Pilih model lain di komputer ini (misalnya qwen3), atau \"Hanya obrolan\".",
   "chat_nothing_to_retry": "Tidak ada pesan untuk dijawab ulang.",
   "chat_restart_busy": "Balasan obrolan sedang ditulis; mulai ulang setelah selesai.",

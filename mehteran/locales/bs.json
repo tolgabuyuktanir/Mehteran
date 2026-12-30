@@ -2077,6 +2077,7 @@
   "chat_privacy_refused": "„{name}“ ne radi na ovom računaru; ovaj razgovor prihvata samo modele na ovom računaru.",
   "chat_unattended_edit": "Zakazana poruka ne može mijenjati datoteke. Za ovaj razgovor odaberite „Čitanje foldera“ ili „Samo razgovor“.",
   "chat_access_unsupported": "{name} ovdje nudi samo običan razgovor. Odaberite drugi alat ili odaberite „Samo razgovor“.",
+  "chat_commands_off_unsupported": "{name} ne može mijenjati datoteke bez pokretanja naredbi, a one su isključene u ovom projektu. Odaberite samo čitanje ili drugi alat, ili dozvolite naredbe u postavkama projekta.",
   "chat_model_no_tools": "{name} ne može koristiti alate, samo razgovara. Odaberite drugi model na ovom računaru (na primjer qwen3) ili „Samo razgovor“.",
   "chat_nothing_to_retry": "Nema poruke na koju bi se ponovo odgovorilo.",
   "chat_restart_busy": "U razgovoru se piše odgovor; ponovo pokrenite kada završi.",

@@ -475,6 +475,7 @@ async function chatLoadList() {
   chat.access = data.access || {};
   chat.commandTools = data.commands || [];
   chat.manualTools = data.manual || [];  // the tools that can wait before each file change ("Manual")
+  chat.unaskedTools = data.unasked || [];  // the tools that run commands without a question: they change no files where commands are off
   chat.accessTool = data.access_tool || {};
   chat.noTools = data.no_tools || [];
   chat.connections = data.connections || [];
@@ -1716,8 +1717,10 @@ function chatDrawComposer(kept) {
     // A mode needs its tool's level ("run" for the modes that run commands) and the project's rights: chat.py limits the same.
     // "manual" is allowed in any edit project (chat.py: a project without commands only asks for its file changes)
     const levels = chatLevels(target), byProject = {accept: ["", "ask", "auto"], auto: ["auto"]};
+    const shut = Boolean(project && project.access === "edit" && !project.commands && p && (chat.unaskedTools || []).includes(p.name));
     allowed = CHAT_MODES.filter((m) => levels.includes(m === "manual" || m === "auto" ? "run" : CHAT_MODE_RIGHTS[m][0])
       && (m !== "manual" || (p && (chat.manualTools || []).includes(p.name)))
+      && !(shut && CHAT_MODE_RIGHTS[m][0] === "edit")
       && !(project && project.access === "read" && CHAT_MODE_RIGHTS[m][0] === "edit")
       && !(project && byProject[m] && !byProject[m].includes(project.commands || "")));
     // what is not allowed falls back to the nearest narrower mode, but never to "plan": that is a way to answer, which the user chooses
@@ -1742,7 +1745,7 @@ function chatDrawComposer(kept) {
         onclick: () => setLevel(allowed.includes(chatModeOf(project)) ? chatModeOf(project) : allowed.filter((m) => m !== "auto").pop())},
         icon("folder"), h("span", {}, projectAccessLabel("chat"))) : null,
       // the project's settings allow no commands: the mode alone would promise them
-      CHAT_MODE_RIGHTS[level][0] === "edit" && project && !project.commands && levels.includes("run") ? h("button", {type: "button",
+      (CHAT_MODE_RIGHTS[level][0] === "edit" || (shut && level !== "chat")) && project && !project.commands && levels.includes("run") ? h("button", {type: "button",
         class: "chat-pill project-closed", onclick: () => projectSettings(project)}, icon("terminal"), h("span", {}, S("project_commands_off"))) : null,
       guided ? pill("book", S("chat_start_guide"), () => setGuide(false)) : null,
       skills.map((name) => pill("skill", name, () => toggleSkill(name))));

@@ -2077,6 +2077,7 @@
   "chat_privacy_refused": "« {name} » ne s’exécute pas sur cet ordinateur ; cette conversation n’accepte que les modèles de cet ordinateur.",
   "chat_unattended_edit": "Un message planifié ne peut pas modifier les fichiers. Choisissez « Lire un dossier » ou « Discussion seulement » pour cette conversation.",
   "chat_access_unsupported": "{name} ne propose ici que la discussion simple. Choisissez un autre outil, ou choisissez « Discussion seulement ».",
+  "chat_commands_off_unsupported": "{name} ne peut pas modifier de fichiers sans exécuter de commandes, et elles sont désactivées dans ce projet. Choisissez la lecture seule ou un autre outil, ou autorisez les commandes dans les réglages du projet.",
   "chat_model_no_tools": "{name} ne peut pas utiliser d'outils : il ne fait que discuter. Choisissez un autre modèle de cet ordinateur (par exemple qwen3), ou « Discussion seulement ».",
   "chat_nothing_to_retry": "Il n’y a aucun message auquel répondre à nouveau.",
   "chat_restart_busy": "Une réponse de discussion est en cours d’écriture ; redémarrez quand elle sera terminée.",

@@ -2077,6 +2077,7 @@
   "chat_privacy_refused": "'{name}' tidak berjalan pada komputer ini; perbualan ini hanya menerima model pada komputer ini.",
   "chat_unattended_edit": "Mesej berjadual tidak boleh mengubah fail. Pilih \"Baca folder\" atau \"Sembang sahaja\" untuk perbualan ini.",
   "chat_access_unsupported": "{name} hanya menawarkan sembang biasa di sini. Pilih alat lain, atau pilih \"Sembang sahaja\".",
+  "chat_commands_off_unsupported": "{name} tidak boleh mengubah fail tanpa menjalankan arahan, dan arahan dimatikan dalam projek ini. Pilih mod baca atau alat lain, atau benarkan arahan dalam tetapan projek.",
   "chat_model_no_tools": "{name} tidak boleh menggunakan alat, hanya bersembang. Pilih model lain pada komputer ini (contohnya qwen3), atau \"Sembang sahaja\".",
   "chat_nothing_to_retry": "Tiada mesej untuk dijawab semula.",
   "chat_restart_busy": "Balasan sembang sedang ditulis; mulakan semula apabila selesai.",

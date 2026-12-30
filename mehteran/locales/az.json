@@ -2077,6 +2077,7 @@
   "chat_privacy_refused": "'{name}' bu kompüterdə işləmir; bu söhbət yalnız bu kompüterdəki modelləri qəbul edir.",
   "chat_unattended_edit": "Cədvəlli mesaj faylları dəyişə bilməz. Bu söhbət üçün \"Qovluğu oxu\" və ya \"Yalnız söhbət\" seçin.",
   "chat_access_unsupported": "{name} burada yalnız sadə söhbət təklif edir. Başqa alət seçin və ya \"Yalnız söhbət\" seçin.",
+  "chat_commands_off_unsupported": "{name} əmr icra etmədən faylları dəyişə bilmir və bu layihədə əmrlər söndürülüb. Yalnız oxuma rejimini və ya başqa alət seçin, yaxud layihə ayarlarında əmrlərə icazə verin.",
   "chat_model_no_tools": "{name} alətlərdən istifadə edə bilmir, yalnız söhbət edir. Bu kompüterdən başqa model (məsələn, qwen3) və ya \"Yalnız söhbət\" seçin.",
   "chat_nothing_to_retry": "Yenidən cavablandırılacaq mesaj yoxdur.",
   "chat_restart_busy": "Söhbət cavabı yazılır; o bitəndən sonra yenidən başladın.",

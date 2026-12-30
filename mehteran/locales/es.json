@@ -2077,6 +2077,7 @@
   "chat_privacy_refused": "'{name}' no se ejecuta en este equipo; esta conversación solo acepta modelos de este equipo.",
   "chat_unattended_edit": "Un mensaje programado no puede cambiar archivos. Elija «Leer una carpeta» o «Solo chat» para esta conversación.",
   "chat_access_unsupported": "{name} solo ofrece aquí chat simple. Elija otra herramienta o elija «Solo chat».",
+  "chat_commands_off_unsupported": "{name} no puede cambiar archivos sin ejecutar comandos, y están desactivados en este proyecto. Elija solo lectura u otra herramienta, o permita los comandos en los ajustes del proyecto.",
   "chat_model_no_tools": "{name} no puede usar herramientas: solo conversa. Elija otro modelo de este equipo (por ejemplo, qwen3) o «Solo chat».",
   "chat_nothing_to_retry": "No hay ningún mensaje que responder de nuevo.",
   "chat_restart_busy": "Se está escribiendo una respuesta de chat; reinicie cuando haya terminado.",
