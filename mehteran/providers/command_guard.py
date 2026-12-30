@@ -189,16 +189,34 @@ def _own_program(name: str, cwd: str, folder: str) -> bool:
 
 def _holds_repository(top: str) -> bool:
     """Is there another repository below this one? git looks into it too, with its own settings, also without a .gitmodules. A
-    tree that is too large to look through counts as one."""
-    for count, (root, folders, files) in enumerate(os.walk(top)):
+    tree that is too large to look through counts as one; a folder that cannot be read raises OSError."""
+    def failed(error):
+        raise error
+    for count, (root, folders, files) in enumerate(os.walk(top, onerror=failed)):
         found = [name for name in (*folders, *files) if name.lower() == ".git"]
-        if root == top:
-            folders[:] = [name for name in folders if name not in found]
+        if root == top and found == [".git"]:
+            folders[:] = [name for name in folders if name != ".git"]
         elif found:
             return True
         if count >= MAX_WALK:
             return True
     return False
+
+
+def _own_git_folder(cwd: str, folder: str) -> bool:
+    """Looked at with plain reads before git starts, for git itself opens what these files name (also on the network): the nearest
+    .git from cwd up to the folder is a real folder that points nowhere else."""
+    at, last = os.path.realpath(cwd), os.path.realpath(folder)
+    while not os.path.lexists(os.path.join(at, ".git")):
+        if at == last or os.path.dirname(at) == at or os.path.lexists(os.path.join(at, "HEAD")):  # HEAD: maybe a bare repository
+            return False
+        at = os.path.dirname(at)
+    own = os.path.join(at, ".git")
+    if os.path.islink(own) or not os.path.isdir(own) or os.path.realpath(own) != own \
+            or any(os.path.lexists(os.path.join(own, *name)) for name in (("commondir",), ("objects", "info", "alternates"))):
+        return False
+    with open(os.path.join(own, "config"), encoding="utf-8", errors="replace") as f:
+        return not re.search(r"\[\s*include|worktree", f.read(), re.I)
 
 
 def _plain_repository(cwd: str, folder: str) -> bool:
@@ -208,14 +226,18 @@ def _plain_repository(cwd: str, folder: str) -> bool:
                               stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return done.stdout
     try:
+        if not _own_git_folder(cwd, folder):
+            return False
         top, own, common, hooks = git("rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir", "--git-path", "hooks").splitlines()
         common = os.path.join(cwd, common)
-        if not all(_inside(path, folder) for path in (top, own, common)) or os.path.lexists(os.path.join(common, "objects", "info", "alternates")):
+        if not all(_inside(path, folder) for path in (top, own, common)):
             return False
         if os.path.lexists(os.path.join(top, ".gitmodules")) or _holds_repository(top):
             return False
         hooks = os.path.join(cwd, hooks)
         if os.path.isdir(hooks) and any(not name.endswith(".sample") for name in os.listdir(hooks)):
+            return False
+        if any(line.startswith("160000 ") for line in git("ls-files", "-s", "-z", "--full-name", ":/").split("\0")):  # another repository
             return False
         items = git("config", "--list", "--show-scope", "-z").split("\0")
         # "unknown": the file that comes with Apple's git; it names a credential helper, which no command of SAFE_GIT uses

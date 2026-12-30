@@ -219,6 +219,39 @@ class Auto(HomeCase):
         (info / "alternates").write_text(str(self.tmp), encoding="utf-8")
         self.assertEqual(self.verdict("git log"), "ask")
 
+    def test_git_does_not_start_for_a_repository_that_points_elsewhere(self):
+        own = self.work / ".git"
+        config = (own / "config").read_text(encoding="utf-8")
+        with mock.patch.object(command_guard.subprocess, "run", side_effect=AssertionError("git started")):
+            for more in ("[include]\n\tpath = //host/x\n", "[core]\n\tworktree = //host/x\n", "[extensions]\n\tworktreeConfig\n"):
+                (own / "config").write_text(config + more, encoding="utf-8")
+                self.assertEqual(self.verdict("git status"), "ask", more)
+            (own / "config").write_text(config, encoding="utf-8")
+            (own / "commondir").write_text("//host/x", encoding="utf-8")
+            self.assertEqual(self.verdict("git status"), "ask")
+            (own / "commondir").unlink()
+            own.rename(self.tmp / "kept")
+            own.write_text("gitdir: //host/x", encoding="utf-8")
+            self.assertEqual(self.verdict("git status"), "ask")
+
+    def test_a_folder_below_the_repositorys_top_works(self):
+        inner = self.work / "docs"
+        inner.mkdir()
+        self.assertEqual(self.verdict("git status", str(inner)), "allow")
+        (inner / "HEAD").write_text("ref: refs/heads/main", encoding="utf-8")
+        self.assertEqual(self.verdict("git status", str(inner)), "ask")
+
+    def test_a_folder_that_cannot_be_read_is_asked(self):
+        def walk(top, onerror=None):
+            onerror(PermissionError("closed"))
+            return iter(())
+        with mock.patch("os.walk", walk):
+            self.assertEqual(self.verdict("git status"), "ask")
+
+    def test_another_repository_in_the_index_is_asked(self):
+        self.git("update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + ",inner")
+        self.assertEqual(self.verdict("git status"), "ask")
+
     def test_a_network_path_is_asked_before_it_is_opened(self):
         with mock.patch("os.path.realpath", side_effect=AssertionError("the file system was asked")):
             for path in ("//host/share/x", "\\\\host\\share\\x", "/\\host/x"):
