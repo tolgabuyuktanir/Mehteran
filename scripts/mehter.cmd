@@ -4,6 +4,9 @@ rem It uses Python 3.11 or later when the computer has one. Otherwise it install
 rem and uv provides a private Python. Same search as scripts\start.cmd, but it runs "python -m mehteran".
 setlocal
 cd /d "%~dp0.."
+rem "ui" names the console window and shows the logo (plain ASCII: every console code page shows it).
+if /i "%~1"=="ui" title Mehteran
+if /i "%~1"=="ui" if exist scripts\banner.txt type scripts\banner.txt
 set "PY="
 py -3 -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>nul && set "PY=py -3"
 if not defined PY python -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>nul && set "PY=python"

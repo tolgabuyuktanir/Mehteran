@@ -1,7 +1,10 @@
 """Projects: a folder on the user's disk with its chats, and the files in it that every model of the project gets.
 
 - The list: <data>/configurations/projects.json = {"root", "projects": [{id (12 hex), name, folder, access, privacy,
-  model, tools_off, shared_chats, search_documents, code_map, created}]}. tools_off: the connections (connections.py) that its chats do not use.
+  model, tools_off, shared_chats, search_documents, code_map, commands, allowed_commands, created}]}. tools_off: the connections (connections.py) that its chats do not use.
+  commands: "" | "ask" | "auto", what its chats with "edit" may do with commands (providers/command_guard.py); without the field (a
+  project from before it) "ask", and "" only when the user chose no commands; allowed_commands: the
+  patterns that the user allowed for always in its chats.
   shared_chats: false when a model may not read the project's other chats (project_chats.py). search_documents: false when it may not search
   the project's documents (doc_search.py). code_map: false when it may not use the map of the code (code_map.py). root: where the user made the last new project folder. The folder itself is the user's: removing
   a project from the list leaves it alone.
@@ -29,6 +32,7 @@ from pathlib import Path
 
 from . import connections, nodes, paths
 from .common import system
+from .providers import command_guard
 from .engine import RunError
 from .i18n import MESSAGES, t
 
@@ -75,6 +79,8 @@ def load(home: Path) -> dict:
         data = {}
     found = [p for p in data.get("projects") or [] if isinstance(p, dict) and isinstance(p.get("id"), str)
              and isinstance(p.get("folder"), str) and p.get("access") in ACCESS]
+    for project in found:
+        project.setdefault("commands", "ask")  # the user never chose: each command waits for the user
     root = data.get("root")
     return {"root": root if isinstance(root, str) and root else str(Path.home() / "Projects"), "projects": found}
 
@@ -103,6 +109,20 @@ def limits(project: dict, access: str, privacy: str) -> tuple[str, str]:
     order = ("chat", *ACCESS)
     return (min(access, project["access"], key=order.index),
             "local" if "local" in (privacy, project.get("privacy")) else "")
+
+
+def commands_limit(project: dict, commands: str, access: str) -> str:
+    """The mode of a chat of the project that wants this one ("commands"): with "edit" at most the project's ("" < "manual" <
+    "ask" < "auto"); with "read" "plan" (it changes nothing, so any project allows it); else none."""
+    if access == "read":
+        return "plan" if commands == "plan" else ""
+    if access != "edit":
+        return ""
+    order = ("", *command_guard.MODES)
+    own, theirs = (value if value in order else "" for value in (commands, project.get("commands")))
+    if "manual" in (own, theirs):
+        return "manual"  # file changes are asked; never "" (which changes files without a question). A project with "" runs no command:
+    return min(own, theirs, key=order.index)  # chat.py marks its spec "no_commands"
 
 
 def folder_problem(path: Path, home: Path) -> str | None:
@@ -134,6 +154,12 @@ def _fields(changes: dict) -> dict:
             out[key] = connections.ids(value)
             continue
         if key in ("shared_chats", "search_documents", "code_map") and isinstance(value, bool):
+            out[key] = value
+            continue
+        if key == "allowed_commands" and isinstance(value, list):
+            out[key] = command_guard.clean_allowed(value)
+            continue
+        if key == "commands" and value in ("", *command_guard.MODES):
             out[key] = value
             continue
         if not isinstance(value, str):
@@ -172,7 +198,7 @@ def folder_name(value) -> str:
 def create(home: Path, name, folder="", root="", directory="", purpose="", docs: bool = True, **more) -> dict:
     """A project in the existing `folder`, or in the new folder `root`/`directory`. docs: AGENTS.md and docs/status.md
     are written where they are missing."""
-    fields = {"access": "edit", "privacy": "", "model": "", **_fields(more), "name": _name(name)}
+    fields = {"access": "edit", "commands": "ask", "privacy": "", "model": "", **_fields(more), "name": _name(name)}
     if not isinstance(purpose, str) or len(purpose) > PURPOSE_LIMIT:
         raise RunError([t("chat_text_too_long", limit=PURPOSE_LIMIT)])
     new = not folder

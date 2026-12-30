@@ -145,13 +145,8 @@ def render_series(plan, topics, language, platform, mode, folder, abort, premium
                     if premium:
                         if not isinstance(visual, str) or not 12 <= len(visual.strip()) <= 600:
                             raise ValueError("Every scene needs a detailed visual description.")
-                        filters = [
-                            f"scale={width * 2}:{height * 2}:force_original_aspect_ratio=increase",
-                            f"crop={width * 2}:{height * 2}",
-                            f"zoompan=z='1+0.045*min(1,on/{max(1, round(seconds * 24))})':"
-                            f"x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={width}x{height}:fps=24",
-                            "setsar=1",
-                        ]
+                        # the picture stands still: a slow zoom shakes, because ffmpeg moves it by whole pixels
+                        filters = [f"scale={width}:{height}:force_original_aspect_ratio=increase", f"crop={width}:{height}", "setsar=1"]
                     else:
                         if not isinstance(bg, str) or not re.fullmatch("[0-9A-Fa-f]{6}", bg) or not isinstance(boxes, list) or not 1 <= len(boxes) <= 32:
                             raise ValueError("Invalid scene background or illustration.")

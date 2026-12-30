@@ -341,7 +341,12 @@ Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolga
 - Kod: `mehteran/`, yalnızca Python standart kütüphanesi ve `mehteran/_vendor/` içine konmuş PyYAML (araç kurucusu, belge okuma ve Word dışa aktarma gibi ortak kod `mehteran/common/` içindedir); arayüz derleme adımı olmayan düz JavaScript'tir.
 - Testler: `python3 -m unittest discover tests`. Sahte bir yapay zekâ aracı kullanır, ağa bağlanmaz. CI onları Ubuntu (Python 3.11 ve 3.14), macOS ve Windows (Python 3.12) üzerinde çalıştırır.
 - Değerlendirme seti (`evals/`, `mehter eval`) gerçek model çağrıları yapar. CI onu çalıştırmaz.
-- npm paketi (`npx mehteran`) `npm/` klasöründedir: bağımlılığı olmayan tek bir Node betiğidir; kod klasörünü kurar ve başlatıcısını çalıştırır. Yeni sürüm için `npm/package.json` içindeki `version` değerini artırın ve değişikliği commit edin. `npm pack` mevcut commit'in arşivini pakete koyar. Paketi kontrol ettikten sonra yayımlayın.
+- npm paketi (`npx mehteran`) `npm/` klasöründedir. Başlatıcı paketteki kaynak kodu kurar ve Mehteran'ı açar.
+- Sürüm yayımlamak için şu adımları izleyin.
+  1. `npm/package.json` içindeki `version` ve `mehteran/__init__.py` içindeki `__version__` alanlarına aynı yeni sürüm numarasını yazın. Uygulama Python dosyasındaki numarayı gösterir. İki değişikliği commit edin ve `main` dalına birleştirin.
+  2. Sürüm commit'ini `vX.Y.Z` ile etiketleyin ve etiketi GitHub'a gönderin. GitHub'da bu etiket için sürüm notlarıyla birlikte bir sürüm yayımlayın.
+  3. Etiketli commit açıkken `npm/` klasöründe `npm pack` komutunu çalıştırın. Paket, `HEAD` commit'inin arşivini içerir. Paketi kontrol edin ve aynı dosyayı `npm publish ./mehteran-X.Y.Z.tgz` komutuyla yayımlayın.
+  4. Paketin erişilebilir olduğunu `npm view mehteran@X.Y.Z version` komutuyla doğrulayın. npm'in yeni sürümü göstermesi birkaç dakika sürebilir.
 - Belgeler `docs/en/` ve `docs/tr/` içindeki Markdown dosyalarıdır; sıraları `docs/sidebar.json` dosyasındadır. Web sitesi `website/` klasöründedir ([Docusaurus](https://docusaurus.io)); başka sunuculardan hiçbir şey yüklemez. [Geliştirme](docs/tr/reference/development.md#belgeler-ve-web-sitesi) sayfasına bakın.
 
 </details>
@@ -373,7 +378,9 @@ Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolga
 - **23 Kasım 2026:** her yapay zekâ aracının kalan kullanımı, her sekmede.
 
 <details>
-<summary>Her güncellemenin tamamı ve öncekiler</summary>
+<summary>15 Aralık 2026 ve öncesinin ayrıntılı güncellemeleri</summary>
+
+15 Aralık sonrasındaki değişiklikler için [0.3.0 sürüm notlarına](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.3.0) bakın.
 
 - **15 Aralık 2026: yerel modellerden JSON.** Bu bilgisayardaki bir model (Ollama) artık JSON şemasını cevap biçimi olarak alıyor (Ollama'nın `format` ayarı): cevap biçimi JSON olan bir yapay zekâ adımında ve takım planını yazan Mehterbaşı olduğunda. Böylece yalnızca bu biçimde JSON yazabiliyor. qwen2.5 (7B) ile takım planı denemesinde, bu ayar olmadan 7 cevaptan 1'i bozuk JSON'du; ayarla 7 cevabın 7'si geçerliydi. Mehteran her cevabı yine denetliyor.
 - **15 Aralık 2026: sessiz dal seçimi yok.** Dört hazır şablon (cevap anahtarı denetimi, AP açık uçlu soru notlama, SAT matematik çözümü, talep önceliklendirme) dalı bir yapay zekâ adımının yazdığı bir satırdan seçer, örneğin `Disagreements: 2`. Model bu satırı yazmadığında ya da çevirdiğinde koşul "sorun yok" dalını seçiyor ve çalıştırma uyarı vermeden bitiyordu. Artık böyle bir adımda **Cevapta olması gereken** denetimi (`must_match`) var: satır yoksa model bir kez daha sorulur, sonra adım başarısız olur. "Cevap evet ise" koşulu, ne evet ne hayır olan bir cevabı hayır saymak yerine başarısız olur.

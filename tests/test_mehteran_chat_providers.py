@@ -99,7 +99,7 @@ class ClaudeTurnTests(TurnCase):
         self.assertNotIn("bypassPermissions", argv)
         self.assertEqual(Path(self.cwd_file.read_text(encoding="utf-8").strip()).resolve(),
                          (self.conversation / "work" / "claude").resolve())
-        self.assertEqual(self.result(chat), {"session": session, "tools": [], "resume_failed": False})
+        self.assertEqual(self.result(chat), {"session": session, "tools": [], "steps": [], "resume_failed": False})
 
     def test_the_reply_arrives_in_pieces_and_clean(self):
         chat = self.chat(session=str(uuid.uuid4()))
@@ -118,14 +118,14 @@ class ClaudeTurnTests(TurnCase):
         argv = self.argv()
         self.assertEqual(argv[argv.index("--resume") + 1], session)
         self.assertNotIn("--session-id", argv)
-        self.assertEqual(self.result(chat), {"session": session, "tools": [], "resume_failed": False})
+        self.assertEqual(self.result(chat), {"session": session, "tools": [], "steps": [], "resume_failed": False})
 
     def test_a_session_that_the_tool_does_not_know_is_reported(self):
         chat = self.chat(session=str(uuid.uuid4()), resume=True)
         with self.assertRaises(nodes.NodeError) as caught:
             self.ask("claude", "TASK:lost", chat)
         self.assertIn("No conversation found", str(caught.exception))
-        self.assertEqual(self.result(chat), {"session": "", "tools": [], "resume_failed": True})
+        self.assertEqual(self.result(chat), {"session": "", "tools": [], "steps": [], "resume_failed": True})
         self.assertEqual(self.tags(), [], "the model was not called")
 
     def test_another_failure_is_not_a_lost_session(self):
@@ -259,7 +259,7 @@ class OtherToolTests(TurnCase):
         chat = self.chat()
         answer = self.ask("codex", "TASK:codex", chat)
         self.assertEqual(self.stream(chat), answer)
-        self.assertEqual(self.result(chat), {"session": "", "tools": [], "resume_failed": False})
+        self.assertEqual(self.result(chat), {"session": "", "tools": [], "steps": [], "resume_failed": False})
         adapter = providers.ADAPTERS["codex"]
         self.assertEqual(adapter.chat_argv("", "", Path("out"), chat), adapter.argv("", "", Path("out")))
 
@@ -276,7 +276,7 @@ class OtherToolTests(TurnCase):
         self.assertEqual(answer.strip(), "rate limit reached")
         self.assertEqual(self.prompt_of("plain"), "TASK:plain ANSWER=rate_limit_reached")
         self.assertEqual(self.stream(chat), answer)
-        self.assertEqual(self.result(chat), {"session": "", "tools": [], "resume_failed": False})
+        self.assertEqual(self.result(chat), {"session": "", "tools": [], "steps": [], "resume_failed": False})
 
     def test_a_command_providers_usage_limit(self):
         with self.assertRaises(nodes.QuotaWait):
@@ -460,6 +460,35 @@ class StreamTests(unittest.TestCase):
         self.assertEqual("".join(events.feed(line) for line in lines), "Let me look.\n\nzeytin")
         self.assertEqual(events.tools, {"Read": 1})
 
+    def test_the_steps_say_what_runs_now_and_how_long_each_took(self):
+        def stream(inner):
+            return json.dumps({"type": "stream_event", "event": inner})
+        tool = {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {}}
+        whole = {**tool, "input": {"command": "npm test -- --token=abcdefghijklmnopqrstuvwx", "description": "Run the tests"}}
+        events = toolstream.ChatEvents()
+        events.feed(stream({"type": "content_block_start", "index": 0, "content_block": tool}))
+        self.assertEqual([(c["name"], c["detail"], c["seconds"]) for c in events.calls], [("Bash", "", None)])
+        events.feed(json.dumps({"type": "assistant", "message": {"content": [whole]}}))  # the input is whole only now
+        self.assertEqual(events.calls[0]["detail"], "Run the tests")
+        self.assertEqual(events.tools, {"Bash": 1}, "the whole message does not count the tool again")
+        events.feed(json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "ok"}]}}))
+        self.assertIsInstance(events.calls[0]["seconds"], float)
+        # a command without its own words is shown, with a secret hidden; a long one is cut
+        self.assertNotIn("abcdefghijklmnop", toolstream.step_detail({"command": "curl -H 'Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123'"}))
+        self.assertEqual(toolstream.step_detail({"command": whole["input"]["command"]}), "npm test -- --token=[hidden]")
+        self.assertEqual(len(toolstream.step_detail({"file_path": "a" * 500})), toolstream.DETAIL_CHARS)
+        # ACP: the call's title, done with its update
+        acp_events = toolstream.ChatEvents()
+        update = lambda **u: json.dumps({"method": "session/update", "params": {"update": u}})
+        acp_events.feed(update(sessionUpdate="tool_call", toolCallId="c1", title="Read docs/status.md", kind="read"))
+        acp_events.feed(update(sessionUpdate="tool_call_update", toolCallId="c1", status="completed"))
+        self.assertEqual([(c["detail"], c["seconds"] is not None) for c in acp_events.calls], [("Read docs/status.md", True)])
+        # only the last steps are kept
+        for n in range(toolstream.STEPS_KEPT + 3):
+            acp_events.feed(update(sessionUpdate="tool_call", toolCallId=f"x{n}", title=f"step {n}"))
+        self.assertEqual(len(acp_events.calls), toolstream.STEPS_KEPT)
+        self.assertEqual(acp_events.calls[-1]["detail"], f"step {toolstream.STEPS_KEPT + 2}")
+
     def test_whole_messages_when_there_are_no_deltas(self):
         events = toolstream.ChatEvents()
         line = json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "Hello"},
@@ -494,7 +523,7 @@ class LocalModelTests(TurnCase):
         sent = [r for r in fake.requests if r["path"] == "/api/chat"][-1]
         self.assertEqual(sent["messages"], self.MESSAGES)
         self.assertEqual(self.stream(chat), "Olives.")
-        self.assertEqual(self.result(chat), {"session": "", "tools": [], "resume_failed": False})
+        self.assertEqual(self.result(chat), {"session": "", "tools": [], "steps": [], "resume_failed": False})
 
     def test_a_lead_on_ollama_gets_the_plan_schema_as_the_answer_format(self):
         fake = FakeOllama().start()
@@ -534,7 +563,7 @@ class LocalModelTests(TurnCase):
         self.assertEqual(answer, "Hello from the local server.")
         self.assertEqual(fake.requests[-1]["messages"], self.MESSAGES)
         self.assertEqual(self.stream(chat), "Hello from the local server.")
-        self.assertEqual(self.result(chat), {"session": "", "tools": [], "resume_failed": False})
+        self.assertEqual(self.result(chat), {"session": "", "tools": [], "steps": [], "resume_failed": False})
 
     def local_server(self, pieces):
         fake = FakeLocalServer()

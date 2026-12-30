@@ -101,7 +101,7 @@ with TemporaryDirectory() as tmp:
                     shot("installed")
 
                     # the switch in the "+" menu: kept after a reload, and no list goes to the model
-                    choice = page.locator(".chat-menu-item", has=page.locator("xpath=self::*[@role='menuitemcheckbox']")).last
+                    choice = page.get_by_role("menuitemcheckbox", name=page.evaluate("S('chat_suggest')"), exact=True)
                     page.locator(".chat-plus").click()
                     assert choice.get_attribute("aria-checked") == "true"
                     shot("menu")

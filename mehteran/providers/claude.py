@@ -31,6 +31,11 @@ A chat turn (chat_argv; flags from `claude --help`, and each line below seen in 
     adds --settings with a PreToolUse hook (guard_settings, folder_guard.py) that refuses a file tool outside the
     folder; with it that Write was refused and a Write inside still ran. The same --settings sets disableAllHooks
     false: the flag's settings come before the user's, so a user's "disableAllHooks": true cannot switch it off.
+  - "edit" with commands (chat["commands"]: the spec file of command_guard.py; "Work in a folder"): the shell tools are
+    not denied (and not in the allow rules), and the same --settings adds command_guard.py as a PreToolUse hook of Bash and
+    PowerShell. It decides on each command (the user's answer on the chat page, a pattern allowed for always, or "auto");
+    its "allow" skips the question, and without its answer the question is refused (--permission-prompts none). From the
+    hooks documentation, not tried with a real call yet. Not covered: the "!" lines of a skill (PreSkillShellCommand).
   - An unattended turn (chat["unattended"], a schedule): WebFetch leaves the allow rules and is denied: it is not in
     the session (ToolSearch did not find it, a call was refused). Nobody reads along: a file of the folder could
     make the model send folder content to an address. WebSearch stays.
@@ -79,13 +84,21 @@ def folder_rules(folder: str) -> list[str]:
     return [f"{tool}({inside})" if tool in ("Read", "Glob", "Grep") else tool for tool in READ_TOOLS]
 
 
-def guard_settings(folder: str) -> str:
-    """The --settings of an "edit" turn: folder_guard.py as a PreToolUse hook of the file tools. The command is
-    quoted for a POSIX shell (on Windows the hook command was not tried)."""
-    guard = Path(__file__).with_name("folder_guard.py")
-    command = " ".join(shlex.quote(part) for part in (sys.executable, "-I", str(guard), folder))
-    hook = {"matcher": "Write|Edit|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": command}]}
-    return json.dumps({"disableAllHooks": False, "hooks": {"PreToolUse": [hook]}})
+def guard_settings(folder: str, commands: str = "", edits: bool = False) -> str:
+    """The --settings of an "edit" turn: folder_guard.py as a PreToolUse hook of the file tools, and with commands (the
+    spec file of command_guard.py) that guard as a hook of the shell tools. The shell hook waits for the user's answer
+    (timeout), and its failure refuses the command (onFailure "block", Claude Code 2.1.295 and later; from the hooks
+    documentation, not tried). The command is quoted for a POSIX shell (on Windows the hook command was not tried)."""
+    def line(script: str, arg: str) -> str:
+        return " ".join(shlex.quote(part) for part in (sys.executable, "-I", str(Path(__file__).with_name(script)), arg))
+    hooks = [{"matcher": "Write|Edit|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": line("folder_guard.py", folder)}]}]
+    if commands:
+        from .command_guard import SECONDS
+        asked = {"type": "command", "command": line("command_guard.py", commands), "timeout": SECONDS + 60, "onFailure": "block"}
+        hooks.append({"matcher": "Bash|PowerShell", "hooks": [asked]})
+        if edits:  # "Manual": each file change waits for the user too
+            hooks[0]["hooks"].append(asked)
+    return json.dumps({"disableAllHooks": False, "hooks": {"PreToolUse": hooks}})
 
 
 def events(stdout: str):
@@ -107,6 +120,8 @@ class Claude(Adapter):
     stream_json = True
     chat_access = ("chat", "read", "edit")
     chat_tools = True
+    chat_commands = True
+    chat_manual = True  # the hook of command_guard.py on the file tools
 
     def argv(self, model: str, effort: str, out_file: Path) -> list[str]:
         argv = [self.program, "-p", "--safe-mode", "--tools", "", "--no-session-persistence", "--strict-mcp-config",
@@ -145,14 +160,18 @@ class Claude(Adapter):
         elif access in ("read", "edit"):
             # Nobody can answer a question here: what is not allowed by the mode or the list is refused.
             folder, unattended = str(chat.get("folder") or ""), bool(chat.get("unattended"))
+            commands = str(chat.get("commands") or "") if access == "edit" else ""
             allowed = [rule for rule in folder_rules(folder) if not (unattended and rule == "WebFetch")]
+            # With commands the shell is not denied, and not allowed either: only the hook of command_guard.py lets a command run
+            # (its "allow" skips the question); a hook that does not run or says nothing leaves the question, which
+            # --permission-prompts none refuses. So every path fails closed.
+            denied = [*(READ_DENIED if access == "read" else () if commands else EDIT_DENIED), *(["WebFetch"] if unattended else [])]
             argv = [self.program, "-p", "--setting-sources", "user",
                     "--permission-mode", "dontAsk" if access == "read" else "acceptEdits",
-                    "--allowedTools", *allowed, *rules, "--permission-prompts", "none", "--add-dir", folder,
-                    "--disallowedTools", *(READ_DENIED if access == "read" else EDIT_DENIED),
-                    *(["WebFetch"] if unattended else [])]
+                    "--allowedTools", *allowed, *rules, "--permission-prompts", "none", "--add-dir", folder]
+            argv += ["--disallowedTools", *denied] if denied else []
             argv += ["--mcp-config", *files] if files else []
-            argv += ["--settings", guard_settings(folder)] if access == "edit" else []
+            argv += ["--settings", guard_settings(folder, commands, bool(chat.get("edits_asked")))] if access == "edit" else []
             argv += ["--append-system-prompt", system] if system else []
         else:
             return None

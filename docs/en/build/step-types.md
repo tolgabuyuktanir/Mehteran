@@ -15,6 +15,10 @@
 | `share.x` | Gives a link that opens the post window of X with the text filled in. You press "Post" yourself. | `text` |
 | `image.generate` | Makes one picture from a description. | `prompt`, `source` (`openai`, `gemini`, `diagram`, `local`), `shape` |
 | `video.make` | Makes an MP4 with a narration and subtitles from the pictures of the connected image steps. | `script`, `voice` (`local`, `elevenlabs`, `none`), `shape` |
+| `video.check` | Validates the topics and checks the video tools before any model call. | `topics`, `lang`, `premium` |
+| `video.preview` | Renders the first scene’s narration as a WAV file for review. | `source`, `lang`, `premium` |
+
+The experimental [Social video series template](../use/video-series.md) uses both steps. With `premium` on, `video.check` also checks the required service keys. `video.preview` needs FFmpeg and uses the local voice unless `premium` is on.
 
 [The workflow file reference](../reference/workflow-file.md) has every setting of these steps.
 

@@ -48,6 +48,7 @@ class Codex(Adapter):
     efforts = ("low", "medium", "high", "xhigh")
     fast_model, strong_model = "", ""
     slow_forget = True
+    chat_runs_unasked = True  # it reads files with commands too: without its shell tool it sees none
 
     @property
     def access_tool(self) -> str:
@@ -58,6 +59,11 @@ class Codex(Adapter):
     def chat_access(self) -> tuple:
         from .. import codex_acp
         return ("chat", "read", "edit") if codex_acp.ready() else ("chat",)
+
+    @property
+    def chat_commands(self) -> bool:
+        from .. import codex_acp
+        return codex_acp.ready()
 
     @property
     def chat_tools(self) -> bool:

@@ -27,6 +27,9 @@ The tool does not open the user's folder ("apart"): on opening one it started, w
 folder's .agents/hooks.json, .agents/mcp_config.json and .agents/plugins/ name (a downloaded project could bring them; no
 flag switches it off). It opens the chat's own empty folder, and each file of the user's folder is a question to Mehteran.
 
+The stream-json and ACP messages parsed here have no remaining account quota. The help of 1.6.6 lists `agy usage --json`
+as a separate account quota command. Its output has not been verified here.
+
 A conversation that no later turn can continue is deleted: the new one of a failed turn, and the other one that a call
 started instead of the one asked for. chat.py deletes the one that a new session replaces. A call that runs out of time or
 is stopped deletes the one it had started, after the tool has ended (base.run)."""
@@ -65,6 +68,8 @@ class Antigravity(Adapter):
     stream_json = True
     chat_access = ("chat", "read", "edit")
     chat_tools = True
+    chat_commands = True  # a command is a question to Mehteran (acp.py); it runs in the scratch folder unless it changes to the user's
+    chat_manual = True    # it asks before each file change (mode "default"), and acp.edit_asked puts the question to the user
 
     def argv(self, model: str, effort: str, out_file: Path) -> list[str]:
         argv = [self.program, "--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands"]

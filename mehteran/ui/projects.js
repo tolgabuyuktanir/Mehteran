@@ -11,7 +11,8 @@ const PROJECT_FILES = 8;  // files of a reply that are shown at once; the rest u
 const projectById = (id) => (id && (chat.projects || []).find((p) => p.id === id)) || null;
 // The project of the chat on the screen, also of one that is not made yet.
 const projectNow = () => projectById(chat.conv ? chat.conv.project : chat.id ? (chat.list.find((c) => c.id === chat.id) || {}).project : chat.project);
-const projectAccessLabel = (level) => (level === "edit" ? S("project_access_edit") : level === "read" ? S("project_access_read") : S("project_access_chat"));
+const projectAccessLabel = (level) => (level === "run" ? S("project_access_run") : level === "edit" ? S("project_access_edit")
+  : level === "read" ? S("project_access_read") : S("project_access_chat"));
 
 async function projectsLoad() {
   let data;
@@ -24,24 +25,118 @@ const projectOpenLabel = () => (chat.vscode ? S("project_open_vscode") : S("proj
 const projectOpen = (button, base, at = {}, editor = chat.vscode) => act(button, () => api("POST", `${base}/open`, {...at, editor: Boolean(editor)}));
 
 // --- the list on the left ------------------------------------------------------------------------------------------
-// The projects over the days; the open project has its chats under it. row: chat.js's row of a chat.
+// Collapsible projects (like ChatGPT): the "Projects" section and each project's chat list remember their state.
+const PROJECT_OPEN_KEY = "mehteran.projects.open";
+const PROJECT_FOLD_KEY = "mehteran.projects.folded";
+const projectFold = {ready: false, saved: false, folded: false, open: new Set()};
+
+function projectFoldLoad() {
+  if (projectFold.ready) return;
+  projectFold.ready = true;
+  let stored = null;
+  try {
+    projectFold.folded = localStorage.getItem(PROJECT_FOLD_KEY) === "1";
+    stored = localStorage.getItem(PROJECT_OPEN_KEY);
+  } catch { /* no storage */ }
+  if (stored != null) {
+    projectFold.saved = true;
+    try {
+      const list = JSON.parse(stored);
+      if (Array.isArray(list)) list.forEach((id) => { if (typeof id === "string" && id) projectFold.open.add(id); });
+    } catch { /* ignore broken value */ }
+  }
+}
+
+function projectFoldSync() {
+  projectFoldLoad();
+  if (!projectFold.saved) {
+    const active = projectNow();
+    if (active) projectFold.open.add(active.id);
+  }
+}
+
+function projectFoldSave() {
+  projectFold.saved = true;
+  try {
+    localStorage.setItem(PROJECT_FOLD_KEY, projectFold.folded ? "1" : "0");
+    localStorage.setItem(PROJECT_OPEN_KEY, JSON.stringify([...projectFold.open]));
+  } catch { /* no storage */ }
+}
+
+function projectIsOpen(id) {
+  projectFoldSync();
+  return projectFold.open.has(id);
+}
+
+function projectSetOpen(id, on) {
+  projectFoldSync();
+  if (on) { projectFold.folded = false; projectFold.open.add(id); }
+  else projectFold.open.delete(id);
+  projectFoldSave();
+}
+
+function projectToggle(id) {
+  projectFoldSync();
+  if (projectFold.open.has(id)) projectFold.open.delete(id);
+  else projectFold.open.add(id);
+  projectFoldSave();
+  chatDrawList();
+}
+
+function projectToggleSection() {
+  projectFoldSync();
+  projectFold.folded = !projectFold.folded;
+  projectFoldSave();
+  chatDrawList();
+}
+
+function projectListKey() {
+  projectFoldSync();
+  return `${projectFold.folded ? 1 : 0}:${[...projectFold.open].sort().join(",")}`;
+}
+
+// The projects over the days; each project expands and collapses its own chats. row: chat.js's row of a chat.
 function projectRows(chats, row) {
-  const open = projectNow();
+  projectFoldSync();
+  const open = projectNow(), folded = projectFold.folded;
+  const projects = (chat.projects || []).slice().sort((a, b) => a.name.localeCompare(b.name, LANG));
+  const ids = new Set(projects.map((p) => p.id));
+  const anyRunning = folded && chats.some((c) => ids.has(c.project) && c.running);
+  const head = h("li", {class: "project-head"},
+    h("button", {type: "button", id: "chat-projects-toggle", class: "project-head-toggle", "aria-expanded": String(!folded),
+      onclick: projectToggleSection},
+      h("span", {class: "project-chevron", "aria-hidden": "true"}, icon("chevron")),
+      h("span", {}, S("projects_title")),
+      anyRunning ? h("span", {class: "dot", role: "img", "aria-label": S("chat_row_writing"), title: S("chat_row_writing")}) : null));
+  if (folded) return [head];
   const line = (p) => {
     const here = open === p, mine = chats.filter((c) => c.project === p.id);
-    return [h("li", {class: "chat-row project-row" + (here && !chat.id ? " active" : ""), "data-id": p.id},
-      h("button", {type: "button", class: "chat-row-open", "aria-current": here && !chat.id ? "true" : null, "aria-expanded": String(here), title: p.folder,
-        onclick: () => go("chat/project/" + p.id)},
-      h("span", {class: "chat-row-line"}, icon("folder"), h("span", {class: "chat-row-title", dir: "auto"}, p.name),
-        !here && mine.some((c) => c.running) ? h("span", {class: "dot", role: "img", "aria-label": S("chat_row_writing"), title: S("chat_row_writing")}) : null)),
-      h("span", {class: "chat-row-acts"}, h("button", {type: "button", class: "chat-icon", "aria-label": `${S("project_settings")}: ${p.name}`,
-        title: S("project_settings"), onclick: () => projectSettings(p)}, icon("edit")))),
-    here ? mine.map((c) => { const el = row(c); el.classList.add("in-project"); return el; }) : null];
+    const expanded = mine.length > 0 && projectIsOpen(p.id);
+    const activeStart = here && !chat.id, hasActive = here && Boolean(chat.id) && !expanded;
+    const toggleLabel = S(expanded ? "project_chats_hide" : "project_chats_show", {name: p.name});
+    const fresh = S("project_chat_new", {name: p.name});
+    return [h("li", {class: "chat-row project-row" + (activeStart ? " active" : hasActive ? " has-active" : ""), "data-id": p.id},
+      h("button", {type: "button", class: "project-toggle" + (mine.length ? "" : " empty"),
+        disabled: !mine.length, tabindex: mine.length ? null : "-1", "aria-hidden": mine.length ? null : "true",
+        "aria-expanded": mine.length ? String(expanded) : null, "aria-label": mine.length ? toggleLabel : null,
+        title: mine.length ? toggleLabel : null, onclick: () => projectToggle(p.id)},
+        h("span", {class: "project-chevron", "aria-hidden": "true"}, icon("chevron"))),
+      h("button", {type: "button", class: "chat-row-open", "aria-current": activeStart ? "true" : null, title: p.folder,
+        onclick: () => { if (activeStart && mine.length) projectToggle(p.id); else { projectSetOpen(p.id, true); projectChatNew(p); } }},
+        h("span", {class: "chat-row-line"}, icon("folder"), h("span", {class: "chat-row-title", dir: "auto"}, p.name),
+          !expanded && mine.some((c) => c.running) ? h("span", {class: "dot", role: "img", "aria-label": S("chat_row_writing"), title: S("chat_row_writing")}) : null,
+          !expanded && mine.length ? h("span", {class: "small muted project-count", "aria-hidden": "true"}, String(mine.length)) : null)),
+      h("span", {class: "chat-row-acts"},
+        h("button", {type: "button", class: "chat-icon", "aria-label": fresh, title: fresh,
+          onclick: () => { projectSetOpen(p.id, true); projectChatNew(p); }}, icon("compose")),
+        h("button", {type: "button", class: "chat-icon", "aria-label": `${S("project_settings")}: ${p.name}`,
+          title: S("project_settings"), onclick: () => projectSettings(p)}, icon("edit")))),
+    expanded ? mine.map((c) => { const el = row(c); el.classList.add("in-project"); return el; }) : null];
   };
-  return [h("li", {class: "project-head", role: "presentation"}, h("h3", {}, S("projects_title"))),
+  return [head,
     h("li", {class: "chat-row project-new"}, h("button", {type: "button", class: "chat-row-open", onclick: projectNew},
       h("span", {class: "chat-row-line"}, icon("plus"), h("span", {class: "chat-row-title"}, S("project_new"))))),
-    (chat.projects || []).slice().sort((a, b) => a.name.localeCompare(b.name, LANG)).map(line)];
+    projects.map(line)];
 }
 
 // --- the start page of a project and the head of its chats ----------------------------------------------------------
@@ -75,9 +170,19 @@ function projectStart(p) {
       : h("p", {class: "warn-text small"}, S("project_missing")));
 }
 
+// A new chat of the project: its empty page, with the composer ready.
+function projectChatNew(p) {
+  projectSetOpen(p.id, true);
+  go("chat/project/" + p.id);
+  chatDrawList();
+  requestAnimationFrame(() => chat.ui?.text.focus());
+}
+
 function projectHead(p) {
+  const fresh = S("project_chat_new", {name: p.name});
   return [h("button", {type: "button", class: "chat-icon project-chip", title: p.folder, onclick: () => go("chat/project/" + p.id)},
     icon("folder"), h("span", {dir: "auto"}, p.name)),
+  chat.id ? h("button", {type: "button", class: "chat-icon project-chat-new", "aria-label": fresh, title: fresh, onclick: () => projectChatNew(p)}, icon("compose")) : null,
   p.exists ? h("button", {type: "button", class: "chat-icon", "aria-label": projectOpenLabel(), title: projectOpenLabel(),
     onclick: (e) => projectOpen(e.currentTarget, `/api/projects/${p.id}`)}, icon("developers")) : null];
 }
@@ -143,15 +248,36 @@ function projectNew() {
     h("p", {class: "small muted"}, S("project_edit_note"))], async () => {
     const project = await api("POST", "/api/projects", {name: name.value, docs: docs.checked, purpose: docs.checked ? purpose.value : "",
       ...(kind === "new" ? {root: root.value, directory: directory()} : {folder: folder.value})});
+    projectSetOpen(project.id, true);
     await projectsLoad();
     go("chat/project/" + project.id);
   });
   name.focus();
 }
 
-function projectSettings(p) {
+// auto: opened from the mode "Auto" of a chat, which the project does not allow yet: its box is shown, and once it is saved the
+// chat takes that mode. The user ticks the box.
+function projectSettings(p, auto = false) {
   const name = h("input", {type: "text", id: "project-name", maxlength: 80, required: true, value: p.name, dir: "auto", autocomplete: "off"});
-  const access = h("select", {id: "project-access"}, ["edit", "read"].map((a) => h("option", {value: a, selected: p.access === a}, projectAccessLabel(a))));
+  const access = h("select", {id: "project-access"}, ["run", "edit", "read"].map((a) => h("option", {value: a, selected: (auto ? "run" : chatLevelOf(p)) === a}, projectAccessLabel(a))));
+  // Commands (command_guard.py): "Run simple commands without asking", and the patterns that the user allowed for always in its chats.
+  const unasked = h("input", {type: "checkbox", id: "project-unasked", checked: p.commands === "auto"});
+  let kept = [...(p.allowed_commands || [])];
+  const keptList = h("ul", {class: "plain project-allowed"});
+  const drawKept = () => fill(keptList, kept.length ? kept.map((pattern) => h("li", {class: "row"}, h("code", {dir: "ltr"}, pattern),
+    h("button", {type: "button", class: "chat-icon", "aria-label": `${S("remove")}: ${pattern}`, title: S("remove"), onclick: () => {
+      kept = kept.filter((x) => x !== pattern);
+      drawKept();
+      access.focus();
+    }}, icon("close")))) : h("li", {class: "small muted"}, S("project_allowed_none")));
+  drawKept();
+  const commands = h("div", {class: "stack project-field"},
+    h("label", {class: "check"}, unasked, h("span", {}, S("chat_commands_auto"))),
+    h("p", {class: "small warn-text"}, S("chat_commands_auto_warn")),
+    h("span", {class: "fld-label"}, S("project_allowed")), keptList);
+  const drawCommands = () => { commands.hidden = access.value !== "run"; };
+  access.addEventListener("change", drawCommands);
+  drawCommands();
   const local = h("input", {type: "checkbox", checked: p.privacy === "local"});
   const shared = h("input", {type: "checkbox", id: "project-chats", checked: p.shared_chats !== false});
   const searched = h("input", {type: "checkbox", id: "project-documents", checked: p.search_documents !== false});
@@ -162,13 +288,14 @@ function projectSettings(p) {
     dialog.close();
     if (!(await askConfirm(S("project_remove_title", {name: p.name}), [S("project_remove_text"), p.folder], S("project_remove"), true))) return;
     if (!(await act(null, () => api("DELETE", `/api/projects/${p.id}`, {})))) return;
+    projectSetOpen(p.id, false);
     const here = projectNow() === p, id = chat.id;
     await projectsLoad();
     if (here) { if (id) route(); else go("chat"); } else chatLoadList();
   }}, S("project_remove"));
   const dialog = projectDialog(S("project_settings"), S("save"), [h("p", {class: "mono small muted project-path", dir: "ltr"}, p.folder),
     projectField("project-name", S("project_name"), name),
-    projectField("project-access", S("project_access"), access, S("project_access_note")),
+    projectField("project-access", S("project_access"), access, S("project_access_note")), commands,
     h("div", {class: "stack project-field"}, h("span", {class: "fld-label"}, S("project_model")), model),
     h("label", {class: "check"}, local, h("span", {}, S("privacy_local_label"))),
     h("div", {class: "stack"}, h("label", {class: "check"}, shared, h("span", {}, S("project_chats"))),
@@ -177,12 +304,15 @@ function projectSettings(p) {
       h("p", {class: "small muted"}, S("project_documents_note"))),
     h("div", {class: "stack"}, h("label", {class: "check"}, mapped, h("span", {}, S("project_code_map"))),
       h("p", {class: "small muted"}, S("project_code_map_note"), p.code_map_ready ? null : [" ", h("a", {href: "#setup/tools", onclick: () => dialog.close()}, S("code_map_install_title"))])), connected.el], async () => {
-    await api("PUT", `/api/projects/${p.id}`, {name: name.value, access: access.value, privacy: local.checked ? "local" : "", model: model.read(),
+    const run = access.value === "run";
+    await api("PUT", `/api/projects/${p.id}`, {name: name.value, access: run ? "edit" : access.value, commands: !run ? "" : unasked.checked ? "auto" : "ask",
+      allowed_commands: kept, privacy: local.checked ? "local" : "", model: model.read(),
       tools_off: connected.read(), shared_chats: shared.checked, search_documents: searched.checked, code_map: mapped.checked});
     await projectsLoad();
-    route();  // the page and the composer show the new rights
+    await route();  // the page and the composer show the new rights
+    if (auto && run && unasked.checked && chat.ui) chat.ui.setMode("auto");
   }, remove);
-  name.focus();
+  (auto ? unasked : name).focus();
 }
 
 // --- the files that a reply changed -----------------------------------------------------------------------------------

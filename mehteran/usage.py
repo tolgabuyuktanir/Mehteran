@@ -14,7 +14,9 @@
     Claude Code also reports a "rate_limit_event" in its stream-json output: every call of a run updates the value.
     A Claude Code that does not answer "/usage" is asked with one very short model call, only when the user asks
     (probe_claude). Kept in configurations/usage.json.
-  - Gemini CLI and Antigravity CLI report token counts per answer, but no limits: None.
+  - Antigravity CLI's chat output as parsed by Mehteran has no account quota. `agy usage --json` is listed in the
+    help of 1.6.6, but its output format is unverified here. The account quota remains None.
+  - Gemini CLI reports token counts per answer, but no limits: None.
 - The last limit met by a model test on the Setup tab: <data>/configurations/quota.json.
 """
 

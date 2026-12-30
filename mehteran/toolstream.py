@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from pathlib import Path
 
 from mehteran import livelog
@@ -31,6 +32,44 @@ def acp_text(update: dict) -> str:
 
 FLUSH_AT = 200  # characters without a line end that are written before the line ends
 _SPACE = re.compile(r"\s+")
+STEPS_KEPT = 12      # the last tool steps of a turn that the chat page shows while it waits
+DETAIL_CHARS = 120
+# The input of a tool call that says best what it does, in this order ("description": Claude Code's own words for a command).
+DETAIL_KEYS = ("description", "file_path", "notebook_path", "pattern", "query", "url", "command", "path", "skill", "prompt")
+_GIVEN_SECRET = re.compile(r"((?:token|secret|password|passwd|api[_-]?key)[\"']?\s*[=:]\s*)[\"']?[^\s\"'&]+", re.I)  # in a command or an address
+
+
+def step_detail(given) -> str:
+    """A short line on what a tool call does (a file, a search, a command), with secrets hidden; "" when nothing fits."""
+    if isinstance(given, str):
+        text = given
+    elif isinstance(given, dict):
+        text = next((given[key] for key in DETAIL_KEYS if isinstance(given.get(key), str) and given[key].strip()), "")
+    else:
+        return ""
+    text = _GIVEN_SECRET.sub(r"\1[hidden]", livelog.redact(" ".join(text.split())))
+    return text if len(text) <= DETAIL_CHARS else text[:DETAIL_CHARS - 1] + "…"
+
+
+TAIL_LINES, TAIL_CHARS = 4, 400  # of a command's output under its step
+COMMAND_TOOLS = ("Bash", "PowerShell")
+
+
+def output_tail(content) -> str:
+    """The last lines of a command's output (a text, or a list of text blocks as Claude Code and the Agent Client Protocol give
+    it), with secrets hidden; "" when there is no text."""
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            inner = block.get("content") if isinstance(block, dict) and isinstance(block.get("content"), dict) else block
+            if isinstance(inner, dict) and isinstance(inner.get("text"), str):
+                parts.append(inner["text"])
+        content = "\n".join(parts)
+    if not isinstance(content, str):
+        return ""
+    lines = [line.rstrip() for line in content.splitlines() if line.strip()][-TAIL_LINES:]
+    text = _GIVEN_SECRET.sub(r"\1[hidden]", livelog.redact("\n".join(lines)))
+    return text if len(text) <= TAIL_CHARS else "…" + text[-(TAIL_CHARS - 1):]
 
 
 def uses_stream_json(command: list) -> bool:
@@ -153,12 +192,21 @@ class ChatEvents:
     are none, the whole "assistant" messages. Events of a subagent ("parent_tool_use_id") are not the reply.
     Antigravity CLI: "step_update" events: "text_delta", and a step of type "tool" with its "tool_name".
     The Agent Client Protocol: "agent_message_chunk" (a new messageId starts a new paragraph) and "tool_call".
-    Text that is not an event, thinking and errors give nothing: the error of a failed turn has its own place."""
+    Text that is not an event, thinking and errors give nothing: the error of a failed turn has its own place.
+
+    calls: the last tool steps, [{"name", "detail", "at", "seconds"}] ("seconds" is None while the step runs; a command's step
+    gets "tail", the end of its output, when it ends); a step ends
+    with its result (Claude Code: a "tool_result" of the "user" event; ACP: "tool_call_update" completed or failed;
+    Antigravity: the step's DONE). changes counts what changed in tools and calls."""
 
     def __init__(self) -> None:
         self.partial = False             # text deltas were seen: the whole messages repeat them
         self.tools: dict[str, int] = {}  # name -> times used, in the order of first use
         self.steps: set = set()          # Antigravity tool steps counted (each comes as ACTIVE, then DONE)
+        self.calls: list[dict] = []
+        self.keys: dict = {}             # the id of a running step -> its entry in calls
+        self.commands: set = set()       # the ids of the running steps that are commands: their output's end is kept
+        self.changes = 0
         self.gap = False                 # a tool ran since the last text: the next text starts a new paragraph
         self.message = None              # the messageId of the last ACP text
         self.end = ""                    # how the text so far ends ("": no text yet)
@@ -171,8 +219,13 @@ class ChatEvents:
         if not isinstance(event, dict) or event.get("parent_tool_use_id"):
             return ""
         if update := acp_update(event):
-            if update.get("sessionUpdate") == "tool_call":
-                self._tool(acp.tool_name(update))
+            kind, key = update.get("sessionUpdate"), update.get("toolCallId")
+            if kind == "tool_call":
+                name = acp.tool_name(update)
+                title = step_detail(update.get("title"))
+                self._tool(name, key, title if title != name else "", command=update.get("kind") == "execute")
+            if kind in ("tool_call", "tool_call_update") and update.get("status") in ("completed", "failed"):
+                self._done(key, update.get("content"))
             text = acp_text(update)
             if text and update.get("messageId") != self.message:
                 self.gap, self.message = self.gap or bool(self.end), update.get("messageId")
@@ -189,21 +242,33 @@ class ChatEvents:
                 block = inner.get("content_block") or {}
                 if block.get("type") == "tool_use":
                     self.partial = True
-                    self._tool(block.get("name"))
+                    self._tool(block.get("name"), block.get("id"), step_detail(block.get("input")))
             return ""
-        if kind == "assistant" and not self.partial:
+        if kind == "assistant":
             out = ""
             for block in (event.get("message") or {}).get("content") or []:
-                if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str):
+                if not isinstance(block, dict):
+                    continue
+                if block.get("type") == "text" and isinstance(block.get("text"), str) and not self.partial:
                     out += self._text(block["text"])
-                elif isinstance(block, dict) and block.get("type") == "tool_use":
-                    self._tool(block.get("name"))
+                elif block.get("type") == "tool_use" and self.partial:  # its start was seen; its input is whole only now
+                    self._detail(block.get("id"), step_detail(block.get("input")))
+                elif block.get("type") == "tool_use":
+                    self._tool(block.get("name"), block.get("id"), step_detail(block.get("input")))
             return out
+        if kind == "user":
+            for block in (event.get("message") or {}).get("content") or []:
+                if isinstance(block, dict) and block.get("type") == "tool_result":
+                    self._done(block.get("tool_use_id"), block.get("content"))
+            return ""
         if event.get("event") == "step_update":
             step = event.get("step_update") if isinstance(event.get("step_update"), dict) else {}
+            key = ("step", step.get("step_index"))
             if step.get("step_type") == "tool" and step.get("step_index") not in self.steps:
                 self.steps.add(step.get("step_index"))
-                self._tool(step.get("tool_name"))
+                self._tool(step.get("tool_name"), key)
+            if step.get("step_type") == "tool" and step.get("state") == "DONE":
+                self._done(key)
             delta = step.get("text_delta")
             return self._text(delta) if isinstance(delta, str) else ""
         return ""
@@ -217,10 +282,34 @@ class ChatEvents:
         self.end = (self.end + text)[-2:]
         return text
 
-    def _tool(self, name) -> None:
+    def _tool(self, name, key=None, detail: str = "", command: bool = False) -> None:
         if isinstance(name, str) and name:
             self.tools[name] = self.tools.get(name, 0) + 1
             self.gap = bool(self.end)
+            entry = {"name": name, "detail": detail, "at": time.time(), "seconds": None}
+            if (command or name in COMMAND_TOOLS) and key is not None:
+                self.commands.add(key)
+            self.calls = [*self.calls, entry][-STEPS_KEPT:]
+            if key is not None:
+                self.keys[key] = entry
+            self.changes += 1
+
+    def _detail(self, key, detail: str) -> None:
+        entry = self.keys.get(key) if key is not None else None
+        if entry is not None and detail and entry["detail"] != detail:
+            entry["detail"] = detail
+            self.changes += 1
+
+    def _done(self, key, output=None) -> None:
+        """A step ends; a command's step keeps the end of its output (output_tail)."""
+        entry = self.keys.pop(key, None) if key is not None else None
+        if entry is not None:
+            entry["seconds"] = round(time.time() - entry["at"], 1)
+            tail = output_tail(output) if key in self.commands else ""
+            self.commands.discard(key)
+            if tail:
+                entry["tail"] = tail
+            self.changes += 1
 
 
 class Thoughts:
@@ -257,7 +346,7 @@ class ChatOutput:
     feed(line): a line of a command-line tool's stdout (only a stream-json tool gives text before the end).
     text(piece): a piece of a local model's answer. tool(name): a tool that Mehteran runs for it. finish(answer): the turn ended well; a tool that showed nothing
     while it worked gets its whole answer written now. on_tool() is called when a tool use is seen; uses: the
-    names of the tools and how often each was used, in the order of first use."""
+    names of the tools and how often each was used, in the order of first use; calls: the last steps (ChatEvents)."""
 
     def __init__(self, stream: Path, stream_json: bool = False, on_tool=None) -> None:
         self.stream, self.on_tool = stream, on_tool
@@ -270,20 +359,30 @@ class ChatOutput:
     def uses(self) -> dict[str, int]:
         return (self.events or self.own).tools
 
+    @property
+    def calls(self) -> list[dict]:
+        return [dict(entry) for entry in (self.events or self.own).calls]
+
     def feed(self, line: str) -> None:
         if not self.events:
             return
-        before = sum(self.events.tools.values())
+        before = self.events.changes
         self._write(self.events.feed(line))
-        if self.on_tool and sum(self.events.tools.values()) != before:
+        if self.on_tool and self.events.changes != before:
             self.on_tool()
 
     def text(self, piece: str) -> None:
+        if "own" in self.own.keys:  # the model writes again: its last tool has given its result
+            self.own._done("own")
+            if self.on_tool:
+                self.on_tool()
         self._write(self.own._text(self.thoughts.feed(piece)))
 
     def tool(self, name: str) -> None:
-        """A tool that Mehteran runs for the model; the text after it starts a new paragraph."""
-        self.own._tool(name)
+        """A tool that Mehteran runs for the model; the text after it starts a new paragraph. It runs until the next one
+        or the model's next text."""
+        self.own._done("own")
+        self.own._tool(name, "own")
         if self.on_tool:
             self.on_tool()
 

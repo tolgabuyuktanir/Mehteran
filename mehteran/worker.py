@@ -168,7 +168,7 @@ def _chat_call(job: dict, spec: dict, prompt: str, log: Path | None, provider: s
             uses[name] = uses.get(name, 0) - 1
         try:
             _write(Path(chat["result"]), json.dumps({"session": info["session"], "resume_failed": bool(info["resume_failed"]),
-                                                    "tools": [name for name, n in uses.items() if n > 0]}))
+                                                    "tools": [name for name, n in uses.items() if n > 0], "steps": out.calls}))
         except OSError:
             pass  # the answer or the error is still written; the next turn then sends the whole context
 

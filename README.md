@@ -341,7 +341,12 @@ The documentation is the same in three places: on the [website](https://tolgabuy
 - Code: `mehteran/`, Python standard library only, with PyYAML vendored in `mehteran/_vendor/` (shared code such as the tool installer, document reading and the Word export is in `mehteran/common/`); the interface is plain JavaScript with no build step.
 - Tests: `python3 -m unittest discover tests`. They use a fake AI tool and make no network calls. CI runs them on Ubuntu (Python 3.11 and 3.14), macOS and Windows (Python 3.12).
 - The evaluation set (`evals/`, `mehter eval`) makes real model calls. CI does not run it.
-- The npm package (`npx mehteran`) is in `npm/`: one Node script with no dependencies, which installs the code folder and starts its launcher. For a new version, raise `version` in `npm/package.json` and commit the change. `npm pack` puts an archive of the current commit into the package. Check the package, then publish it.
+- The npm package (`npx mehteran`) is in `npm/`. Its launcher installs the bundled source and starts Mehteran.
+- To publish a release, use the following steps.
+  1. Set the same new version in `npm/package.json` (`version`) and `mehteran/__init__.py` (`__version__`). The app displays the Python version. Commit both changes and merge them into `main`.
+  2. Tag the release commit as `vX.Y.Z` and push the tag. Publish a GitHub release for that tag with release notes.
+  3. With the tagged commit checked out, run `npm pack` in `npm/`. The package includes an archive of `HEAD`. Inspect the tarball, then publish that same file with `npm publish ./mehteran-X.Y.Z.tgz`.
+  4. Run `npm view mehteran@X.Y.Z version` to confirm the package is available. npm can take a few minutes to show a newly published version.
 - The documentation is Markdown in `docs/en/` and `docs/tr/`, in the order of `docs/sidebar.json`. The website is in `website/` ([Docusaurus](https://docusaurus.io)); it loads nothing from other servers. See [Development](docs/en/reference/development.md#the-documentation-and-the-website).
 
 </details>
@@ -373,7 +378,9 @@ The documentation is the same in three places: on the [website](https://tolgabuy
 - **November 23, 2026:** the remaining usage of each AI tool, on every tab.
 
 <details>
-<summary>Each update in full, and earlier ones</summary>
+<summary>Detailed updates through December 15, 2026</summary>
+
+For changes after December 15, see the [0.3.0 release notes](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.3.0).
 
 - **December 15, 2026: JSON from local models.** A model on this computer (Ollama) now gets the JSON Schema as its answer format (Ollama's `format`): in an AI step with the answer format JSON, and when it is the Mehterbaşı that writes a team's plan. It can then write only JSON of that shape. In a test with qwen2.5 (7B) on the team plan, 1 of 7 answers without the format was broken JSON; with it, 7 of 7 were valid. Mehteran still checks every answer.
 - **December 15, 2026: no silent branch.** Four built-in templates (answer key check, AP free-response grading, SAT math solving, request triage) choose a branch from a line that an AI step writes, such as `Disagreements: 2`. When a model left out that line or translated it, the condition took the "no problem" branch and the run ended without a warning. Now such a step has a **The answer must contain** check (`must_match`): without the line the model is asked once more, and then the step fails instead. The "the answer is yes" condition fails on an answer that is neither yes nor no, instead of counting it as no.

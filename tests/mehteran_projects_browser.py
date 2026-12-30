@@ -129,7 +129,8 @@ with TemporaryDirectory() as tmp:
             prepare.click()
             assert page.locator("#chat-input").input_value().count("Prepare the AGENTS.md") == 1
             page.locator("#chat-input").fill("")
-            assert "Edits the project files" in page.locator(".chat-pills").inner_text()
+            assert page.locator(".chat-mode-select option:checked").inner_text() == "Accept edits"
+            assert page.locator(".chat-pill.project-closed").count() == 0  # a new project allows commands, each with a question
             shot("start")
 
             # a new chat of the project; an unsent text stays with the project
@@ -186,9 +187,33 @@ with TemporaryDirectory() as tmp:
             page.locator(".chat-pick-sec", has_text="Codex").locator(".chat-pick-opt").first.click()
             page.get_by_text("needs a small add-on to open the project files").wait_for()
 
+            # "Auto" is in the list before the project allows it: it opens the project's settings, and saving them there turns it on
+            page.reload()
+            mode = page.locator(".chat-mode-select")
+            mode.wait_for()
+            before = mode.input_value()
+            assert before != "auto"
+            page.locator("#chat-input").fill("my draft")
+            mode.select_option("auto")
+            unasked = page.get_by_label("Run simple commands without asking")
+            unasked.wait_for()
+            assert not unasked.is_checked()  # the user ticks it
+            assert page.locator("#project-access").input_value() == "run"
+            dialog.get_by_role("button", name="Cancel").click()
+            assert mode.input_value() == before
+            assert projects.load(home)["projects"][0]["commands"] == "ask"
+            mode.select_option("auto")
+            unasked.check()
+            dialog.get_by_role("button", name="Save").click()
+            page.locator(".chat-auto-warn").wait_for()
+            assert mode.input_value() == "auto" and page.locator("#chat-input").input_value() == "my draft"
+            assert projects.load(home)["projects"][0]["commands"] == "auto"
+            shot("auto")
+            page.locator("#chat-input").fill("")
+
             # the project's rights narrow the chat
             page.reload()
-            page.locator(".chat-pills", has_text="Edits the project files").wait_for()
+            page.locator('.chat-mode[data-mode="accept"]').wait_for()
             page.locator(".chat-row.in-project.active").wait_for()  # its project is open in the list
             assert page.locator(".chat-list-note").count() == 0
             page.locator(".project-row").hover()
@@ -202,7 +227,8 @@ with TemporaryDirectory() as tmp:
             page.get_by_label("Models may use the map of the code").uncheck()
             shot("settings")
             dialog.get_by_role("button", name="Save").click()
-            page.locator(".chat-pills", has_text="Reads the project files").wait_for()
+            page.locator('.chat-mode[data-mode="read"]').wait_for()
+            assert "Accept edits" not in mode.locator("option").all_inner_texts()
             assert projects.load(home)["projects"][0]["shared_chats"] is False
             assert projects.load(home)["projects"][0]["search_documents"] is False
             assert projects.load(home)["projects"][0]["code_map"] is False
@@ -228,8 +254,7 @@ with TemporaryDirectory() as tmp:
             # a plain chat that may read a folder asks for it at once; the results of a run too. Both pick, none types
             page.goto(f"http://127.0.0.1:{port}/#chat")
             page.locator("#chat-head-pick .chat-pick").wait_for()
-            page.locator(".chat-lead .chat-plus, .chat-lead button").first.click()
-            page.get_by_role("menuitemradio", name="Read a folder").click()
+            page.locator(".chat-mode-select").select_option("read")
             picker.locator(".folder-choose:enabled").wait_for()
             at.fill(str(folder))
             picker.locator(".folder-choose").click()  # a pasted path, without Enter
