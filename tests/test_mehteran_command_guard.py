@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -365,6 +366,105 @@ class CommandLine(unittest.TestCase):
         argv = self.argv(access="read", commands="/turn/commands.json")
         self.assertIn("Bash", self.values(argv, "--disallowedTools"))
         self.assertNotIn("command_guard.py", " ".join(argv))
+
+
+class ClaudeAuto(unittest.TestCase):
+    """"Auto" with Claude Code: its own auto mode decides what the rules of Mehteran leave open."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name).resolve()
+        self.home, self.work, self.asks = root / "Library" / "Store Box" / "data", root / "work" / "app", root / "asks"
+        for folder in (self.home, self.work, self.asks):
+            folder.mkdir(parents=True)
+        self.root, self.spec = root, root / "commands.json"
+        self.write()
+
+    def write(self, **more):
+        command_guard.write_spec(str(self.spec), {"mode": "auto", "allowed": [], "asks": str(self.asks), "home": str(self.home),
+                                                  "folder": str(self.work), "unattended": False, "seconds": 1, "no_commands": False, **more})
+
+    def call(self, command, answer="once", **more):
+        """The decision, and what was asked of the user."""
+        asked = []
+        with mock.patch.object(command_guard, "ask", side_effect=lambda spec, text, *rest: asked.append(text) or answer):
+            verdict = command_guard.run(str(self.spec), {"hook_event_name": "PreToolUse", "permission_mode": "auto", "tool_name": "Bash",
+                                                         "tool_input": {"command": command}, "cwd": str(self.work), **more})[0]
+        return verdict, asked
+
+    def test_other_commands_are_left_to_the_check_of_claude_code(self):
+        for command in ("npm test", "python3 -m unittest 2>&1 | tail -5", "git push origin work", "for f in *.py; do wc $f; done", "rm -rf build"):
+            self.assertEqual(self.call(command), ("", []), command)
+
+    def test_a_session_that_is_not_in_auto_mode_asks(self):
+        for mode in ("default", "acceptEdits", None):
+            self.assertEqual(self.call("npm test", permission_mode=mode), ("allow", ["npm test"]), mode)
+        self.assertEqual(self.call("npm test", answer="", permission_mode="default")[0], "deny")
+
+    def test_what_claude_code_asks_comes_to_the_user(self):
+        self.assertEqual(self.call("npm test", hook_event_name="PermissionRequest"), ("allow", ["npm test"]))
+        change = {"hook_event_name": "PermissionRequest", "tool_name": "Write", "tool_input": {"file_path": str(self.work / "a"), "content": "x"}}
+        self.assertEqual(self.call("", **change), ("allow", [str(self.work / "a")]))
+        self.write(edits_ok=True)
+        self.assertEqual(self.call("", **change), ("allow", []))
+        self.assertEqual(self.call("", **{**change, "hook_event_name": "PreToolUse"}), ("", []))
+
+    def test_a_path_that_may_lead_to_the_data_folder_is_asked(self):
+        root = self.root.as_posix()
+        for command in (f"cat {root}/Libr*/*/data/keys.json", f"cat {root}/library/$X/data/k", f"grep -r key {root}", "cd / && cat x", f"cat {root}/**/keys.json", f"ls {root}/Lib**",
+                        "cd && cat Libr*/*/*/k", "cd; ls", "cd - && cat k", "(cd) && ls", "pushd && ls",
+                        "cd >/dev/null && cat Libr*/*/*/k", "cd 2>/dev/null; ls", '"cd" && ls', "cd $X && ls", "popd; ls", "cd `pwd` && ls",
+                        "cd .. && cd .. && cat Libr*/*/*/k", "cd ../.. ; cat L*/S*/d*/k", "(cd ..; cd ..; cat Library/Store*/data/k)",
+                        f"cd '{root}/Library/Store Box' && cat d*/k", f"git -C {root}/Library status Store*/data",
+                        f"cat {root}/Library/Store\\ Box/d*/k", f"cat '{root}/Library/Store Box'/d*/k", f"sh -c 'cat {root}/L*/Store*/d*/k'",
+                        "cat ../../L?brary/S*/d*/k", f"cat {root}/{{Library,x}}/Store*/data/k", f"cat '{root}'/L*/*/*/k", "find / -name k"):
+            self.assertEqual(self.call(command), ("allow", [command]), command)
+        self.assertEqual(self.call(f"cat '{self.home}/keys.json'"), ("deny", []))
+        for command in (f"ls {root}/work", "ls ..", "cat *", "sed 's/a/b/' x", "npm test 2>/dev/null", "cat **/*.py", "cd src && ls", "wc abcd", "cd src && cat ../a.txt",
+                        f"cd {root}/work/app && npm test", "cd -- src && ls", "grep cd a.txt", f"cd '{root}/work/app' && ls"):
+            self.assertEqual(self.call(command)[1], [], command)
+
+    @unittest.skipIf(os.name == "nt", "links need a right on Windows")
+    def test_a_link_to_the_data_folder_is_asked(self):
+        (self.work / "box").symlink_to(self.home)
+        self.assertEqual(self.call("python3 box/x.py")[1], ["python3 box/x.py"])
+
+    def test_nobody_reads_along_with_a_schedule(self):
+        self.write(unattended=True)
+        self.assertEqual(self.call("npm test"), ("deny", []))
+
+    def test_the_answer_to_a_permission_request_has_its_own_form(self):
+        for event, unanswered in (("PermissionRequest", {"behavior": "deny"}), ("PreToolUse", "deny")):
+            call = {"hook_event_name": event, "permission_mode": "default", "tool_name": "Bash", "tool_input": {"command": "npm test"}, "cwd": str(self.work)}
+            done = subprocess.run([sys.executable, "-I", command_guard.__file__, str(self.spec)], input=json.dumps(call), capture_output=True, text=True, timeout=30)
+            out = json.loads(done.stdout)["hookSpecificOutput"]
+            self.assertEqual(out["hookEventName"], event)
+            if event == "PermissionRequest":
+                self.assertEqual(out["decision"]["behavior"], unanswered["behavior"])
+            else:
+                self.assertEqual(out["permissionDecision"], unanswered)
+
+    def argv(self, **chat):
+        return Claude().chat_argv("", "", Path("out"), {"access": "edit", "folder": str(self.work), "session": {}, "commands": str(self.spec),
+                                                        "home": str(self.home), **chat})
+
+    def test_the_command_line(self):
+        argv = self.argv(auto=True)
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "auto")
+        self.assertEqual(argv[argv.index("--permission-prompts") + 1], "none")
+        self.assertEqual(argv[argv.index("--disallowedTools") + 1], "Monitor")
+        settings = json.loads(argv[argv.index("--settings") + 1])
+        self.assertIn("command_guard.py", settings["hooks"]["PermissionRequest"][0]["hooks"][0]["command"])
+        self.assertTrue(settings["permissions"]["deny"][0].startswith("Read(//"))
+        self.assertEqual(settings["autoMode"]["hard_deny"][0], "$defaults")
+        self.assertIn(str(self.home), settings["autoMode"]["hard_deny"][1])
+
+    def test_only_auto_starts_that_mode(self):
+        for chat in ({}, {"auto": False}, {"auto": True, "unattended": True}, {"auto": True, "commands": ""}):
+            argv = self.argv(**chat)
+            self.assertEqual(argv[argv.index("--permission-mode") + 1], "acceptEdits", chat)
+            self.assertNotIn("PermissionRequest", " ".join(argv), chat)
 
 
 class Shown(unittest.TestCase):

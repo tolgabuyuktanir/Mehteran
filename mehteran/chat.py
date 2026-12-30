@@ -138,6 +138,10 @@ COMMANDS_NOTE = {
              "&&. Write them plainly: no pipe, redirection, variable, glob or $(…), and a commit message in single quotes. Every other "
              "command waits until the user allows it on the screen. When the user refuses a command, do not run it another way: go on "
              "without it or ask the user. Say in your reply which commands you ran."),
+    "auto_checked": ("You can run commands in the user's folder with your shell tool, for example the tests, a build, or git. They run "
+                     "without a question; a safety check reviews them and may refuse one, and a few wait until the user allows them on the "
+                     "screen. When a command is refused, do not run it another way: go on without it, or say what was refused and ask the "
+                     "user. Say in your reply which commands you ran."),
 }
 # What it is told when the project's settings allow no commands: else it guesses why its shell tool is missing.
 COMMANDS_OFF = ("You cannot run commands in this chat: the settings of its project do not allow them. When the user asks for something "
@@ -816,6 +820,12 @@ class Chats:
         spec = self.engine.provider_cfg["providers"].get(provider) or {}
         adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
         return bool(adapter) and bool(adapter.chat_runs_unasked)
+
+    def auto_checked(self, provider: str) -> bool:
+        """Does this provider's tool review the commands of "Auto" with a safety check of its own (its adapter's chat_auto_checked)?"""
+        spec = self.engine.provider_cfg["providers"].get(provider) or {}
+        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        return bool(adapter) and bool(adapter.chat_auto_checked)
 
     def manual_of(self, provider: str) -> bool:
         """Can this provider's tool wait for the user before each file change ("Manual"; its adapter's chat_manual)?"""
@@ -1606,8 +1616,9 @@ class Chats:
                                                           "seconds": command_guard.SECONDS, "no_commands": no_commands})
                 with self.lock:
                     turn.commands, turn.commands_spec = asked, spec_file
-                chat.update(commands=str(spec_file), edits_asked=conv["commands"] == "manual" and not turn.unattended)
-                chat["system"] = f"{chat['system']} {COMMANDS_NOTE[conv['commands']]}" + (" Commands are off in this project." if no_commands else "")
+                checked = conv["commands"] == "auto" and not turn.unattended and self.auto_checked(provider)
+                chat.update(commands=str(spec_file), auto=checked, home=str(self.home), edits_asked=conv["commands"] == "manual" and not turn.unattended)
+                chat["system"] = f"{chat['system']} {COMMANDS_NOTE['auto_checked' if checked else conv['commands']]}" + (" Commands are off in this project." if no_commands else "")
             elif access == "edit" and project and not project.get("commands") and self.commands_of(provider):
                 chat["system"] = f"{chat['system']} {COMMANDS_OFF}"
             elif access == "read" and conv["commands"] == "plan":

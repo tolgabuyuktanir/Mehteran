@@ -69,6 +69,7 @@ class Adapter:
     chat_access: tuple = ("chat",)  # the access levels of a chat turn that this tool can do ("chat", "read", "edit")
     chat_commands = False     # with "edit" it can run commands that the user allows (providers/command_guard.py)
     chat_runs_unasked = False  # with "edit" it runs commands in its own sandbox without a question, and cannot work without them
+    chat_auto_checked = False  # in "auto" a safety check of its own reviews the commands, so they need no question
     chat_manual = False       # it can wait for the user before each file change (the mode "manual" of command_guard.py)
 
     # --- the call ---
