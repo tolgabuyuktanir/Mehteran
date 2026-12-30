@@ -35,6 +35,7 @@ SECONDS = 600          # how long a question waits for the user
 POLL = 0.3
 COMMAND_CHARS = 4000   # of a command in a question
 PREVIEW_CHARS = 1500   # of a file change in a question
+MAX_WALK = 50_000     # folders of a repository that are looked through for another one in it
 MAX_ALLOWED = 200      # patterns that a project or a chat keeps
 SHELL_TOOLS = ("Bash", "PowerShell")
 FILE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -166,7 +167,14 @@ def words(command: str) -> list | None:
     return parts if all(parts) else None
 
 
+def _remote(path: str) -> bool:
+    """A network or device path (\\\\host\\share): on Windows only to look at it signs in to that computer."""
+    return path.replace("\\", "/").startswith("//")
+
+
 def _inside(path: str, folder: str) -> bool:
+    if _remote(path) and not _remote(folder):  # before the file system is asked
+        return False
     real, root = (os.path.normcase(os.path.realpath(p)) for p in (path, folder))
     return real == root or real.startswith(root.rstrip(os.sep) + os.sep)
 
@@ -179,6 +187,20 @@ def _own_program(name: str, cwd: str, folder: str) -> bool:
     return os.name != "nt" or not any(entry.lower().split(".")[0] == name for entry in os.listdir(cwd))  # cmd.exe looks there first
 
 
+def _holds_repository(top: str) -> bool:
+    """Is there another repository below this one? git looks into it too, with its own settings, also without a .gitmodules. A
+    tree that is too large to look through counts as one."""
+    for count, (root, folders, files) in enumerate(os.walk(top)):
+        found = [name for name in (*folders, *files) if name.lower() == ".git"]
+        if root == top:
+            folders[:] = [name for name in folders if name not in found]
+        elif found:
+            return True
+        if count >= MAX_WALK:
+            return True
+    return False
+
+
 def _plain_repository(cwd: str, folder: str) -> bool:
     """git here starts no other program: the repository is inside the folder and has no hook, submodule or setting that does."""
     def git(*args) -> str:
@@ -186,8 +208,11 @@ def _plain_repository(cwd: str, folder: str) -> bool:
                               stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return done.stdout
     try:
-        top, hooks = git("rev-parse", "--show-toplevel", "--git-path", "hooks").splitlines()
-        if not _inside(top, folder) or os.path.lexists(os.path.join(top, ".gitmodules")):
+        top, own, common, hooks = git("rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir", "--git-path", "hooks").splitlines()
+        common = os.path.join(cwd, common)
+        if not all(_inside(path, folder) for path in (top, own, common)) or os.path.lexists(os.path.join(common, "objects", "info", "alternates")):
+            return False
+        if os.path.lexists(os.path.join(top, ".gitmodules")) or _holds_repository(top):
             return False
         hooks = os.path.join(cwd, hooks)
         if os.path.isdir(hooks) and any(not name.endswith(".sample") for name in os.listdir(hooks)):
@@ -206,7 +231,7 @@ def known_safe(command: str, folder: str, cwd: str = "") -> bool:
         return False
     cwd = os.path.join(folder, cwd or "")
     parts = words(command)
-    if not parts or not os.path.isdir(cwd) or not _inside(cwd, folder):
+    if not parts or not _inside(cwd, folder) or not os.path.isdir(cwd):
         return False
     for name, *rest in parts:
         flags = SAFE_PROGRAMS.get(name)
@@ -225,7 +250,7 @@ def known_safe(command: str, folder: str, cwd: str = "") -> bool:
                 if not message:
                     return False
             elif arg.startswith("-"):
-                if arg not in flags and arg != "--" and not (_COUNT.match(arg) and (name in ("head", "tail") or sub == "log")):
+                if arg not in flags and not (_COUNT.match(arg) and (name in ("head", "tail") or sub == "log")):
                     return False
             elif sub == "branch" or not _inside(os.path.join(cwd, arg), folder):  # "git branch x" makes a branch
                 return False

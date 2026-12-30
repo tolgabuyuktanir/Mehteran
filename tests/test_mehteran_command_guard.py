@@ -4,12 +4,14 @@ project keep (chat.py, projects.py)."""
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mehteran_support import HomeCase  # noqa: E402
@@ -187,7 +189,7 @@ class Auto(HomeCase):
         for command in ("npm test", "python3 -c 'print(1)'", "make", "./run.sh", "curl https://example.com", "env ls", "FOO=1 ls", "git push",
                         "git -C .. status", "git -c core.pager=x log", "git branch new", "git checkout a.txt", "git commit", "git commit --amend -m x",
                         "git commit --no-verify -m x", "git log --output=x", "git diff --ext-diff", "git diff --no-index a b", "tail -f a.txt",
-                        "grep -f a.txt x", "ls -R", "cat a.txt | sh", "cat a.txt > b", "ls; make", "ls & make", "ls || make", "ls && make",
+                        "grep -f a.txt x", "cat -- a.txt", "cat -- -n", "ls -R", "cat a.txt | sh", "cat a.txt > b", "ls; make", "ls & make", "ls || make", "ls && make",
                         "ls &&", "cat $HOME/x", "cat ~/x", "cat *.txt", "cat {a,b}", "cat a\\ b", "echo $(id)", 'cat "$(id)"', 'cat "`id`"',
                         "ls\nmake", "ls\rmake", "cat 'a", "cat \u2018a\u2019", "git commit -m 'a\u2019; make; \u2018b'", "git commit -m"):
             self.assertEqual(self.verdict(command), "ask", command)
@@ -196,6 +198,32 @@ class Auto(HomeCase):
         for command in ("cat ../secret.txt", f"cat '{self.tmp / 'secret.txt'}'", "git diff ../secret.txt a.txt", "ls .."):
             self.assertEqual(self.verdict(command), "ask", command)
         self.assertEqual(self.verdict("git status", str(self.tmp)), "ask")
+
+    def test_a_repository_in_the_repository_is_asked(self):
+        inner = self.work / "docs" / "inner"
+        inner.mkdir(parents=True)
+        self.assertEqual(self.verdict("git status"), "allow")
+        self.git("init", "-q", str(inner))
+        self.git("-C", str(inner), "config", "core.fsmonitor", "./x")
+        for command in ("git status", "git add -A && git status"):  # no .gitmodules names it
+            self.assertEqual(self.verdict(command), "ask", command)
+
+    def test_a_repository_kept_outside_the_folder_is_asked(self):
+        shutil.move(self.work / ".git", self.tmp / "kept")
+        (self.work / ".git").write_text(f"gitdir: {self.tmp / 'kept'}\n", encoding="utf-8")
+        self.assertEqual(self.verdict("git status"), "ask")
+
+    def test_objects_of_another_repository_are_asked(self):
+        info = self.work / ".git" / "objects" / "info"
+        info.mkdir(parents=True, exist_ok=True)
+        (info / "alternates").write_text(str(self.tmp), encoding="utf-8")
+        self.assertEqual(self.verdict("git log"), "ask")
+
+    def test_a_network_path_is_asked_before_it_is_opened(self):
+        with mock.patch("os.path.realpath", side_effect=AssertionError("the file system was asked")):
+            for path in ("//host/share/x", "\\\\host\\share\\x", "/\\host/x"):
+                self.assertFalse(command_guard._inside(path, str(self.work)), path)
+        self.assertEqual(self.verdict("cat //host/share/x"), "ask")
 
     def test_always_allow_holds_only_in_the_folder(self):
         spec = {"mode": "ask", "allowed": ["npm test *"], "folder": str(self.work)}
