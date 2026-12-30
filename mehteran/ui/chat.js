@@ -716,13 +716,27 @@ function chatCopyButton(text, done, label) {
     }}, icon("copy"));
 }
 
+// The user's text with its web addresses as links (as in ChatGPT); the rest stays plain text. The end of an address
+// is that of markdown.js: a full stop or a closing bracket after it is not part of it.
+const CHAT_URL = /https?:\/\/[^\s<>]*[^\s<>.,:;"'!?)\]*_~]/gi;
+function chatLinked(text) {
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(CHAT_URL)) {
+    out.push(text.slice(at, m.index), h("a", {class: "chat-link", href: m[0], target: "_blank", rel: "noopener noreferrer"}, m[0]));
+    at = m.index + m[0].length;
+  }
+  out.push(text.slice(at));
+  return out;
+}
+
 // "Edit" is shown by chatMarkLast on the last message of the user, while nothing runs.
 function chatUserMessage(m) {
   const edit = h("button", {type: "button", class: "chat-icon chat-edit", hidden: true, "aria-label": S("chat_edit"), title: S("chat_edit"),
     onclick: () => chatEdit(m)}, icon("edit"));
   return h("article", {class: "chat-msg user", "data-id": m.id, "aria-label": S("chat_you")},
     h("div", {class: "chat-bubble"},
-      m.text ? h("div", {class: "chat-text", dir: "auto"}, m.text) : null,
+      m.text ? h("div", {class: "chat-text", dir: "auto"}, chatLinked(m.text)) : null,
       (m.files || []).length ? h("ul", {class: "chat-chips"}, m.files.map((f) => h("li", {class: "chat-chip"},
         h("span", {class: "chat-chip-name"}, f.name), h("span", {class: "small muted"}, fileSize(f.size || 0))))) : null),
     h("div", {class: "small muted chat-meta"},
