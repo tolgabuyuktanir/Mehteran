@@ -1126,6 +1126,7 @@
   "chat_memory_saved": "Saved to memory",
   "chat_memory_suggested": "Suggested for memory",
   "chat_memory_left": "Facts that did not fit this model's context and were not sent: {count}",
+  "chat_queue_folder": "waits for another chat that changes files in this folder",
   "chat_retry": "Try again with…",
   "chat_retry_go": "Try again",
   "chat_cloud_title": "Continue with a model outside this computer?",

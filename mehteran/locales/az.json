@@ -1126,6 +1126,7 @@
   "chat_memory_saved": "Yaddaşa yazıldı",
   "chat_memory_suggested": "Yaddaş üçün təklif",
   "chat_memory_left": "Bu modelin kontekstinə sığmadığı üçün göndərilməyən yaddaş faktları: {count}",
+  "chat_queue_folder": "bu qovluqdakı faylları dəyişən başqa söhbəti gözləyir",
   "chat_retry": "Bununla yenidən cəhd et…",
   "chat_retry_go": "Yenidən cəhd et",
   "chat_cloud_title": "Bu kompüterdən kənardakı modellə davam edilsin?",

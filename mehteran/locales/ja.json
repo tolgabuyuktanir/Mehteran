@@ -1126,6 +1126,7 @@
   "chat_memory_saved": "メモリに保存しました",
   "chat_memory_suggested": "メモリへの保存候補",
   "chat_memory_left": "このモデルのコンテキストに収まらず送られなかった事実: {count}",
+  "chat_queue_folder": "このフォルダーのファイルを変更中の別のチャットを待っています",
   "chat_retry": "別のモデルでやり直す…",
   "chat_retry_go": "やり直す",
   "chat_cloud_title": "このコンピューターの外にあるモデルで続けますか？",

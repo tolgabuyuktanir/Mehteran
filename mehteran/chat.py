@@ -157,6 +157,10 @@ class Busy(RunError):
     """A turn runs already, or too many turns run (the routes answer 409)."""
 
 
+class FolderBusy(Busy):
+    """Another chat changes the files of the folder (the routes answer 423: the page keeps the message and sends it later)."""
+
+
 # --- the prompt (pure functions) ------------------------------------------------------------------------------
 
 def short_title(text: str, limit: int = 60) -> str:
@@ -730,7 +734,7 @@ class Chats:
             return a.is_relative_to(b) or b.is_relative_to(a)
         if any(turn.where and (turn.edits or not edits_only) and meets(turn.where) for turn in self.turns.values()) \
                 or any(meets(other) for other in self.undoing):
-            raise Busy([t("chat_folder_busy")])
+            raise FolderBusy([t("chat_folder_busy")])
 
     def _changes(self, conv_id: str, message_id: int) -> str:
         """The folder that the reply to this user message changed."""

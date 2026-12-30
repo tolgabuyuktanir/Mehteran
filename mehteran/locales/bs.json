@@ -1126,6 +1126,7 @@
   "chat_memory_saved": "Spremljeno u memoriju",
   "chat_memory_suggested": "Prijedlog za memoriju",
   "chat_memory_left": "Činjenice koje nisu stale u kontekst ovog modela i nisu poslane: {count}",
+  "chat_queue_folder": "čeka drugi razgovor koji mijenja datoteke u ovom folderu",
   "chat_retry": "Pokušaj ponovo s…",
   "chat_retry_go": "Pokušaj ponovo",
   "chat_cloud_title": "Nastaviti s modelom izvan ovog računara?",
