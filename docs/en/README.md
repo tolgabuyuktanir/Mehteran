@@ -1,22 +1,26 @@
 # Mehteran documentation
 
-[Run your first workflow](use/run-a-workflow.md) · [Build a workflow](build/build-a-workflow.md) · [Troubleshoot](help/troubleshooting.md)
+[Start a chat](use/chat.md) · [Make a project](use/projects.md) · [Run your first workflow](use/run-a-workflow.md) · [Troubleshoot](help/troubleshooting.md)
 
-Everything you need to install Mehteran, connect your AI tools, run and build workflows. The [full reference](reference/web-interface.md) has every detail, the API and the internals.
+Everything you need to install Mehteran, connect your AI tools, chat, run your projects, and run and build workflows. The [full reference](reference/web-interface.md) has every detail, the API and the internals.
 
 ## Why Mehteran
 
-**Mehteran runs your AI jobs for you, the same way every time.**
+**All your AI tools in one place, on your computer.**
 
-You already use Claude, ChatGPT or Gemini. But each time, you paste the document, write the prompt again, check the answer yourself and copy it into Word. In Mehteran, you set up these steps once, as a workflow. After that: choose your files, click **Start the run**, and get the finished file.
+You already use Claude, ChatGPT or Gemini, each in its own app. In Mehteran they work together, with the subscriptions that you already have:
 
-|  | In a chat window | In Mehteran |
+- **Chat with every model in one conversation.** Start with Claude Code, ask Codex for a second opinion, and go on with a model on this computer. Each one gets what was said before. → [Chat](use/chat.md)
+- **Run your projects.** A project is a folder on your disk with its chats. Its rules, its status and its decisions are plain files that every model reads. The models work in the folder in the mode that you choose, and you can undo each change. → [Projects](use/projects.md)
+- **Turn a job that you repeat into a workflow.** Set up the steps once: read the documents, ask a model, check the answer, approve, save a Word file. After that, one click does the job. → [Run a workflow](use/run-a-workflow.md)
+
+|  | Separate AI apps | Mehteran |
 |---|---|---|
-| **A job that you repeat** | You write the prompt again each time | One click runs the same steps |
-| **Many files** | One at a time, by hand | Read in parallel; up to 50 files in one go |
-| **Is the answer correct?** | You check it yourself | A separate step checks it against the source; important steps wait for your approval |
-| **The result** | Text that you copy | A Word, PDF or HTML file; every run is kept |
-| **The instructions** | Lost in an old conversation | Plain text that you can read and change |
+| **Models** | One app for each provider | Claude Code, Codex, Antigravity CLI and local models in the same conversation |
+| **What the model knows** | Each app keeps its own memory | One memory and the project's files, for every model |
+| **Tools** | Set up again in each app | Connections, skills, plugins and hooks, added once for every model |
+| **A job that you repeat** | You write the prompt again each time | A workflow runs the same steps, up to 50 files in one go, and checks the answer |
+| **The result** | Text that you copy | Changed files that you can undo, or a Word, PDF or HTML file |
 
 - **No extra bill.** Mehteran is free. It uses the AI subscription that you already pay for, or a free model on your computer.
 - **Your files stay with you.** No Mehteran account, no Mehteran server. Text goes only to the AI tool that you choose.
@@ -24,15 +28,17 @@ You already use Claude, ChatGPT or Gemini. But each time, you paste the document
 
 ## Overview
 
-Mehteran runs AI workflows on your computer. A workflow is a series of connected steps: read a document, ask a model, check the answer, ask a person, save a file. Mehteran calls the AI through the command-line tools of your existing subscriptions (Claude Code, Codex, Antigravity CLI) or through models on this computer (Ollama, LM Studio, llama.cpp). It keeps no keys and no accounts of its own.
+Mehteran works with the command-line tools of your existing subscriptions (Claude Code, Codex, Antigravity CLI) or with models on this computer (Ollama, LM Studio, llama.cpp). It keeps no keys and no accounts of its own.
 
-- **Workflow**: A graph of steps, saved as one YAML file. You build it on a canvas or write it by hand.
-- **Step**: One box of the workflow: read a document, ask a model, a condition, a loop, an approval, a merge or an export.
+- **Chat**: A conversation with the models. The model can change on every message.
+- **Project**: A folder on your disk with its chats. `AGENTS.md` (the rules) and `docs/status.md` (where the work stands) go to every model of the project.
+- **Mode**: What a model may do in the folder: only read, plan, change files, or also run commands with your approval.
+- **Workflow**: A graph of steps, saved as one YAML file: read a document, ask a model, check the answer, ask a person, save a file. You build it on a canvas or describe it in a sentence.
 - **Template**: A ready-made workflow that comes with Mehteran (78 of them). Open one and save it as your own to change it.
 - **Run**: One execution of a workflow with your inputs. It keeps a frozen copy of the workflow, every prompt and every result.
 - **AI tool**: The program that calls a model: Claude Code, Codex, Antigravity CLI, Gemini CLI, Ollama or a local server.
 
-The interface has four tabs: **Workflows** (the library and the editor), **Runs** (the history and live runs), **Chat** (conversations with the models; see [Chat, the memory and scheduled messages](use/chat.md)) and **Setup** (the AI tools and local tools).
+The interface has four tabs: **Workflows** (the library and the editor), **Runs** (the history and live runs), **Chat** (conversations and projects; see [Chat](use/chat.md)) and **Setup** (the AI tools, the toolbox and local tools).
 
 ## All pages
 
@@ -43,22 +49,31 @@ The interface has four tabs: **Workflows** (the library and the editor), **Runs*
 - [Connect your AI tools](start/connect-ai.md)
 - [Subscriptions and the providers' terms](start/provider-terms.md)
 
-### Use Mehteran
+### Chat and projects
+
+- [Chat](use/chat.md)
+- [Projects](use/projects.md)
+- [The toolbox: connections, skills, plugins and hooks](use/toolbox.md)
+- [Team](use/team.md)
+- [The shared memory](use/memory.md)
+
+### Run workflows
 
 - [Run a workflow](use/run-a-workflow.md)
 - [Results and history](use/results.md)
-- [Chat](use/chat.md)
-- [The shared memory](use/memory.md)
-- [Usage limits and switching models](use/usage-limits.md)
-- [Local models and tools](use/local-models.md)
 - [Social video series](use/video-series.md)
-- [Languages](use/languages.md)
 
 ### Build workflows
 
 - [Build your own workflow](build/build-a-workflow.md)
 - [Step types](build/step-types.md)
 - [The workflow file](build/workflow-file.md)
+
+### Models and languages
+
+- [Usage limits and switching models](use/usage-limits.md)
+- [Local models and tools](use/local-models.md)
+- [Languages](use/languages.md)
 
 ### Help
 

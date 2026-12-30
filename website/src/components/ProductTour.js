@@ -26,7 +26,7 @@ const TEXT = {
       chat: {tab: "Chat", title: "One conversation, all your models", text: "Start with Claude and ask Codex for a second opinion in the same conversation. Both know what was said, and share one memory that you control.",
         alt: "Claude Code answers with a table and suggests a fact for the memory; Codex CLI names two points that are missing", to: "/docs/use/chat/", link: "Chat and the shared memory"},
       project: {tab: "Projects", title: "Works in your folder, and can be undone", text: "A project is a folder on your disk with its chats. Under each reply you see the files that changed, line by line. One click takes the changes back.",
-        alt: "Claude Code changed two files of the proposal; the changed line is shown, with the Undo button above it", to: "/docs/reference/projects/", link: "How projects work"},
+        alt: "Claude Code changed two files of the proposal; the changed line is shown, with the Undo button above it", to: "/docs/use/projects/", link: "How projects work"},
     },
   },
   tr: {
@@ -45,7 +45,7 @@ const TEXT = {
       chat: {tab: "Sohbet", title: "Bir sohbet, bütün modelleriniz", text: "Claude ile başlayın, aynı sohbette Codex'ten ikinci görüş isteyin. İkisi de konuşulanı bilir ve sizin yönettiğiniz tek bir belleği paylaşır.",
         alt: "Claude Code bir tabloyla yanıtlıyor ve bellek için bir bilgi öneriyor; Codex CLI eksik iki noktayı söylüyor", to: "/docs/use/chat/", link: "Sohbet ve ortak bellek"},
       project: {tab: "Projeler", title: "Kendi klasörünüzde çalışır, geri alınabilir", text: "Proje, diskinizdeki bir klasör ve onun sohbetleridir. Her yanıtın altında değişen dosyaları satır satır görürsünüz. Tek tıklama değişiklikleri geri alır.",
-        alt: "Claude Code teklifin iki dosyasını değiştirmiş; değişen satır görünüyor, üstünde Geri al düğmesi var", to: "/docs/reference/projects/", link: "Projeler nasıl çalışır"},
+        alt: "Claude Code teklifin iki dosyasını değiştirmiş; değişen satır görünüyor, üstünde Geri al düğmesi var", to: "/docs/use/projects/", link: "Projeler nasıl çalışır"},
     },
   },
 };

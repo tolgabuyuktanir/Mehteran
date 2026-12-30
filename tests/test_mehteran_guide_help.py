@@ -14,7 +14,7 @@ QUESTIONS = (
     ("Modelin yaptığı dosya değişikliğini nasıl geri alırım?", "reference/undo", "use/chat"),
     ("Kullanım sınırı dolunca ne oluyor?", "use/usage-limits"),
     ("Yerel model nasıl kurulur?", "use/local-models"),
-    ("GitHub'ı nasıl bağlarım?", "use/chat", "reference/connections"),
+    ("GitHub'ı nasıl bağlarım?", "use/toolbox", "use/chat", "reference/connections"),
     ("Claude'a giriş yapamıyorum", "start/connect-ai", "help/troubleshooting"),
     ("verilerim nerede saklanıyor", "help/your-data"),
     ("sonucu Word olarak nasıl indiririm", "use/results"),
@@ -28,9 +28,9 @@ QUESTIONS = (
     ("What happens when my usage limit is reached?", "use/usage-limits"),
     ("Can I use it offline with a local model?", "use/local-models"),
     ("How do I schedule a workflow every morning?", "reference/schedules"),
-    ("How do I add an MCP server?", "use/chat", "reference/connections", "reference/adding"),
+    ("How do I add an MCP server?", "use/toolbox", "use/chat", "reference/connections", "reference/adding"),
     ("export the result as EPUB", "use/results"),
-    ("What are hooks?", "use/chat", "reference/hooks"),
+    ("What are hooks?", "use/toolbox", "use/chat", "reference/hooks"),
     ("How do I share a workflow with a colleague?", "build/build-a-workflow"))
 
 

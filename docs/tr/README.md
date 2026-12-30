@@ -1,22 +1,26 @@
 # Mehteran belgeleri
 
-[İlk iş akışınızı çalıştırın](use/run-a-workflow.md) · [Kendi akışınızı oluşturun](build/build-a-workflow.md) · [Sorun giderin](help/troubleshooting.md)
+[Sohbet başlatın](use/chat.md) · [Proje oluşturun](use/projects.md) · [İlk iş akışınızı çalıştırın](use/run-a-workflow.md) · [Sorun giderin](help/troubleshooting.md)
 
-Mehteran'ı kurmak, yapay zekâ araçlarınızı bağlamak, iş akışlarını çalıştırmak ve oluşturmak için gereken her şey. Bütün ayrıntılar, API ve iç yapı [ayrıntılı başvuru belgesinde](reference/web-interface.md).
+Mehteran'ı kurmak, yapay zekâ araçlarınızı bağlamak, sohbet etmek, projelerinizi yürütmek, iş akışlarını çalıştırmak ve oluşturmak için gereken her şey. Bütün ayrıntılar, API ve iç yapı [ayrıntılı başvuru belgesinde](reference/web-interface.md).
 
 ## Neden Mehteran?
 
-**Mehteran, yapay zekâ işlerinizi sizin yerinize, her seferinde aynı şekilde yapar.**
+**Bütün yapay zekâ araçlarınız tek bir yerde, kendi bilgisayarınızda.**
 
-Claude, ChatGPT ya da Gemini'yi zaten kullanıyorsunuz. Ama her seferinde belgeyi yapıştırıyor, istemi yeniden yazıyor, cevabı kendiniz kontrol ediyor ve Word'e kopyalıyorsunuz. Mehteran'da bu adımları bir kez, iş akışı olarak kurarsınız. Sonrası: dosyalarınızı seçin, **Çalıştırmayı başlat**'a tıklayın ve hazır dosyayı alın.
+Claude, ChatGPT ya da Gemini'yi zaten kullanıyorsunuz, her birini kendi uygulamasında. Mehteran'da hepsi, zaten sahip olduğunuz aboneliklerle birlikte çalışır:
 
-|  | Sohbet penceresinde | Mehteran'da |
+- **Bütün modellerle tek bir sohbette konuşun.** Claude Code ile başlayın, Codex'ten ikinci görüş isteyin, bu bilgisayardaki bir modelle devam edin. Her biri önce konuşulanları alır. → [Sohbet](use/chat.md)
+- **Projelerinizi yürütün.** Proje, diskinizdeki bir klasör ve onun sohbetleridir. Kuralları, durumu ve kararları, her modelin okuduğu düz dosyalardır. Modeller klasörde sizin seçtiğiniz modda çalışır ve her değişikliği geri alabilirsiniz. → [Projeler](use/projects.md)
+- **Tekrarladığınız işi iş akışına çevirin.** Adımları bir kez kurun: belgeleri oku, modele sor, cevabı kontrol et, onayla, Word dosyası kaydet. Sonrasında işi tek tıklama yapar. → [İş akışı çalıştırma](use/run-a-workflow.md)
+
+|  | Ayrı yapay zekâ uygulamaları | Mehteran |
 |---|---|---|
-| **Tekrarladığınız iş** | İstemi her seferinde yeniden yazarsınız | Tek tıklama aynı adımları çalıştırır |
-| **Çok sayıda dosya** | Tek tek, elle | Paralel okunur; tek seferde 50 dosyaya kadar |
-| **Cevap doğru mu?** | Kendiniz kontrol edersiniz | Ayrı bir adım cevabı kaynakla karşılaştırır; önemli adımlar onayınızı bekler |
-| **Sonuç** | Kopyalayacağınız bir metin | Word, PDF ya da HTML dosyası; her çalıştırma saklanır |
-| **Talimatlar** | Eski bir sohbette kalır | Okuyup değiştirebileceğiniz düz metin |
+| **Modeller** | Her sağlayıcı için ayrı uygulama | Claude Code, Codex, Antigravity CLI ve yerel modeller aynı sohbette |
+| **Modelin bildikleri** | Her uygulamanın kendi belleği | Her model için tek bellek ve projenin dosyaları |
+| **Araçlar** | Her uygulamada yeniden kurulur | Bağlantılar, beceriler, eklentiler ve kancalar her model için bir kez eklenir |
+| **Tekrarladığınız iş** | İstemi her seferinde yeniden yazarsınız | İş akışı aynı adımları çalıştırır, tek seferde 50 dosyaya kadar, ve cevabı kontrol eder |
+| **Sonuç** | Kopyalayacağınız bir metin | Geri alabileceğiniz dosya değişiklikleri ya da Word, PDF veya HTML dosyası |
 
 - **Ek fatura yok.** Mehteran ücretsizdir. Zaten ödediğiniz yapay zekâ aboneliğini ya da bilgisayarınızdaki ücretsiz bir modeli kullanır.
 - **Dosyalarınız sizde kalır.** Mehteran hesabı yok, Mehteran sunucusu yok. Metin yalnızca sizin seçtiğiniz yapay zekâ aracına gider.
@@ -24,15 +28,17 @@ Claude, ChatGPT ya da Gemini'yi zaten kullanıyorsunuz. Ama her seferinde belgey
 
 ## Genel bakış
 
-Mehteran yapay zekâ iş akışlarını bilgisayarınızda çalıştırır. İş akışı, birbirine bağlı adımlardan oluşur: bir belgeyi okumak, bir modele sormak, cevabı kontrol etmek, bir kişiye sormak, bir dosya kaydetmek. Mehteran yapay zekâyı mevcut aboneliklerinizin komut satırı araçlarıyla (Claude Code, Codex, Antigravity CLI) ya da bu bilgisayardaki modellerle (Ollama, LM Studio, llama.cpp) çağırır. Kendi anahtarı ve hesabı yoktur.
+Mehteran, mevcut aboneliklerinizin komut satırı araçlarıyla (Claude Code, Codex, Antigravity CLI) ya da bu bilgisayardaki modellerle (Ollama, LM Studio, llama.cpp) çalışır. Kendi anahtarı ve hesabı yoktur.
 
-- **İş akışı**: Tek bir YAML dosyası olarak saklanan adımlar çizimi. Tuvalde kurulur ya da elle yazılır.
-- **Adım**: İş akışındaki bir kutu: belge okuma, modele sorma, koşul, döngü, onay, birleştirme ya da dışa aktarma.
+- **Sohbet**: Modellerle bir konuşma. Model her mesajda değişebilir.
+- **Proje**: Diskinizdeki bir klasör ve onun sohbetleri. `AGENTS.md` (kurallar) ve `docs/status.md` (işin durumu) projenin her modeline gider.
+- **Mod**: Modelin klasörde neler yapabileceği: yalnızca okumak, plan yapmak, dosyaları değiştirmek ya da onayınızla komut da çalıştırmak.
+- **İş akışı**: Tek bir YAML dosyası olarak saklanan adımlar çizimi: bir belgeyi okumak, bir modele sormak, cevabı kontrol etmek, bir kişiye sormak, bir dosya kaydetmek. Tuvalde kurulur ya da bir cümleyle anlatılır.
 - **Şablon**: Mehteran'la gelen hazır bir iş akışı (78 tane). Değiştirmek için açıp kendi akışınız olarak kaydedin.
 - **Çalıştırma**: Bir iş akışının sizin girdilerinizle bir kez yürütülmesi. İş akışının dondurulmuş kopyasını, her istemi ve her sonucu saklar.
 - **Yapay zekâ aracı**: Modeli çağıran program: Claude Code, Codex, Antigravity CLI, Gemini CLI, Ollama ya da yerel bir sunucu.
 
-Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **Çalıştırmalar** (geçmiş ve canlı çalıştırmalar), **Sohbet** (modellerle sohbetler; bkz. [Sohbet, bellek ve zamanlanmış mesajlar](use/chat.md)) ve **Kurulum** (yapay zekâ araçları ve yerel araçlar).
+Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **Çalıştırmalar** (geçmiş ve canlı çalıştırmalar), **Sohbet** (sohbetler ve projeler; bkz. [Sohbet](use/chat.md)) ve **Kurulum** (yapay zekâ araçları, araç kutusu ve yerel araçlar).
 
 ## Bütün sayfalar
 
@@ -43,22 +49,31 @@ Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **�
 - [Yapay zekâ araçlarını bağlama](start/connect-ai.md)
 - [Abonelikler ve sağlayıcı koşulları](start/provider-terms.md)
 
-### Mehteran'ı kullanma
+### Sohbet ve projeler
+
+- [Sohbet](use/chat.md)
+- [Projeler](use/projects.md)
+- [Araç kutusu: bağlantılar, beceriler, eklentiler ve kancalar](use/toolbox.md)
+- [Takım](use/team.md)
+- [Ortak bellek](use/memory.md)
+
+### İş akışı çalıştırma
 
 - [İş akışı çalıştırma](use/run-a-workflow.md)
 - [Sonuçlar ve geçmiş](use/results.md)
-- [Sohbet](use/chat.md)
-- [Ortak bellek](use/memory.md)
-- [Kullanım sınırları ve model değiştirme](use/usage-limits.md)
-- [Yerel modeller ve araçlar](use/local-models.md)
 - [Sosyal medya video serisi](use/video-series.md)
-- [Diller](use/languages.md)
 
 ### İş akışı oluşturma
 
 - [Kendi iş akışınızı oluşturma](build/build-a-workflow.md)
 - [Adım türleri](build/step-types.md)
 - [İş akışı dosyası](build/workflow-file.md)
+
+### Modeller ve diller
+
+- [Kullanım sınırları ve model değiştirme](use/usage-limits.md)
+- [Yerel modeller ve araçlar](use/local-models.md)
+- [Diller](use/languages.md)
 
 ### Yardım
 
