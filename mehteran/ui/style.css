@@ -2283,6 +2283,9 @@ body.chatting .chat-row.active .chat-row-title { font-weight: 500; }
 /* the user's message: a round grey bubble on the end side */
 .chat-bubble { max-width: 70%; padding: 10px 18px; border-radius: 22px; background: var(--surface-2); font-size: calc(var(--t-read) + 2px); line-height: 26px; }
 .chat-chip { border-radius: var(--r-m); }
+/* a web address in the user's message: in the accent and a little bolder, underlined only under the pointer */
+.chat-bubble .chat-link { color: var(--accent); font-weight: 500; text-decoration: none; }
+.chat-bubble .chat-link:is(:hover, :focus-visible) { text-decoration: underline; }
 
 /* a reply: text on the page, larger, in the face of the interface */
 .chat-msg.assistant { gap: 10px; }
@@ -2294,6 +2297,14 @@ body.chatting .chat-row.active .chat-row-title { font-weight: 500; }
 .chat-layout .chat-msg .chat-md h3 { font-size: 17px; }
 .chat-layout .chat-msg .chat-md > :first-child { margin-top: 0; }
 .chat-layout .chat-msg .chat-md :not(pre) > code { padding: 2px 5px; border-radius: 6px; }
+/* the highlights of a reply, each in its own colour of the palette, so that they are told apart at a glance: links blue,
+   code teal, bold text as with a marker, a quote violet. The pairs are those of base.css, so the dark theme follows. */
+.chat-layout .chat-msg.assistant .chat-md a { color: var(--link); font-weight: 500; text-decoration-color: color-mix(in srgb, var(--link) 40%, transparent);
+  text-underline-offset: 3px; }
+.chat-layout .chat-msg.assistant .chat-md a:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
+.chat-layout .chat-msg.assistant .chat-md :not(pre) > code { color: var(--teal); background: var(--teal-soft); }
+.chat-layout .chat-msg.assistant .chat-md strong { background: linear-gradient(transparent 58%, color-mix(in srgb, var(--gold) 26%, transparent) 58%); }
+.chat-layout .chat-msg.assistant .chat-md blockquote { border-inline-start-color: var(--violet); }
 .chat-code { border: 0; border-radius: var(--r-l); }
 .chat-code-bar { min-height: 34px; padding-inline: 14px 6px; border-bottom: 0; }
 .chat-layout .md .chat-code pre.md-code { padding: 4px 16px 14px; font-size: 13px; line-height: 21px; }
