@@ -348,6 +348,8 @@ Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolga
 
 ## Yenilikler
 
+- **30 Aralık 2026: 0.3.0 sürümü:** ortak bellekli Sohbet sekmesi, projeler ve model takımı, bağlantılar, beceriler ve kancalar, Python adımları; Excel, PowerPoint ve video olarak sonuçlar. [0.2.0'dan beri değişenler](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.3.0)
+- **30 Aralık 2026:** model yanıt verirken yazmaya devam edin: mesajlarınız [sırada](docs/tr/use/chat.md) bekler; proje, [belleğinde](docs/tr/reference/projects.md) ne olduğunu söyler ve doldurmanıza yardım eder.
 - **29 Aralık 2026:** [Mehteran'ın nasıl kullanıldığını](docs/tr/use/chat.md) sohbete sorun: model, kullanım kılavuzundan yanıtlar. Örnek belgeyle birlikte ilk çalıştırma, web sitesinde bir [ürün turu](https://tolgabuyuktanir.github.io/Mehteran/tr/#tour) ve [ortak belleği](docs/tr/use/memory.md) anlatan yeni bir sayfa.
 - **29 Aralık 2026:** yeni belgeler: her konu için ayrı bir sayfa ve arama; [web sitesinde](https://tolgabuyuktanir.github.io/Mehteran/tr/docs/), GitHub'da ve Mehteran'ın içinde.
 - **29 Aralık 2026:** [kancalar](docs/tr/reference/hooks.md): biçimlendirici ya da testler gibi bir komut, siz izin verdikten sonra sohbette kendiliğinden ve her modelle çalışır.
