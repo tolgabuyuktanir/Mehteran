@@ -2,9 +2,9 @@ name: Checks
 
 on:
   push:
+    branches: [main]
     paths-ignore: ["docs/**", "website/**"]  # website.yml checks the documentation and the website
-  pull_request:
-    paths-ignore: ["docs/**", "website/**"]
+  pull_request:  # every one, also for the documentation: the rule of main waits for these tests, and a run that never starts blocks the merge
 
 permissions:
   contents: read
