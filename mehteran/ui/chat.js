@@ -1554,14 +1554,26 @@ function chatDrawComposer(kept) {
   const folder = folderField("chat-folder", {value: from.folder || "", note: "chat-folder-note"});
   const folderNote = h("p", {class: "small muted", id: "chat-folder-note"});
   const folderRow = h("div", {class: "stack chat-folder", hidden: true}, h("label", {class: "fld-label", for: "chat-folder"}, S("chat_folder")), folder, folderNote);
-  // "Auto" is in the list also when the project does not allow it yet: choosing it opens the project's settings (closed by sync()).
+  // "Auto" is in the list also when the project does not allow it yet. Where the project runs commands, choosing it is the user's
+  // word for the project too; where commands are off or its files are only read, it opens the project's settings (closed by sync()).
   let autoClosed = false;
-  const setLevel = (a) => {
-    if (a === "auto" && autoClosed) { sync(); projectSettings(projectNow() || project, true); return; }
+  const autoAsks = () => { const now = projectNow() || project; return !(now.access === "edit" && now.commands === "ask"); };
+  const setLevel = async (a) => {
+    if (a === "auto" && autoClosed) {
+      const now = projectNow() || project;
+      sync();
+      if (autoAsks()) { projectSettings(now, true); return; }
+      if (!(await act(null, () => api("PUT", `/api/projects/${now.id}`, {commands: "auto"})))) return;
+      await projectsLoad();
+      await route();  // the composer with the new rights; it keeps the draft
+      if (chat.ui) chat.ui.setMode("auto");
+      return;
+    }
     wanted = a; sync(); if (level !== "chat" && !project && !folder.value) folder.open(); else text.focus();
   };
-  // While simple commands run without a question, the composer says so (role "note": it is read with the box, not each time).
-  const autoWarn = h("p", {class: "small warn-text chat-auto-warn", role: "note", hidden: true}, icon("terminal"), h("span", {}, S("chat_commands_auto_warn")));
+  // What "Auto" means, until the user has read it once.
+  const autoWarn = h("div", {class: "small warn-text chat-auto-warn", role: "note", hidden: true}, icon("terminal"), h("span", {}, S("chat_commands_auto_warn")),
+    h("button", {type: "button", class: "btn small", onclick: () => { remember("mehteran.autoSeen", "1"); autoWarn.hidden = true; text.focus(); }}, S("tip_ok")));
   // The mode picker, in the box beside the model (as in the desktop apps): a native select, so keys and screen readers work as usual.
   const modePick = h("select", {class: "chat-mode-select", "aria-label": S("chat_mode"), onchange: () => setLevel(modePick.value)});
   const modeBox = h("label", {class: "chat-mode", title: S("chat_mode")}, icon("terminal"), modePick);
@@ -1728,11 +1740,11 @@ function chatDrawComposer(kept) {
       && (CHAT_MODE_RIGHTS[m][0] !== "edit" || CHAT_MODE_RIGHTS[wanted][0] === "edit")) || "chat";
     autoClosed = Boolean(project) && levels.includes("run") && !allowed.includes("auto");
     fill(modePick, [...allowed, ...(autoClosed ? ["auto"] : [])].map((m) => h("option", {value: m, selected: m === level, title: S("chat_mode_" + m + "_note")},
-      modeLabel(m) + (m === "auto" && autoClosed ? "…" : ""))));
+      modeLabel(m) + (m === "auto" && autoClosed && autoAsks() ? "…" : ""))));
     modeBox.hidden = allowed.length < 2;
     modeBox.title = `${S("chat_mode")}: ${modeLabel(level)} · ${S("chat_mode_" + level + "_note")}`;
     modeBox.dataset.mode = level;
-    autoWarn.hidden = level !== "auto";
+    autoWarn.hidden = level !== "auto" || recall("mehteran.autoSeen") === "1";
     const blocked = teamOff();
     picker.setLead(teamOn());
     teamWhy = teamWhy && blocked;
@@ -1752,7 +1764,8 @@ function chatDrawComposer(kept) {
     folderRow.hidden = level === "chat" || Boolean(project);
     const own = p && ["ollama", "openai-local"].includes(p.name);  // Mehteran runs the tools of these (local_agent.py)
     const runs = levels.includes("run");  // the tool can run commands: the modes that change files ask for them
-    folderNote.textContent = ["manual", "auto", "plan"].includes(level) ? S("chat_mode_" + level + "_note")
+    // "auto": its own note says it once (autoWarn), and the mode picker's tooltip
+    folderNote.textContent = level === "auto" ? "" : ["manual", "plan"].includes(level) ? S("chat_mode_" + level + "_note")
       : level === "accept" ? (runs ? S("chat_access_run_note") : S(own ? "folder_local_edit" : "chat_access_edit_note"))
         : S(own ? "folder_local_read" : "chat_access_read_note");
     const st = p ? providerInfo(p.name) : null;
@@ -1852,7 +1865,7 @@ function chatDrawComposer(kept) {
   const box = h("div", {class: "chat-box"}, slashList, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
     h("div", {class: "chat-acts"}, modeBox, h("span", {class: "chat-box-pick", id: "chat-head-pick"}, picker), steer, stop, send), h("div", {class: "chat-more"}, teamNote, autoWarn, folderRow, status), menu);
   // a file dropped on the chat (chatSetUp) is added here
-  chat.ui = {text, picker, sync, say, drawSend, drawFiles, grow, drawSlash, setMode: (m) => { setLevel(m); return level; }, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles, drawQueue,
+  chat.ui = {text, picker, sync, say, drawSend, drawFiles, grow, drawSlash, setMode: (m) => { const later = m === "auto" && autoClosed; setLevel(m); return later ? "" : level; }, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles, drawQueue,
     stop: () => { if (chat.running && !stop.disabled) stop.click(); },
     settings: () => ({access: CHAT_MODE_RIGHTS[level][0], commands: CHAT_MODE_RIGHTS[level][1],
       folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",
@@ -1998,6 +2011,7 @@ function chatSlash(text) {
   const mode = name === "mode" ? CHAT_MODES.find((m) => m === arg.toLowerCase() || S("chat_mode_" + m).toLocaleLowerCase(LANG) === arg.toLocaleLowerCase(LANG)) : name;
   if (!mode) return done(S("chat_slash_modes", {modes: CHAT_MODES.join(", ")}), true);
   const now = ui.setMode(mode);
+  if (!now) return done();  // the project allows "Auto" first, or its settings open
   return done(now === mode ? S("chat_mode_now", {mode: S("chat_mode_" + mode)}) : S("chat_mode_unavailable", {mode: S("chat_mode_" + mode)}), now !== mode);
 }
 

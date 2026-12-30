@@ -187,7 +187,8 @@ with TemporaryDirectory() as tmp:
             page.locator(".chat-pick-sec", has_text="Codex").locator(".chat-pick-opt").first.click()
             page.get_by_text("needs a small add-on to open the project files").wait_for()
 
-            # "Auto" is in the list before the project allows it: it opens the project's settings, and saving them there turns it on
+            # "Auto" is in the list before the project allows it. In a project whose commands are off it opens the settings
+            projects.update(home, projects.load(home)["projects"][0]["id"], {"commands": ""})
             page.reload()
             mode = page.locator(".chat-mode-select")
             mode.wait_for()
@@ -201,14 +202,30 @@ with TemporaryDirectory() as tmp:
             assert page.locator("#project-access").input_value() == "run"
             dialog.get_by_role("button", name="Cancel").click()
             assert mode.input_value() == before
-            assert projects.load(home)["projects"][0]["commands"] == "ask"
+            assert projects.load(home)["projects"][0]["commands"] == ""
+            # where the project runs commands, choosing it is enough. A note says once what it means
+            projects.update(home, projects.load(home)["projects"][0]["id"], {"commands": "ask"})
+            page.reload()
+            mode.wait_for()
+            page.locator("#chat-input").fill("my draft")
             mode.select_option("auto")
-            unasked.check()
-            dialog.get_by_role("button", name="Save").click()
-            page.locator(".chat-auto-warn").wait_for()
+            page.locator('.chat-mode[data-mode="auto"]').wait_for()
+            assert page.locator("#project-access").count() == 0
+            note = page.locator(".chat-auto-warn")
+            shot("auto-once")
+            note.get_by_role("button", name="Got it").click()
+            assert note.is_hidden()
             assert mode.input_value() == "auto" and page.locator("#chat-input").input_value() == "my draft"
             assert projects.load(home)["projects"][0]["commands"] == "auto"
             shot("auto")
+            # the command "/auto" does the same
+            projects.update(home, projects.load(home)["projects"][0]["id"], {"commands": "ask"})
+            page.reload()
+            page.locator('.chat-mode[data-mode="accept"]').wait_for()
+            page.locator("#chat-input").fill("/auto")
+            page.keyboard.press("Enter")
+            page.locator('.chat-mode[data-mode="auto"]').wait_for()
+            assert projects.load(home)["projects"][0]["commands"] == "auto"
             page.locator("#chat-input").fill("")
 
             # the project's rights narrow the chat
@@ -260,6 +277,9 @@ with TemporaryDirectory() as tmp:
             picker.locator(".folder-choose").click()  # a pasted path, without Enter
             page.locator("#chat-folder-path").get_by_text(str(folder), exact=True).wait_for()
             shot("chat-folder")
+            page.locator(".chat-mode-select").select_option("auto")
+            page.locator('.chat-mode[data-mode="auto"]').wait_for()
+            assert page.locator(".chat-auto-warn").is_hidden()  # read once is enough, in every chat
             page.goto(f"http://127.0.0.1:{port}/#workflows/builtin/writing-polish/run")
             page.locator(".run-models > summary").click()
             page.locator("#out-on").check()
