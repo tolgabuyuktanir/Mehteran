@@ -18,7 +18,7 @@ Son güncelleme: 2026-12-30 · Dal: `docs-chat-and-projects` (commit `4808502`, 
 ## Sırada
 
 - `docs-chat-and-projects` için PR açmak, denetimler geçince `main` dalına birleştirmek, dalı silmek.
-- README'yi (iki dil) aynı yönde güncellemek: "One app, three ways" bölümünde sohbet ve projeler. Bir proje sohbetini gösteren video eklemek.
+- README'ye bir proje sohbetini gösteren video eklemek. Metni (iki dil) belge sitesiyle aynı yönde güncellendi; afiş ve videolar hâlâ yalnızca iş akışlarını gösteriyor.
 - Komut onayını gerçek araçlarla uçtan uca denemek: Claude Code, Antigravity CLI, Codex (`codex-acp`).
 - Korumalı alan (macOS `sandbox-exec`): ağ kapalı, yazma yalnızca proje klasöründe, veri klasörü görünmez. Kullanıcı kararı bekliyor.
 - Antigravity kalan kullanım göstergesi: `agy usage --json` çıktısının biçimi bekleniyor.

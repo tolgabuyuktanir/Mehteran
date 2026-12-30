@@ -30,17 +30,21 @@
 
 ## Neden Mehteran?
 
-**Mehteran, yapay zekâ işlerinizi sizin yerinize, her seferinde aynı şekilde yapar.**
+**Bütün yapay zekâ araçlarınız tek bir yerde, kendi bilgisayarınızda.**
 
-Claude, ChatGPT ya da Gemini'yi zaten kullanıyorsunuz. Ama her seferinde belgeyi yapıştırıyor, istemi yeniden yazıyor, cevabı kendiniz kontrol ediyor ve Word'e kopyalıyorsunuz. Mehteran'da bu adımları bir kez, iş akışı olarak kurarsınız. Sonrası: dosyalarınızı seçin, **Çalıştırmayı başlat**'a tıklayın ve hazır dosyayı alın.
+Claude, ChatGPT ya da Gemini'yi zaten kullanıyorsunuz, her birini kendi uygulamasında. Mehteran'da hepsi, zaten sahip olduğunuz aboneliklerle birlikte çalışır:
 
-|  | Sohbet penceresinde | Mehteran'da |
+- **Bütün modellerle tek bir sohbette konuşun.** Claude Code ile başlayın, Codex'ten ikinci görüş isteyin, bu bilgisayardaki bir modelle devam edin. Her biri önce konuşulanları alır. → [Sohbet](docs/tr/use/chat.md)
+- **Projelerinizi yürütün.** Proje, diskinizdeki bir klasör ve onun sohbetleridir. Kuralları, durumu ve kararları, her modelin okuduğu düz dosyalardır. Modeller klasörde sizin seçtiğiniz modda çalışır ve her değişikliği geri alabilirsiniz. → [Projeler](docs/tr/use/projects.md)
+- **Tekrarladığınız işi iş akışına çevirin.** Adımları bir kez kurun: belgeleri oku, modele sor, cevabı kontrol et, onayla, Word dosyası kaydet. Sonrasında işi tek tıklama yapar. → [İş akışı çalıştırma](docs/tr/use/run-a-workflow.md)
+
+|  | Ayrı yapay zekâ uygulamaları | Mehteran |
 |---|---|---|
-| **Tekrarladığınız iş** | İstemi her seferinde yeniden yazarsınız | Tek tıklama aynı adımları çalıştırır |
-| **Çok sayıda dosya** | Tek tek, elle | Paralel okunur; tek seferde 50 dosyaya kadar |
-| **Cevap doğru mu?** | Kendiniz kontrol edersiniz | Ayrı bir adım cevabı kaynakla karşılaştırır; önemli adımlar onayınızı bekler |
-| **Sonuç** | Kopyalayacağınız bir metin | Word, PDF ya da HTML dosyası; her çalıştırma saklanır |
-| **Talimatlar** | Eski bir sohbette kalır | Okuyup değiştirebileceğiniz düz metin |
+| **Modeller** | Her sağlayıcı için ayrı uygulama | Claude Code, Codex, Antigravity CLI ve yerel modeller aynı sohbette |
+| **Modelin bildikleri** | Her uygulamanın kendi belleği | Her model için tek bellek ve projenin dosyaları |
+| **Araçlar** | Her uygulamada yeniden kurulur | Bağlantılar, beceriler, eklentiler ve kancalar her model için bir kez eklenir |
+| **Tekrarladığınız iş** | İstemi her seferinde yeniden yazarsınız | İş akışı aynı adımları çalıştırır, tek seferde 50 dosyaya kadar, ve cevabı kontrol eder |
+| **Sonuç** | Kopyalayacağınız bir metin | Geri alabileceğiniz dosya değişiklikleri ya da Word, PDF veya HTML dosyası |
 
 - **Ek fatura yok.** Mehteran ücretsizdir. Zaten ödediğiniz yapay zekâ aboneliğini ya da bilgisayarınızdaki ücretsiz bir modeli kullanır.
 - **Dosyalarınız sizde kalır.** Mehteran hesabı yok, Mehteran sunucusu yok. Metin yalnızca sizin seçtiğiniz yapay zekâ aracına gider.
@@ -90,8 +94,10 @@ flowchart LR
 
 Üç makale aynı anda okunur. Claude sentezi kaynak göstererek yazar. Codex her atfı makalelerle karşılaştırır ve düzeltmeleri listeler. Tek bir rapor alırsınız: Word, HTML ve Markdown.
 
-## Tek uygulama, üç yol
+## Tek uygulama, beş yol
 
+- **Bütün modellerle sohbet edin.** Sohbet sekmesinde yazın, modeli her mesajda değiştirin. Yeni model önce konuşulanları alır. [Sohbet](docs/tr/use/chat.md)
+- **Bir proje yürütün.** Diskinizdeki bir klasörü seçin. Modeller klasörün kurallarını ve durumunu okur, sizin seçtiğiniz modda çalışır: yalnızca okumak, plan yapmak, dosyaları değiştirmek ya da komut da çalıştırmak. [Projeler](docs/tr/use/projects.md)
 - **Hazır bir iş akışını çalıştırın.** 10 kategoride 78 şablon: bir sözleşmeyi anlatın, toplantı tutanağı yazın, üç makaleyi sentezleyin, sınav alıştırma seti hazırlayın, teklifleri karşılaştırın, ilan sitelerinde arayın. [Hızlı başlangıç ↓](#hızlı-başlangıç)
 - **Kendinizinkini kurun.** Neye ihtiyacınız olduğunu bir cümleyle yazın. Uyan hazır iş akışları hemen görünür; yoksa kurulu yapay zekâ aracınız yenisini kurar. Sonra **Değişikliği anlatın**: bir cümle yazın, kaydetmeden önce "Yeni" ve "Değişti" olarak işaretlenmiş yeni adımları görün. Ya da adımları bir tuvale çizin ve tek bir adımı tek başına deneyin.
 - **Sizin yerinize çalışsın.** Bir iş akışını her dosya için ayrı, bir zamanlamayla, arka planda ya da komut satırından çalıştırın: `./mehter run <iş akışı> --input ad=değer`. [Komut satırı ↓](#komut-satırı)
@@ -328,7 +334,8 @@ Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolga
 | | |
 |---|---|
 | **Başlangıç** | [Hızlı başlangıç](docs/tr/start/quick-start.md) · [Kurulum](docs/tr/start/install.md) · [Yapay zekâ araçlarını bağlama](docs/tr/start/connect-ai.md) · [Sağlayıcı koşulları](docs/tr/start/provider-terms.md) |
-| **Kullanım** | [İş akışı çalıştırma](docs/tr/use/run-a-workflow.md) · [Sonuçlar](docs/tr/use/results.md) · [Sohbet](docs/tr/use/chat.md) · [Kullanım sınırları](docs/tr/use/usage-limits.md) · [Yerel modeller](docs/tr/use/local-models.md) |
+| **Sohbet ve projeler** | [Sohbet](docs/tr/use/chat.md) · [Projeler](docs/tr/use/projects.md) · [Araç kutusu](docs/tr/use/toolbox.md) · [Takım](docs/tr/use/team.md) · [Ortak bellek](docs/tr/use/memory.md) |
+| **İş akışları** | [İş akışı çalıştırma](docs/tr/use/run-a-workflow.md) · [Sonuçlar](docs/tr/use/results.md) · [Kullanım sınırları](docs/tr/use/usage-limits.md) · [Yerel modeller](docs/tr/use/local-models.md) |
 | **Oluşturma** | [İş akışı oluşturma](docs/tr/build/build-a-workflow.md) · [Adım türleri](docs/tr/build/step-types.md) · [İş akışı dosyası](docs/tr/build/workflow-file.md) |
 | **Yardım** | [Sorun giderme](docs/tr/help/troubleshooting.md) · [Verileriniz](docs/tr/help/your-data.md) · [Güvenlik](docs/tr/help/security.md) · [Komut satırı](docs/tr/help/command-line.md) |
 | **Başvuru** | Her ekran, ayar, API yolu ve sınır: [web arayüzü](docs/tr/reference/web-interface.md) ve [öteki başvuru sayfaları](docs/tr/README.md) |
