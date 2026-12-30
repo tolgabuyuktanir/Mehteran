@@ -454,6 +454,8 @@ class ClaudeAuto(unittest.TestCase):
         self.assertEqual(argv[argv.index("--permission-mode") + 1], "auto")
         self.assertEqual(argv[argv.index("--permission-prompts") + 1], "none")
         self.assertEqual(argv[argv.index("--disallowedTools") + 1], "Monitor")
+        allowed = argv[argv.index("--allowedTools") + 1:argv.index("--permission-prompts")]
+        self.assertEqual([rule.split("(")[0] for rule in allowed], ["Read", "Glob", "Grep"])  # a fetch goes to the safety check
         settings = json.loads(argv[argv.index("--settings") + 1])
         self.assertIn("command_guard.py", settings["hooks"]["PermissionRequest"][0]["hooks"][0]["command"])
         self.assertTrue(settings["permissions"]["deny"][0].startswith("Read(//"))
