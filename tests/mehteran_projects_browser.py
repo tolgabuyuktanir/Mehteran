@@ -9,6 +9,7 @@ screenshots are saved there.
 import json
 import sys
 import threading
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -16,6 +17,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mehteran import codex_acp, projects
+from mehteran.chat import Turn
 from mehteran.engine import Engine
 from mehteran.web import App, Server, make_handler
 from tests.mehteran_support import adapter_cfg, ready_tools
@@ -249,6 +251,52 @@ with TemporaryDirectory() as tmp:
             assert projects.load(home)["projects"][0]["shared_chats"] is False
             assert projects.load(home)["projects"][0]["search_documents"] is False
             assert projects.load(home)["projects"][0]["code_map"] is False
+
+            # another chat changes files in the folder: the message waits, and goes when that one ends, also while a third
+            # chat is on the screen. It can be taken out of the queue
+            own = projects.load(home)["projects"][0]["id"]
+            projects.update(home, own, {"access": "edit", "commands": "ask"})
+            first_chat = page.locator(".chat-row.in-project").get_attribute("data-id")
+            field, waits = page.locator("#chat-input"), page.locator(".chat-queue li")
+            other_turn = Turn("0" * 12, 1, "claude", Path(tmp) / "other", False)
+            other_turn.where, other_turn.edits = str(folder.resolve()), True
+            app.chats.turns["0" * 12] = other_turn
+            page.goto(f"http://127.0.0.1:{port}/#chat/project/{own}")
+            page.reload()
+            page.locator(".project-start").wait_for()
+            for text in ("look at the drum", "and at the horn", "taken out"):
+                field.fill(text)
+                field.press("Enter")
+                waits.filter(has_text=text).wait_for()
+            waits.first.get_by_text("waits for another chat").wait_for()
+            shot("folder-waits")
+            made = page.evaluate("chat.id")
+            assert made and field.input_value() == "" and page.locator(".chat-msg.user").count() == 0
+            waits.filter(has_text="taken out").get_by_role("button", name="Remove").click()
+            page.wait_for_timeout(3500)  # a new try, refused again
+            assert waits.count() == 2 and app.chats.messages(made) == []
+            page.goto(f"http://127.0.0.1:{port}/#chat/{first_chat}")
+            page.locator(".chat-msg.user").first.wait_for()
+            assert page.locator(".chat-queue").is_hidden()
+            del app.chats.turns["0" * 12]
+            end = time.time() + 10
+            while len(app.chats.messages(made)) < 2 and time.time() < end:
+                page.wait_for_timeout(100)
+            assert [m["text"] for m in app.chats.messages(made) if m["role"] == "user"] == ["look at the drum\n\nand at the horn"]
+            page.goto(f"http://127.0.0.1:{port}/#chat/{made}")
+            page.locator(".chat-msg.assistant").wait_for()
+            assert page.locator(".chat-queue").is_hidden()
+            # the chat on the screen shows its reply by itself
+            app.chats.turns["0" * 12] = other_turn
+            field.fill("once more")
+            field.press("Enter")
+            waits.first.wait_for()
+            del app.chats.turns["0" * 12]
+            page.locator(".chat-msg.assistant").nth(1).wait_for()
+            assert page.locator(".chat-queue").is_hidden()
+            app.chats.delete(made)
+            page.goto(f"http://127.0.0.1:{port}/#chat/{first_chat}")
+            page.reload()
 
             # removed from the list: the folder and the chat stay
             page.locator(".project-row").hover()

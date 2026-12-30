@@ -1126,6 +1126,7 @@
   "chat_memory_saved": "Belleğe kaydedildi",
   "chat_memory_suggested": "Bellek için öneri",
   "chat_memory_left": "Bu modelin bağlamına sığmadığı için gönderilmeyen bellek bilgisi: {count}",
+  "chat_queue_folder": "bu klasördeki dosyaları değiştiren başka bir sohbetin bitmesini bekliyor",
   "chat_retry": "Başka modelle yeniden dene…",
   "chat_retry_go": "Yeniden dene",
   "chat_cloud_title": "Bu bilgisayarın dışındaki bir modelle devam edilsin mi?",

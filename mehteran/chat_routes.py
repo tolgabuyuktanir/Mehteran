@@ -25,6 +25,8 @@ def _checked(work):
         raise HTTPError(401, e.messages[0]) from None
     except connections.NoProgram as e:  # the page offers to install it (connections.js)
         raise HTTPError(424, e.messages[0]) from None
+    except chat.FolderBusy as e:
+        raise HTTPError(423, e.messages[0]) from None
     except (chat.Busy, checkpoints.Changed) as e:
         raise HTTPError(409, e.messages[0]) from None
 

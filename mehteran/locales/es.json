@@ -1126,6 +1126,7 @@
   "chat_memory_saved": "Guardado en la memoria",
   "chat_memory_suggested": "Sugerencia para la memoria",
   "chat_memory_left": "Datos que no cabían en el contexto de este modelo y no se enviaron: {count}",
+  "chat_queue_folder": "espera a otro chat que cambia archivos en esta carpeta",
   "chat_retry": "Reintentar con…",
   "chat_retry_go": "Reintentar",
   "chat_cloud_title": "¿Continuar con un modelo de fuera de este equipo?",
