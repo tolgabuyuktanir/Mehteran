@@ -9,6 +9,7 @@ screenshots are saved there.
 import json
 import sys
 import threading
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -16,6 +17,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mehteran import codex_acp, projects
+from mehteran.chat import Turn
 from mehteran.engine import Engine
 from mehteran.web import App, Server, make_handler
 from tests.mehteran_support import adapter_cfg, ready_tools
@@ -187,7 +189,8 @@ with TemporaryDirectory() as tmp:
             page.locator(".chat-pick-sec", has_text="Codex").locator(".chat-pick-opt").first.click()
             page.get_by_text("needs a small add-on to open the project files").wait_for()
 
-            # "Auto" is in the list before the project allows it: it opens the project's settings, and saving them there turns it on
+            # "Auto" is in the list before the project allows it. In a project whose commands are off it opens the settings
+            projects.update(home, projects.load(home)["projects"][0]["id"], {"commands": ""})
             page.reload()
             mode = page.locator(".chat-mode-select")
             mode.wait_for()
@@ -201,14 +204,30 @@ with TemporaryDirectory() as tmp:
             assert page.locator("#project-access").input_value() == "run"
             dialog.get_by_role("button", name="Cancel").click()
             assert mode.input_value() == before
-            assert projects.load(home)["projects"][0]["commands"] == "ask"
+            assert projects.load(home)["projects"][0]["commands"] == ""
+            # where the project runs commands, choosing it is enough. A note says once what it means
+            projects.update(home, projects.load(home)["projects"][0]["id"], {"commands": "ask"})
+            page.reload()
+            mode.wait_for()
+            page.locator("#chat-input").fill("my draft")
             mode.select_option("auto")
-            unasked.check()
-            dialog.get_by_role("button", name="Save").click()
-            page.locator(".chat-auto-warn").wait_for()
+            page.locator('.chat-mode[data-mode="auto"]').wait_for()
+            assert page.locator("#project-access").count() == 0
+            note = page.locator(".chat-auto-warn")
+            shot("auto-once")
+            note.get_by_role("button", name="Got it").click()
+            assert note.is_hidden()
             assert mode.input_value() == "auto" and page.locator("#chat-input").input_value() == "my draft"
             assert projects.load(home)["projects"][0]["commands"] == "auto"
             shot("auto")
+            # the command "/auto" does the same
+            projects.update(home, projects.load(home)["projects"][0]["id"], {"commands": "ask"})
+            page.reload()
+            page.locator('.chat-mode[data-mode="accept"]').wait_for()
+            page.locator("#chat-input").fill("/auto")
+            page.keyboard.press("Enter")
+            page.locator('.chat-mode[data-mode="auto"]').wait_for()
+            assert projects.load(home)["projects"][0]["commands"] == "auto"
             page.locator("#chat-input").fill("")
 
             # the project's rights narrow the chat
@@ -232,6 +251,52 @@ with TemporaryDirectory() as tmp:
             assert projects.load(home)["projects"][0]["shared_chats"] is False
             assert projects.load(home)["projects"][0]["search_documents"] is False
             assert projects.load(home)["projects"][0]["code_map"] is False
+
+            # another chat changes files in the folder: the message waits, and goes when that one ends, also while a third
+            # chat is on the screen. It can be taken out of the queue
+            own = projects.load(home)["projects"][0]["id"]
+            projects.update(home, own, {"access": "edit", "commands": "ask"})
+            first_chat = page.locator(".chat-row.in-project").get_attribute("data-id")
+            field, waits = page.locator("#chat-input"), page.locator(".chat-queue li")
+            other_turn = Turn("0" * 12, 1, "claude", Path(tmp) / "other", False)
+            other_turn.where, other_turn.edits = str(folder.resolve()), True
+            app.chats.turns["0" * 12] = other_turn
+            page.goto(f"http://127.0.0.1:{port}/#chat/project/{own}")
+            page.reload()
+            page.locator(".project-start").wait_for()
+            for text in ("look at the drum", "and at the horn", "taken out"):
+                field.fill(text)
+                field.press("Enter")
+                waits.filter(has_text=text).wait_for()
+            waits.first.get_by_text("waits for another chat").wait_for()
+            shot("folder-waits")
+            made = page.evaluate("chat.id")
+            assert made and field.input_value() == "" and page.locator(".chat-msg.user").count() == 0
+            waits.filter(has_text="taken out").get_by_role("button", name="Remove").click()
+            page.wait_for_timeout(3500)  # a new try, refused again
+            assert waits.count() == 2 and app.chats.messages(made) == []
+            page.goto(f"http://127.0.0.1:{port}/#chat/{first_chat}")
+            page.locator(".chat-msg.user").first.wait_for()
+            assert page.locator(".chat-queue").is_hidden()
+            del app.chats.turns["0" * 12]
+            end = time.time() + 10
+            while len(app.chats.messages(made)) < 2 and time.time() < end:
+                page.wait_for_timeout(100)
+            assert [m["text"] for m in app.chats.messages(made) if m["role"] == "user"] == ["look at the drum\n\nand at the horn"]
+            page.goto(f"http://127.0.0.1:{port}/#chat/{made}")
+            page.locator(".chat-msg.assistant").wait_for()
+            assert page.locator(".chat-queue").is_hidden()
+            # the chat on the screen shows its reply by itself
+            app.chats.turns["0" * 12] = other_turn
+            field.fill("once more")
+            field.press("Enter")
+            waits.first.wait_for()
+            del app.chats.turns["0" * 12]
+            page.locator(".chat-msg.assistant").nth(1).wait_for()
+            assert page.locator(".chat-queue").is_hidden()
+            app.chats.delete(made)
+            page.goto(f"http://127.0.0.1:{port}/#chat/{first_chat}")
+            page.reload()
 
             # removed from the list: the folder and the chat stay
             page.locator(".project-row").hover()
@@ -260,6 +325,9 @@ with TemporaryDirectory() as tmp:
             picker.locator(".folder-choose").click()  # a pasted path, without Enter
             page.locator("#chat-folder-path").get_by_text(str(folder), exact=True).wait_for()
             shot("chat-folder")
+            page.locator(".chat-mode-select").select_option("auto")
+            page.locator('.chat-mode[data-mode="auto"]').wait_for()
+            assert page.locator(".chat-auto-warn").is_hidden()  # read once is enough, in every chat
             page.goto(f"http://127.0.0.1:{port}/#workflows/builtin/writing-polish/run")
             page.locator(".run-models > summary").click()
             page.locator("#out-on").check()

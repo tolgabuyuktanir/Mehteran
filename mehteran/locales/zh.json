@@ -1126,6 +1126,7 @@
   "chat_memory_saved": "已保存到记忆",
   "chat_memory_suggested": "建议保存到记忆",
   "chat_memory_left": "因超出此模型的上下文而未发送的事实：{count}",
+  "chat_queue_folder": "正在等待另一个更改此文件夹中文件的聊天",
   "chat_retry": "换个模型重试…",
   "chat_retry_go": "重试",
   "chat_cloud_title": "改用这台电脑之外的模型继续？",

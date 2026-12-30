@@ -1126,6 +1126,7 @@
   "chat_memory_saved": "U ruajt në kujtesë",
   "chat_memory_suggested": "Sugjerim për kujtesën",
   "chat_memory_left": "Fakte që nuk u nxinin në kontekstin e këtij modeli dhe nuk u dërguan: {count}",
+  "chat_queue_folder": "pret një bisedë tjetër që ndryshon skedarë në këtë dosje",
   "chat_retry": "Provo sërish me…",
   "chat_retry_go": "Provo sërish",
   "chat_cloud_title": "Të vazhdohet me një model jashtë këtij kompjuteri?",

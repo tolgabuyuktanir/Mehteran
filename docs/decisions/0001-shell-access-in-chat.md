@@ -14,7 +14,8 @@ Tarih: 2026-12-30 · Durum: Kabul edildi, uygulandı (gerçek araçlarla denenme
 > denetimi verir. Claude Code'un soracağı yer (`PermissionRequest`), otomatik kipin açılamadığı oturum ve veri klasörüne varabilecek
 > bir yol (`reaches_home()`) karta düşer. Gerçek çağrıda görüldü: `Read` yasağı tek başına yetmiyor, `cat data*/…/k*.json` yasaklı
 > dosyayı okudu; `reaches_home()` ve `autoMode.hard_deny` bunun için var. Codex kendi korumalı alanını kullanır; Antigravity'de böyle
-> bir denetim olmadığı için orada `known_safe()` geçerli kalır.
+> bir denetim olmadığı için orada `known_safe()` geçerli kalır. Sürekli duran uyarı kaldırıldı, bir kez gösterilir. Komut çalıştıran
+> bir projede kipi listeden seçmek projenin iznini de açar; komutları kapalı ya da salt okunur projede ayarlar açılır.
 
 ## Bağlam
 

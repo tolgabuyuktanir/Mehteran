@@ -44,7 +44,9 @@ A chat turn (chat_argv; flags from `claude --help`, and each line below seen in 
     deny rule alone is not enough: "cat" with a pattern that fits the path still read a denied file.
     A command that the check blocked (tried with a hard_deny rule of --settings) did not run and the model got the reason; the
     third block in a row came to the PermissionRequest hook, so to the user. A redirection into the folder ("echo x > file")
-    counts as a file change there and did not go to the check.
+    counts as a file change there and did not go to the check; one to a file outside the folder or into .git did, and was
+    blocked. The web tools have no allow rule in this mode, or a fetch would skip the check: a file read outside the folder
+    could leave in an address. Without the rule a fetch and a search still worked.
   - An unattended turn (chat["unattended"], a schedule): WebFetch leaves the allow rules and is denied: it is not in
     the session (ToolSearch did not find it, a call was refused). Nobody reads along: a file of the folder could
     make the model send folder content to an address. WebSearch stays.
@@ -182,7 +184,8 @@ class Claude(Adapter):
             folder, unattended = str(chat.get("folder") or ""), bool(chat.get("unattended"))
             commands = str(chat.get("commands") or "") if access == "edit" else ""
             auto_home = str(chat.get("home") or "") if commands and chat.get("auto") and not unattended else ""
-            allowed = [rule for rule in folder_rules(folder) if not (unattended and rule == "WebFetch")]
+            allowed = [rule for rule in folder_rules(folder) if not (unattended and rule == "WebFetch")
+                       and not (auto_home and rule in ("WebFetch", "WebSearch"))]  # in auto mode its check reviews an address
             # With commands the shell is not denied, and not allowed either: only the hook of command_guard.py lets a command run
             # (its "allow" skips the question); a hook that does not run or says nothing leaves the question, which
             # --permission-prompts none refuses. So every path fails closed. In auto mode the tool's safety check decides on what the

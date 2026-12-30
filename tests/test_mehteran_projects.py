@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mehteran_support import HomeCase, adapter_cfg, ready_tools  # noqa: E402
 
 from mehteran import chat, checkpoints, folders, i18n, projects  # noqa: E402
-from mehteran.chat import Busy, Chats  # noqa: E402
+from mehteran.chat import Busy, Chats, FolderBusy  # noqa: E402
 from mehteran.engine import Engine, RunError  # noqa: E402
 
 
@@ -501,7 +501,7 @@ class ProjectChatTests(Case):
         self.chats.send(one["id"], "work", "claude")
         try:
             self.assertTrue(going.wait(20))
-            self.refused(lambda: self.chats.send(two["id"], "me too", "claude"), "Another chat", Busy)
+            self.refused(lambda: self.chats.send(two["id"], "me too", "claude"), "Another chat", FolderBusy)
             self.assertEqual(self.chats.messages(two["id"]), [])
             nested = self.chats.create(access="edit", folder=str(self.work / "src"))
             self.refused(lambda: self.chats.send(nested["id"], "in it", "claude"), "Another chat", Busy)

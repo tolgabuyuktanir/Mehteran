@@ -1554,14 +1554,26 @@ function chatDrawComposer(kept) {
   const folder = folderField("chat-folder", {value: from.folder || "", note: "chat-folder-note"});
   const folderNote = h("p", {class: "small muted", id: "chat-folder-note"});
   const folderRow = h("div", {class: "stack chat-folder", hidden: true}, h("label", {class: "fld-label", for: "chat-folder"}, S("chat_folder")), folder, folderNote);
-  // "Auto" is in the list also when the project does not allow it yet: choosing it opens the project's settings (closed by sync()).
+  // "Auto" is in the list also when the project does not allow it yet. Where the project runs commands, choosing it is the user's
+  // word for the project too; where commands are off or its files are only read, it opens the project's settings (closed by sync()).
   let autoClosed = false;
-  const setLevel = (a) => {
-    if (a === "auto" && autoClosed) { sync(); projectSettings(projectNow() || project, true); return; }
+  const autoAsks = () => { const now = projectNow() || project; return !(now.access === "edit" && now.commands === "ask"); };
+  const setLevel = async (a) => {
+    if (a === "auto" && autoClosed) {
+      const now = projectNow() || project;
+      sync();
+      if (autoAsks()) { projectSettings(now, true); return; }
+      if (!(await act(null, () => api("PUT", `/api/projects/${now.id}`, {commands: "auto"})))) return;
+      await projectsLoad();
+      await route();  // the composer with the new rights; it keeps the draft
+      if (chat.ui) chat.ui.setMode("auto");
+      return;
+    }
     wanted = a; sync(); if (level !== "chat" && !project && !folder.value) folder.open(); else text.focus();
   };
-  // While simple commands run without a question, the composer says so (role "note": it is read with the box, not each time).
-  const autoWarn = h("p", {class: "small warn-text chat-auto-warn", role: "note", hidden: true}, icon("terminal"), h("span", {}, S("chat_commands_auto_warn")));
+  // What "Auto" means, until the user has read it once.
+  const autoWarn = h("div", {class: "small warn-text chat-auto-warn", role: "note", hidden: true}, icon("terminal"), h("span", {}, S("chat_commands_auto_warn")),
+    h("button", {type: "button", class: "btn small", onclick: () => { remember("mehteran.autoSeen", "1"); autoWarn.hidden = true; text.focus(); }}, S("tip_ok")));
   // The mode picker, in the box beside the model (as in the desktop apps): a native select, so keys and screen readers work as usual.
   const modePick = h("select", {class: "chat-mode-select", "aria-label": S("chat_mode"), onchange: () => setLevel(modePick.value)});
   const modeBox = h("label", {class: "chat-mode", title: S("chat_mode")}, icon("terminal"), modePick);
@@ -1728,11 +1740,11 @@ function chatDrawComposer(kept) {
       && (CHAT_MODE_RIGHTS[m][0] !== "edit" || CHAT_MODE_RIGHTS[wanted][0] === "edit")) || "chat";
     autoClosed = Boolean(project) && levels.includes("run") && !allowed.includes("auto");
     fill(modePick, [...allowed, ...(autoClosed ? ["auto"] : [])].map((m) => h("option", {value: m, selected: m === level, title: S("chat_mode_" + m + "_note")},
-      modeLabel(m) + (m === "auto" && autoClosed ? "…" : ""))));
+      modeLabel(m) + (m === "auto" && autoClosed && autoAsks() ? "…" : ""))));
     modeBox.hidden = allowed.length < 2;
     modeBox.title = `${S("chat_mode")}: ${modeLabel(level)} · ${S("chat_mode_" + level + "_note")}`;
     modeBox.dataset.mode = level;
-    autoWarn.hidden = level !== "auto";
+    autoWarn.hidden = level !== "auto" || recall("mehteran.autoSeen") === "1";
     const blocked = teamOff();
     picker.setLead(teamOn());
     teamWhy = teamWhy && blocked;
@@ -1752,7 +1764,8 @@ function chatDrawComposer(kept) {
     folderRow.hidden = level === "chat" || Boolean(project);
     const own = p && ["ollama", "openai-local"].includes(p.name);  // Mehteran runs the tools of these (local_agent.py)
     const runs = levels.includes("run");  // the tool can run commands: the modes that change files ask for them
-    folderNote.textContent = ["manual", "auto", "plan"].includes(level) ? S("chat_mode_" + level + "_note")
+    // "auto": its own note says it once (autoWarn), and the mode picker's tooltip
+    folderNote.textContent = level === "auto" ? "" : ["manual", "plan"].includes(level) ? S("chat_mode_" + level + "_note")
       : level === "accept" ? (runs ? S("chat_access_run_note") : S(own ? "folder_local_edit" : "chat_access_edit_note"))
         : S(own ? "folder_local_read" : "chat_access_read_note");
     const st = p ? providerInfo(p.name) : null;
@@ -1852,7 +1865,7 @@ function chatDrawComposer(kept) {
   const box = h("div", {class: "chat-box"}, slashList, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
     h("div", {class: "chat-acts"}, modeBox, h("span", {class: "chat-box-pick", id: "chat-head-pick"}, picker), steer, stop, send), h("div", {class: "chat-more"}, teamNote, autoWarn, folderRow, status), menu);
   // a file dropped on the chat (chatSetUp) is added here
-  chat.ui = {text, picker, sync, say, drawSend, drawFiles, grow, drawSlash, setMode: (m) => { setLevel(m); return level; }, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles, drawQueue,
+  chat.ui = {text, picker, sync, say, drawSend, drawFiles, grow, drawSlash, setMode: (m) => { const later = m === "auto" && autoClosed; setLevel(m); return later ? "" : level; }, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles, drawQueue,
     stop: () => { if (chat.running && !stop.disabled) stop.click(); },
     settings: () => ({access: CHAT_MODE_RIGHTS[level][0], commands: CHAT_MODE_RIGHTS[level][1],
       folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",
@@ -1871,7 +1884,7 @@ function chatDrawComposer(kept) {
     const queue = chat.queues.get(chat.id) || [];
     queueList.hidden = !queue.length;
     fill(queueList, queue.map((entry) => h("li", {},
-      h("span", {class: "small muted"}, entry.error || S("status_queued")),
+      h("span", {class: "small muted"}, entry.error || S(entry.waits ? "chat_queue_folder" : "status_queued")),
       h("span", {class: "chat-queued-text", dir: "auto"}, entry.body.text || entry.files.map((file) => file.name).join(", ")),
       entry.paused ? h("button", {type: "button", class: "btn small", onclick: () => {
         entry.paused = false;
@@ -1941,7 +1954,12 @@ async function chatEnsure(model, epoch, settings = chat.ui.settings()) {
 
 function chatDrain() {
   const queue = chat.queues.get(chat.id);
-  if (!chat.ui || chat.running || chat.sending || !queue?.length || queue[0].paused) return;
+  if (!chat.ui || chat.running || chat.sending || !queue?.length || queue[0].paused || queue[0].waits) return;
+  chatSend(chatBatch(queue));
+}
+
+// What goes together as the next message of a queue.
+function chatBatch(queue) {
   const [first, ...waiting] = queue;
   const options = ({body, settings}) => JSON.stringify({...body, text: "", settings});
   const firstOptions = options(first);
@@ -1957,7 +1975,54 @@ function chatDrain() {
     text = combinedText;
     files = combinedFiles;
   }
-  chatSend({entries, body: {...first.body, text}, files, settings: first.settings});
+  return {entries, body: {...first.body, text}, files, settings: first.settings};
+}
+
+// A message that waits because another chat changes files in its folder (423): it is sent when that one ends, also while a third
+// chat is on the screen. The settings of its conversation were saved with the first try.
+const CHAT_FOLDER_MS = 3000;
+let chatFolderTimer = 0;
+const chatUploaded = new WeakMap();  // file -> the id of its upload, so that a new try does not send it again
+function chatFolderSoon() {
+  clearTimeout(chatFolderTimer);
+  if ([...chat.queues.values()].some((queue) => queue[0]?.waits)) chatFolderTimer = setTimeout(chatFolderTry, CHAT_FOLDER_MS);
+}
+async function chatFolderTry() {
+  for (const [id, queue] of [...chat.queues]) {
+    if (!queue[0]?.waits || (chat.id === id && (chat.running || chat.sending))) continue;
+    const batch = chatBatch(queue);
+    for (const entry of batch.entries) entry.sending = true;
+    let sent = null;
+    try {
+      const ids = [];
+      for (const file of batch.files) {
+        if (!chatUploaded.has(file)) chatUploaded.set(file, (await api("PUT", `/api/uploads?file=${encodeURIComponent(file.name)}`, undefined, file)).upload);
+        ids.push(chatUploaded.get(file));
+      }
+      sent = await api("POST", `/api/chat/${id}/messages`, {...batch.body, files: ids});
+      for (const entry of batch.entries) if (queue.includes(entry)) queue.splice(queue.indexOf(entry), 1);  // one may have been removed meanwhile
+      if (!queue.length) chat.queues.delete(id);
+    } catch (err) {
+      if (err.status !== 423 && err.status !== 409) {  // 409: a reply runs there, or too many run
+        for (const file of batch.files) chatUploaded.delete(file);
+        Object.assign(queue[0], {waits: false, paused: true, error: err.message});
+      }
+    } finally {
+      for (const entry of batch.entries) entry.sending = false;
+    }
+    if (chat.id === id && chat.ui && !queue[0]?.waits) chat.ui.drawQueue();
+    if (!sent) continue;
+    if (chat.id === id) {
+      chat.sentId = sent.id;
+      chat.follow = true;
+      chat.fastUntil = Date.now() + 3000;
+      chatSetRunning(true);
+      chatPollSoon(0);
+    }
+    chatLoadList();
+    pollActivity();
+  }
+  chatFolderSoon();
 }
 
 // The commands of the composer, as in the desktop apps: "/" at the start of the field lists them. compact goes to the model
@@ -1998,6 +2063,7 @@ function chatSlash(text) {
   const mode = name === "mode" ? CHAT_MODES.find((m) => m === arg.toLowerCase() || S("chat_mode_" + m).toLocaleLowerCase(LANG) === arg.toLocaleLowerCase(LANG)) : name;
   if (!mode) return done(S("chat_slash_modes", {modes: CHAT_MODES.join(", ")}), true);
   const now = ui.setMode(mode);
+  if (!now) return done();  // the project allows "Auto" first, or its settings open
   return done(now === mode ? S("chat_mode_now", {mode: S("chat_mode_" + mode)}) : S("chat_mode_unavailable", {mode: S("chat_mode_" + mode)}), now !== mode);
 }
 
@@ -2122,6 +2188,15 @@ async function chatSend(queued) {
     chatLoadList();
     pollActivity();
   } catch (err) {
+    if (err.status === 423 && id) {  // another chat changes files in the folder: the message waits for it
+      if (queued) for (const entry of queued.entries) entry.waits = true;
+      else {
+        chat.queues.set(id, [...(chat.queues.get(id) || []), {body, files, settings, waits: true}]);
+        if (epoch === chat.epoch) { clearDraft(); ui.say(""); }
+      }
+      chatFolderSoon();
+      return;
+    }
     if (made && id) {  // the conversation was made for this message, which was refused: it is not left behind empty
       let gone = false;
       try { await api("DELETE", `/api/chat/${id}`, {}); gone = true; } catch { /* it stays, with what it holds */ }
