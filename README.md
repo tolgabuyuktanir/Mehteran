@@ -348,6 +348,8 @@ The documentation is the same in three places: on the [website](https://tolgabuy
 
 ## What's new
 
+- **December 30, 2026: version 0.3.0:** the Chat tab with a shared memory, projects and a team of models, connections, skills and hooks, Python steps, and results as Excel, PowerPoint and video. [What changed since 0.2.0](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.3.0)
+- **December 30, 2026:** go on writing while a model replies: your messages wait in a [queue](docs/en/use/chat.md); a project says what its [memory](docs/en/reference/projects.md) has and helps to fill it.
 - **December 29, 2026:** ask the chat [how to use Mehteran](docs/en/use/chat.md): the model answers from the user guide. A guided first run with a sample document, a [product tour](https://tolgabuyuktanir.github.io/Mehteran/#tour) on the website, and a new page about [the shared memory](docs/en/use/memory.md).
 - **December 29, 2026:** new documentation: one page for each topic, with a search, on the [website](https://tolgabuyuktanir.github.io/Mehteran/docs/), on GitHub and inside Mehteran.
 - **December 29, 2026:** [hooks](docs/en/reference/hooks.md): a command that runs by itself in a chat, such as a formatter or the tests, for every model, after you allowed it.
