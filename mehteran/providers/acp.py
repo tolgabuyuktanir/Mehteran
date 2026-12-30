@@ -94,7 +94,7 @@ def commanded(call: dict, spec_path: str, cwd: str) -> bool:
     except (OSError, ValueError):
         return False
     command, where = command_of(call)
-    verdict = command_guard.decide(command, spec)[0]
+    verdict = command_guard.decide(command, command_guard.placed(spec, where), where or cwd)[0]
     return verdict == "allow" or (verdict == "ask" and bool(command_guard.ask(spec, command, where or cwd, tool_name(call))))
 
 

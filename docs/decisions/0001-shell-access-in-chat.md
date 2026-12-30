@@ -2,6 +2,12 @@
 
 Tarih: 2026-12-30 · Durum: Kabul edildi, uygulandı (gerçek araçlarla denenmedi)
 
+> **Değişiklik, 2026-12-30:** "Sormadan çalıştır" daraltıldı. Güvenlik incelemesi, riskli komut listesinin aşılabildiğini gösterdi
+> (`cat ~/Library/App*/Mehteran/…` ve `python3 -c …` sormadan çalışıyordu). Artık yalnızca zararsız olduğu bilinen basit komutlar
+> sorusuz çalışır (`known_safe()`): klasör içinde okuma ve `git status`, `diff`, `log`, `show`, `add`, `commit -m`. Diğer her
+> komut karta düşer. Aşağıda "yine sorulan komutlar" listesine dayanan cümleler bu kipin eski hâlini anlatır; liste artık yalnızca
+> önek kalıplarını sınırlar. Claude Code ile commit ve push gerçek çağrıyla denendi.
+
 ## Bağlam
 
 Kullanıcı, ChatGPT Desktop ve Claude Desktop'ta yaptığı her şeyi Mehteran'da da yapabilmek istiyor. Bunun en büyük eksiği komut

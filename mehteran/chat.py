@@ -133,9 +133,11 @@ COMMANDS_NOTE = {
     "ask": ("You can run commands in the user's folder with your shell tool, for example the tests or a build. Each command waits until "
             "the user allows it on the screen. Run one command at a time, and say first in one sentence what it is for. When the user "
             "refuses a command, do not run it another way: go on without it or ask the user."),
-    "auto": ("You can run commands in the user's folder with your shell tool, for example the tests or a build. They run without a "
-             "question; a command that cannot be undone or that sends data out still waits for the user. Run only what the "
-             "message needs, never outside the folder, and say in your reply which commands you ran."),
+    "auto": ("You can run commands in the user's folder with your shell tool. Simple reading commands (ls, cat, head, tail, wc, grep) and "
+             "git status, diff, log, show, add and commit -m run without a question when they stay in the folder, one or more joined with "
+             "&&. Write them plainly: no pipe, redirection, variable, glob or $(…), and a commit message in single quotes. Every other "
+             "command waits until the user allows it on the screen. When the user refuses a command, do not run it another way: go on "
+             "without it or ask the user. Say in your reply which commands you ran."),
 }
 # What it is told when the project's settings allow no commands: else it guesses why its shell tool is missing.
 COMMANDS_OFF = ("You cannot run commands in this chat: the settings of its project do not allow them. When the user asks for something "

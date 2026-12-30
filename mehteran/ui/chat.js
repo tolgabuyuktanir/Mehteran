@@ -32,7 +32,7 @@
 const CHAT_ACCESS = ["chat", "read", "edit", "run"];
 // The modes of the composer's mode picker, from the narrowest, as {access, commands} of a conversation (chat.py COMMAND_MODES):
 // plan reads and plans; manual asks for each file change and command; accept changes files and asks for commands; auto asks for
-// neither (but for the commands of command_guard.py ALWAYS_ASK).
+// neither when the command is known to be harmless (command_guard.py known_safe()), and asks for any other.
 const CHAT_MODES = ["chat", "read", "plan", "manual", "accept", "auto"];
 const CHAT_MODE_RIGHTS = {chat: ["chat", ""], read: ["read", ""], plan: ["read", "plan"], manual: ["edit", "manual"], accept: ["edit", "ask"], auto: ["edit", "auto"]};
 // The mode of a conversation or a project ("edit" without commands is "accept": its tool cannot run commands, or may not).
@@ -1559,7 +1559,7 @@ function chatDrawComposer(kept) {
     if (a === "auto" && autoClosed) { sync(); projectSettings(projectNow() || project, true); return; }
     wanted = a; sync(); if (level !== "chat" && !project && !folder.value) folder.open(); else text.focus();
   };
-  // While commands run without a question, the composer says so (role "note": it is read with the box, not each time).
+  // While simple commands run without a question, the composer says so (role "note": it is read with the box, not each time).
   const autoWarn = h("p", {class: "small warn-text chat-auto-warn", role: "note", hidden: true}, icon("terminal"), h("span", {}, S("chat_commands_auto_warn")));
   // The mode picker, in the box beside the model (as in the desktop apps): a native select, so keys and screen readers work as usual.
   const modePick = h("select", {class: "chat-mode-select", "aria-label": S("chat_mode"), onchange: () => setLevel(modePick.value)});

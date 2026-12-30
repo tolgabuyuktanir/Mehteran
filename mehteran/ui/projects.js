@@ -260,7 +260,7 @@ function projectNew() {
 function projectSettings(p, auto = false) {
   const name = h("input", {type: "text", id: "project-name", maxlength: 80, required: true, value: p.name, dir: "auto", autocomplete: "off"});
   const access = h("select", {id: "project-access"}, ["run", "edit", "read"].map((a) => h("option", {value: a, selected: (auto ? "run" : chatLevelOf(p)) === a}, projectAccessLabel(a))));
-  // Commands (command_guard.py): "Run without asking", and the patterns that the user allowed for always in its chats.
+  // Commands (command_guard.py): "Run simple commands without asking", and the patterns that the user allowed for always in its chats.
   const unasked = h("input", {type: "checkbox", id: "project-unasked", checked: p.commands === "auto"});
   let kept = [...(p.allowed_commands || [])];
   const keptList = h("ul", {class: "plain project-allowed"});

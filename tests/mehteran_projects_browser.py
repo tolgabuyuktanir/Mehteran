@@ -195,7 +195,7 @@ with TemporaryDirectory() as tmp:
             assert before != "auto"
             page.locator("#chat-input").fill("my draft")
             mode.select_option("auto")
-            unasked = page.get_by_label("Run commands without asking")
+            unasked = page.get_by_label("Run simple commands without asking")
             unasked.wait_for()
             assert not unasked.is_checked()  # the user ticks it
             assert page.locator("#project-access").input_value() == "run"

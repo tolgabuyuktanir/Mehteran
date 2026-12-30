@@ -4,7 +4,8 @@ Each command that a model wants to run is decided here (decide()):
 - A command that names Mehteran's data folder is refused: the keys of the connections are there (connection-keys.json).
 - A command that the user allowed for always (`allowed`, kept by the project or the chat) runs.
 - Nobody reads along with an unattended turn (a schedule): any other command is refused.
-- "auto": any other command runs, except a few that cannot be taken back or that send data out (ALWAYS_ASK): they are asked.
+- "auto": only a simple command that is known to be harmless runs (known_safe(): reading commands and "git add", "git commit" and
+  the like, inside the folder); any other command is asked. A list of dangerous commands cannot be complete, so there is none here.
 - "ask" and "manual": the user is asked.
 "manual" asks for each file change too (edit_question(); "always" on one allows the other changes of that turn: spec "edits_ok").
 The page calls the modes "Manual" (manual), "Accept edits" (ask) and "Auto" (auto).
@@ -24,6 +25,8 @@ import json
 import os
 import re
 import secrets
+import shutil
+import subprocess
 import sys
 import time
 
@@ -39,6 +42,7 @@ FILE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 _COMPOUND = re.compile(r"[;&|`<>\n\r]|\$\(")
 _WORD = re.compile(r"[a-z][a-z0-9:_-]*\Z")
 _UNPLAIN = re.compile(r"[\\'\"$*?{}\[\]~]")  # what a shell would change in an argument
+# A prefix pattern ("always allow") never allows one of these.
 ALWAYS_ASK = re.compile(r"(^|[\s;&|(/])(sudo|su|doas|shutdown|reboot|mkfs|dd|scp|sftp|ftp|rsync|nc|ncat|ssh)(\s|$)"
                         r"|\bgit\b.*\s(push|clean)\b|\b(npm|yarn|pnpm|cargo|twine|gem)\s+publish\b|(^|[\s;&|(])gh\s"
                         r"|\brm\s+(.*\s)?-[a-z]*[rf]|\brm\s+(.*\s)?--(recursive|force)\b|\s-delete\b|\b(curl|wget)\b.*\|\s*(ba|z)?sh\b"
@@ -107,20 +111,156 @@ def clean_allowed(value) -> list:
     return out[-MAX_ALLOWED:]
 
 
+# --- what "auto" runs without a question --------------------------------------------------------------------------------
+# program -> the flags it may have. A flag that is not here is asked: it may write, follow links or run a program.
+SAFE_PROGRAMS = {
+    "pwd": (), "ls": ("-l", "-a", "-A", "-la", "-al", "-lh", "-lah", "-1", "-t", "-lt", "-h"), "cat": ("-n",), "head": ("-n",),
+    "tail": ("-n",), "wc": ("-l", "-w", "-c"), "grep": ("-n", "-i", "-c", "-l", "-E", "-F", "-v", "-w", "-in", "-nE", "-nF")}
+SAFE_GIT = {
+    "status": ("-s", "--short", "-b", "--branch", "-sb", "--porcelain", "-uall", "-uno"),
+    "diff": ("--stat", "--cached", "--staged", "--name-only", "--name-status", "--shortstat", "--numstat", "--check", "--no-color"),
+    "log": ("--oneline", "--stat", "--graph", "--all", "--decorate", "--name-only", "-p", "-n", "--no-color"),
+    "show": ("--stat", "--oneline", "--name-only", "--name-status", "--no-color"),
+    "branch": ("-a", "-r", "-v", "-vv", "--list", "--all", "--show-current"),
+    "rev-parse": ("--abbrev-ref", "--short", "--show-toplevel"), "ls-files": (),
+    "add": ("-A", "--all", "-u", "--update", "-N", "-v"), "commit": ("-m", "--message", "-q", "-a", "-am")}
+_COUNT = re.compile(r"-\d{1,6}\Z")
+_PLAIN = re.compile(r"[A-Za-z0-9_./:=+~-]")  # outside quotes: no shell gives these a meaning of their own (but see words())
+# The settings of a repository that start no program. A repository with another one is asked about: a tool that may edit
+# files could have written what it starts.
+_GIT_KEYS = re.compile(r"(core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks|autocrlf|"
+                       r"eol|safecrlf|quotepath)|(user|branch|init|pull|push|fetch|color)\..*|remote\..*\.(url|pushurl|fetch|tagopt|prune))\Z", re.I)
+
+
+def words(command: str) -> list | None:
+    """The commands of a line, each as the list of its words, or None when a shell could read the line in another way than this.
+    Only plain characters, 'text' and "text", and "&&" between commands: no variable, glob, escape, pipe or redirection."""
+    text = command.strip()
+    if any(char in text for char in "\\`\u2018\u2019\u201a\u201b\u201c\u201d\u201e\0\r"):  # PowerShell takes curly quotes for quotes
+        return None
+    parts, word, at = [[]], None, 0
+    while at < len(text):
+        char = text[at]
+        if char in "'\"":
+            end = text.find(char, at + 1)
+            inner = text[at + 1:end]
+            # cmd.exe does not know '…': on Windows nothing that it would act on
+            if end < 0 or (char == '"' and re.search(r"[$!]", inner)) or (os.name == "nt" and re.search(r"[&|<>^%\n\"]", inner)):
+                return None
+            word, at = (word or "") + inner, end + 1
+            continue
+        if char == " " or text.startswith("&&", at):
+            if word is not None:
+                parts[-1].append(word)
+                word = None
+            if char == "&":
+                parts.append([])
+                at += 1
+        elif not _PLAIN.match(char) or (char in "~=+:" and word is None) or (char == "~" and word[-1:] in (":", "=", "")):
+            return None
+        else:
+            word = (word or "") + char
+        at += 1
+    if word is not None:
+        parts[-1].append(word)
+    return parts if all(parts) else None
+
+
+def _inside(path: str, folder: str) -> bool:
+    real, root = (os.path.normcase(os.path.realpath(p)) for p in (path, folder))
+    return real == root or real.startswith(root.rstrip(os.sep) + os.sep)
+
+
+def _own_program(name: str, cwd: str, folder: str) -> bool:
+    """The program is the computer's, not a file of the folder that has its name."""
+    found = shutil.which(name)
+    if not found or not os.path.isabs(found) or _inside(found, folder):
+        return False
+    return os.name != "nt" or not any(entry.lower().split(".")[0] == name for entry in os.listdir(cwd))  # cmd.exe looks there first
+
+
+def _plain_repository(cwd: str, folder: str) -> bool:
+    """git here starts no other program: the repository is inside the folder and has no hook, submodule or setting that does."""
+    def git(*args) -> str:
+        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8", timeout=10, check=True,
+                              stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return done.stdout
+    try:
+        top, hooks = git("rev-parse", "--show-toplevel", "--git-path", "hooks").splitlines()
+        if not _inside(top, folder) or os.path.lexists(os.path.join(top, ".gitmodules")):
+            return False
+        hooks = os.path.join(cwd, hooks)
+        if os.path.isdir(hooks) and any(not name.endswith(".sample") for name in os.listdir(hooks)):
+            return False
+        items = git("config", "--list", "--show-scope", "-z").split("\0")
+        # "unknown": the file that comes with Apple's git; it names a credential helper, which no command of SAFE_GIT uses
+        return all(scope in ("system", "global") or (scope == "unknown" and item.startswith("credential.")) or _GIT_KEYS.match(item.split("\n")[0]) for scope, item in zip(items[::2], items[1::2]))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+def known_safe(command: str, folder: str, cwd: str = "") -> bool:
+    """True for a line whose every command is on the lists above, works only inside the folder and starts no other program."""
+    folder = str(folder or "")
+    if not folder or not os.path.isdir(folder):
+        return False
+    cwd = os.path.join(folder, cwd or "")
+    parts = words(command)
+    if not parts or not os.path.isdir(cwd) or not _inside(cwd, folder):
+        return False
+    for name, *rest in parts:
+        flags = SAFE_PROGRAMS.get(name)
+        if name == "git":
+            flags = SAFE_GIT.get(rest[0]) if rest else None
+        if flags is None or not _own_program(name, cwd, folder):
+            return False
+        sub, rest = (rest[0], rest[1:]) if name == "git" else ("", rest)
+        if name == "git" and not _plain_repository(cwd, folder):
+            return False
+        message = False
+        values = iter(rest)
+        for arg in values:
+            if sub == "commit" and arg in ("-m", "--message", "-am"):
+                message = next(values, None) is not None
+                if not message:
+                    return False
+            elif arg.startswith("-"):
+                if arg not in flags and arg != "--" and not (_COUNT.match(arg) and (name in ("head", "tail") or sub == "log")):
+                    return False
+            elif sub == "branch" or not _inside(os.path.join(cwd, arg), folder):  # "git branch x" makes a branch
+                return False
+        if sub == "commit" and not message:  # it would open an editor
+            return False
+    return True
+
+
+def placed(spec: dict, cwd: str) -> dict:
+    """The spec for a command that runs in `cwd`: outside the folder no pattern of "always allow" holds, for the user allowed
+    it in the folder."""
+    folder = str(spec.get("folder") or "")
+    return spec if not cwd or not folder or _inside(os.path.join(folder, cwd), folder) else {**spec, "allowed": []}
+
+
 def _names_home(command: str, home: str) -> bool:
+    """Does the command name Mehteran's data folder? Also with quotes or escapes in its path, and in other letter case. A name
+    that a shell builds (a glob, a variable) is not seen here: such a command is always asked."""
+    return any(_names_path(text, home) for text in (command, re.sub(r"\\(.)", r"\1", command).replace("'", "").replace('"', "")))
+
+
+def _names_path(command: str, home: str) -> bool:
     if not home:
         return False
-    text = command.replace("\\", "/")
+    text = command.replace("\\", "/").lower()
     forms = {home, os.path.realpath(home)}
     user = os.path.expanduser("~")
     forms |= {"~" + form[len(user):] for form in list(forms) if form.startswith(user + os.sep)}
     # its path from the home folder too, as in "$HOME/.local/share/mehteran" or "cd ~ && cat .local/share/mehteran/x"
     forms |= {form[2:] for form in list(forms) if form.startswith("~" + os.sep) and (os.sep in form[2:] or form[2:3] == ".")}
-    return any(len(form) > 2 and form.replace("\\", "/").rstrip("/") in text for form in forms)
+    return any(len(form) > 2 and form.replace("\\", "/").rstrip("/").lower() in text for form in forms)
 
 
-def decide(command: str, spec: dict) -> tuple:
-    """("allow" | "deny" | "ask", the reason for a refusal)."""
+def decide(command: str, spec: dict, cwd: str = "") -> tuple:
+    """("allow" | "deny" | "ask", the reason for a refusal). cwd: where the command would run (else the folder)."""
     text = norm(command)
     if not text:
         return "deny", "The command could not be read."
@@ -134,7 +274,7 @@ def decide(command: str, spec: dict) -> tuple:
         return "allow", ""
     if spec.get("unattended"):
         return "deny", "Nobody can allow a command now: only the commands that the user allowed for always run here."
-    if spec.get("mode") == "auto" and not ALWAYS_ASK.search(text):
+    if spec.get("mode") == "auto" and known_safe(str(command), spec.get("folder"), cwd):
         return "allow", ""
     return "ask", ""
 
@@ -285,7 +425,8 @@ def run(spec_path: str, call: dict) -> tuple:
     command = (call.get("tool_input") or {}).get("command")
     if not isinstance(command, str):
         return "deny", "The command could not be read."
-    verdict, reason = decide(command, spec)
+    cwd = str(call.get("cwd") or "")
+    verdict, reason = decide(command, placed(spec, cwd), cwd)
     if verdict != "ask":
         return verdict, reason
     if ask(spec, command, str(call.get("cwd") or ""), str(call.get("tool_name"))):
