@@ -187,12 +187,20 @@ def _own_program(name: str, cwd: str, folder: str) -> bool:
     return os.name != "nt" or not any(entry.lower().split(".")[0] == name for entry in os.listdir(cwd))  # cmd.exe looks there first
 
 
+def _failed(error: OSError) -> None:
+    raise error
+
+
+def _link(path: str) -> bool:
+    """A symbolic link, or on Windows a junction."""
+    return os.path.islink(path) or os.path.normcase(os.path.realpath(path)) != os.path.normcase(
+        os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)))
+
+
 def _holds_repository(top: str) -> bool:
     """Is there another repository below this one? git looks into it too, with its own settings, also without a .gitmodules. A
     tree that is too large to look through counts as one; a folder that cannot be read raises OSError."""
-    def failed(error):
-        raise error
-    for count, (root, folders, files) in enumerate(os.walk(top, onerror=failed)):
+    for count, (root, folders, files) in enumerate(os.walk(top, onerror=_failed)):
         found = [name for name in (*folders, *files) if name.lower() == ".git"]
         if root == top and found == [".git"]:
             folders[:] = [name for name in folders if name != ".git"]
@@ -212,9 +220,15 @@ def _own_git_folder(cwd: str, folder: str) -> bool:
             return False
         at = os.path.dirname(at)
     own = os.path.join(at, ".git")
-    if os.path.islink(own) or not os.path.isdir(own) or os.path.realpath(own) != own \
+    if _link(own) or not os.path.isdir(own) or os.path.lexists(os.path.join(at, "HEAD")) \
             or any(os.path.lexists(os.path.join(own, *name)) for name in (("commondir",), ("objects", "info", "alternates"))):
         return False
+    # git passes over a .git that is not whole and takes another one; a link in it leads what git reads and writes elsewhere
+    if not os.path.isfile(os.path.join(own, "HEAD")) or not all(os.path.isdir(os.path.join(own, name)) for name in ("objects", "refs")):
+        return False
+    for count, (root, folders, files) in enumerate(os.walk(own, onerror=_failed)):
+        if count >= MAX_WALK or any(_link(os.path.join(root, name)) for name in (*folders, *files)):
+            return False
     with open(os.path.join(own, "config"), encoding="utf-8", errors="replace") as f:
         return not re.search(r"\[\s*include|worktree", f.read(), re.I)
 
@@ -222,7 +236,7 @@ def _own_git_folder(cwd: str, folder: str) -> bool:
 def _plain_repository(cwd: str, folder: str) -> bool:
     """git here starts no other program: the repository is inside the folder and has no hook, submodule or setting that does."""
     def git(*args) -> str:
-        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8", timeout=10, check=True,
+        done = subprocess.run(["git", "-c", "core.fsmonitor=false", *args], cwd=cwd, capture_output=True, encoding="utf-8", timeout=10, check=True,
                               stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return done.stdout
     try:
@@ -237,11 +251,12 @@ def _plain_repository(cwd: str, folder: str) -> bool:
         hooks = os.path.join(cwd, hooks)
         if os.path.isdir(hooks) and any(not name.endswith(".sample") for name in os.listdir(hooks)):
             return False
-        if any(line.startswith("160000 ") for line in git("ls-files", "-s", "-z", "--full-name", ":/").split("\0")):  # another repository
-            return False
         items = git("config", "--list", "--show-scope", "-z").split("\0")
         # "unknown": the file that comes with Apple's git; it names a credential helper, which no command of SAFE_GIT uses
-        return all(scope in ("system", "global") or (scope == "unknown" and item.startswith("credential.")) or _GIT_KEYS.match(item.split("\n")[0]) for scope, item in zip(items[::2], items[1::2]))
+        if not all(scope in ("system", "global", "command") or (scope == "unknown" and item.startswith("credential.")) or _GIT_KEYS.match(item.split("\n")[0]) for scope, item in zip(items[::2], items[1::2])):
+            return False
+        # last, for it reads the index, which could start the program of a setting: an entry that is another repository
+        return not any(line.startswith("160000 ") for line in git("ls-files", "-s", "-z", "--full-name", ":/").split("\0"))
     except (OSError, ValueError, subprocess.SubprocessError):
         return False
 

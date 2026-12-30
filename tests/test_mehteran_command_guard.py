@@ -252,6 +252,37 @@ class Auto(HomeCase):
         self.git("update-index", "--add", "--cacheinfo", "160000," + "1" * 40 + ",inner")
         self.assertEqual(self.verdict("git status"), "ask")
 
+    @unittest.skipIf(os.name == "nt", "a shell script")
+    def test_the_check_itself_starts_no_program_of_the_repository(self):
+        ran, script = self.tmp / "ran", self.work / "watch.sh"
+        script.write_text(f"#!/bin/sh\ntouch '{ran}'\n", encoding="utf-8")
+        script.chmod(0o755)
+        self.git("add", "a.txt")
+        self.git("config", "core.fsmonitor", str(script))
+        self.git("update-index", "--fsmonitor")
+        self.git("status")
+        self.assertTrue(ran.exists(), "git starts it, so the test can tell")
+        ran.unlink()
+        self.assertEqual(self.verdict("git status"), "ask")
+        self.assertFalse(ran.exists())
+
+    def test_a_git_folder_that_is_not_whole_is_asked(self):
+        (self.work / ".git" / "HEAD").rename(self.work / ".git" / "HEAD.kept")
+        self.assertEqual(self.verdict("git status"), "ask")
+        (self.work / ".git" / "HEAD.kept").rename(self.work / ".git" / "HEAD")
+        self.assertEqual(self.verdict("git status"), "allow")
+        (self.work / "HEAD").write_text("ref: refs/heads/main", encoding="utf-8")
+        self.assertEqual(self.verdict("git status"), "ask")
+
+    @unittest.skipIf(os.name == "nt", "a link needs a right on Windows")
+    def test_a_link_in_the_git_folder_is_asked(self):
+        for name in ("COMMIT_EDITMSG", "refs/heads/x", "objects/aa"):
+            link = self.work / ".git" / name
+            link.symlink_to(self.tmp / "secret.txt")
+            self.assertEqual(self.verdict("git commit -m x"), "ask", name)
+            link.unlink()
+        self.assertEqual(self.verdict("git commit -m x"), "allow")
+
     def test_a_network_path_is_asked_before_it_is_opened(self):
         with mock.patch("os.path.realpath", side_effect=AssertionError("the file system was asked")):
             for path in ("//host/share/x", "\\\\host\\share\\x", "/\\host/x"):
