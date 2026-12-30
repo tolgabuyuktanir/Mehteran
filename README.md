@@ -30,17 +30,21 @@
 
 ## Why Mehteran
 
-**Mehteran runs your AI jobs for you, the same way every time.**
+**All your AI tools in one place, on your computer.**
 
-You already use Claude, ChatGPT or Gemini. But each time, you paste the document, write the prompt again, check the answer yourself and copy it into Word. In Mehteran, you set up these steps once, as a workflow. After that: choose your files, click **Start the run**, and get the finished file.
+You already use Claude, ChatGPT or Gemini, each in its own app. In Mehteran they work together, with the subscriptions that you already have:
 
-|  | In a chat window | In Mehteran |
+- **Chat with every model in one conversation.** Start with Claude Code, ask Codex for a second opinion, and go on with a model on this computer. Each one gets what was said before. → [Chat](docs/en/use/chat.md)
+- **Run your projects.** A project is a folder on your disk with its chats. Its rules, its status and its decisions are plain files that every model reads. The models work in the folder in the mode that you choose, and you can undo each change. → [Projects](docs/en/use/projects.md)
+- **Turn a job that you repeat into a workflow.** Set up the steps once: read the documents, ask a model, check the answer, approve, save a Word file. After that, one click does the job. → [Run a workflow](docs/en/use/run-a-workflow.md)
+
+|  | Separate AI apps | Mehteran |
 |---|---|---|
-| **A job that you repeat** | You write the prompt again each time | One click runs the same steps |
-| **Many files** | One at a time, by hand | Read in parallel; up to 50 files in one go |
-| **Is the answer correct?** | You check it yourself | A separate step checks it against the source; important steps wait for your approval |
-| **The result** | Text that you copy | A Word, PDF or HTML file; every run is kept |
-| **The instructions** | Lost in an old conversation | Plain text that you can read and change |
+| **Models** | One app for each provider | Claude Code, Codex, Antigravity CLI and local models in the same conversation |
+| **What the model knows** | Each app keeps its own memory | One memory and the project's files, for every model |
+| **Tools** | Set up again in each app | Connections, skills, plugins and hooks, added once for every model |
+| **A job that you repeat** | You write the prompt again each time | A workflow runs the same steps, up to 50 files in one go, and checks the answer |
+| **The result** | Text that you copy | Changed files that you can undo, or a Word, PDF or HTML file |
 
 - **No extra bill.** Mehteran is free. It uses the AI subscription that you already pay for, or a free model on your computer.
 - **Your files stay with you.** No Mehteran account, no Mehteran server. Text goes only to the AI tool that you choose.
@@ -90,8 +94,10 @@ flowchart LR
 
 The three papers are read at the same time. Claude writes the synthesis with sources. Codex compares every citation with the papers and lists the corrections. You get one report as Word, HTML and Markdown.
 
-## One app, three ways
+## One app, five ways
 
+- **Chat with every model.** Write in the Chat tab, and change the model on any message. The new model gets what was said before. [Chat](docs/en/use/chat.md)
+- **Run a project.** Choose a folder on your disk. The models read its rules and its status, and work in it in the mode that you choose: only read, plan, change files, or also run commands. [Projects](docs/en/use/projects.md)
 - **Run a ready workflow.** 78 templates in 10 categories: explain a contract, write meeting minutes, synthesize three papers, make an exam practice set, compare offers, search listing sites. [Quick start ↓](#quick-start)
 - **Build your own.** Write in a sentence what you need. Ready workflows that fit show at once; when none does, your installed AI tool builds a new one. Then **Describe a change** in a sentence, and see the new steps, marked "New" and "Changed", before you save. Or draw the steps on a canvas, and test one step on its own.
 - **Let it run for you.** Run a workflow once per file, on a schedule, in the background, or from the command line: `./mehter run <workflow> --input name=value`. [Command line ↓](#command-line)
@@ -328,7 +334,8 @@ The documentation is the same in three places: on the [website](https://tolgabuy
 | | |
 |---|---|
 | **Start** | [Quick start](docs/en/start/quick-start.md) · [Install](docs/en/start/install.md) · [Connect your AI tools](docs/en/start/connect-ai.md) · [The providers' terms](docs/en/start/provider-terms.md) |
-| **Use** | [Run a workflow](docs/en/use/run-a-workflow.md) · [Results](docs/en/use/results.md) · [Chat](docs/en/use/chat.md) · [Usage limits](docs/en/use/usage-limits.md) · [Local models](docs/en/use/local-models.md) |
+| **Chat and projects** | [Chat](docs/en/use/chat.md) · [Projects](docs/en/use/projects.md) · [The toolbox](docs/en/use/toolbox.md) · [Team](docs/en/use/team.md) · [The shared memory](docs/en/use/memory.md) |
+| **Run workflows** | [Run a workflow](docs/en/use/run-a-workflow.md) · [Results](docs/en/use/results.md) · [Usage limits](docs/en/use/usage-limits.md) · [Local models](docs/en/use/local-models.md) |
 | **Build** | [Build a workflow](docs/en/build/build-a-workflow.md) · [Step types](docs/en/build/step-types.md) · [The workflow file](docs/en/build/workflow-file.md) |
 | **Help** | [Troubleshooting](docs/en/help/troubleshooting.md) · [Your data](docs/en/help/your-data.md) · [Security](docs/en/help/security.md) · [Command line](docs/en/help/command-line.md) |
 | **Reference** | Every screen, setting, API route and limit: [the web interface](docs/en/reference/web-interface.md) and [the other reference pages](docs/en/README.md) |
