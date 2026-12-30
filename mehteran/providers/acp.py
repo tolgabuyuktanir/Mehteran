@@ -7,6 +7,8 @@ sends the prompt and ends the agent. The session stays on the disk of the tool: 
 Mehteran answers each permission question itself (allowed()); there is no window for it. Allowed: a file change inside the
 folder when the chat may edit, reading inside the folder, and the web unless nobody reads along. Everything else is
 refused, a command too. Codex runs commands in its own sandbox and asks only for what the sandbox does not let through.
+A turn that may run commands (chat["commands"], "edit" only) decides each "execute" question with command_guard.py: a
+command that the rules do not decide waits for the user's answer on the chat page (commanded()).
 A turn with connections (connections.py) gives the agent one MCP server, "mehteran", and only its tools are allowed: that
 server checks each call itself. A chat with no folder ("chat") has those tools and nothing else.
 A refusal can end the agent's turn before it says anything (Codex "cancelled", Antigravity "end_turn"): it is then told
@@ -26,6 +28,7 @@ import threading
 import time
 from pathlib import Path
 
+from . import command_guard
 from .folder_guard import inside, unseen
 
 VERSION = 1
@@ -67,6 +70,47 @@ def file_paths(call: dict) -> list[str]:
     if isinstance(given, dict):
         out += [value for key, value in given.items() if key.lower().replace("_", "") in ("path", "filepath", "absolutepath")]
     return [path for path in out if isinstance(path, str) and path]
+
+
+def command_of(call: dict) -> tuple[str, str]:
+    """(the command, its folder) of an "execute" call, from its input: "command" as a text, or as a list such as
+    ["bash", "-lc", "npm test"] (a list of other words is quoted for a POSIX shell). ("", "") when the input has no command:
+    the title is not taken for one, it may say something else than what runs."""
+    import shlex
+    given = call.get("rawInput") if isinstance(call.get("rawInput"), dict) else {}
+    value = next((given[key] for key in ("command", "cmd", "CommandLine") if key in given), None)
+    where = next((str(given[key]) for key in ("cwd", "workdir", "Cwd") if isinstance(given.get(key), str)), "")
+    if isinstance(value, list) and value and all(isinstance(part, str) for part in value):
+        shell = Path(value[0]).name.lower().removesuffix(".exe") in ("sh", "bash", "zsh", "dash", "fish")
+        return (value[2] if shell and len(value) == 3 and value[1] in ("-c", "-lc") else shlex.join(value)), where
+    return (value, where) if isinstance(value, str) else ("", "")
+
+
+def commanded(call: dict, spec_path: str, cwd: str) -> bool:
+    """A command of a turn that may run commands (command_guard.py): decided by the rules, else asked of the user. A call whose
+    command cannot be read is refused."""
+    try:
+        spec = command_guard.load_spec(spec_path)
+    except (OSError, ValueError):
+        return False
+    command, where = command_of(call)
+    verdict = command_guard.decide(command, spec)[0]
+    return verdict == "allow" or (verdict == "ask" and bool(command_guard.ask(spec, command, where or cwd, tool_name(call))))
+
+
+def edit_asked(call: dict, spec_path: str, cwd: str) -> bool:
+    """A file change inside the folder of a "manual" turn (command_guard.py): it waits for the user. True: it may be made."""
+    try:
+        spec = command_guard.load_spec(spec_path)
+    except (OSError, ValueError):
+        return False
+    if not command_guard.edits_asked(spec):
+        return True
+    paths = file_paths(call)
+    diffs = [item for item in call.get("content") or [] if isinstance(item, dict) and item.get("type") == "diff"]
+    preview = command_guard.edit_preview({"old_string": "\n".join(str(d.get("oldText") or "") for d in diffs),
+                                          "new_string": "\n".join(str(d.get("newText") or "") for d in diffs)}) if diffs else ""
+    return bool(paths) and bool(command_guard.ask(spec, ", ".join(paths), cwd, tool_name(call), "edit", preview))
 
 
 def allowed(call: dict, access: str, folder: str, unattended: bool, cwd: str = "", server: str = "") -> bool:
@@ -225,8 +269,10 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
         call = params.get("toolCall") if isinstance(params.get("toolCall"), dict) else {}
         call = {**calls.get(call.get("toolCallId"), {}), **call}
         options = {o.get("kind"): o.get("optionId") for o in params.get("options") or [] if isinstance(o, dict)}
-        if "allow_once" in options and allowed(call, access, folder, chat.get("unattended") is True, str(cwd),
-                                                own["name"] if own else ""):
+        commands = str(chat.get("commands") or "") if access == "edit" else ""
+        if "allow_once" in options and (commanded(call, commands, str(cwd)) if commands and call.get("kind") == "execute" else
+                                        allowed(call, access, folder, chat.get("unattended") is True, str(cwd), own["name"] if own else "")
+                                        and not (commands and call.get("kind") == "edit" and not edit_asked(call, commands, str(cwd)))):
             return {"outcome": "selected", "optionId": options["allow_once"]}
         denied.append(tool_name(call))
         state["refused"] = " ".join(str(call.get("title") or tool_name(call)).split())[:300]

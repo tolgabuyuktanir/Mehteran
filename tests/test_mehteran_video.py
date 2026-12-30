@@ -38,7 +38,7 @@ class VideoTests(HomeCase):
         engine = self.engine()
         art = self.tmp / "fixture.png"
         speech = self.tmp / "fixture.mp3"
-        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=green:s=96x64",
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=96x64",
                         "-frames:v", "1", str(art)], check=True)
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1",
                         str(speech)], check=True)
@@ -81,3 +81,7 @@ class VideoTests(HomeCase):
                         self.assertEqual([s["codec_name"] for s in streams], ["h264", "aac"])
                         self.assertAlmostEqual(float(streams[0]["duration"]), seconds, delta=0.25)
                         self.assertEqual((streams[0]["width"], streams[0]["height"]), size)
+                        # the picture of a scene stands still: a slow zoom made it shake
+                        frozen = subprocess.run(["ffmpeg", "-hide_banner", "-i", video, "-an", "-vf", "freezedetect=n=-50dB:d=2", "-f", "null", "-"],
+                                                capture_output=True, text=True, check=True).stderr
+                        self.assertIn("freeze_start: 0", frozen)

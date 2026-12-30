@@ -19,7 +19,7 @@ Mehteran is for people who do not write code. Every improvement here makes it ea
 
 | Your skills | Items |
 | --- | --- |
-| No programming | [Review a translation](#review-a-translation) · [The sample document in your language](#the-sample-document-in-your-language) · [New screenshots](#new-screenshots) · [Test with a screen reader and the keyboard](#test-with-a-screen-reader-and-the-keyboard) · [Share a workflow](#share-a-workflow) |
+| No programming | [Review a translation](#review-a-translation) · [The sample document in your language](#the-sample-document-in-your-language) · [Test with a screen reader and the keyboard](#test-with-a-screen-reader-and-the-keyboard) · [Share a workflow](#share-a-workflow) |
 | A terminal | [Audio through Gemini](#audio-through-gemini) |
 | Python and JavaScript | [Updates for zip copies](#updates-for-zip-copies) · [Sign-in without a terminal window](#sign-in-without-a-terminal-window) · [Describe a workflow by voice](#describe-a-workflow-by-voice) · [MCP servers in agent steps](#mcp-servers-in-agent-steps) · [Instructions file for a step](#instructions-file-for-a-step) |
 
@@ -36,11 +36,6 @@ The interface has 18 languages. The 16 other than English and Turkish were trans
 "Try with a sample document", on the first panel of the Workflows tab, opens a made-up lease agreement. It exists in Turkish and English (`mehteran/ui/sample-tr.md`, `sample-en.md`). Other languages get the English one.
 - **Start at:** copy `sample-en.md` to `sample-<language>.md` and translate it. Use names and addresses that are clearly made up.
 - **Done when:** the file exists, and `putSample` in `mehteran/ui/app.js` and `STATIC_TYPES` in `mehteran/web.py` know it. Ask in the issue if you want help with these two places.
-
-### New screenshots
-🟢 · [issue #3](https://github.com/tolgabuyuktanir/Mehteran/issues/3) · You need: to run Mehteran (see the quick start in the README) with a signed-in AI tool or a local model, for the result screen.
-The screenshots on the website (`docs/assets/screens/`) show the old colors and an older Workflows page.
-- **Done when:** the same eight files show the current interface: `en-` and `tr-` versions of `library`, `editor`, `runform` and `reader`. The old ones are 2720×1720 pixels (a 1360×860 window on a 2× screen); 1360×860 is fine too.
 
 ### Test with a screen reader and the keyboard
 🟢 · [issue #4](https://github.com/tolgabuyuktanir/Mehteran/issues/4) · You need: a screen reader (VoiceOver, NVDA or Narrator), or patience with the Tab key; a signed-in AI tool or a local model to run a workflow.
@@ -82,17 +77,15 @@ A 🎤 button in the "Describe it, I will build it" box (`#describe-box` in `meh
 
 ### MCP servers in agent steps
 🔴 · [issue #13](https://github.com/tolgabuyuktanir/Mehteran/issues/13) · You need: Python, JavaScript, an MCP server to test with.
-Today a Browser agent step (`ai.agent`) gets one MCP server: Playwright MCP, which Mehteran installs itself. The other AI steps get no tools: Claude Code runs with `--safe-mode`, and Codex with `--ignore-user-config`. So a workflow cannot read, for example, your issue tracker or your notes app.
-- **Do:** let the user register an MCP server once in Setup (a command or a URL, and the values it needs). Let an agent step name that server and list the exact tools it may use. A tool that writes or sends needs an `approval` step before it, as `mode: act` does now. A workflow that uses such a server says so on its card, because it runs only where that server is set up.
-- **Start at:** `mehteran/browser.py` (`mcp_config`, `allowed_tools`), the `ai.agent` node in `mehteran/nodes.py`, `agent_argv` in `mehteran/providers/claude.py`, the guard in `mehteran/worker.py`, `mehteran/schema.py`.
-- **Done when:** a workflow can use one registered server with only its listed tools, a step that writes is refused without an approval before it, tests cover both, and the documentation (`docs/en`, `docs/tr`) describes it.
+[AI steps can already read from registered connections](docs/en/reference/step-connections.md). This item covers writing to an external service from a workflow, such as updating an issue.
+- **Do:** let a step declare the connection and the exact tools it needs. Show the proposed write in an `approval` step and allow only the approved action.
+- **Done when:** rejecting or skipping approval prevents the write. Tests cover both an approved write and a refused one, and the docs explain what the workflow can send.
 
 ### Instructions file for a step
 🟡 · [issue #14](https://github.com/tolgabuyuktanir/Mehteran/issues/14) · You need: Python, JavaScript, YAML.
-A Claude Code skill is a `SKILL.md` file of instructions, sometimes with scripts. Mehteran turns skills off (`--safe-mode`), so that a workflow gives the same result on every computer and with every AI tool.
-- **Do:** give a model step an optional instructions file (for example a `SKILL.md`). Mehteran reads its text and puts it into the step's prompt. It never runs the file's scripts. Show the file's name on the step in the visual editor.
-- **Start at:** `mehteran/schema.py`, the model steps in `mehteran/nodes.py`, `mehteran/ui/editor.js`.
-- **Done when:** a step with an instructions file sends its text to every AI tool, a missing or very large file gives a clear error before the run, and a test covers it.
+[An AI step can already use a registered skill](docs/en/reference/step-connections.md). The remaining case is an instructions file kept alongside a workflow and versioned with it.
+- **Do:** let a step refer to a text file included with the workflow. Keep the reference portable when the workflow is shared. Show the file name in the visual editor and add only its text to the prompt.
+- **Done when:** the workflow can use the file without registering a separate skill. A missing or oversized file gives a clear error before the run.
 
 ---
 
@@ -117,7 +110,7 @@ Mehteran, kod yazmayan insanlar için. Buradaki her iyileştirme, onlardan birin
 
 | Becerileriniz | Maddeler |
 | --- | --- |
-| Programlama bilmiyorum | [Bir çeviriyi gözden geçirin](#bir-çeviriyi-gözden-geçirin) · [Örnek belge sizin dilinizde](#örnek-belge-sizin-dilinizde) · [Yeni ekran görüntüleri](#yeni-ekran-görüntüleri) · [Ekran okuyucu ve klavyeyle deneyin](#ekran-okuyucu-ve-klavyeyle-deneyin) · [Bir iş akışı paylaşın](#bir-iş-akışı-paylaşın) |
+| Programlama bilmiyorum | [Bir çeviriyi gözden geçirin](#bir-çeviriyi-gözden-geçirin) · [Örnek belge sizin dilinizde](#örnek-belge-sizin-dilinizde) · [Ekran okuyucu ve klavyeyle deneyin](#ekran-okuyucu-ve-klavyeyle-deneyin) · [Bir iş akışı paylaşın](#bir-iş-akışı-paylaşın) |
 | Terminal | [Gemini üzerinden ses](#gemini-üzerinden-ses) |
 | Python ve JavaScript | [ZIP kopyaları için güncelleme](#zip-kopyaları-için-güncelleme) · [Terminal penceresi olmadan giriş](#terminal-penceresi-olmadan-giriş) · [Sesle iş akışı anlatmak](#sesle-iş-akışı-anlatmak) · [Ajan adımlarında MCP sunucuları](#ajan-adımlarında-mcp-sunucuları) · [Bir adım için talimat dosyası](#bir-adım-için-talimat-dosyası) |
 
@@ -134,11 +127,6 @@ Arayüz 18 dilde. İngilizce ve Türkçe dışındaki 16 dil yapay zekâ araçla
 İş akışları sekmesinin ilk panelindeki "Örnek belgeyle deneyin" uydurma bir kira sözleşmesi açar. Türkçesi ve İngilizcesi var (`mehteran/ui/sample-tr.md`, `sample-en.md`). Diğer dillerde İngilizcesi açılır.
 - **Nereden başlanır:** `sample-en.md` dosyasını `sample-<dil>.md` adıyla kopyalayıp çevirin. Açıkça uydurma adlar ve adresler kullanın.
 - **Bitti sayılır:** dosya eklendiğinde ve `mehteran/ui/app.js` içindeki `putSample` ile `mehteran/web.py` içindeki `STATIC_TYPES` onu tanıdığında. Bu iki yer için yardım isterseniz issue'da sorun.
-
-### Yeni ekran görüntüleri
-🟢 · [issue #3](https://github.com/tolgabuyuktanir/Mehteran/issues/3) · Gereken: sonuç ekranı için Mehteran'ı giriş yapılmış bir yapay zekâ aracıyla ya da yerel bir modelle çalıştırmak (README'deki hızlı başlangıca bakın).
-Web sitesindeki ekran görüntüleri (`docs/assets/screens/`) eski renkleri ve İş akışları sayfasının eski hâlini gösteriyor.
-- **Bitti sayılır:** aynı sekiz dosya güncel arayüzü gösterdiğinde: `library`, `editor`, `runform` ve `reader` görüntülerinin `en-` ve `tr-` sürümleri. Eskileri 2720×1720 piksel (2× ekranda 1360×860 bir pencere); 1360×860 da olur.
 
 ### Ekran okuyucu ve klavyeyle deneyin
 🟢 · [issue #4](https://github.com/tolgabuyuktanir/Mehteran/issues/4) · Gereken: bir ekran okuyucu (VoiceOver, NVDA ya da Narrator) ya da Tab tuşuyla ilerleyecek sabır; bir iş akışı çalıştırmak için giriş yapılmış bir yapay zekâ aracı ya da yerel bir model.
@@ -180,14 +168,12 @@ Kurulum, bir yapay zekâ aracına giriş için terminal penceresi açar. Açamad
 
 ### Ajan adımlarında MCP sunucuları
 🔴 · [issue #13](https://github.com/tolgabuyuktanir/Mehteran/issues/13) · Gereken: Python, JavaScript, denemek için bir MCP sunucusu.
-Bugün bir Tarayıcı ajanı adımı (`ai.agent`) tek bir MCP sunucusu alır: Mehteran'ın kendisinin kurduğu Playwright MCP. Diğer yapay zekâ adımları hiçbir araç almaz: Claude Code `--safe-mode` ile, Codex `--ignore-user-config` ile çalışır. Bu yüzden bir iş akışı, örneğin iş takip aracınızı ya da not uygulamanızı okuyamaz.
-- **Yapılacak:** kullanıcının bir MCP sunucusunu Kurulum'da bir kez kaydetmesini sağlayın (bir komut ya da adres ve gereken değerler). Bir ajan adımı bu sunucunun adını ve kullanabileceği araçları tek tek yazsın. Yazan ya da gönderen bir araçtan önce, bugünkü `mode: act` gibi bir `approval` adımı gereksin. Böyle bir sunucu kullanan iş akışı bunu kartında söylesin, çünkü yalnızca o sunucunun kurulu olduğu yerde çalışır.
-- **Nereden başlanır:** `mehteran/browser.py` (`mcp_config`, `allowed_tools`), `mehteran/nodes.py` içindeki `ai.agent` adımı, `mehteran/providers/claude.py` içindeki `agent_argv`, `mehteran/worker.py` içindeki denetim, `mehteran/schema.py`.
-- **Bitti sayılır:** bir iş akışı kayıtlı bir sunucuyu yalnızca listelenen araçlarıyla kullanabildiğinde, yazan bir adım öncesinde onay yoksa reddedildiğinde, testler ikisini de denetlediğinde ve belgeler (`docs/en`, `docs/tr`) bunu anlattığında.
+[Yapay zekâ adımları kayıtlı bağlantılardan zaten okuyabiliyor](docs/tr/reference/step-connections.md). Bu madde, bir iş akışından dış servise yazmayı kapsar. Bir hata kaydını güncellemek buna örnektir.
+- **Yapılacak:** adımın kullanacağı bağlantıyı ve araçları tek tek belirtmesini sağlayın. Yazma işlemini bir `approval` adımında gösterin ve yalnızca onaylanan işlemi yürütün.
+- **Bitti sayılır:** onay reddedilir ya da atlanırsa yazma işlemi yapılmaz. Testler onaylanan ve reddedilen işlemleri kapsar. Belgeler iş akışının neleri gönderebildiğini açıklar.
 
 ### Bir adım için talimat dosyası
 🟡 · [issue #14](https://github.com/tolgabuyuktanir/Mehteran/issues/14) · Gereken: Python, JavaScript, YAML.
-Claude Code'da bir beceri (skill), talimatlardan oluşan bir `SKILL.md` dosyasıdır; bazen betikler de içerir. Mehteran becerileri kapatır (`--safe-mode`); böylece bir iş akışı her bilgisayarda ve her yapay zekâ aracıyla aynı sonucu verir.
-- **Yapılacak:** bir model adımına isteğe bağlı bir talimat dosyası verin (örneğin bir `SKILL.md`). Mehteran dosyanın metnini okuyup adımın istemine ekler. Dosyadaki betikleri asla çalıştırmaz. Görsel düzenleyicide dosyanın adını adımın üzerinde gösterin.
-- **Nereden başlanır:** `mehteran/schema.py`, `mehteran/nodes.py` içindeki model adımları, `mehteran/ui/editor.js`.
-- **Bitti sayılır:** talimat dosyası olan bir adım metnini her yapay zekâ aracına gönderdiğinde, eksik ya da çok büyük bir dosya çalıştırmadan önce açık bir hata verdiğinde ve bir test bunu denetlediğinde.
+[Yapay zekâ adımları kayıtlı becerileri zaten kullanabiliyor](docs/tr/reference/step-connections.md). Kalan ihtiyaç, iş akışıyla aynı yerde duran ve onunla birlikte sürümlenen bir talimat dosyası.
+- **Yapılacak:** adımın, iş akışıyla birlikte verilen bir metin dosyasını kullanmasını sağlayın. İş akışı paylaşıldığında dosya başvurusu çalışmaya devam etsin. Düzenleyici dosya adını göstersin ve isteme yalnızca dosyanın metni eklensin.
+- **Bitti sayılır:** iş akışı ayrı bir beceri kaydetmeden dosyayı kullanabilir. Eksik veya fazla büyük bir dosya, çalıştırma başlamadan açık bir hata verir.

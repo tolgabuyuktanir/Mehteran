@@ -12,8 +12,8 @@
 // - Keys: Esc stops a reply; Ctrl/⌘+Shift+O starts a new chat; Ctrl/⌘+K searches; ↑ in an empty composer edits the
 //   last message; a letter typed outside a field goes to the composer. Files can be pasted or dropped on the chat.
 // - A reply streams by offset polling (POST /api/chat/<id>/state, every 150 ms while it is written): one element is
-//   kept for the text that arrives; it is shown a little more on each frame, with a caret at its end, so the reply is
-//   written smoothly between two answers. The thread follows the end only while the user is at the end.
+//   kept for the text that arrives; it is shown a little more on each frame. The kös player at the end moves when
+//   the text pauses. The thread follows the end only while the user is at the end.
 // - The look is that of the chat apps people use every day (style.css): a grey side list, one column, grey bubbles for
 //   the user, a round composer, the model picker in the head.
 // - The composer: the model of this turn, in the head (it can change on every turn: the new model gets the earlier
@@ -28,7 +28,19 @@
 // stops the timers; every answer that comes later is dropped by its epoch.
 "use strict";
 
-const CHAT_ACCESS = ["chat", "read", "edit"];
+// The access levels of a tool (chat.py ACCESS); "run": it can also run commands (providers/command_guard.py).
+const CHAT_ACCESS = ["chat", "read", "edit", "run"];
+// The modes of the composer's mode picker, from the narrowest, as {access, commands} of a conversation (chat.py COMMAND_MODES):
+// plan reads and plans; manual asks for each file change and command; accept changes files and asks for commands; auto asks for
+// neither (but for the commands of command_guard.py ALWAYS_ASK).
+const CHAT_MODES = ["chat", "read", "plan", "manual", "accept", "auto"];
+const CHAT_MODE_RIGHTS = {chat: ["chat", ""], read: ["read", ""], plan: ["read", "plan"], manual: ["edit", "manual"], accept: ["edit", "ask"], auto: ["edit", "auto"]};
+// The mode of a conversation or a project ("edit" without commands is "accept": its tool cannot run commands, or may not).
+function chatModeOf(conv) {
+  if (conv.access === "read") return conv.commands === "plan" ? "plan" : "read";
+  if (conv.access === "edit") return {manual: "manual", auto: "auto"}[conv.commands] || "accept";
+  return "chat";
+}
 const CHAT_MAX_FILES = 10;  // chat.py: files per message
 const CHAT_MAX_TEXT = 200_000;  // chat.py: characters per message
 const CHAT_RENDER_MS = 40;   // the shortest time between two Markdown drawings of a streaming reply
@@ -42,7 +54,9 @@ const chat = {id: null, conv: null, list: [], access: {}, listKey: null, query: 
 
 // A time of the server: seconds since 1970, or a date text.
 const chatTime = (value) => (typeof value === "number" ? fmtTime(value) : value ? fmtTime(Date.parse(value) / 1000) : "");
-const chatAccessLabel = (level) => (level === "edit" ? S("chat_access_edit") : level === "read" ? S("chat_access_read") : S("chat_access_chat"));
+const chatAccessLabel = (level) => (level === "run" ? S("chat_access_run") : level === "edit" ? S("chat_access_edit") : level === "read" ? S("chat_access_read") : S("chat_access_chat"));
+// The level of a conversation or a project as the page names it ("run" for "edit" with commands).
+const chatLevelOf = (conv) => (conv.access === "edit" && conv.commands ? "run" : conv.access);
 const chatName = (conv) => conv.title || S("chat_untitled");
 // The unsent text of a new conversation is kept for each project on its own.
 const chatDraftKey = () => chat.id || (chat.project ? "project/" + chat.project : "");
@@ -79,8 +93,11 @@ function chatNoTools(target) {
   return (chat.noTools || []).includes(full) ? name.split("/").slice(1).join("/") : "";
 }
 
-// What the choice may do with files ("chat", "read", "edit").
-const chatLevels = (target) => (target.provider && !chatNoTools(target) && chat.access[target.provider.name]) || ["chat"];
+// What the choice may do with files ("chat", "read", "edit", and "run" where its tool can run commands).
+function chatLevels(target) {
+  const levels = (target.provider && !chatNoTools(target) && chat.access[target.provider.name]) || ["chat"];
+  return levels.includes("edit") && (chat.commandTools || []).includes(target.provider.name) ? [...levels, "run"] : levels;
+}
 
 // As chatTarget, for a turn that works in a folder: "Automatic" takes a tool that can (chat.py _model does the same).
 function chatTargetFor(model, access) {
@@ -456,6 +473,8 @@ async function chatLoadList() {
   if (state.tab !== "chat") return;
   chat.list = data.conversations || [];
   chat.access = data.access || {};
+  chat.commandTools = data.commands || [];
+  chat.manualTools = data.manual || [];  // the tools that can wait before each file change ("Manual")
   chat.accessTool = data.access_tool || {};
   chat.noTools = data.no_tools || [];
   chat.connections = data.connections || [];
@@ -490,7 +509,7 @@ function chatDrawList() {
   // a title matches at once; a message once the server answered for this query (its words, in any order)
   const found = q && chat.foundFor === raw ? chat.found : null;
   const rows = chat.list.filter((c) => !q || fold(chatName(c)).includes(q) || (found && found.has(c.id)));
-  const key = [LANG, chat.id, q, found ? found.size : -1, chatGroup(Date.now() / 1000 - 1), (projectNow() || {}).id, JSON.stringify(chat.projects),
+  const key = [LANG, chat.id, q, found ? found.size : -1, chatGroup(Date.now() / 1000 - 1), (projectNow() || {}).id, projectListKey(), JSON.stringify(chat.projects),
     ...rows.map((c) => [c.id, c.title, c.updated, c.running ? 1 : 0, c.schedule ? 1 : 0].join(":"))].join("|");
   if (key === chat.listKey) return;
   chat.listKey = key;
@@ -510,7 +529,8 @@ function chatDrawList() {
         h("button", {type: "button", class: "chat-icon danger", "aria-label": S("chat_delete_named", {name}), title: S("delete"),
           onclick: (e) => chatDelete(e.currentTarget, c)}, icon("trash"))));
   };
-  // the focus in a row (its title, rename or delete) is put back on the same button of the new row
+  // the focus in a row (its title, toggle, rename or delete) is put back on the same button of the new row
+  const headHeld = document.activeElement && document.activeElement.id === "chat-projects-toggle";
   const held = document.activeElement && document.activeElement.closest("#chat-list .chat-row");
   const at = held ? [...held.querySelectorAll("button")].indexOf(document.activeElement) : -1;
   // without a search the rows are grouped under their day; a search lists what it found, newest first
@@ -524,14 +544,22 @@ function chatDrawList() {
   });
   fill($("#chat-list"), q ? null : projectRows(rows, row), rows.length ? grouped
     : h("li", {class: "small muted chat-list-note", role: "status"}, S(q ? "chat_no_match" : "chat_none")));
-  const again = held && $(`#chat-list .chat-row[data-id="${held.dataset.id}"]`);
-  if (again) again.querySelectorAll("button")[at].focus();
+  if (headHeld) $("#chat-projects-toggle")?.focus();
+  else {
+    const again = held && held.dataset.id && $(`#chat-list .chat-row[data-id="${held.dataset.id}"]`);
+    const target = again && again.querySelectorAll("button")[at];
+    if (target) target.focus();
+  }
 }
 
 // pollActivity (live.js) gives the conversations that are being answered now. The list is read again when it
 // marks other ones as "writing…" (a reply ended in a conversation that is not open), and on the slow check, when
 // nothing works (a scheduled message came and went in between).
 function chatActivity(chats, idle) {
+  // a reply that ended in a conversation that is not on the screen; the open one is followed by chatApply
+  const writing = chats.map((c) => c.id);
+  for (const id of chat.writing || []) if (!writing.includes(id) && !(state.tab === "chat" && chat.id === id)) bandCall(id);
+  chat.writing = writing;
   if (state.tab !== "chat" || !chat.ready) return;
   const ids = (rows) => rows.map((c) => c.id).sort().join();
   if (idle || ids(chats) !== ids(chat.list.filter((c) => c.running))) chatLoadList();
@@ -769,8 +797,10 @@ function chatReply(m, facts) {
     chatWho(m.model, chatTime(m.created), Boolean(team) || (m.asks || []).length > 0, false, (m.tools || []).some((name) => name.includes(": "))),  // connections.shown
     // a lead that answered alone, or whose plan failed, has no tasks: the header's mark and one line say it
     team && (team.tasks || []).length ? chatTeamSummary(team, team.status === "done" || Boolean(m.text), true) : null,
-    (m.asks || []).length ? chatAsks(m.asks, true) : null,
-    team && team.status === "alone" ? h("p", {class: "small muted chat-team-alone"}, musician("mehterbasi"), S("chat_team_alone")) : null, body,
+    (m.asks || []).length ? chatAsks(m.asks, true, m.model, m.status === "ok" ? "ok" : m.status === "stopped" ? "stopped" : "failed") : null,
+    team && team.status === "alone" ? h("p", {class: "small muted chat-team-alone"}, musician("mehterbasi"), S("chat_team_alone")) : null,
+    // a summary ("/compact"): the models get it instead of the turns before it
+    m.compact ? h("p", {class: "small chat-compact-note"}, icon("documents"), h("span", {}, S("chat_compact_done"))) : null, body,
     m.status === "stopped" ? h("p", {class: "small muted chat-stopped"}, "■ " + S("chat_stopped")) : null,
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
@@ -1086,16 +1116,25 @@ function chatTeamSummary(team, answered, results) {
       count("failed") ? h("span", {class: "chat-team-bad"}, S("chat_team_count_failed", {count: count("failed")})) : null,
       count("skipped") ? h("span", {class: "muted"}, S("chat_team_count_skipped", {count: count("skipped")})) : null),
     team.note ? h("p", {class: "small muted chat-plan-note", dir: "auto"}, team.note) : null,
+    // a team that still works (its answer is being written) has no status yet
+    chatGraph(team.lead, {failed: "failed", stopped: "stopped", done: "ok", alone: "ok"}[team.status] || "running",
+      tasks.map((t) => ({id: t.id, model: t.model, title: t.title, status: chatTaskState(t, results), needs: t.needs || []}))),
     h("ol", {class: "chat-tasks"}, tasks.map((t) => chatTask(t, titles, {results}))));
 }
 
 // The tasks that the model gave to other models while it answered (asks.py), folded over the reply. done: the reply ended.
 // A question of an older version has no title.
-function chatAsks(asks, done) {
+// The graph of the agents of a reply (graph.js): the lead over the tasks it gave, with their state. lead: the lead's model.
+function chatGraph(lead, leadStatus, tasks) {
+  return typeof agentGraph === "function" && tasks.length ? agentGraph({model: lead || "", status: leadStatus}, tasks, {live: leadStatus === "running"}) : null;
+}
+
+function chatAsks(asks, done, lead = "", leadStatus = done ? "ok" : "running") {
   const title = (a) => a.title || (a.question.length > 160 ? a.question.slice(0, 160) + "…" : a.question);
   return h("details", {class: "chat-team-box chat-team-sum"},
     h("summary", {}, icon("tug"), h("span", {}, S("chat_tasks_summary", {count: asks.length})),
       done && asks.some((a) => a.status === "failed") ? h("span", {class: "chat-team-bad"}, S("chat_team_count_failed", {count: asks.filter((a) => a.status === "failed").length})) : null),
+    chatGraph(lead, leadStatus, asks.map((a, i) => ({id: i + 1, model: a.model, title: title(a), status: a.status, continues: a.continues || null}))),
     h("ol", {class: "chat-tasks"}, asks.map((a, i) => chatTask({...a, id: i + 1, title: title(a), follows: a.continues ? title(asks[a.continues - 1]) : ""}, new Map(),
       {results: done, full: a.question}))));
 }
@@ -1184,6 +1223,8 @@ async function chatCloudOk(model, team, localOnly = chat.ui?.picker.isLocal()) {
   return !other || askConfirm(S("chat_cloud_title"), [S("chat_cloud_team", {provider: other.label || other.name})], S("chat_cloud_go"));
 }
 
+for (const type of ["click", "keydown"]) addEventListener(type, bandAudioOpen, true);  // band.js: the sound of a ready reply
+
 // --- a reply that streams -----------------------------------------------------------------------------------------
 function chatPollSoon(ms) {
   clearTimeout(chat.poll);
@@ -1248,8 +1289,10 @@ function chatStreamUpdate(st) {
     const team = h("div", {class: "chat-team-run", hidden: true});
     const asks = h("div", {class: "chat-team-run", hidden: true});
     const hooks = h("div", {class: "chat-team-run", hidden: true});
-    chat.stream = {el: h("article", {class: "chat-msg assistant streaming", "aria-busy": "true"}, who, phase, team, asks, body, hooks, tools),
-      who, phase, team, asks, hooks, body, tools, model: null, lead: false, used: "", step: "", teamKey: "", asksKey: "", hooksKey: ""};
+    const approvals = h("div", {class: "chat-approvals", hidden: true});
+    chat.stream = {el: h("article", {class: "chat-msg assistant streaming", "aria-busy": "true"}, who, phase, team, asks, body, hooks, tools, approvals),
+      who, phase, team, asks, hooks, body, tools, approvals, waiting: bandThinking(), model: null, lead: false, used: "", step: "", teamKey: "", asksKey: "", hooksKey: "",
+      approvalsKey: ""};
     chat.col.appendChild(chat.stream.el);
   }
   const s = chat.stream;
@@ -1266,7 +1309,7 @@ function chatStreamUpdate(st) {
     const box = s.asks.firstChild, open = box ? box.open : true, kept = chatOpenParts(s.asks);
     s.asksKey = asksKey;
     s.asks.hidden = !asks.length;
-    fill(s.asks, asks.length ? chatAsks(asks, false) : null);
+    fill(s.asks, asks.length ? chatAsks(asks, false, st.model) : null);
     if (asks.length) s.asks.firstChild.open = open;
     chatOpenAgain(s.asks, kept);
     const works = asks.filter((a) => a.status === "running").map((a) => a.model);
@@ -1282,16 +1325,33 @@ function chatStreamUpdate(st) {
     s.hooks.firstChild.open = open;
     if (runs) $("#chat-live").textContent = S("chat_hook_runs", {name: runs.name});
   }
-  const used = (st.activity || []).join(",");
+  const approvals = st.approvals || [], approvalsKey = approvals.map((q) => q.id).join("|");
+  if (approvalsKey !== s.approvalsKey) {
+    const fresh = approvals.length && !approvals.every((q) => s.approvalsKey.includes(q.id));
+    s.approvalsKey = approvalsKey;
+    s.approvals.hidden = !approvals.length;
+    fill(s.approvals, approvals.map(chatApproval));
+    if (fresh) {
+      $("#chat-live").textContent = S(approvals.some((q) => q.kind === "edit") ? "chat_edit_title" : "chat_command_waits");
+      chatFollow();
+    }
+  }
+  const steps = st.steps || [];
+  const used = JSON.stringify([st.activity || [], steps.map((step) => [step.name, step.detail, step.seconds, step.tail || ""])]);
   if (used !== s.used) {
     s.used = used;
-    s.tools.hidden = !used;
-    fill(s.tools, h("span", {class: "chat-used"}, S("chat_tools_using"), " ", (st.activity || []).map((name) => h("span", {class: "chip"}, name))));
+    s.tools.hidden = !(st.activity || []).length && !steps.length;
+    fill(s.tools, chatSteps(st.activity || [], steps, Boolean(s.tools.querySelector("details")?.open)));
   }
   // The turn started again on the server (a session that could not be resumed): its text from the start.
-  if (st.offset < chat.offset) { Object.assign(chat, {offset: 0, text: "", shown: 0}); return; }
+  if (st.offset < chat.offset) {
+    Object.assign(chat, {offset: 0, text: "", shown: 0});
+    fill(s.body, marchingBand());
+    return;
+  }
   chat.offset = st.offset;
   if (!st.text) return;
+  s.waiting.classList.remove("playing");
   chat.text += st.text;
   if (!chat.reveal) chat.reveal = requestAnimationFrame(chatReveal);
 }
@@ -1329,7 +1389,8 @@ function chatTeamUpdate(s, st) {
   const kept = chatOpenParts(s.team);
   s.team.hidden = !tasks.length;
   fill(s.team, !tasks.length ? null : st.phase === "answer" ? chatTeamSummary(st.team, true, false)
-    : h("ol", {class: "chat-team-box chat-tasks"}, tasks.map((t) => chatTask(t, titles))));
+    : [chatGraph(st.team.lead, "running", tasks.map((t) => ({id: t.id, model: t.model, title: t.title, status: chatTaskState(t, false), needs: t.needs || []}))),
+      h("ol", {class: "chat-team-box chat-tasks"}, tasks.map((t) => chatTask(t, titles)))]);
   chatOpenAgain(s.team, kept);
   chatTeamLive(s.team, tasks);
 }
@@ -1343,6 +1404,54 @@ function chatTeamLive(box, tasks) {
     fill(el, h("span", {}, task.written ? S("chat_team_written", {count: task.written.toLocaleString(LANG)}) : S(task.quiet ? "chat_team_quiet" : "chat_team_no_text")),
       task.written ? h("p", {class: "chat-task-tail", dir: "auto"}, (task.written > task.tail.length ? "… " : "") + task.tail) : null);
   }
+}
+
+// A command that waits for the user (command_guard.py): the command and its folder, "Allow", "Always allow" (its pattern is kept
+// by the project, or by this chat) and "Deny". The model learns a refusal and goes on without it.
+function chatApproval(q) {
+  const project = projectNow();
+  const choose = async (button, choice) => {
+    if (!(await act(button, () => api("POST", `/api/chat/${chat.id}/approve`, {id: q.id, choice})))) return;
+    for (const b of button.parentElement.querySelectorAll("button")) b.disabled = true;
+    chat.ui?.text.focus({preventScroll: true});
+    chatPollSoon(0);
+  };
+  const button = (choice, cls, label) => h("button", {type: "button", class: "btn small " + cls, onclick: (e) => choose(e.currentTarget, choice)}, label);
+  const edit = q.kind === "edit";  // "Manual": a file change; "always" allows the other changes of this reply
+  const title = S(edit ? "chat_edit_title" : "chat_command_title");
+  return h("section", {class: "chat-approval" + (edit ? " edit" : ""), "aria-label": title},
+    h("p", {class: "chat-approval-head"}, icon(edit ? "edit" : "terminal"), h("strong", {}, title)),
+    h("pre", {class: "mono chat-approval-command", dir: "ltr", tabindex: "0"}, q.command),
+    edit && q.preview ? h("pre", {class: "mono chat-approval-preview", dir: "ltr", tabindex: "0", "aria-label": S("chat_edit_preview")},
+      q.preview.split("\n").map((line) => h("span", {class: line.startsWith("+ ") ? "add" : line.startsWith("- ") ? "del" : null}, line + "\n"))) : null,
+    !edit && q.cwd ? h("p", {class: "small muted chat-approval-where"}, S("chat_command_where"), " ", h("span", {class: "mono", dir: "ltr"}, q.cwd)) : null,
+    h("div", {class: "row chat-approval-acts"},
+      button("once", "primary", S("chat_command_once")),
+      edit ? button("always", "", S("chat_edit_always"))
+        : q.pattern ? button("always", "", S(project ? "chat_command_always_project" : "chat_command_always_chat", {pattern: q.pattern})) : null,
+      button("deny", "danger", S("chat_command_deny"))));
+}
+
+// What a turn does with its tools while the user waits: the running step with its time, over the steps so far (folded,
+// under the names of the tools used). A step: {name, detail, at, seconds, tail}; seconds is null while it runs; tail: the end
+// of a finished command's output.
+function chatSteps(names, steps, open) {
+  const now = Date.now() / 1000;
+  const line = (step) => {
+    const runs = step.seconds == null;
+    return h("li", {class: "chat-step" + (runs ? " runs" : "")},
+      runs ? h("span", {class: "spinner", "aria-hidden": "true"}) : h("span", {class: "chat-step-mark", "aria-hidden": "true"}, "✓"),
+      h("b", {}, step.name), step.detail ? h("span", {class: "chat-step-detail", dir: "auto"}, step.detail) : null,
+      h("span", {class: "small muted chat-step-time"}, runs ? (typeof step.at === "number" ? h("span", {"data-since": step.at}, duration(step.at, now)) : null)
+        : duration(1, 1 + step.seconds)),
+      step.tail ? h("pre", {class: "mono chat-step-tail", dir: "ltr"}, step.tail) : null);
+  };
+  const running = steps.filter((step) => step.seconds == null);
+  const chips = h("span", {class: "chat-used"}, S("chat_tools_using"), " ", names.map((name) => h("span", {class: "chip"}, name)));
+  if (!steps.length) return chips;
+  return [running.length ? h("ul", {class: "plain chat-steps now"}, running.map(line)) : null,
+    h("details", {class: "chat-steps-box", open: open || null}, h("summary", {}, chips),
+      h("ol", {class: "plain chat-steps"}, steps.map(line)))];
 }
 
 // One frame of a streaming reply: a part of the text that waits is added (more when more waits, so it keeps up with
@@ -1377,9 +1486,11 @@ function chatRender(now) {
   if (!chat.stream || !chat.shown) return;
   const page = chatCodeBars(Markdown.render(chatWithoutMemory(chat.text.slice(0, chat.shown))));
   page.classList.add("chat-md");
-  // the caret after the last text: in the last paragraph, item, heading, cell or code block
+  // The drummer follows the last piece of text and plays only after the stream pauses.
+  const waiting = chat.stream.waiting;
+  waiting.classList.toggle("playing", chat.shown === chat.text.length);
   const spots = page.querySelectorAll("p, li, h1, h2, h3, h4, h5, h6, th, td, pre code");
-  (spots[spots.length - 1] || page).appendChild(h("span", {class: "chat-caret", "aria-hidden": "true"}));
+  (spots[spots.length - 1] || page).appendChild(waiting);
   fill(chat.stream.body, page);
   chatFollow();
 }
@@ -1391,13 +1502,15 @@ function chatStreamEnd(messages) {
   Object.assign(chat, {stream: null, reveal: 0, offset: 0, text: "", shown: 0});
   const plan = (messages || []).some((m) => m.team && m.team.status === "proposed");
   $("#chat-live").textContent = S(plan ? "chat_team_plan_ready" : "chat_reply_ready");
+  if ((messages || []).some((m) => m.status === "stopped")) bandCalled.set(chat.id, Date.now());  // band.js: no call for it
+  else bandCall(chat.id);
 }
 
 // --- the composer -------------------------------------------------------------------------------------------------
 // kept: {model, access, folder, privacy} that the composer held before it is drawn again (showChat).
 function chatDrawComposer(kept) {
   const project = projectNow();
-  const conv = chat.conv || (project ? {access: project.access, privacy: project.privacy, model: project.model} : {}), key = chatDraftKey(), from = kept || conv;
+  const conv = chat.conv || (project ? {access: project.access, commands: project.commands || "", privacy: project.privacy, model: project.model} : {}), key = chatDraftKey(), from = kept || conv;
   const text = h("textarea", {id: "chat-input", class: "chat-input", rows: 1, dir: "auto", maxlength: CHAT_MAX_TEXT,
     placeholder: project ? S("project_placeholder", {name: project.name}) : S("chat_placeholder"), "aria-label": S("chat_message")});
   text.value = chat.drafts.get(key) || "";
@@ -1434,22 +1547,34 @@ function chatDrawComposer(kept) {
     if (retry) { retry.remove(); chatMarkLast(); }
   });
   // What the tool may do: the user's wish, and what the chosen tool allows (chat.access).
-  let wanted = CHAT_ACCESS.includes(from.access) ? from.access : "chat", allowed = ["chat"], level = "chat";
+  // The mode (CHAT_MODES): the user's wish, and what the chosen tool and the project allow. `level` is the mode in force.
+  let wanted = chatModeOf(from), allowed = ["chat"], level = "chat";
+  const wantedAccess = () => CHAT_MODE_RIGHTS[wanted][0];
   const folder = folderField("chat-folder", {value: from.folder || "", note: "chat-folder-note"});
   const folderNote = h("p", {class: "small muted", id: "chat-folder-note"});
   const folderRow = h("div", {class: "stack chat-folder", hidden: true}, h("label", {class: "fld-label", for: "chat-folder"}, S("chat_folder")), folder, folderNote);
-  const setLevel = (a) => { wanted = a; sync(); if (level !== "chat" && !project && !folder.value) folder.open(); else text.focus(); };
-  const accessLabel = (a) => (project ? projectAccessLabel(a) : chatAccessLabel(a));
+  // "Auto" is in the list also when the project does not allow it yet: choosing it opens the project's settings (closed by sync()).
+  let autoClosed = false;
+  const setLevel = (a) => {
+    if (a === "auto" && autoClosed) { sync(); projectSettings(projectNow() || project, true); return; }
+    wanted = a; sync(); if (level !== "chat" && !project && !folder.value) folder.open(); else text.focus();
+  };
+  // While commands run without a question, the composer says so (role "note": it is read with the box, not each time).
+  const autoWarn = h("p", {class: "small warn-text chat-auto-warn", role: "note", hidden: true}, icon("terminal"), h("span", {}, S("chat_commands_auto_warn")));
+  // The mode picker, in the box beside the model (as in the desktop apps): a native select, so keys and screen readers work as usual.
+  const modePick = h("select", {class: "chat-mode-select", "aria-label": S("chat_mode"), onchange: () => setLevel(modePick.value)});
+  const modeBox = h("label", {class: "chat-mode", title: S("chat_mode")}, icon("terminal"), modePick);
+  const modeLabel = (m) => S("chat_mode_" + m);
   picker.setLocal(from.privacy === "local");
   const where = h("span", {class: "small warn-text"});
   const setup = h("button", {type: "button", class: "linkish small", hidden: true, onclick: () => go("setup")}, S("go_setup"));
   // Codex opens files only with a part of its own: named in a project, and in the menu of any other chat.
   const addonOf = (p) => (p && chat.accessTool && chat.accessTool[p.name]) || "";
   const addAddon = async (button) => {
-    const id = addonOf(chatTargetFor(picker.read(), wanted).provider);
+    const id = addonOf(chatTargetFor(picker.read(), wantedAccess()).provider);
     try { if (!id || !(await chatInstall(id, button))) return; await chatLoadList(); }
     catch (err) { toast(err.message, true); return; }
-    if (project && wanted === "chat") wanted = project.access;
+    if (project && wanted === "chat") wanted = chatModeOf(project);
     if (addon.isConnected) { sync(); text.focus(); }
   };
   const addon = h("button", {type: "button", class: "linkish small", id: "chat-addon", hidden: true, onclick: (e) => addAddon(e.currentTarget)}, S("install"));
@@ -1461,7 +1586,7 @@ function chatDrawComposer(kept) {
   let teamWanted = recall("mehteran.chatTeam") === "1", teamWhy = false;  // why: chosen while it is off
   const teamNote = h("p", {class: "small chat-team-note", id: "chat-team-note", hidden: true});
   const leads = () => {
-    const target = chatTargetFor(picker.read(), wanted);
+    const target = chatTargetFor(picker.read(), wantedAccess());
     return Boolean(target.provider) && (chat.connectors || []).includes(target.provider.name) && !chatNoTools(target);
   };
   const teamOff = () => !leads() && (level !== "chat" || Boolean(project));
@@ -1486,13 +1611,13 @@ function chatDrawComposer(kept) {
   let toolsOff = from.tools_off || [];
   const connected = () => (chat.connections || []).filter((c) => !(project && (project.tools_off || []).includes(c.id)) && !(c.project && level === "chat"));
   const toolsBlocked = () => {
-    const target = chatTargetFor(picker.read(), wanted), p = target.provider;
+    const target = chatTargetFor(picker.read(), wantedAccess()), p = target.provider;
     if (chatNoTools(target)) return S("model_no_tools", {name: chatNoTools(target)});
     return p && !(chat.connectors || []).includes(p.name) ? S(addonOf(p) ? "connection_codex" : "connection_tool_no", {name: p.label || p.name}) : "";
   };
   const toggleTool = (id) => {
     const why = toolsBlocked();
-    if (why && addonOf(chatTargetFor(picker.read(), wanted).provider)) return addAddon(addon);
+    if (why && addonOf(chatTargetFor(picker.read(), wantedAccess()).provider)) return addAddon(addon);
     if (why) return say(why, true);
     toolsOff = toolsOff.includes(id) ? toolsOff.filter((x) => x !== id) : [...toolsOff, id].sort();
     sync();  // the note on where the text goes
@@ -1527,19 +1652,17 @@ function chatDrawComposer(kept) {
     item("clip", S("chat_attach"), () => native.click()),
     item("tug", S("chat_team"), toggleTeam, {role: "menuitemcheckbox", checked: teamOn(), why: teamOff() ? S("chat_team_needs_tool") : ""}),
     item("documents", S("chat_suggest"), () => remember(suggestKey(), suggestOn() ? "0" : "1"), {role: "menuitemcheckbox", checked: suggestOn()}),
+    item("zurna", S("chat_sound"), () => { remember("mehteran.chatSound", bandCallOn() ? "0" : "1"); bandCall(); }, {role: "menuitemcheckbox", checked: bandCallOn()}),
     item("clock", S("chat_schedule"), chatScheduleForm),
     h("div", {class: "chat-menu-group chat-menu-skills", role: "group", "aria-label": S("skills_title")},
       h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("skills_title")),
       (chat.skills || []).map((s) => item("skill", s.name, () => toggleSkill(s.name), {role: "menuitemcheckbox", checked: skills.includes(s.name)})),
       item("plus", S("skill_more"), () => go("setup/add"))),
-    allowed.length > 1 ? h("div", {class: "chat-menu-group", role: "group", "aria-label": S("chat_access")},
-      h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("chat_access")),
-      allowed.map((a) => item(null, accessLabel(a), () => setLevel(a), {role: "menuitemradio", checked: level === a}))) : null,
     h("div", {class: "chat-menu-group", role: "group", "aria-label": S("connections_title")},
       h("div", {class: "chat-menu-label", "aria-hidden": "true"}, S("connections_title")),
       connected().map((c) => item("plug", c.name, () => toggleTool(c.id), {role: "menuitemcheckbox", checked: !toolsBlocked() && !toolsOff.includes(c.id), why: toolsBlocked()})),
       item("plus", S("connection_more"), () => go("setup/add"))),
-    addonOf(chatTargetFor(picker.read(), wanted).provider) ? item("folder", S("codex_acp_menu"), () => addAddon(addon)) : null);
+    addonOf(chatTargetFor(picker.read(), wantedAccess()).provider) ? item("folder", S("codex_acp_menu"), () => addAddon(addon)) : null);
   const items = () => [...menu.querySelectorAll(".chat-menu-item")];
   const outside = (e) => { if (!menu.contains(e.target) && !plus.contains(e.target)) closeMenu(false); };
   const onResize = () => closeMenu(false);
@@ -1588,10 +1711,25 @@ function chatDrawComposer(kept) {
   // What the chosen tool may do, and where the text goes: drawn again when the model changes or the tools' state comes.
   const sync = () => {
     picker.refresh();
-    const model = picker.read(), target = chatTargetFor(model, wanted);
+    const model = picker.read(), target = chatTargetFor(model, wantedAccess());
     const p = target.provider;
-    allowed = CHAT_ACCESS.filter((a) => chatLevels(target).includes(a) && !(project && project.access === "read" && a === "edit"));
-    level = allowed.includes(wanted) ? wanted : project && project.access === "read" && wanted === "edit" && allowed.includes("read") ? "read" : "chat";
+    // A mode needs its tool's level ("run" for the modes that run commands) and the project's rights: chat.py limits the same.
+    // "manual" is allowed in any edit project (chat.py: a project without commands only asks for its file changes)
+    const levels = chatLevels(target), byProject = {accept: ["", "ask", "auto"], auto: ["auto"]};
+    allowed = CHAT_MODES.filter((m) => levels.includes(m === "manual" || m === "auto" ? "run" : CHAT_MODE_RIGHTS[m][0])
+      && (m !== "manual" || (p && (chat.manualTools || []).includes(p.name)))
+      && !(project && project.access === "read" && CHAT_MODE_RIGHTS[m][0] === "edit")
+      && !(project && byProject[m] && !byProject[m].includes(project.commands || "")));
+    // what is not allowed falls back to the nearest narrower mode, but never to "plan": that is a way to answer, which the user chooses
+    level = allowed.includes(wanted) ? wanted : [...CHAT_MODES.slice(0, CHAT_MODES.indexOf(wanted))].reverse().find((m) => m !== "plan" && allowed.includes(m)
+      && (CHAT_MODE_RIGHTS[m][0] !== "edit" || CHAT_MODE_RIGHTS[wanted][0] === "edit")) || "chat";
+    autoClosed = Boolean(project) && levels.includes("run") && !allowed.includes("auto");
+    fill(modePick, [...allowed, ...(autoClosed ? ["auto"] : [])].map((m) => h("option", {value: m, selected: m === level, title: S("chat_mode_" + m + "_note")},
+      modeLabel(m) + (m === "auto" && autoClosed ? "…" : ""))));
+    modeBox.hidden = allowed.length < 2;
+    modeBox.title = `${S("chat_mode")}: ${modeLabel(level)} · ${S("chat_mode_" + level + "_note")}`;
+    modeBox.dataset.mode = level;
+    autoWarn.hidden = level !== "auto";
     const blocked = teamOff();
     picker.setLead(teamOn());
     teamWhy = teamWhy && blocked;
@@ -1599,15 +1737,21 @@ function chatDrawComposer(kept) {
     teamNote.classList.toggle("warn-text", blocked);
     fill(teamNote, icon("tug"), h("span", {}, S("chat_team_needs_tool")));
     fill(pills, teamWanted ? pill("tug", S("chat_team"), () => { teamWhy = false; setTeam(false); }, blocked ? S("chat_team_needs_tool") : "") : null,
-      level !== "chat" ? pill(project ? "folder" : null, accessLabel(level), () => setLevel("chat"))
-        // in a project the files are what the user expects: that they are closed is said, and one press opens them
-        : project && allowed.length > 1 ? h("button", {type: "button", class: "chat-pill project-closed", onclick: () => setLevel(allowed[allowed.length - 1])},
-          icon("folder"), h("span", {}, accessLabel("chat"))) : null,
+      // in a project the files are what the user expects: that they are closed is said, and one press opens them
+      level === "chat" && project && allowed.length > 1 ? h("button", {type: "button", class: "chat-pill project-closed",
+        onclick: () => setLevel(allowed.includes(chatModeOf(project)) ? chatModeOf(project) : allowed.filter((m) => m !== "auto").pop())},
+        icon("folder"), h("span", {}, projectAccessLabel("chat"))) : null,
+      // the project's settings allow no commands: the mode alone would promise them
+      CHAT_MODE_RIGHTS[level][0] === "edit" && project && !project.commands && levels.includes("run") ? h("button", {type: "button",
+        class: "chat-pill project-closed", onclick: () => projectSettings(project)}, icon("terminal"), h("span", {}, S("project_commands_off"))) : null,
       guided ? pill("book", S("chat_start_guide"), () => setGuide(false)) : null,
       skills.map((name) => pill("skill", name, () => toggleSkill(name))));
     folderRow.hidden = level === "chat" || Boolean(project);
     const own = p && ["ollama", "openai-local"].includes(p.name);  // Mehteran runs the tools of these (local_agent.py)
-    folderNote.textContent = level === "edit" ? S(own ? "folder_local_edit" : "chat_access_edit_note") : S(own ? "folder_local_read" : "chat_access_read_note");
+    const runs = levels.includes("run");  // the tool can run commands: the modes that change files ask for them
+    folderNote.textContent = ["manual", "auto", "plan"].includes(level) ? S("chat_mode_" + level + "_note")
+      : level === "accept" ? (runs ? S("chat_access_run_note") : S(own ? "folder_local_edit" : "chat_access_edit_note"))
+        : S(own ? "folder_local_read" : "chat_access_read_note");
     const st = p ? providerInfo(p.name) : null;
     const auto = AUTO_KINDS.includes(model);
     const none = auto && providerStates.data && !autoChoice(model);
@@ -1676,13 +1820,39 @@ function chatDrawComposer(kept) {
     text.scrollTop = scroll;
   }
   text.addEventListener("input", drawSend);
+  // "/" at the start of the field: the commands that begin with what is written, over the box. Tab takes the first one.
+  const slashList = h("ul", {class: "chat-slash", id: "chat-slash", role: "list", "aria-label": S("chat_slash_title"), hidden: true});
+  const slashFound = () => {
+    const typed = text.value.match(/^\/(\S*)$/), word = typed ? typed[1].toLowerCase() : "";
+    return typed && !CHAT_SLASH.includes(word) ? CHAT_SLASH.filter((c) => c.startsWith(word)) : [];  // a whole command: the list closes
+  };
+  const takeSlash = (name) => {
+    text.value = `/${name}${["compact", "mode"].includes(name) ? " " : ""}`;
+    text.dispatchEvent(new Event("input"));
+    text.focus();
+  };
+  function drawSlash() {
+    const found = slashFound();
+    slashList.hidden = !found.length;
+    fill(slashList, found.map((name) => h("li", {}, h("button", {type: "button", class: "chat-slash-item", onclick: () => takeSlash(name)},
+      h("b", {class: "mono"}, "/" + name), h("span", {class: "small muted"}, S("chat_slash_" + name))))));
+  }
+  text.addEventListener("input", drawSlash);
+  text.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab" || e.shiftKey || slashList.hidden) return;
+    const found = slashFound();
+    if (!found.length) return;
+    e.preventDefault();
+    takeSlash(found[0]);
+  });
 
-  const box = h("div", {class: "chat-box"}, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
-    h("div", {class: "chat-acts"}, h("span", {class: "chat-box-pick", id: "chat-head-pick"}, picker), steer, stop, send), h("div", {class: "chat-more"}, teamNote, folderRow, status), menu);
+  const box = h("div", {class: "chat-box"}, slashList, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
+    h("div", {class: "chat-acts"}, modeBox, h("span", {class: "chat-box-pick", id: "chat-head-pick"}, picker), steer, stop, send), h("div", {class: "chat-more"}, teamNote, autoWarn, folderRow, status), menu);
   // a file dropped on the chat (chatSetUp) is added here
-  chat.ui = {text, picker, sync, say, drawSend, drawFiles, grow, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles, drawQueue,
+  chat.ui = {text, picker, sync, say, drawSend, drawFiles, grow, drawSlash, setMode: (m) => { setLevel(m); return level; }, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles, drawQueue,
     stop: () => { if (chat.running && !stop.disabled) stop.click(); },
-    settings: () => ({access: level, folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",
+    settings: () => ({access: CHAT_MODE_RIGHTS[level][0], commands: CHAT_MODE_RIGHTS[level][1],
+      folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",
       tools_off: toolsOff})};
   // under the box, only when there is one: a tool's problem, a usage limit
   // Under the box of an empty chat (style.css shows them only there): a start for a few usual requests.
@@ -1759,7 +1929,7 @@ async function chatEnsure(model, epoch, settings = chat.ui.settings()) {
   }
   const conv = chat.conv, id = chat.id;
   if (want.access !== (conv.access || "chat") || want.folder !== (conv.folder || "") || want.privacy !== (conv.privacy || "")
-      || want.tools_off.join() !== (conv.tools_off || []).join()) {
+      || want.commands !== (conv.commands || "") || want.tools_off.join() !== (conv.tools_off || []).join()) {
     const saved = await api("PUT", `/api/chat/${id}`, want);
     if (epoch === chat.epoch) Object.assign(chat.conv, saved);
   }
@@ -1785,6 +1955,47 @@ function chatDrain() {
     files = combinedFiles;
   }
   chatSend({entries, body: {...first.body, text}, files, settings: first.settings});
+}
+
+// The commands of the composer, as in the desktop apps: "/" at the start of the field lists them. compact goes to the model
+// (chat.py send compact=True); the others are done here.
+const CHAT_SLASH = ["compact", "clear", "plan", "manual", "accept", "auto", "mode", "status", "help"];
+
+// A command written in the field: true when it was done here (the field is emptied), {compact: true} for a message that the
+// model answers, null for any other text (it goes as it is).
+function chatSlash(text) {
+  const ui = chat.ui, [word, ...rest] = text.slice(1).split(/\s+/), name = word.toLowerCase(), arg = rest.join(" ").trim();
+  if (!CHAT_SLASH.includes(name)) return null;
+  const done = (message, bad) => {
+    ui.text.value = "";
+    chat.drafts.delete(chatDraftKey());
+    ui.grow();
+    ui.drawSlash();
+    ui.drawSend();
+    ui.say(message || "", bad);
+    return true;
+  };
+  if (name === "compact") {
+    if (!chat.id || !chat.messages.some((m) => m.role === "assistant" && m.status === "ok")) return done(S("chat_compact_nothing"), true);
+    return {compact: true};
+  }
+  if (name === "clear") {
+    const project = projectNow();
+    done();
+    go(project ? "chat/project/" + project.id : "chat");
+    return true;
+  }
+  if (name === "status") {
+    if (!projectNow()) return done(S("chat_slash_project_only"), true);
+    done();
+    chatAsk(S("project_status_ask"));
+    return true;
+  }
+  if (name === "help") return done(CHAT_SLASH.map((c) => `/${c} — ${S("chat_slash_" + c)}`).join(" · "));
+  const mode = name === "mode" ? CHAT_MODES.find((m) => m === arg.toLowerCase() || S("chat_mode_" + m).toLocaleLowerCase(LANG) === arg.toLocaleLowerCase(LANG)) : name;
+  if (!mode) return done(S("chat_slash_modes", {modes: CHAT_MODES.join(", ")}), true);
+  const now = ui.setMode(mode);
+  return done(now === mode ? S("chat_mode_now", {mode: S("chat_mode_" + mode)}) : S("chat_mode_unavailable", {mode: S("chat_mode_" + mode)}), now !== mode);
 }
 
 // A message from a button: it goes as a waiting one does, and what the user has written stays in the field.
@@ -1841,10 +2052,16 @@ async function chatSend(queued) {
       chat.drafts.delete(chatDraftKey());
       ui.clearSkills();
       ui.grow();
+      ui.drawSlash();
     }
     chat.files = chat.files.filter((file) => !files.includes(file));
     ui.drawFiles();
   };
+  if (!queued && !files.length && text.startsWith("/")) {  // a command of the composer (CHAT_SLASH)
+    const done = chatSlash(text);
+    if (done === true) return;
+    if (done) Object.assign(body, done, {team: false, ask: false, suggest: false, guide: false});
+  }
   if (!queued && !files.length && ADDON_COMMAND.test(text)) {  // an install command: no model is needed for it
     if (chat.sending) return;
     chat.sending = true;

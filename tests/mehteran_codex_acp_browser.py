@@ -90,7 +90,7 @@ with TemporaryDirectory() as tmp:
             fails.clear()
             addon.click()
             dialog.get_by_role("button", name="Install").click()
-            page.locator("#chat-composer .chat-pill", has_text="Edits the project files").wait_for()
+            page.locator('#chat-composer .chat-mode[data-mode="accept"]').wait_for()
             assert not addon.is_visible() and not page.get_by_text("needs a small add-on").is_visible()
             page.locator("#chat-composer textarea").fill("Write the first chapter.")
             page.locator("#chat-composer textarea").press("Enter")

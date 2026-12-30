@@ -23,7 +23,7 @@ If Node.js 18 or later is on the computer (Claude Code, Codex and Gemini CLI are
 
 ## Updates
 
-If you got Mehteran with `git clone`, `mehter update` brings it up to date. The launcher runs it before the interface starts. It fetches from GitHub and applies only a fast-forward merge. Without internet or a GitHub sign-in, or when the code was changed on this computer, it skips the update with a message, and Mehteran starts as it is. A copy installed with `npx mehteran` is not updated: to try a new npm release, install it in a new folder with `MEHTERAN_DIR`. If you downloaded a zip file, download the new zip. Your workflows and runs are not in the code folder, so they stay where they are (see [Where your data is](../help/your-data.md)). When the code changes while the interface runs, the page shows a banner: close the terminal window and start Mehteran again.
+If you got Mehteran with `git clone`, `mehter update` brings it up to date. The launcher runs it before the interface starts. It fetches from GitHub and applies only a fast-forward merge. Without internet or a GitHub sign-in, or when the code was changed on this computer, it skips the update with a message, and Mehteran starts as it is. A copy installed with `npx mehteran` is not updated: to try a new npm release, install it in a new folder with `MEHTERAN_DIR`. If you downloaded a zip file, download the new zip. Your workflows and runs are not in the code folder, so they stay where they are (see [Where your data is](../help/your-data.md)). When the code changes while the interface runs, the page shows a banner: click **Restart** on it (see [Troubleshooting](../help/troubleshooting.md#the-page-says-the-code-changed)).
 
 ## Where the tools go
 

@@ -23,7 +23,7 @@ Bilgisayarda Node.js 18 ya da daha yenisi varsa (Claude Code, Codex ve Gemini CL
 
 ## Güncellemeler
 
-Mehteran'ı `git clone` ile aldıysanız, `mehter update` onu günceller. Başlatıcı bunu arayüz başlamadan önce çalıştırır. GitHub'dan çeker ve yalnızca ileri sarma (fast-forward) birleştirmesi uygular. İnternet ya da GitHub girişi yoksa, ya da kod bu bilgisayarda değiştirildiyse güncellemeyi bir mesajla atlar ve Mehteran olduğu gibi açılır. `npx mehteran` ile kurulan kopya güncellenmez: yeni bir npm sürümünü denemek için onu `MEHTERAN_DIR` ile yeni bir klasöre kurun. Zip dosyası indirdiyseniz yeni zip'i indirin. İş akışlarınız ve çalıştırmalarınız kod klasöründe değildir, oldukları yerde kalırlar (bkz. [Verileriniz nerede](../help/your-data.md)). Arayüz çalışırken kod değişirse sayfada bir uyarı çıkar: terminal penceresini kapatıp Mehteran'ı yeniden başlatın.
+Mehteran'ı `git clone` ile aldıysanız, `mehter update` onu günceller. Başlatıcı bunu arayüz başlamadan önce çalıştırır. GitHub'dan çeker ve yalnızca ileri sarma (fast-forward) birleştirmesi uygular. İnternet ya da GitHub girişi yoksa, ya da kod bu bilgisayarda değiştirildiyse güncellemeyi bir mesajla atlar ve Mehteran olduğu gibi açılır. `npx mehteran` ile kurulan kopya güncellenmez: yeni bir npm sürümünü denemek için onu `MEHTERAN_DIR` ile yeni bir klasöre kurun. Zip dosyası indirdiyseniz yeni zip'i indirin. İş akışlarınız ve çalıştırmalarınız kod klasöründe değildir, oldukları yerde kalırlar (bkz. [Verileriniz nerede](../help/your-data.md)). Arayüz çalışırken kod değişirse sayfada bir uyarı çıkar: uyarıdaki **Yeniden başlat**'a tıklayın (bkz. [Sorun giderme](../help/troubleshooting.md#sayfa-kodun-değiştiğini-söylüyor)).
 
 ## Araçlar nereye kurulur
 

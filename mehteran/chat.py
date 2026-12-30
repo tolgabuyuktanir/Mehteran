@@ -81,10 +81,11 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import addons, asks, chat_code, checkpoints, code_map, connections, copies, doc_search, folder_tools, guide_help, hooks, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team
+from . import addons, asks, chat_code, checkpoints, code_map, connections, copies, doc_search, folder_tools, guide_help, hooks, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team, toolstream
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
+from .providers import command_guard
 
 MAX_CONVERSATIONS = 500
 TITLE_LIMIT = 120
@@ -97,7 +98,7 @@ MAX_FILES = 10         # attachments of one message
 MAX_RUNNING = 3        # turns at once in this process
 MEMORY_LINES = 3       # MEMORY: lines taken from the end of one reply
 ACCESS = ("chat", "read", "edit")
-RIGHTS = ("access", "folder", "privacy")  # what a turn was checked with
+RIGHTS = ("access", "folder", "privacy", "commands")  # what a turn was checked with
 CHARS_PER_TOKEN = 3    # a low estimate, as ollama.py uses: rather drop a turn too early than overflow the context
 UPLOAD_RE = re.compile(r"[0-9a-f]{32}\Z")
 SCHEDULE_RE = re.compile(r"[0-9a-f]{12}\Z")
@@ -113,8 +114,33 @@ LEFT_OUT = "[{count} earlier turns were left out to fit the model's context.]"
 NEW_MESSAGE = "The user's new message (write your reply in the language of this message):"
 STOPPED = "[The user stopped this reply here.]"
 UNDONE = "[The user undid the file changes of this reply: the files are as they were before it.]"
+COMPACT_PROMPT = ("Summarize this conversation so far, so that the work can go on from your summary alone: the goal, the decisions, "
+                  "where the work stands (files changed, what works, what failed), the open questions, the next steps, and the facts "
+                  "and names that must not be lost. Keep exact paths, commands and identifiers. Do not use any tool and change no "
+                  "file. Write in the language of the conversation, in at most about 400 words, with short headings.")
 BLANK = {"title": "", "created": 0.0, "updated": 0.0, "model": "", "access": "chat", "folder": "", "privacy": "",
-         "project": "", "sessions": {}, "schedule": "", "last_id": 0, "tools_off": []}
+         "project": "", "sessions": {}, "schedule": "", "last_id": 0, "tools_off": [], "commands": "", "allowed_commands": []}
+# A chat's mode (the page's mode picker): "plan" with access "read"; "manual", "ask" (Accept edits) and "auto" with "edit".
+COMMAND_MODES = ("", "plan", *command_guard.MODES)
+PLAN_NOTE = ("Plan mode: change nothing and run no command. Read what you need in the user's folder, then answer with a short "
+             "numbered plan: the files you would change and how, the commands you would run, and the open questions. End by asking "
+             "the user to switch to a mode that changes files (Manual, Accept edits or Auto) to carry the plan out.")
+# What a model that may run commands is told (command_guard.py decides on each command).
+COMMANDS_NOTE = {
+    "manual": ("You can change files in the user's folder and run commands there with your shell tool. Each file change and each "
+               "command waits until the user allows it on the screen. Make one change at a time and say first in one sentence what "
+               "it is for. When the user refuses something, do not do it another way: go on without it or ask the user."),
+    "ask": ("You can run commands in the user's folder with your shell tool, for example the tests or a build. Each command waits until "
+            "the user allows it on the screen. Run one command at a time, and say first in one sentence what it is for. When the user "
+            "refuses a command, do not run it another way: go on without it or ask the user."),
+    "auto": ("You can run commands in the user's folder with your shell tool, for example the tests or a build. They run without a "
+             "question; a command that cannot be undone or that sends data out still waits for the user. Run only what the "
+             "message needs, never outside the folder, and say in your reply which commands you ran."),
+}
+# What it is told when the project's settings allow no commands: else it guesses why its shell tool is missing.
+COMMANDS_OFF = ("You cannot run commands in this chat: the settings of its project do not allow them. When the user asks for something "
+                "that needs a command, say so, and that the user can allow commands in the project's settings, under what the tools "
+                "may do. Do not guess another reason.")
 
 
 class NotFound(RunError):
@@ -218,7 +244,8 @@ def build_prompt(messages: list[dict], new: dict, *, style: str, memory_text: st
     style "text" (a command-line tool): one prompt: the memory, the earlier messages between data tags, each with
     its role and the model that wrote it, then the new message. A first message with no memory is sent as written.
     The oldest messages are left out first until the estimate fits `context` (tokens); the new message always stays."""
-    earlier = [m for m in messages if upto < m["id"] < new["id"] and (m["role"] == "user" or m.get("status") == "ok" or (m.get("status") == "stopped" and m.get("text")))]
+    since = max(upto, compact_cut(messages, new["id"]) - 0.5)  # after a summary ("/compact") the summary and what follows it
+    earlier = [m for m in messages if since < m["id"] < new["id"] and (m["role"] == "user" or m.get("status") == "ok" or (m.get("status") == "stopped" and m.get("text")))]
     newest = _content(new)
     budget = (context - min(context // 4, 8192)) * CHARS_PER_TOKEN  # the rest is room for the reply
     used = len(newest) + len(memory_text) + len(CHAT_SYSTEM) + len(DATA_NOTE)
@@ -261,7 +288,20 @@ def _message(role: str, **fields) -> dict:
     return {"id": 0, "role": role, "text": "", "model": "", "created": time.time(), "status": "ok", "error": "",
             "error_key": None, "error_params": None, "until": None, "files": [], "source": "", "seconds": None,
             "tools": [], "memory": [], "memory_left": 0, "team": None, "ask": False, "asks": [],
-            "skills": [], "suggest": False, "guide": False, "offers": [], "hooks": [], "changes": None, **fields}
+            "skills": [], "suggest": False, "guide": False, "offers": [], "hooks": [], "changes": None, "compact": False, **fields}
+
+
+def compact_cut(messages: list[dict], before) -> int:
+    """The id of the last summary of the conversation ("/compact") before the message `before`, 0 without one. The turns before
+    it no longer go to the models: the summary stands for them."""
+    return max([int(m["id"]) for m in messages if m["role"] == "assistant" and m.get("compact") and m.get("status") == "ok"
+                and m["id"] < before], default=0)
+
+
+def compact_prompt(message: dict) -> str:
+    """What a "/compact" message asks of the model: its text after the command is what the summary should keep in view."""
+    focus = message.get("text", "").strip().removeprefix("/compact").strip()
+    return COMPACT_PROMPT + (f" Give special attention to: {focus}" if focus else "")
 
 
 def _error(error) -> dict:
@@ -296,6 +336,7 @@ class Turn:
         self.lang = i18n.current()
         self.local_only = False
         self.tools: list[str] = []   # the tool names the worker has reported so far (result.json)
+        self.steps: list[dict] = []  # its last tool steps (result.json), shown while the turn waits
         self.given: list[str] = []   # what Mehteran itself looked up for the model, named as a used tool
         self.ask = False             # the model may give tasks to other models
         self.suggest = False         # the model may offer a workflow or a missing tool (offers.py)
@@ -313,6 +354,9 @@ class Turn:
         self.live_input: Path | None = None
         self.live_rights: tuple = ()
         self.live_messages: dict[int, Path] = {}
+        self.compact = False                    # the answer is a summary of the conversation ("/compact")
+        self.commands: Path | None = None       # where its commands wait for the user's answer (command_guard.py)
+        self.commands_spec: Path | None = None  # the rules that decide on them
 
     def live_token(self) -> str:
         path = self.live_input
@@ -365,11 +409,19 @@ class Chats:
         """The conversation with the folder and the limits of its project. `_own` keeps what was chosen for the
         conversation itself. A project that is gone gives no folder (check() refuses the turn)."""
         if not conv["project"]:
-            return conv
-        own = conv.get("_own") or {"access": conv["access"], "privacy": conv["privacy"]}
+            commands = conv["commands"] if (conv["access"] == "edit" and conv["commands"] in command_guard.MODES) or \
+                (conv["access"] == "read" and conv["commands"] == "plan") else ""
+            return {**conv, "commands": commands}
+        own = conv.get("_own") or {key: conv[key] for key in ("access", "privacy", "commands")}
         project = projects.find(self.home, conv["project"])
-        access, privacy = projects.limits(project, **own) if project else ("chat", own["privacy"])
-        return {**conv, "_own": own, "access": access, "privacy": privacy, "folder": project["folder"] if project else ""}
+        access, privacy = projects.limits(project, own["access"], own["privacy"]) if project else ("chat", own["privacy"])
+        commands = projects.commands_limit(project, own.get("commands", ""), access) if project else ""
+        return {**conv, "_own": own, "access": access, "privacy": privacy, "commands": commands, "folder": project["folder"] if project else ""}
+
+    def _allowed(self, conv: dict) -> list:
+        """The command patterns that the user allowed for always: the project's for a chat of a project, else the chat's."""
+        project = projects.find(self.home, conv["project"]) if conv["project"] else None
+        return command_guard.clean_allowed((project or {}).get("allowed_commands") if conv["project"] else conv["allowed_commands"])
 
     def _store(self, folder: Path, conv: dict) -> None:
         tmp = folder / f"conversation.json.{secrets.token_hex(4)}.tmp"
@@ -444,6 +496,12 @@ class Chats:
             if key == "tools_off":  # the connections that this chat does not use
                 out[key] = connections.ids(value)
                 continue
+            if key == "allowed_commands" and isinstance(value, list):  # the user removes a pattern of "always allow"
+                out[key] = command_guard.clean_allowed(value)
+                continue
+            if key == "commands" and value in COMMAND_MODES:
+                out[key] = value
+                continue
             if key not in ("title", "model", "access", "folder", "privacy", "schedule", "project") or not isinstance(value, str):
                 raise RunError([t("bad_request")])
             if key == "title":
@@ -496,7 +554,8 @@ class Chats:
         conv.update(self._clean({"title": title, **fields}, conv))
         if conv["project"]:
             project = projects.get(self.home, conv["project"])
-            conv.update({"access": project["access"], "model": project["model"], **{k: v for k, v in conv.items() if k in fields}})
+            conv.update({"access": project["access"], "model": project["model"], "commands": project.get("commands") or "",
+                         **{k: v for k, v in conv.items() if k in fields}})
             conv = self.in_project(conv)
         with self.lock:
             if sum(1 for p in self.root.iterdir() if RUN_ID_RE.match(p.name)) >= MAX_CONVERSATIONS:
@@ -634,7 +693,7 @@ class Chats:
 
     def project_update(self, project_id: str, changes: dict) -> dict:
         with self.lock:
-            if "access" in changes or "privacy" in changes:
+            if "access" in changes or "privacy" in changes or "commands" in changes:
                 self._project_free(project_id)  # a running turn was checked with the rights it has
             project = projects.update(self.home, project_id, changes)
         if not doc_search.searched(project):
@@ -744,6 +803,18 @@ class Chats:
         adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
         return tuple(getattr(adapter, "chat_access", ("chat",))) if adapter else ("chat",)
 
+    def commands_of(self, provider: str) -> bool:
+        """Can a chat turn of this provider's tool run commands that the user allows (its adapter's chat_commands)?"""
+        spec = self.engine.provider_cfg["providers"].get(provider) or {}
+        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        return bool(adapter) and bool(adapter.chat_commands)
+
+    def manual_of(self, provider: str) -> bool:
+        """Can this provider's tool wait for the user before each file change ("Manual"; its adapter's chat_manual)?"""
+        spec = self.engine.provider_cfg["providers"].get(provider) or {}
+        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        return bool(adapter) and bool(adapter.chat_manual)
+
     def can_use_tools(self, name: str) -> bool:
         """False for a local model that cannot call tools: it only chats, without a folder and without connections."""
         provider, model, _ = adapters.split(name)
@@ -800,6 +871,8 @@ class Chats:
                 raise RunError([t("chat_unattended_edit")])
             if access not in self.access_of(adapters.split(resolved)[0]):
                 raise RunError([t("chat_access_unsupported", name=adapters.split(resolved)[0])])
+            if access == "edit" and conv.get("commands") == "manual" and not self.manual_of(adapters.split(resolved)[0]):
+                raise RunError([t("chat_manual_unsupported", name=adapters.split(resolved)[0])])  # it would change files without asking
             if not self.can_use_tools(resolved):
                 raise RunError([t("chat_model_no_tools", name=resolved)])
         return resolved
@@ -820,16 +893,19 @@ class Chats:
 
     # --- turns ---
     def send(self, conv_id: str, text: str, model: str, files=(), source: str = "", unattended: bool = False,
-             team_mode: bool = False, ask: bool = False, suggest: bool = False, chosen=(), guide: bool = False) -> int:
+             team_mode: bool = False, ask: bool = False, suggest: bool = False, chosen=(), guide: bool = False, compact: bool = False) -> int:
         """Adds the user's message and starts the reply in a thread. Returns the id of the user message.
         files: upload ids. team_mode: `model` is the lead of a team and its first turn is a plan (team.py). ask: the
         model that answers may give tasks to other models (asks.py). suggest: the model may offer a workflow or a missing tool
         under its reply (offers.py); not for a team or a schedule, where nobody reads along.
         chosen: the names of the skills that the user chose for this message (skills.py). guide: the message is a question about
-        Mehteran, so the model gets the parts of the user guide that fit (guide_help.py).
+        Mehteran, so the model gets the parts of the user guide that fit (guide_help.py). compact: "/compact": the reply is a summary
+        of the conversation, and the turns before it go to the models no more (compact_cut); `text` is the command as written.
         Raises RunError when the turn is refused (Busy while a turn runs)."""
         folder = self._dir(conv_id)
         self._reserve(conv_id)
+        if compact and (team_mode or ask or files or not any(m["role"] == "assistant" and m["status"] == "ok" for m in self._read(folder))):
+            raise RunError([t("chat_compact_nothing")])
         if not isinstance(text, str) or len(text) > TEXT_LIMIT:
             raise RunError([t("chat_text_too_long", limit=TEXT_LIMIT)])
         if not isinstance(files, (list, tuple)) or len(files) > MAX_FILES:
@@ -858,8 +934,8 @@ class Chats:
             if conv["access"] == "edit":
                 self._folder_free(conv["folder"], edits_only=True)
             message = _message("user", text=text, model=resolved, source="schedule" if source == "schedule" else "",
-                               team=True if team_mode else None, ask=ask, skills=chosen, guide=guide,
-                               suggest=suggest and not team_mode and not unattended)
+                               team=True if team_mode else None, ask=ask, skills=chosen, guide=guide and not compact, compact=compact,
+                               suggest=suggest and not team_mode and not unattended and not compact)
             message["id"] = self._next_id(folder, conv)
             message["files"] = self._attach(folder, message["id"], uploads)
             if not conv["title"]:
@@ -868,7 +944,7 @@ class Chats:
                 conv["model"] = model.strip()  # what the user chose (also `auto`): the picker shows it next time
             self._append(folder, conv, message)
             turn = self._begin(folder, message["id"], resolved, unattended, conv)
-            turn.ask, turn.suggest = ask, message["suggest"]
+            turn.ask, turn.suggest, turn.compact = ask, message["suggest"], compact
             if team_mode:
                 turn.kind, turn.phase = "plan", "plan"
         self._start(turn)
@@ -1038,6 +1114,7 @@ class Chats:
                 shutil.rmtree(folder / "files" / str(dropped["id"]), ignore_errors=True)
             turn = self._begin(folder, messages[-1]["id"], resolved, False, conv)
             turn.ask = messages[-1]["ask"] is True and self.leads(resolved)
+            turn.compact = messages[-1].get("compact") is True
             # the user's choice was made for the kind of model that was asked first (off at first for a local one)
             turn.suggest = messages[-1].get("suggest") is True and self.engine.is_local(resolved) == self.engine.is_local(first)
         self._start(turn)
@@ -1087,7 +1164,40 @@ class Chats:
             return False
         turn.abort.set()
         turn.cut.set()
+        command_guard.stop(turn.commands)  # a command that waits for an answer is refused at once
         return True
+
+    def approve(self, conv_id: str, ask_id: str, choice: str) -> None:
+        """The user's answer to a command that waits (command_guard.py): "once", "always" (its pattern is kept by the project, or
+        by the chat without a project, and holds at once for the rest of the turn) or "deny"."""
+        folder = self._dir(conv_id)
+        if choice not in ("once", "always", "deny"):
+            raise RunError([t("bad_request")])
+        with self.lock:
+            turn = self.turns.get(conv_id)
+            question = next((q for q in command_guard.pending(turn.commands) if q["id"] == ask_id), None) if turn and turn.commands else None
+            if question is None or not command_guard.answer(turn.commands, ask_id, choice):
+                raise Busy([t("chat_command_gone")])
+            if choice == "always" and question.get("kind") == "edit":  # the other file changes of this turn: not kept after it
+                try:
+                    spec = command_guard.load_spec(str(turn.commands_spec))
+                    command_guard.write_spec(str(turn.commands_spec), {**spec, "edits_ok": True})
+                except (OSError, ValueError):
+                    pass
+                return
+            if choice == "always" and question.get("pattern"):  # kept only once the answer was taken
+                conv = self._load(folder)
+                kept = [*self._allowed(conv), question["pattern"]]
+                if conv["project"]:
+                    projects.update(self.home, conv["project"], {"allowed_commands": kept})
+                else:
+                    conv["allowed_commands"] = command_guard.clean_allowed(kept)
+                    self._store(folder, conv)
+                try:
+                    spec = command_guard.load_spec(str(turn.commands_spec))
+                    command_guard.write_spec(str(turn.commands_spec), {**spec, "allowed": command_guard.clean_allowed([*spec.get("allowed", []), question["pattern"]])})
+                except (OSError, ValueError):
+                    pass  # this command still runs; the next one of the turn is asked again
 
     def steer(self, conv_id: str, token: str, text: str) -> int:
         """Adds a text instruction to the running Claude call identified by its inbox token."""
@@ -1145,16 +1255,17 @@ class Chats:
             turn = self.turns.get(conv_id)
             messages = [m for m in self._read(folder) if m["id"] > after]
         messages = self._shown(folder, messages)
-        out = {"running": turn is not None, "text": "", "offset": max(0, offset), "activity": [], "model": "",
+        out = {"running": turn is not None, "text": "", "offset": max(0, offset), "activity": [], "steps": [], "model": "",
                "started": None, "messages": messages, "phase": "", "phase_started": None, "quiet": False, "team": None, "asks": [], "hooks": []}
         if turn is not None:
             out["live_input"] = turn.live_token()
+            out["approvals"] = command_guard.pending(turn.commands) if turn.commands else []
             try:  # the turn started again (a session that could not be resumed): its text from the start
                 offset = offset if offset <= turn.stream.stat().st_size else 0
             except OSError:
                 offset = 0
             text, next_offset = livelog.read(turn.stream, offset)
-            out.update(text=text, offset=next_offset, activity=self._tools(turn), model=turn.model, started=turn.started,
+            out.update(text=text, offset=next_offset, activity=self._tools(turn), steps=turn.steps, model=turn.model, started=turn.started,
                        phase=turn.phase, phase_started=turn.phase_started, quiet=self._quiet(turn.model, turn.where))
             out["hooks"] = [dict(item) for item in turn.hooks.ran] if turn.hooks else []
             with self.lock:
@@ -1190,11 +1301,17 @@ class Chats:
             return ""
 
     def _tools(self, turn: Turn) -> list[str]:
-        """The tools used so far: the worker writes result.json again each time it sees a new one."""
-        found = self._outcome(turn.result).get("tools")
+        """The tools used so far: the worker writes result.json again each time it sees a new one. turn.steps: its
+        last steps as the page shows them while it waits."""
+        outcome = self._outcome(turn.result)
+        found, steps = outcome.get("tools"), outcome.get("steps")
         if isinstance(found, list):  # else the file is being replaced now: what was read before stands
             turn.tools = list(dict.fromkeys(connections.shown(self.home, str(name)[:80]) for name in found[:50]
                                             if name not in TASK_TOOLS))  # the tasks are shown instead
+        if isinstance(steps, list):
+            turn.steps = [{"name": connections.shown(self.home, str(step.get("name"))[:80]), "detail": str(step.get("detail") or "")[:200],
+                           "at": step.get("at"), "seconds": step.get("seconds")}
+                          for step in steps[-toolstream.STEPS_KEPT:] if isinstance(step, dict) and step.get("name") not in TASK_TOOLS]
         return list(dict.fromkeys([*turn.given, *turn.tools]))
 
     # --- one turn, in its thread ---
@@ -1221,6 +1338,7 @@ class Chats:
             print(f"[mehteran chat] {type(e).__name__}: {e}", flush=True)
             reply.update(status="failed", error=f"{type(e).__name__}: {e}"[:2000])
         reply["seconds"] = round(time.time() - turn.started, 1)
+        reply["compact"] = turn.compact and reply["status"] == "ok" and bool(reply["text"].strip())
         reply["hooks"] = turn.hooks.ran if turn.hooks else []
         if turn.entry:  # also when the turn failed or was stopped
             reply["changes"] = self._changed(turn)
@@ -1365,8 +1483,10 @@ class Chats:
         messages = [m for m in self._read(folder) if m["id"] <= last_user]
         new = messages[-1]
         self._extract(folder, new, turn)
-        messages = [{**m, "content": self._text(folder, m) + (f"\n\n{UNDONE}" if self._undo_state(folder.name, m).get("undone") else "")}
+        messages = [{**m, "content": compact_prompt(m) if m.get("compact") and m["role"] == "user" else
+                     self._text(folder, m) + (f"\n\n{UNDONE}" if self._undo_state(folder.name, m).get("undone") else "")}
                     for m in messages]
+        cut = compact_cut(messages, new["id"] + 1)
         messages[-1] = self._with_skills(messages[-1], turn.model)
         rounds = [*messages, *more]
         new = rounds[-1]
@@ -1423,7 +1543,8 @@ class Chats:
             tools_mark = f"{tools_mark} python".strip()
         # The tool's own session continues only with the same access, folder and connections: it was started with those rights.
         resume = style == "text" and bool(known.get("id")) and known.get("access") == access and known.get("folder") == where \
-            and bool(known.get("ask")) == turn.ask and known.get("tools", "") == tools_mark
+            and bool(known.get("ask")) == turn.ask and known.get("tools", "") == tools_mark \
+            and not (cut and float(known.get("upto") or 0) <= cut)  # after a "/compact" a session starts anew from the summary
         skill_marks = skills.marks(self.home)
         if not set(known.get("skill_marks") or []) <= set(skill_marks):
             resume = False  # the session may have read a skill that is deleted, switched off or changed now
@@ -1464,6 +1585,23 @@ class Chats:
             chat = {"system": CHAT_SYSTEM if together else f"{CHAT_SYSTEM} {connections.ALONE}", "access": access, "folder": where, "cwd": str(work),
                     "session": {"id": session_id, "resume": resume}, "stream": str(turn.stream), "result": str(turn.result),
                     "unattended": turn.unattended}
+            if access == "edit" and conv["commands"] in command_guard.MODES and self.commands_of(provider):
+                asked = turn.folder / "commands"
+                shutil.rmtree(asked, ignore_errors=True)  # a retry: the questions of the earlier attempt
+                asked.mkdir(parents=True)
+                spec_file = turn.folder / "commands.json"
+                no_commands = bool(project) and not (project or {}).get("commands")  # "manual" in a project that runs no command
+                command_guard.write_spec(str(spec_file), {"mode": conv["commands"], "allowed": self._allowed(conv), "asks": str(asked),
+                                                          "home": str(self.home), "folder": where, "unattended": turn.unattended,
+                                                          "seconds": command_guard.SECONDS, "no_commands": no_commands})
+                with self.lock:
+                    turn.commands, turn.commands_spec = asked, spec_file
+                chat.update(commands=str(spec_file), edits_asked=conv["commands"] == "manual" and not turn.unattended)
+                chat["system"] = f"{chat['system']} {COMMANDS_NOTE[conv['commands']]}" + (" Commands are off in this project." if no_commands else "")
+            elif access == "edit" and project and not project.get("commands") and self.commands_of(provider):
+                chat["system"] = f"{chat['system']} {COMMANDS_OFF}"
+            elif access == "read" and conv["commands"] == "plan":
+                chat["system"] = f"{chat['system']} {PLAN_NOTE}"
             if spec.get("adapter") == "claude" and not (turn.unattended or turn.ask or more):
                 live = turn.folder / str(uuid.uuid4())
                 live.mkdir()
@@ -1501,12 +1639,13 @@ class Chats:
                 resume = False  # the tool no longer knows its session: a new one, with the whole context
                 for old in (turn.result, turn.stream):  # what the first attempt wrote is not part of the reply
                     old.unlink(missing_ok=True)
-                turn.tools = []
+                turn.tools, turn.steps = [], []
                 if more:
                     turn.stream.write_text(written, encoding="utf-8")
             finally:
                 with self.lock:
                     turn.live_input = None
+                command_guard.stop(turn.commands)
         if documents:
             doc_search.go_on(self.home, project["id"])
         result = self._outcome(turn.result)

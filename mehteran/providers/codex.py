@@ -60,6 +60,11 @@ class Codex(Adapter):
         return ("chat", "read", "edit") if codex_acp.ready() else ("chat",)
 
     @property
+    def chat_commands(self) -> bool:
+        from .. import codex_acp
+        return codex_acp.ready()
+
+    @property
     def chat_tools(self) -> bool:
         from .. import codex_acp
         return codex_acp.ready()

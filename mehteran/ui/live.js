@@ -22,6 +22,7 @@ const ICONS = {
   education: ["M3.5 5.5c3-1 5.8-.6 8.5 1.2 2.7-1.8 5.5-2.2 8.5-1.2v7c-3-1-5.8-.6-8.5 1.2-2.7-1.8-5.5-2.2-8.5-1.2Z", "M12 6.7v7.5",
     "M9 16.5l6 4", "M15 16.5l-6 4"],  // an open book on a rahle, the folding reading stand
   developers: ["M8.5 8 4 12l4.5 4", "M15.5 8 20 12l-4.5 4", "M13.5 5.5l-3 13"],
+  terminal: ["M3.5 5h17v14h-17Z", "M7 9.5l3 2.5-3 2.5", "M12.5 15h4.5"],  // a command that a chat runs (command_guard.py)
   exams: ["M6 3.5h12v17H6Z", "M9 8.5l1.5 1.5L13.5 7", "M9 14.5l1.5 1.5 3-3", "M15 9h1.5", "M15 15h1.5"],
   everyday: ["M5 10h11v2.5a5.5 5.5 0 0 1-11 0Z", "M16 11.2h1.3a2.1 2.1 0 0 1 0 4.2h-2", "M3.5 20.5h14", "M8.5 3.5c-.9 1.1.9 1.9 0 3.2",
     "M12.5 3.5c-.9 1.1.9 1.9 0 3.2"],  // a cup of coffee
@@ -53,6 +54,7 @@ const ICONS = {
   // the chat: "more" (a plus), send (an arrow up), the end of the thread (an arrow down), copy (two sheets), a new
   // conversation (a pencil over a sheet), a search (a lens)
   plus: ["M12 5v14", "M5 12h14"],
+  chevron: ["M9 6l6 6-6 6"],
   up: ["M12 19V5", "M6 11l6-6 6 6"],
   down: ["M12 5v14", "M6 13l6 6 6-6"],
   copy: ["M9 9h10.5v11.5H9Z", "M15 9V3.5H4.5V15H9"],
@@ -173,6 +175,15 @@ function usageBars(entry, compact) {
   return compact || !seen ? bars : [...bars, h("p", {class: "small muted"}, S("usage_observed", {time: fmtTime(seen)}))];
 }
 
+const usageUnavailable = (entry) => entry?.tool === "antigravity" ? S("usage_antigravity_unavailable") : "";
+
+function usageReport(entry, compact) {
+  const bars = usageBars(entry, compact);
+  if (bars.length) return bars;
+  const unavailable = usageUnavailable(entry);
+  return unavailable ? h("p", {class: "small muted"}, unavailable) : null;
+}
+
 // Near a limit: "bad" while a limit is active or a window is at 95 %, "warn" from 80 %.
 function usageLevel(entry) {
   if (!entry) return "";
@@ -189,7 +200,7 @@ function usageHintText(provider) {
   const windows = reportedWindows(entry).filter((w) => !w.expired);
   if (windows.length) return windows.map((w) => `${w.label}: ${usageLeft(w)}`).join(" · ");
   const five = entry.windows && entry.windows["5h"];
-  return five && five.calls ? S("hint_calls_5h", {count: five.calls}) : "";
+  return [usageUnavailable(entry), five && five.calls ? S("hint_calls_5h", {count: five.calls}) : ""].filter(Boolean).join(" · ");
 }
 
 // A hint element that follows a provider choice: hint.show("claude").
@@ -219,7 +230,7 @@ async function fillUsageSlots(force) {
   if (!slots.length) return;
   await loadUsage(force);
   document.querySelectorAll(".usage-slot").forEach((slot) => fill(slot, usageBox(slot.dataset.provider)));
-  document.querySelectorAll(".usage-mini").forEach((slot) => fill(slot, usageBars(usageOf(slot.dataset.provider), true)));
+  document.querySelectorAll(".usage-mini").forEach((slot) => fill(slot, usageReport(usageOf(slot.dataset.provider), true)));
   document.querySelectorAll(".usage-cell").forEach((slot) => fill(slot, usageCell(slot.dataset.provider)));
   drawUsageChip();
 }
@@ -232,7 +243,7 @@ function usageCell(provider) {
   if (entry && entry.resets_at > Date.now() / 1000) return h("span", {class: "small bad-text"}, S("hint_limited", {time: fmtTime(entry.resets_at)}));
   const five = entry && entry.windows && entry.windows["5h"];
   return h("span", {class: "small muted"}, (providerInfo(provider) || {}).local ? S("usage_left_local")
-    : [S("usage_left_none"), five && five.calls ? " " + S("hint_calls_5h", {count: five.calls}) : ""]);
+    : [usageUnavailable(entry) || S("usage_left_none"), five && five.calls ? " " + S("hint_calls_5h", {count: five.calls}) : ""]);
 }
 
 // Asks the tools again now (Claude Code: its own "/usage" report, no model call).
@@ -262,12 +273,12 @@ function usageBox(provider) {
       limited ? [" · ", h("b", {"data-until": entry.resets_at}, S("resets_in", {time: duration(Date.now() / 1000, entry.resets_at)}))] : null,
       quota.message ? h("div", {class: "muted"}, quota.message) : null));
   }
-  // What the tool reports itself: Codex from its session logs, Claude Code from its "/usage"; "unknown" otherwise.
+  // What the tool reports itself, or what we can say when the report is missing.
   const tool = entry ? entry.tool : null;
-  const bars = usageBars(entry, false);
+  const report = usageReport(entry, false);
   parts.push(h("div", {class: "usage-reported"}, h("span", {class: "small fld-label"}, S("usage_left_title")),
-    bars.length ? bars : h("p", {class: "small muted"}, S("usage_unknown")),
-    tool === "codex" && !bars.length ? h("p", {class: "small muted"}, S("usage_codex_note")) : null));
+    report || h("p", {class: "small muted"}, S("usage_unknown")),
+    tool === "codex" && !report ? h("p", {class: "small muted"}, S("usage_codex_note")) : null));
   if (tool === "claude") {
     parts.push(h("div", {class: "row"}, h("button", {type: "button", class: "btn small", onclick: (e) => refreshUsage(e.currentTarget)}, S("usage_check")),
       h("span", {class: "small muted"}, S("usage_check_note"))));
@@ -466,7 +477,7 @@ function drawActivity() {
     const name = c.title || S("chat_untitled");
     return h("li", {}, h("div", {class: "activity-head"},
       h("button", {type: "button", class: "linkish", onclick: () => { pop.hidden = true; go("chat/" + c.id); }}, h("b", {dir: "auto"}, name)),
-      stopButton(S("stop_named", {name}), async (b) => { if (await act(b, () => api("POST", `/api/chat/${c.id}/cancel`, {}))) pollActivity(); })),
+      stopButton(S("stop_named", {name}), async (b) => { bandCalled.set(c.id, Date.now()); if (await act(b, () => api("POST", `/api/chat/${c.id}/cancel`, {}))) pollActivity(); })),
       h("div", {class: "small muted"}, S("chat_activity", {model: c.model || S("chat_model_unknown")}),
         typeof c.started === "number" ? [" · ", h("span", {"data-since": c.started}, duration(c.started, now))] : ""));
   };
@@ -502,14 +513,14 @@ function setUpActivity() {
 
 // --- the header's remaining-usage chip ------------------------------------------------------------------------------
 // "Kalan: Claude Code %28 · Codex %7": the smallest remaining share of each tool that reports one. Its list shows
-// every window with its reset time. Hidden while no tool reports anything.
+// every window with its reset time and shows when Antigravity usage is unavailable.
 const usageChip = {timer: null};
 
 async function pollUsage() {
   clearTimeout(usageChip.timer);
   const data = await loadUsage(true);
   drawUsageChip();
-  document.querySelectorAll(".usage-mini").forEach((slot) => fill(slot, usageBars(usageOf(slot.dataset.provider), true)));
+  document.querySelectorAll(".usage-mini").forEach((slot) => fill(slot, usageReport(usageOf(slot.dataset.provider), true)));
   document.querySelectorAll(".usage-cell").forEach((slot) => fill(slot, usageCell(slot.dataset.provider)));
   // The server asks Claude Code in the background when its last report is old: the answer is there a moment later.
   usageChip.timer = setTimeout(pollUsage, data && data.refreshing ? 5000 : 60000 * (document.hidden ? 4 : 1));
@@ -520,32 +531,37 @@ function drawUsageChip() {
   const pop = document.getElementById("usage-pop");
   if (!button || !usageState.data) return;
   const label = (name) => { const p = providerInfo(name) || ((INFO && INFO.providers) || []).find((x) => x.name === name); return (p && p.label) || name; };
-  const tools = usageState.data.providers.filter((p) => p.configured).map((p) => ({entry: p, name: label(p.provider),
-    live: reportedWindows(p).filter((w) => !w.expired), limited: p.resets_at > Date.now() / 1000}))
-    .filter((t) => t.live.length || t.limited || reportedWindows(t.entry).length);
+  const tools = usageState.data.providers.filter((p) => p.configured).map((p) => {
+    const windows = reportedWindows(p);
+    return {entry: p, name: label(p.provider), windows, live: windows.filter((w) => !w.expired), limited: p.resets_at > Date.now() / 1000,
+      unavailable: !windows.length && (p.calls || providerInfo(p.provider)?.signed_in) ? usageUnavailable(p) : ""};
+  }).filter((t) => t.windows.length || t.limited || t.unavailable);
   button.hidden = !tools.length;
   if (!tools.length) { pop.hidden = true; return; }
   const levels = tools.map((t) => usageLevel(t.entry));
   button.className = "activity-btn usage-chip " + (levels.includes("bad") ? "bad" : levels.includes("warn") ? "warn" : "");
   // A row per tool: its colour, its name, what is left of its tightest window as a bar and a number. The window ("weekly")
   // is beside the title when it is the same for all: a 5-hour and a weekly share are not one scale.
-  const rows = tools.filter((t) => t.live.length || t.limited).map((t) => {
+  const rows = tools.filter((t) => t.live.length || t.limited || t.unavailable).map((t) => {
     const top = tightest(t.live), left = t.limited || !top ? 0 : 100 - top.percent;
-    const bar = h("span", {class: "fill"});
-    bar.style.width = left + "%";
+    const unknown = !top && !t.limited;
+    const bar = unknown ? null : h("span", {class: "fill"});
+    if (bar) bar.style.width = left + "%";
     return h("span", {class: "usage-chip-tool " + usageLevel(t.entry)}, h("span", {class: "tool-mark " + toolFamily(t.entry.provider), "aria-hidden": "true"}),
       h("span", {class: "usage-chip-name"}, t.name.replace(/ \(.*\)$/, "").replace(/ (Code|CLI)$/, "") + " "),
-      h("span", {class: "track", "aria-hidden": "true"}, bar), h("b", {}, percentText(left)),
+      h("span", {class: bar ? "track" : "", "aria-hidden": "true"}, bar),
+      unknown ? h("b", {title: t.unavailable}, "—", h("span", {class: "visually-hidden"}, " " + t.unavailable)) : h("b", {}, percentText(left)),
       top && !t.limited ? h("span", {class: "visually-hidden"}, ` · ${top.label} `) : null);
   });
   const labels = [...new Set(tools.filter((t) => t.live.length && !t.limited).map((t) => tightest(t.live).label))];
   fill(button, h("span", {class: "usage-chip-title"}, h("span", {}, S("usage_left_short")), labels.length === 1 ? h("span", {"aria-hidden": "true"}, labels[0]) : null), rows);
   button.setAttribute("aria-label", S("usage_left_title") + ": " + button.textContent);
+  const hasReport = tools.some((t) => t.windows.length || (t.limited && !t.unavailable));
   fill(pop, h("div", {class: "activity-head"}, h("h3", {}, S("usage_left_title")),
-    h("button", {type: "button", class: "btn small", onclick: (e) => refreshUsage(e.currentTarget)}, S("usage_refresh"))),
+    hasReport ? h("button", {type: "button", class: "btn small", onclick: (e) => refreshUsage(e.currentTarget)}, S("usage_refresh")) : null),
     h("ul", {class: "plain usage-pop-list"}, tools.map((t) => h("li", {}, h("b", {}, t.name),
-      t.limited ? h("div", {class: "small bad-text"}, S("hint_limited", {time: fmtTime(t.entry.resets_at)})) : null, usageBars(t.entry, false)))),
-    h("p", {class: "small muted"}, S("usage_left_note")),
+      t.limited ? h("div", {class: "small bad-text"}, S("hint_limited", {time: fmtTime(t.entry.resets_at)})) : null, usageReport(t.entry, false)))),
+    hasReport ? h("p", {class: "small muted"}, S("usage_left_note")) : null,
     h("button", {type: "button", class: "linkish small", onclick: () => { pop.hidden = true; button.setAttribute("aria-expanded", "false"); go("setup"); }}, S("usage_open_setup")));
 }
 

@@ -14,6 +14,12 @@ find_python() {
   return 1
 }
 
+# "ui" names the terminal window and shows the logo (plain ASCII: every terminal shows it).
+if [ "$1" = "ui" ]; then
+  [ -t 1 ] && printf '\033]0;Mehteran\007'
+  cat scripts/banner.txt 2>/dev/null
+fi
+
 # "ui" first brings a git copy up to date, as scripts/start.sh does (the same update of the whole code folder; git
 # replaces this file, the running shell keeps reading the old one).
 if PY=$(find_python); then

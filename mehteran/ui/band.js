@@ -102,16 +102,82 @@ function musician(name) {
   return svg;
 }
 
-function marchingBand() {
-  const svg = bandElement("svg", {viewBox: BAND_BOX, class: "chat-march", "aria-hidden": "true", focusable: "false"});
-  svg.append(bandElement("path", {class: "chat-march-crescent", d: BAND_CRESCENT}));
-  for (const {name, transform} of BAND_FORMATION) {
-    const position = bandElement("g", {transform});
-    const player = bandElement("g", {class: "chat-march-player", "data-player": name});
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+// The kös player: each mallet turns at its hand and comes down on the head of the drum (style.css chat-kos-strike).
+function kettleDrummer() {
+  const svg = bandElement("svg", {viewBox: "0 0 80 68", class: "musician chat-think chat-koscu", "aria-hidden": "true", focusable: "false"});
+  const player = bandElement("g", {transform: "translate(8 2)"});
+  const [neck, cap, face, rightArm, rightHead, drum, leftHead, leftArm] = BAND.koscu;
+  player.append(
+    bandElement("path", {d: pen([neck, cap, face, rightArm.slice(0, -1), drum.slice(2, -1), leftArm.slice(1)])}),
+    bandElement("path", {class: "chat-koscu-right", d: pen([rightArm.slice(-2), rightHead, drum.slice(0, 2)])}),
+    bandElement("path", {class: "chat-koscu-left", d: pen([drum.slice(-2), leftHead, leftArm.slice(0, 2)])}));
+  svg.append(player);
+  return svg;
+}
+
+// One player that plays alone: kind is its class in style.css (chat-think-<kind>).
+function soloPlayer(name, kind, extra = []) {
+  const svg = bandElement("svg", {viewBox: "0 0 64 64", class: `musician chat-think chat-think-${kind}`, "aria-hidden": "true", focusable: "false"});
+  const player = bandElement("g", {class: "chat-think-player"});
+  drawMusician(player, name, true);
+  svg.append(player, ...extra);
+  return svg;
+}
+
+// A short file of players that steps in place, the Mehterbaşı in front.
+function smallColumn(names) {
+  const svg = bandElement("svg", {viewBox: `0 0 ${(names.length - 1) * 40 + 64} 64`, class: "musician chat-think chat-think-column", "aria-hidden": "true", focusable: "false"});
+  names.forEach((name, i) => {  // the first name is in front: on the right, where the players face
+    const place = bandElement("g", {transform: `translate(${(names.length - 1 - i) * 40} 0)`});
+    const player = bandElement("g", {class: "chat-think-player"});
+    player.style.setProperty("--i", i);
     drawMusician(player, name, true);
-    position.append(player);
+    place.append(player);
+    svg.append(place);
+  });
+  return svg;
+}
+
+// What plays while the stream pauses (a tool works, the model thinks): one of these, chosen at random for each reply.
+// chat.js sets "playing" on it only while nothing new is written.
+const THINKING = [
+  kettleDrummer,
+  () => soloPlayer("davulcu", "davul"),
+  () => soloPlayer("zilci", "zil", [bandElement("path", {class: "chat-think-spark", d: "M7 14l-2-6M2 19l-2-2M57 14l2-6M62 19l2-2"})]),
+  () => soloPlayer("mehterbasi", "cue"),
+  () => smallColumn(["mehterbasi", "zurnaci", "davulcu"]),
+];
+const bandThinking = () => pick(THINKING)();
+
+// The band while the first words of a reply are awaited (style.css), in one of two ways chosen at random:
+// - column: the whole band marches in one file, the Mehterbaşı in front. Each player steps in turn from the front to the
+//   back, and every few steps the file turns and turns back, as the mehter does.
+// - crescent: the band as in the logo. The crescent is drawn, the players come in one by one, then a beat runs along the row.
+// In both, each beat of the davul sends a ring from its drum. --i: the player's place, counted from the front.
+const BAND_COLUMN = ["mehterbasi", "sancaktar", "tugcu", "cevgenci", "zurnaci", "zurnaci", "borucu", "davulcu", "zilci", "nakkareci", "koscu"];
+const COLUMN_STEP = 46;
+
+function marchingBand(way = pick(["column", "crescent"])) {
+  const column = way === "column";
+  const width = (BAND_COLUMN.length - 1) * COLUMN_STEP + 64;
+  const svg = bandElement("svg", {viewBox: column ? `0 -6 ${width} 74` : BAND_BOX, class: `chat-march ${way}`, "aria-hidden": "true", focusable: "false"});
+  svg.append(column ? bandElement("path", {class: "chat-march-ground", d: `M0 63H${width}`})
+    : bandElement("path", {class: "chat-march-crescent", d: BAND_CRESCENT}));
+  const places = column ? BAND_COLUMN.map((name, i) => ({name, transform: `translate(${(BAND_COLUMN.length - 1 - i) * COLUMN_STEP} 0)`}))
+    : BAND_FORMATION;
+  places.forEach(({name, transform}, i) => {
+    const position = bandElement("g", {transform});
+    const enter = bandElement("g", {class: "chat-march-enter"});
+    const player = bandElement("g", {class: "chat-march-player", "data-player": name});
+    for (const el of [enter, player]) el.style.setProperty("--i", i);
+    if (name === "davulcu") player.append(bandElement("circle", {class: "chat-march-boom", cx: 36, cy: 48.4, r: 13}));
+    drawMusician(player, name, true);
+    enter.append(player);
+    position.append(enter);
     svg.append(position);
-  }
+  });
   return svg;
 }
 
@@ -123,3 +189,74 @@ const bandButton = (picture, name) => h("button", {type: "button", class: "band-
   onclick: () => openDocs("reference/the-band")}, picture);
 const playerButton = (type) => (PLAYERS[type] ? bandButton(playerTile(type), playerLine(type)) : playerTile(type));
 const playerLine = (type) => (PLAYERS[type] ? S("player_" + PLAYERS[type]) : "");  // "Zurnacı: carries the melody"
+
+// The band calls when a reply is ready (chat.js): "düm tek düm" of the davul, and the zil clashes on the last düm. The
+// sound is made here, there is no file. The user turns it off in the "+" menu of the chat.
+const bandCallOn = () => recall("mehteran.chatSound") !== "0";
+const bandCalled = new Map();  // conversation -> when it called last: the thread and the activity list can both see an end
+let bandAudio = null;
+
+// ctx: an AudioContext; at: when it starts (seconds of ctx). Returns when it ends.
+function bandNotes(ctx, at) {
+  const out = new GainNode(ctx, {gain: .5});
+  out.connect(ctx.destination);
+  // a short sound that falls away: level at once, then down to nothing in `length` seconds
+  const fall = (when, loud, length) => {
+    const level = new GainNode(ctx, {gain: 0});
+    level.gain.setValueAtTime(0, when);
+    level.gain.linearRampToValueAtTime(loud, when + .003);
+    level.gain.exponentialRampToValueAtTime(.001, when + length);
+    level.connect(out);
+    return level;
+  };
+  const noise = (when, length, filters, loud, decay) => {
+    const buffer = new AudioBuffer({length: Math.ceil(ctx.sampleRate * length), sampleRate: ctx.sampleRate});
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const source = new AudioBufferSourceNode(ctx, {buffer});
+    filters.reduce((node, options) => node.connect(new BiquadFilterNode(ctx, options)), source).connect(fall(when, loud, decay));
+    source.start(when);
+    source.stop(when + length);
+  };
+  // the davul: a falling tone (the skin) and a soft thud of noise (the mallet)
+  const drum = (when, from, to, length, loud) => {
+    const tone = new OscillatorNode(ctx, {frequency: from});
+    tone.frequency.setValueAtTime(from, when);
+    tone.frequency.exponentialRampToValueAtTime(to, when + length / 3);
+    tone.connect(fall(when, loud, length));
+    tone.start(when);
+    tone.stop(when + length);
+    noise(when, .06, [{type: "lowpass", frequency: from * 6}], loud * .5, .05);
+  };
+  // the zil: two bronze plates that meet: notes that are not in tune with each other, and a long bright hiss
+  const zil = (when, length) => {
+    for (const [frequency, gain] of [[2960, .05], [4170, .04], [5440, .035], [7380, .025]]) {
+      const tone = new OscillatorNode(ctx, {type: "square", frequency});
+      tone.connect(new BiquadFilterNode(ctx, {type: "highpass", frequency: 2500})).connect(fall(when, gain, length * .8));
+      tone.start(when);
+      tone.stop(when + length);
+    }
+    noise(when, length, [{type: "highpass", frequency: 4500}, {type: "peaking", frequency: 8000, gain: 6}], .3, length);
+  };
+  drum(at, 170, 60, .5, .6);  // düm
+  drum(at + .22, 420, 250, .14, .28);  // tek
+  drum(at + .44, 170, 60, .55, .65);  // düm, and the zil with it
+  zil(at + .44, 1.3);
+  return at + .44 + 1.3;
+}
+
+// A browser lets a page make a sound only after a click or a key: the first one opens the sound (chat.js).
+function bandAudioOpen() {
+  if (bandAudio || !bandCallOn() || !window.AudioContext) return;
+  bandAudio = new AudioContext();
+}
+
+function bandCall(id) {
+  const now = Date.now();
+  if (id && now - (bandCalled.get(id) || 0) < 10000) return;
+  if (id) bandCalled.set(id, now);
+  if (!bandCallOn()) return;
+  bandAudioOpen();
+  if (!bandAudio) return;
+  bandAudio.resume().then(() => bandNotes(bandAudio, bandAudio.currentTime + .03)).catch(() => { /* no sound on this computer */ });
+}

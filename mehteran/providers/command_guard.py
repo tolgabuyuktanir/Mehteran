@@ -1,0 +1,311 @@
+"""The commands of a chat turn that may work in a folder ("Work in a folder": access "edit" with commands "ask" or "auto").
+
+Each command that a model wants to run is decided here (decide()):
+- A command that names Mehteran's data folder is refused: the keys of the connections are there (connection-keys.json).
+- A command that the user allowed for always (`allowed`, kept by the project or the chat) runs.
+- Nobody reads along with an unattended turn (a schedule): any other command is refused.
+- "auto": any other command runs, except a few that cannot be taken back or that send data out (ALWAYS_ASK): they are asked.
+- "ask" and "manual": the user is asked.
+"manual" asks for each file change too (edit_question(); "always" on one allows the other changes of that turn: spec "edits_ok").
+The page calls the modes "Manual" (manual), "Accept edits" (ask) and "Auto" (auto).
+
+Asking (ask()): the question is a file <asks>/<id>.ask ({id, kind, command, cwd, tool, pattern, preview, created}; kind "command" or
+"edit", whose command is the file's path and preview a part of the change); the chat page shows it as a
+card (chat.Chats.state) and the user's answer comes back as <id>.answer ({"choice": "once" | "always" | "deny"}, chat.Chats.approve).
+No answer within the time of the spec, or a file <asks>/stop (the turn ended or was stopped), is a refusal.
+
+Who calls it: Claude Code runs this file as a PreToolUse hook of the shell tools (`python -I command_guard.py <spec>`, claude.py)
+and gets the decision as JSON on stdout; the Agent Client Protocol (acp.py) calls decide() and ask() in the worker's process.
+The spec is a JSON file of the turn: {"mode", "allowed", "asks", "home", "folder", "unattended", "seconds", "edits_ok", "no_commands"}.
+Standard library only: it runs with -I, outside the package. A failure refuses the command (fail closed).
+"""
+
+import json
+import os
+import re
+import secrets
+import sys
+import time
+
+MODES = ("manual", "ask", "auto")  # from the narrowest
+SECONDS = 600          # how long a question waits for the user
+POLL = 0.3
+COMMAND_CHARS = 4000   # of a command in a question
+PREVIEW_CHARS = 1500   # of a file change in a question
+MAX_ALLOWED = 200      # patterns that a project or a chat keeps
+SHELL_TOOLS = ("Bash", "PowerShell")
+FILE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
+# A command with one of these does more than one thing: an "always" pattern allows it only when it is the same command.
+_COMPOUND = re.compile(r"[;&|`<>\n\r]|\$\(")
+_WORD = re.compile(r"[a-z][a-z0-9:_-]*\Z")
+_UNPLAIN = re.compile(r"[\\'\"$*?{}\[\]~]")  # what a shell would change in an argument
+ALWAYS_ASK = re.compile(r"(^|[\s;&|(/])(sudo|su|doas|shutdown|reboot|mkfs|dd|scp|sftp|ftp|rsync|nc|ncat|ssh)(\s|$)"
+                        r"|\bgit\b.*\s(push|clean)\b|\b(npm|yarn|pnpm|cargo|twine|gem)\s+publish\b|(^|[\s;&|(])gh\s"
+                        r"|\brm\s+(.*\s)?-[a-z]*[rf]|\brm\s+(.*\s)?--(recursive|force)\b|\s-delete\b|\b(curl|wget)\b.*\|\s*(ba|z)?sh\b"
+                        r"|\bcurl\b.*\s(-T|--upload-file|-d|--data[a-z-]*|-F|--form)\b|\bwget\b.*--post|\bchmod\b.*\s-R\b|\bchown\b"
+                        r"|\bRemove-Item\b.*-Recurse|\b(Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b", re.I)
+# Flags that make a program run another program, delete files, or work on another folder or file: a prefix pattern never
+# allows them (also written together with their value, as -O'sh -c x' or -C/other).
+EXEC_FLAGS = re.compile(r"\s(-[cCeEfoO]|--?(exec|execdir|ok|delete|pre|upload-pack|receive-pack|config|output|eval|prefix|"
+                        r"directory|file|makefile|git-dir|work-tree|open-files-in-pager))(\s|=|$|\S)", re.I)
+
+
+def norm(command) -> str:
+    """A simple command with its spaces made single, for a comparison. A compound one stays as it is (a line end or a quoted
+    space may be part of what it does)."""
+    text = str(command or "").strip()
+    return text if _COMPOUND.search(text) or "'" in text or '"' in text else " ".join(text.split())
+
+
+def pattern_of(command: str) -> str:
+    """What "always allow" keeps for a command. A program with its subcommand words and more arguments gives a prefix
+    pattern ending in " *" ("npm test *", "git status *"). Any other command is kept whole and allows only itself: a
+    compound command, and a program with only other arguments ("rm -rf x")."""
+    text = norm(command)
+    words = text.split(" ")
+    if _COMPOUND.search(text) or len(words) == 1:
+        return text
+    kept = [words[0]]
+    for word in words[1:3]:
+        if not _WORD.match(word):
+            break
+        kept.append(word)
+    pattern = " ".join(kept) + " *"
+    return pattern if len(kept) > 1 and matches(text, pattern) else text  # a prefix pattern must allow this command itself
+
+
+def matches(command: str, pattern: str, exact: bool = False) -> bool:
+    """True when `pattern` allows the command: the same command, or for a prefix pattern ("npm test *") the prefix with more
+    arguments, no other command, nothing of ALWAYS_ASK and no flag that runs or deletes something else (EXEC_FLAGS).
+    exact: only the same command (an unattended turn)."""
+    text, pattern = norm(command), norm(pattern)
+    if not pattern:
+        return False
+    if pattern.endswith(" *") and not _COMPOUND.search(pattern[:-2]):
+        prefix = pattern[:-2]
+        if text == prefix:
+            return True
+        if exact or not text.startswith(prefix + " "):
+            return False
+        # More arguments only as plain words: no flag (a denylist misses bundled and shortened ones, as git's "--outp"), no
+        # quote, escape, variable, glob or home sign, no other command.
+        extra = text[len(prefix) + 1:].split(" ")
+        return not _COMPOUND.search(text) and not _UNPLAIN.search(text) and not ALWAYS_ASK.search(text) \
+            and not EXEC_FLAGS.search(text) and not any(word.startswith("-") for word in extra)
+    return text == pattern
+
+
+def clean_allowed(value) -> list:
+    """A checked list of patterns, without repeats, at most MAX_ALLOWED."""
+    if not isinstance(value, list):
+        return []
+    out = []
+    for item in value:
+        text = norm(item) if isinstance(item, str) and len(item) <= COMMAND_CHARS else ""
+        if text and text not in out:
+            out.append(text)
+    return out[-MAX_ALLOWED:]
+
+
+def _names_home(command: str, home: str) -> bool:
+    if not home:
+        return False
+    text = command.replace("\\", "/")
+    forms = {home, os.path.realpath(home)}
+    user = os.path.expanduser("~")
+    forms |= {"~" + form[len(user):] for form in list(forms) if form.startswith(user + os.sep)}
+    # its path from the home folder too, as in "$HOME/.local/share/mehteran" or "cd ~ && cat .local/share/mehteran/x"
+    forms |= {form[2:] for form in list(forms) if form.startswith("~" + os.sep) and (os.sep in form[2:] or form[2:3] == ".")}
+    return any(len(form) > 2 and form.replace("\\", "/").rstrip("/") in text for form in forms)
+
+
+def decide(command: str, spec: dict) -> tuple:
+    """("allow" | "deny" | "ask", the reason for a refusal)."""
+    text = norm(command)
+    if not text:
+        return "deny", "The command could not be read."
+    if spec.get("no_commands"):  # "manual" in a project that runs no command: only its file changes are asked
+        return "deny", "Commands are off in this project. Go on without them, or ask the user."
+    if len(str(command).strip()) > COMMAND_CHARS:  # the user could not read it whole on the card
+        return "deny", f"The command is longer than {COMMAND_CHARS} characters. Write it to a script file in the folder and run that."
+    if _names_home(text, str(spec.get("home") or "")):
+        return "deny", "Mehteran's data folder holds the user's keys: no command may use it."
+    if any(matches(text, pattern, exact=bool(spec.get("unattended"))) for pattern in spec.get("allowed") or []):
+        return "allow", ""
+    if spec.get("unattended"):
+        return "deny", "Nobody can allow a command now: only the commands that the user allowed for always run here."
+    if spec.get("mode") == "auto" and not ALWAYS_ASK.search(text):
+        return "allow", ""
+    return "ask", ""
+
+
+def edits_asked(spec: dict) -> bool:
+    """Does a file change of this turn wait for the user ("manual", until "always" on one of them)?"""
+    return spec.get("mode") == "manual" and not spec.get("edits_ok") and not spec.get("unattended")
+
+
+def edit_preview(given: dict) -> str:
+    """A part of a file change for its question: the replaced and the new text of an Edit, the start of a Write."""
+    if not isinstance(given, dict):
+        return ""
+    if isinstance(given.get("new_string"), str):
+        text = "".join(f"- {line}\n" for line in str(given.get("old_string") or "").splitlines()) + \
+            "".join(f"+ {line}\n" for line in given["new_string"].splitlines())
+    elif isinstance(given.get("edits"), list):
+        text = "\n".join(f"+ {edit.get('new_string')}" for edit in given["edits"] if isinstance(edit, dict))
+    else:
+        text = str(given.get("content") or given.get("new_source") or "")
+    return text if len(text) <= PREVIEW_CHARS else text[:PREVIEW_CHARS - 1] + "…"
+
+
+def ask(spec: dict, command: str, cwd: str = "", tool: str = "", kind: str = "command", preview: str = "") -> str:
+    """Asks the user and waits: "once", "always", or "" (refused, no answer in time, or the turn ended). kind "edit": command is
+    the path of the file that would change."""
+    folder = str(spec.get("asks") or "")
+    if not folder or not os.path.isdir(folder):
+        return ""
+    ask_id = secrets.token_hex(8)
+    if len(str(command)) > COMMAND_CHARS:
+        return ""
+    # the command as it runs, not made shorter or simpler: the user approves what they read
+    question = {"id": ask_id, "kind": kind, "command": str(command).strip(), "cwd": str(cwd or spec.get("folder") or "")[:1000],
+                "tool": str(tool)[:80], "pattern": pattern_of(command) if kind == "command" else "", "preview": preview[:PREVIEW_CHARS],
+                "created": time.time()}
+    path = os.path.join(folder, ask_id + ".ask")
+    staged = path + ".tmp"
+    with open(staged, "w", encoding="utf-8") as f:
+        json.dump(question, f, ensure_ascii=False)
+    os.replace(staged, path)
+    answer = os.path.join(folder, ask_id + ".answer")
+    end = time.monotonic() + float(spec.get("seconds") or SECONDS)
+    choice = ""
+    while time.monotonic() < end:
+        if os.path.exists(answer):
+            try:
+                with open(answer, encoding="utf-8") as f:
+                    choice = str(json.load(f).get("choice") or "")
+            except (OSError, ValueError, AttributeError):
+                choice = ""
+            break
+        if os.path.exists(os.path.join(folder, "stop")):
+            break
+        time.sleep(POLL)
+    _done(path, choice)
+    return choice if choice in ("once", "always") else ""
+
+
+def _done(path: str, choice: str) -> None:
+    """Marks the question as answered (or left), so that the page shows it no more."""
+    try:
+        with open(path[:-len(".ask")] + ".done", "w", encoding="utf-8") as f:
+            f.write(choice or "deny")
+    except OSError:
+        pass
+
+
+def pending(folder) -> list:
+    """The questions that wait for an answer, oldest first."""
+    out = []
+    try:
+        names = sorted(os.listdir(folder)) if folder and os.path.isdir(folder) else []
+    except OSError:
+        return []
+    if "stop" in names:
+        return []
+    for name in names:
+        if not name.endswith(".ask"):
+            continue
+        base = os.path.join(folder, name[:-len(".ask")])
+        if os.path.exists(base + ".answer") or os.path.exists(base + ".done"):
+            continue
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                question = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(question, dict) and isinstance(question.get("id"), str):
+            out.append({key: question.get(key) for key in ("id", "kind", "command", "cwd", "tool", "pattern", "preview", "created")})
+    return sorted(out, key=lambda q: q.get("created") or 0)
+
+
+def answer(folder, ask_id: str, choice: str) -> bool:
+    """Writes the user's answer; False when that question does not wait any more."""
+    if not re.fullmatch(r"[0-9a-f]{16}", ask_id or "") or choice not in ("once", "always", "deny"):
+        return False
+    base = os.path.join(str(folder), ask_id)
+    if not os.path.exists(base + ".ask") or os.path.exists(base + ".answer") or os.path.exists(base + ".done"):
+        return False
+    staged = base + ".answer.tmp"
+    with open(staged, "w", encoding="utf-8") as f:
+        json.dump({"choice": choice}, f)
+    os.replace(staged, base + ".answer")
+    return True
+
+
+def stop(folder) -> None:
+    """The turn ended: a question that still waits is refused."""
+    try:
+        if folder and os.path.isdir(folder):
+            open(os.path.join(str(folder), "stop"), "w").close()
+    except OSError:
+        pass
+
+
+def load_spec(path: str) -> dict:
+    with open(path, encoding="utf-8") as f:
+        spec = json.load(f)
+    if not isinstance(spec, dict) or spec.get("mode") not in MODES:
+        raise ValueError("bad spec")
+    return spec
+
+
+def write_spec(path: str, spec: dict) -> None:
+    staged = f"{path}.{secrets.token_hex(4)}.tmp"
+    with open(staged, "w", encoding="utf-8") as f:
+        json.dump(spec, f, ensure_ascii=False)
+    os.replace(staged, path)
+
+
+def run(spec_path: str, call: dict) -> tuple:
+    """The decision on one call of Claude Code: ("allow" | "deny" | "" for no decision, reason). A shell call is decided here; a
+    file change only waits for the user in "manual" (folder_guard.py keeps it inside the folder either way)."""
+    spec = load_spec(spec_path)
+    tool, given = call.get("tool_name"), call.get("tool_input") or {}
+    if tool in FILE_TOOLS:
+        if not edits_asked(spec):
+            return "", ""
+        path = given.get("file_path") or given.get("notebook_path") if isinstance(given, dict) else None
+        if not isinstance(path, str) or not path:
+            return "deny", "The file of this change could not be read."
+        if ask(spec, path, str(call.get("cwd") or ""), str(tool), "edit", edit_preview(given)):
+            return "allow", ""
+        return "deny", "The user did not allow this file change. Do not make it another way; go on without it, or ask the user."
+    if tool not in SHELL_TOOLS:
+        return "", ""  # not ours: no decision, the permission rules decide
+    command = (call.get("tool_input") or {}).get("command")
+    if not isinstance(command, str):
+        return "deny", "The command could not be read."
+    verdict, reason = decide(command, spec)
+    if verdict != "ask":
+        return verdict, reason
+    if ask(spec, command, str(call.get("cwd") or ""), str(call.get("tool_name"))):
+        return "allow", ""
+    return "deny", "The user did not allow this command. Do not run it another way; go on without it, or ask the user."
+
+
+def main() -> int:
+    try:
+        verdict, reason = run(sys.argv[1], json.load(sys.stdin))
+    except Exception:  # noqa: BLE001 - a call or a spec that cannot be read refuses the command
+        verdict, reason = "deny", "Mehteran could not check this command."
+    if not verdict:
+        return 0
+    out = {"hookEventName": "PreToolUse", "permissionDecision": verdict}
+    if reason:
+        out["permissionDecisionReason"] = reason
+    sys.stdout.write(json.dumps({"hookSpecificOutput": out}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

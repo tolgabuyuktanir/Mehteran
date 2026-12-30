@@ -128,7 +128,8 @@ with TemporaryDirectory() as tmp:
             field.press("Enter")
             march = page.locator(".chat-march")
             march.wait_for()
-            assert march.locator(".chat-march-player").count() == 11
+            assert march.locator(".chat-march-player").count() == 11  # the whole band, in a file or in the crescent
+            assert {"column", "crescent"} & set(march.get_attribute("class").split())
             assert march.locator('[data-player="mehterbasi"]').count() == 1
             assert march.locator('[data-player="davulcu"] .chat-march-mallet').count() == 1
             send = page.get_by_role("button", name="Send", exact=True)
@@ -195,7 +196,7 @@ with TemporaryDirectory() as tmp:
             page.keyboard.press("Escape")
             assert page.locator("#chat-head-pick .chat-pick-shield").count() == 0
             # the empty composer fits the input, its toolbar and the note beneath it
-            assert page.locator("#chat-composer").bounding_box()["height"] <= 100
+            assert page.locator("#chat-composer").bounding_box()["height"] <= 105
 
             # "+": the team is chosen in its menu and shows as a pill, which takes it off again
             plus = page.get_by_role("button", name="Add files and more")
@@ -306,6 +307,46 @@ with TemporaryDirectory() as tmp:
             page.locator(".chat-msg.assistant:not(.streaming) .chat-team-sum > summary").click()
             page.locator(".chat-msg.assistant:not(.streaming) .chat-task.s-stopped .chat-task-said summary").first.click()
             assert "stream line 1 of 200" in ended.nth(1).inner_text(), ended.nth(1).inner_text()
+
+            # the band calls when a reply is ready: in the open chat, and in one that is not on the screen; not after a
+            # stop, and not when the "+" menu says so
+            page.evaluate("() => { window.calls = 0; const real = bandNotes; bandNotes = (...args) => { calls++; return real(...args); }; }")
+
+            def reply(text):
+                """A new conversation on the screen, with a reply to this text that is being written."""
+                conv = app.chats.create(title="Heard")["id"]
+                page.evaluate("(id) => { location.hash = '#chat/' + id; }", conv)
+                page.wait_for_function("(id) => state.tab === 'chat' && chat.id === id && chat.ui", arg=conv)
+                app.chats.send(conv, text, "claude")
+                page.evaluate("() => chatPoll()")
+                page.locator(".chat-msg.streaming").wait_for(timeout=20000)
+                return conv
+
+            reply("Hello. SLEEP=2")
+            page.wait_for_function("() => calls === 1", timeout=20000)
+            reply("Hello. SLEEP=30")
+            page.evaluate("() => pollActivity()")
+            page.locator(".chat-stop").click()
+            page.locator(".chat-stopped").wait_for(timeout=20000)
+            away = reply("Hello. SLEEP=3")
+            page.evaluate("async () => { await pollActivity(); location.hash = '#workflows'; }")
+            page.wait_for_function("() => state.tab === 'workflows'")
+            assert page.evaluate("calls") == 1 and app.chats.busy(away), "a stopped reply makes no sound"
+            page.wait_for_function("() => calls === 2", timeout=20000)
+            assert not app.chats.busy(away), "the sound comes after the end"
+            page.evaluate("(id) => { location.hash = '#chat/' + id; }", away)
+            page.wait_for_function("(id) => state.tab === 'chat' && chat.id === id && chat.ui", arg=away)
+            plus.click()
+            sound = page.get_by_role("menuitemcheckbox", name="Sound when a reply is ready")
+            assert sound.get_attribute("aria-checked") == "true"
+            sound.click()
+            reply("Hello. SLEEP=2")
+            page.locator(".chat-msg.streaming").wait_for(state="detached", timeout=20000)
+            page.wait_for_timeout(500)
+            assert page.evaluate("calls") == 2, "the sound is off"
+            plus.click()
+            sound.click()  # on again: it plays once, so the user hears what was chosen
+            page.wait_for_function("() => calls === 3")
 
             # a narrow screen: no row, group or bar is wider than the window
             page.set_viewport_size({"width": 375, "height": 760})

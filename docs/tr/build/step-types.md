@@ -15,6 +15,10 @@
 | `share.x` | X'in paylaşım penceresini metin doldurulmuş olarak açan bir bağlantı verir. "Gönder"e siz basarsınız. | `text` |
 | `image.generate` | Bir tariften tek bir resim oluşturur. | `prompt`, `source` (`openai`, `gemini`, `diagram`, `local`), `shape` |
 | `video.make` | Bağlı resim adımlarının resimlerinden sesli ve altyazılı bir MP4 yapar. | `script`, `voice` (`local`, `elevenlabs`, `none`), `shape` |
+| `video.check` | Model çağrısından önce konuları ve video araçlarını kontrol eder. | `topics`, `lang`, `premium` |
+| `video.preview` | İlk sahnenin seslendirmesini dinleme ve onay için WAV dosyasına kaydeder. | `source`, `lang`, `premium` |
+
+Deneysel [Sosyal medya video serisi şablonu](../use/video-series.md) iki adımı da kullanır. `premium` açıkken `video.check` gerekli servis anahtarlarını da kontrol eder. `video.preview` FFmpeg gerektirir ve `premium` kapalıyken bilgisayarın sesini kullanır.
 
 Bu adımların bütün ayarları [iş akışı dosyası başvurusundadır](../reference/workflow-file.md).
 

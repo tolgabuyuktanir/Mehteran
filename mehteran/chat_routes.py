@@ -63,11 +63,24 @@ def chat_list(app, m, body) -> dict:
             "skills": [{"name": s["name"], "description": s["description"]} for s in skills.enabled(app.home)],
             "no_tools": [f"{name}/{model}" for name, a in found.items() if a and a.id == "ollama" for model in adapters.status("ollama").get("no_tools") or []],
             "access": {name: list(app.chats.access_of(name)) for name in app.engine.provider_cfg["providers"]},
+            "commands": [name for name in app.engine.provider_cfg["providers"] if app.chats.commands_of(name)],
+            "manual": [name for name in app.engine.provider_cfg["providers"] if app.chats.manual_of(name)],
             "access_tool": {name: adapter.access_tool for name, adapter in found.items() if adapter and adapter.access_tool}}
 
 
+def _commands(body: dict) -> dict:
+    """"commands" ("" | "ask" | "auto") and "allowed_commands" (a list of patterns), checked by chat.py."""
+    out = _fields(body, ("commands",))
+    if "allowed_commands" in body:
+        if not isinstance(body["allowed_commands"], list):
+            raise HTTPError(400, t("bad_request"))
+        out["allowed_commands"] = body["allowed_commands"]
+    return out
+
+
 def chat_create(app, m, body) -> dict:
-    return _conversation(app.chats.create(**_fields(body, ("title", "model", "access", "folder", "privacy", "project")), **_off(body)))
+    return _conversation(app.chats.create(**_fields(body, ("title", "model", "access", "folder", "privacy", "project")), **_off(body),
+                                          **_commands(body)))
 
 
 def chat_get(app, m, body) -> dict:
@@ -79,7 +92,7 @@ def chat_get(app, m, body) -> dict:
 
 
 def chat_update(app, m, body) -> dict:
-    changes = {**_fields(body, ("title", "access", "folder", "privacy")), **_off(body)}
+    changes = {**_fields(body, ("title", "access", "folder", "privacy")), **_off(body), **_commands(body)}
     return _checked(lambda: _conversation(app.chats.update(m[1], changes)))
 
 
@@ -101,11 +114,11 @@ def chat_send(app, m, body) -> dict:
     if not isinstance(body.get("text", ""), str) or not isinstance(body.get("model", ""), str) or not isinstance(files, list):
         raise HTTPError(400, t("bad_request"))
     team, ask = body.get("team", False), body.get("ask", False)
-    suggest, guide = body.get("suggest", False), body.get("guide", False)
-    if not all(isinstance(value, bool) for value in (team, ask, suggest, guide)):
+    suggest, guide, compact = body.get("suggest", False), body.get("guide", False), body.get("compact", False)
+    if not all(isinstance(value, bool) for value in (team, ask, suggest, guide, compact)):
         raise HTTPError(400, t("bad_request"))
     return _checked(lambda: {"id": app.chats.send(m[1], body.get("text", ""), body.get("model", ""), files, team_mode=team, ask=ask, suggest=suggest,
-                                                 chosen=body.get("skills", []), guide=guide)})
+                                                 chosen=body.get("skills", []), guide=guide, compact=compact)})
 
 
 def chat_team(app, m, body) -> dict:
@@ -139,6 +152,13 @@ def chat_cancel(app, m, body) -> dict:
 def chat_steer(app, m, body) -> dict:
     fields = _fields(body, ("token", "text"))
     return _checked(lambda: {"id": app.chats.steer(m[1], fields.get("token", ""), fields.get("text", ""))})
+
+
+def chat_approve(app, m, body) -> dict:
+    """{"id", "choice": "once" | "always" | "deny"}: the user's answer to a command that waits (command_guard.py)."""
+    fields = _fields(body, ("id", "choice"))
+    _checked(lambda: app.chats.approve(m[1], fields.get("id", ""), fields.get("choice", "")))
+    return {"ok": True}
 
 
 def chat_retry(app, m, body) -> dict:
@@ -208,7 +228,7 @@ def project_create(app, m, body) -> dict:
 
 
 def project_update(app, m, body) -> dict:
-    changes = {**_fields(body, ("name", "access", "privacy", "model")), **_off(body),
+    changes = {**_fields(body, ("name", "access", "privacy", "model")), **_off(body), **_commands(body),
                **{key: _flag(body, key) for key in ("shared_chats", "search_documents", "code_map") if key in body}}
     return _project(_checked(lambda: app.chats.project_update(m[1], changes)))
 
@@ -423,6 +443,7 @@ def routes(conv: str) -> list:
         ("POST", rf"/api/chat/{conv}/state", chat_state),
         ("POST", rf"/api/chat/{conv}/cancel", chat_cancel),
         ("POST", rf"/api/chat/{conv}/steer", chat_steer),
+        ("POST", rf"/api/chat/{conv}/approve", chat_approve),
         ("POST", rf"/api/chat/{conv}/retry", chat_retry),
         ("POST", rf"/api/chat/{conv}/team", chat_team),
         ("POST", rf"/api/chat/{conv}/undo", chat_undo),
