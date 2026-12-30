@@ -10,7 +10,7 @@ const say = (en, tr) => (locale === "tr" ? tr : en);
 
 export default {
   title: "Mehteran",
-  tagline: say("AI workflows on your own computer", "Kendi bilgisayarınızda yapay zekâ iş akışları"),
+  tagline: say("Chat, projects and AI workflows on your own computer", "Kendi bilgisayarınızda sohbet, projeler ve yapay zekâ iş akışları"),
   favicon: "assets/icon.svg",
   url: "https://tolgabuyuktanir.github.io",
   baseUrl: "/Mehteran/",
@@ -60,7 +60,8 @@ export default {
       title: "Mehteran",
       logo: {alt: "", src: "assets/icon.svg", width: 34, height: 34},
       items: [
-        {to: "/#features", label: say("Features", "Özellikler"), position: "right", activeBaseRegex: "^$"},
+        {to: "/#chat", label: say("Chat and projects", "Sohbet ve projeler"), position: "right", activeBaseRegex: "^$"},
+        {to: "/#features", label: say("Workflows", "İş akışları"), position: "right", activeBaseRegex: "^$"},
         {to: "/#templates", label: say("Templates", "Şablonlar"), position: "right", activeBaseRegex: "^$"},
         {type: "docSidebar", sidebarId: "docs", label: say("Docs", "Belgeler"), position: "right"},
         {href: REPO, label: "GitHub", position: "right"},

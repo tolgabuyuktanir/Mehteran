@@ -5,13 +5,13 @@ import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import Layout from "@theme/Layout";
 import ProductTour, {STOPS} from "../components/ProductTour";
 
-const TITLE = {en: "AI workflows on your own computer", tr: "Kendi bilgisayarınızda yapay zekâ iş akışları"};
+const TITLE = {en: "Chat, projects and AI workflows on your own computer", tr: "Kendi bilgisayarınızda sohbet, projeler ve yapay zekâ iş akışları"};
 const DESCRIPTION = {
-  en: "Mehteran runs repeatable AI workflows on your computer with the AI tools you already use: Claude Code, Codex, Antigravity CLI and local models. No API bill, no account of its own.",
-  tr: "Mehteran, tekrar tekrar kullanılabilen yapay zekâ iş akışlarını bilgisayarınızda, zaten kullandığınız araçlarla çalıştırır: Claude Code, Codex, Antigravity CLI ve yerel modeller. API faturası yok, kendi hesabı yok.",
+  en: "Mehteran puts the AI tools you already use in one place on your computer: Claude Code, Codex, Antigravity CLI and local models. Chat with all of them in one conversation, run your projects in your own folders, and turn a job that you repeat into a workflow. No API bill, no account of its own.",
+  tr: "Mehteran, zaten kullandığınız yapay zekâ araçlarını bilgisayarınızda bir araya getirir: Claude Code, Codex, Antigravity CLI ve yerel modeller. Hepsiyle tek bir sohbette konuşun, projelerinizi kendi klasörlerinizde yürütün, tekrarladığınız işi iş akışına çevirin. API faturası yok, kendi hesabı yok.",
 };
 
-const SECTIONS = ["start", "features", "how", "tour", ...STOPS.map((stop) => `tour-${stop}`), "tools", "workflow-tour", "templates", "results", "privacy"];
+const SECTIONS = ["start", "chat", "features", "how", "tour", ...STOPS.map((stop) => `tour-${stop}`), "tools", "workflow-tour", "templates", "results", "privacy"];
 
 // The start page keeps its two languages side by side, so that a change of one shows the other to change.
 const useLocale = () => useDocusaurusContext().i18n.currentLocale;
@@ -29,10 +29,10 @@ export default function Home() {
         <section className="intro">
           <div className="wrap">
             <div>
-              <span className="eyebrow"><En>Local-first AI workflows</En><Tr>Yerel öncelikli yapay zekâ iş akışları</Tr></span>
-              <h1> <En>Your AI workflows, on <em>your</em> computer.</En> <Tr>Yapay zekâ iş akışlarınız, <em>kendi</em> bilgisayarınızda.</Tr> </h1>
-              <En><p className="lede">Mehteran turns the AI tools you already use into repeatable workflows. Read a document, ask a model, check the answer, let a person approve, save a Word or PDF file. It runs on Claude Code, Codex, Antigravity CLI and local models. Mehteran itself costs nothing: you use the plans you already have, within their terms.</p></En>
-              <Tr><p className="lede">Mehteran, zaten kullandığınız yapay zekâ araçlarını tekrar tekrar kullanılabilen iş akışlarına dönüştürür. Bir belgeyi okur, modele sorar, cevabı kontrol eder, bir kişinin onayını alır ve sonucu Word ya da PDF olarak kaydeder. Claude Code, Codex, Antigravity CLI ve yerel modellerle çalışır. Mehteran'ın kendisi ücretsizdir: zaten sahip olduğunuz planları, onların koşulları içinde kullanırsınız.</p></Tr>
+              <span className="eyebrow"><En>Chat · Projects · Workflows</En><Tr>Sohbet · Projeler · İş akışları</Tr></span>
+              <h1> <En>All your AI tools, together on <em>your</em> computer.</En> <Tr>Bütün yapay zekâ araçlarınız, <em>kendi</em> bilgisayarınızda bir arada.</Tr> </h1>
+              <En><p className="lede">Chat with Claude Code, Codex, Antigravity CLI and local models in one conversation. Run your projects in your own folders: every model knows the rules and where the work stands. And turn a job that you repeat into a workflow that reads, asks, checks and saves a Word or PDF file. Mehteran itself costs nothing: you use the plans you already have, within their terms.</p></En>
+              <Tr><p className="lede">Claude Code, Codex, Antigravity CLI ve yerel modellerle tek bir sohbette konuşun. Projelerinizi kendi klasörlerinizde yürütün: her model kuralları ve işin nerede durduğunu bilir. Tekrarladığınız işi de okuyan, soran, kontrol eden ve Word ya da PDF kaydeden bir iş akışına çevirin. Mehteran'ın kendisi ücretsizdir: zaten sahip olduğunuz planları, onların koşulları içinde kullanırsınız.</p></Tr>
               <div className="cta">
                 <a className="btn primary" href="#start"> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16" /></svg> <En>Get started</En><Tr>Başlayın</Tr> </a>
                 <a className="btn" href="#tour"><En>Take the tour</En><Tr>Turu gezin</Tr></a>
@@ -40,8 +40,8 @@ export default function Home() {
               </div>
               <En><p className="hero-note">macOS, Windows and Linux · 78 ready-made templates · 18 interface languages</p></En>
               <Tr><p className="hero-note">macOS, Windows ve Linux · 78 hazır şablon · 18 arayüz dili</p></Tr>
-              <En><p className="hero-note">✍️ <b>New:</b> describe a change to any workflow in one sentence, and see the new steps before you save.</p></En>
-              <Tr><p className="hero-note">✍️ <b>Yeni:</b> bir iş akışındaki değişikliği tek cümleyle anlatın, kaydetmeden önce yeni adımları görün.</p></Tr>
+              <En><p className="hero-note">📁 <b>New:</b> projects keep their rules, status and decisions in the folder, and every model reads them.</p></En>
+              <Tr><p className="hero-note">📁 <b>Yeni:</b> projeler kurallarını, durumlarını ve kararlarını klasörde tutar; her model onları okur.</p></Tr>
             </div>
             <figure className="shot" style={{margin: 0}}>
               <div className="bar">
@@ -98,14 +98,80 @@ export default function Home() {
             </div>
           </div>
         </section>
+        <section className="band alt" id="chat">
+          <div className="wrap">
+            <div className="section-head">
+              <span className="eyebrow"><En>Chat and projects</En><Tr>Sohbet ve projeler</Tr></span>
+              <En><h2>One conversation for all your models. One folder for each project.</h2></En>
+              <Tr><h2>Bütün modelleriniz için tek sohbet. Her proje için bir klasör.</h2></Tr>
+              <En><p>Use Mehteran as your daily AI app. The models work together in your folders, and you decide what they may do.</p></En>
+              <Tr><p>Mehteran'ı günlük yapay zekâ uygulamanız olarak kullanın. Modeller klasörlerinizde birlikte çalışır; neler yapabileceklerine siz karar verirsiniz.</p></Tr>
+            </div>
+            <div className="grid">
+              <article className="tile">
+                <div className="icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M4 5.5h11a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3H4A1.5 1.5 0 0 1 2.5 13V7A1.5 1.5 0 0 1 4 5.5z" />
+                    <path d="M16.5 9h3A1.5 1.5 0 0 1 21 10.5v6a1.5 1.5 0 0 1-1.5 1.5H19v3l-3.5-3H12" />
+                  </svg>
+                </div>
+                <En><h3>Every model, one conversation</h3></En>
+                <Tr><h3>Bütün modeller, tek sohbet</h3></Tr>
+                <En><p>Start with Claude Code, ask Codex for a second opinion, go on with a local model. Each one gets what was said before, and all of them share one memory that you control.</p></En>
+                <Tr><p>Claude Code ile başlayın, Codex'ten ikinci görüş isteyin, yerel bir modelle devam edin. Her biri önce konuşulanları alır ve hepsi sizin yönettiğiniz tek bir belleği paylaşır.</p></Tr>
+                <Link to="/docs/use/chat/"><En>Chat</En><Tr>Sohbet</Tr></Link>
+              </article>
+              <article className="tile">
+                <div className="icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" />
+                    <path d="M8 13h8M8 16h5" />
+                  </svg>
+                </div>
+                <En><h3>Projects that remember</h3></En>
+                <Tr><h3>Hatırlayan projeler</h3></Tr>
+                <En><p>A project is a folder with its chats. Its rules, its status and its decisions are plain files in the folder, so a decision made with Claude is found by Codex in the next chat.</p></En>
+                <Tr><p>Proje, bir klasör ve onun sohbetleridir. Kuralları, durumu ve kararları klasördeki düz dosyalardır. Claude ile verilen bir kararı sonraki sohbette Codex bulur.</p></Tr>
+                <Link to="/docs/use/projects/"><En>Projects</En><Tr>Projeler</Tr></Link>
+              </article>
+              <article className="tile">
+                <div className="icon gold">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z" />
+                    <path d="M9 12l2 2 4-4" />
+                  </svg>
+                </div>
+                <En><h3>You decide what it may do</h3></En>
+                <Tr><h3>Neler yapabileceğine siz karar verirsiniz</h3></Tr>
+                <En><p>Choose the mode: Plan, Manual, Accept edits or Auto. A command waits on a card until you allow it. Under each reply you see the changed lines, and one click undoes them.</p></En>
+                <Tr><p>Modu seçin: Plan, Manuel, Düzenlemeleri kabul et ya da Otomatik. Bir komut, siz izin verene kadar bir kartta bekler. Her yanıtın altında değişen satırları görürsünüz; tek tıklama onları geri alır.</p></Tr>
+                <En><Link to="/docs/use/chat/#what-the-model-may-do-the-mode">The modes</Link></En>
+                <Tr><Link to="/docs/use/chat/#modelin-yapabilecekleri-mod">Modlar</Link></Tr>
+              </article>
+              <article className="tile">
+                <div className="icon gold">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="8" width="18" height="11.5" rx="1.8" />
+                    <path d="M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2M3 13h18" />
+                  </svg>
+                </div>
+                <En><h3>One toolbox for all models</h3></En>
+                <Tr><h3>Bütün modeller için tek araç kutusu</h3></Tr>
+                <En><p>Add a connection, a skill, a plugin or a hook once. Claude Code, Codex, Antigravity CLI and the local models that can call tools all use it.</p></En>
+                <Tr><p>Bir bağlantıyı, beceriyi, eklentiyi ya da kancayı bir kez ekleyin. Claude Code, Codex, Antigravity CLI ve araç çağırabilen yerel modeller hepsini kullanır.</p></Tr>
+                <Link to="/docs/use/toolbox/"><En>The toolbox</En><Tr>Araç kutusu</Tr></Link>
+              </article>
+            </div>
+          </div>
+        </section>
         <section className="band" id="features">
           <div className="wrap">
             <div className="section-head">
-              <span className="eyebrow"><En>Why Mehteran</En><Tr>Neden Mehteran</Tr></span>
+              <span className="eyebrow"><En>Workflows</En><Tr>İş akışları</Tr></span>
               <En><h2>One good prompt is a start. A workflow does the job every time.</h2></En>
               <Tr><h2>İyi bir istem bir başlangıçtır. İş akışı ise işi her seferinde yapar.</h2></Tr>
-              <En><p>Chat windows forget the steps. Mehteran keeps them: which document to read, which model to ask, what to check, who approves, and which file to deliver.</p></En>
-              <Tr><p>Sohbet pencereleri adımları unutur. Mehteran onları saklar: hangi belge okunacak, hangi modele sorulacak, ne kontrol edilecek, kim onaylayacak, hangi dosya teslim edilecek.</p></Tr>
+              <En><p>For a job that you repeat, Mehteran keeps the steps: which document to read, which model to ask, what to check, who approves, and which file to deliver.</p></En>
+              <Tr><p>Tekrarladığınız bir iş için Mehteran adımları saklar: hangi belge okunacak, hangi modele sorulacak, ne kontrol edilecek, kim onaylayacak, hangi dosya teslim edilecek.</p></Tr>
             </div>
             <div className="grid">
               <article className="tile">

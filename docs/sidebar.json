@@ -13,18 +13,26 @@
   },
   {
     "label": {
-      "en": "Use Mehteran",
-      "tr": "Mehteran'ı kullanma"
+      "en": "Chat and projects",
+      "tr": "Sohbet ve projeler"
+    },
+    "pages": [
+      "use/chat",
+      "use/projects",
+      "use/toolbox",
+      "use/team",
+      "use/memory"
+    ]
+  },
+  {
+    "label": {
+      "en": "Run workflows",
+      "tr": "İş akışı çalıştırma"
     },
     "pages": [
       "use/run-a-workflow",
       "use/results",
-      "use/chat",
-      "use/memory",
-      "use/usage-limits",
-      "use/local-models",
-      "use/video-series",
-      "use/languages"
+      "use/video-series"
     ]
   },
   {
@@ -36,6 +44,17 @@
       "build/build-a-workflow",
       "build/step-types",
       "build/workflow-file"
+    ]
+  },
+  {
+    "label": {
+      "en": "Models and languages",
+      "tr": "Modeller ve diller"
+    },
+    "pages": [
+      "use/usage-limits",
+      "use/local-models",
+      "use/languages"
     ]
   },
   {
