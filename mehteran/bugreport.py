@@ -31,7 +31,7 @@ NAMED_SECRET = re.compile(
     r"""["']?\s*[:=]\s*)(?:\[hidden\]|"[^"\n]*"|'[^'\n]*'|[^\s,;\]}]+)""", re.I)
 HEADER = re.compile(r"""((?<![\w-])(?:(?:proxy-)?authorization|(?:set-)?cookie)["']?\s*[:=]\s*)[^\n]+""", re.I)  # the whole line
 PEM = re.compile(r"-----BEGIN ([A-Z ]*PRIVATE KEY)-----.*?(?:-----END \1-----|\Z)", re.S)
-PEM_END = re.compile(r"(?:^[ \t]*[A-Za-z0-9+/=]{16,}[ \t\r]*\n)*^[ \t]*-----END [A-Z ]*PRIVATE KEY-----", re.M)  # its start was cut off
+PEM_END = re.compile(r"(?:^[ \t]*[A-Za-z0-9+/=]{16,}[ \t\r]*\n)*(?:^[ \t]*[A-Za-z0-9+/=]{1,15}[ \t\r]*\n)?^[ \t]*-----END [A-Z ]*PRIVATE KEY-----", re.M)  # its start was cut off
 VERSION = re.compile(r"\b\d+\.\d+(?:\.\d+)?(?:[-+][A-Za-z0-9.-]+)?\b")
 
 # The doctor uses a longer timeout in the terminal. Run each check in its own process so the report can stop

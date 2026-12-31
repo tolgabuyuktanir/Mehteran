@@ -90,7 +90,7 @@ class BugReportTests(HomeCase):
             self.assertEqual(bugreport._redact(plain), plain)
 
     def test_a_private_key_that_begins_above_the_tail_or_has_no_beginning(self):
-        body = "\n".join(["QUJD" * 16] * 60)
+        body = "\n".join(["QUJD" * 16] * 60 + ["QUJDQQ=="])  # the last line of a key is often short
         run = "20261231-121200-123456"
         self.add_run(run, "example-flow", "failed", 12, f"{body}\n-----END PRIVATE KEY-----\nafter the error")
         log = self.home / "executions" / run / "nodes" / "summarize" / livelog.NAME
