@@ -26,7 +26,7 @@ Son güncelleme: 2026-12-31 · Dal: `main`
 
 ## Açık sorular
 
-- Korumalı alan varsayılan olarak açık ve ağı kapatıyor: `git push` ve `npm install` için kullanıcının onu kapatması gerekiyor. Böyle kalsın mı?
+- Korumalı alan varsayılan olarak açık ve ağı kapatıyor: `git push` ve `npm install` için kullanıcının onu kapatması gerekiyor. Bir komut durunca sohbet bunu söylüyor ve kapatma düğmesini veriyor. Varsayılan böyle kalsın mı?
 - Kuyruk, başka bir sohbete geçince duruyor. Arka planda ilerlemeli mi?
 - Araç adımları ekran okuyucuya duyurulsun mu?
 - Yerel model ve Gemini CLI komut çalıştırmıyor. Gerekli mi?

@@ -70,6 +70,7 @@ class Adapter:
     chat_tools = False        # a chat turn of this tool may use the user's connections (mehteran/connections.py)
     chat_access: tuple = ("chat",)  # the access levels of a chat turn that this tool can do ("chat", "read", "edit"); not of a model without a tool (cli = False): agents.access()
     chat_commands = False     # with "edit" it can run commands that the user allows (providers/command_guard.py)
+    chat_sandbox = False      # the chat's switch "sandbox" decides whether its commands run in a sandbox (docs/decisions/0002-command-sandbox.md)
     chat_runs_unasked = False  # with "edit" it runs commands in its own sandbox without a question, and cannot work without them
     chat_auto_checked = False  # in "auto" a safety check of its own reviews the commands, so they need no question
     chat_manual = False       # it can wait for the user before each file change (the mode "manual" of command_guard.py)
@@ -109,7 +110,7 @@ class Adapter:
     def chat_parse(self, code: int, stdout: str, stderr: str, out_file: Path, chat: dict) -> tuple[str, str, dict]:
         """(answer, error text, info) of a chat turn. info: "session" (the id of the tool's stored conversation, "" when
         it keeps none), "resume_failed" (the tool does not know the session it was asked to continue), and
-        optionally "denied" (names of tools that were refused)."""
+        optionally "denied" (names of tools that were refused) and "blocked" (a command was refused because of the chat's sandbox)."""
         answer, error = self.parse(code, stdout, stderr, out_file)
         return answer, error, {"session": "", "resume_failed": False}
 

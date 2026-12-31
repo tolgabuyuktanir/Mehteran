@@ -17,7 +17,8 @@ For chat turns (shapes as Claude Code 2.1.316 prints them):
   --include-partial-messages    each line of the answer comes as two "stream_event" text deltas before its
                                 "assistant" event
   prompt marker TOOL=<name>     a tool use of that name comes before the answer
-  prompt marker DENY=<name>     the same, and the result says in "permission_denials" that it was refused
+  prompt marker OFFLINE         a command comes before the answer, and its sandbox kept it off the network
+  prompt marker DENY=<name>     the same as TOOL, and the result says in "permission_denials" that it was refused
 """
 
 import json
@@ -106,6 +107,10 @@ for state in re.findall(r"\bBROWSER=(\w+)", prompt):
     for result in {"open": [page], "busy": [failed, failed], "late": [failed, page]}.get(state, [failed]):
         use("mcp__browser__browser_navigate")
         emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_fake", **result}]}})
+if "OFFLINE" in prompt:
+    use("Bash")
+    emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_fake", "is_error": False, "content":
+          "fatal: CONNECT tunnel failed, response 403\n<sandbox_violations>\ndeny network-outbound github.com:443 (host is not on the allow list)\n</sandbox_violations>"}]}})
 denials = []
 for kind, name in re.findall(r"\b(TOOL|DENY)=(\w+)", prompt):
     use(name)

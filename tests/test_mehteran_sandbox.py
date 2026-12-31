@@ -13,7 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mehteran_support import HomeCase  # noqa: E402
 from test_mehteran_acp import AcpCase  # noqa: E402
 
-from mehteran import projects, providers  # noqa: E402
+from test_mehteran_chat_providers import TurnCase  # noqa: E402
+
+from mehteran import projects, providers, toolstream  # noqa: E402
 from mehteran.chat import Chats  # noqa: E402
 from mehteran.providers import acp  # noqa: E402
 from mehteran.providers.claude import Claude, sandbox_settings  # noqa: E402
@@ -65,6 +67,7 @@ class CodexSandbox(AcpCase):
         server = {"argv": [sys.executable, str(self.tmp / "agent.py")], "mode": "default", "effort": "thought_level", "sandboxed": True}
         with mock.patch.object(acp, "commanded", return_value=True) as asked:
             _, _, info = acp.turn(server, env, self.work, chat, "", "", "hello", 20.0, self.lines.append)
+        self.assertIs(info.get("blocked", False), sandbox)
         return info["denied"], asked.called, [m["result"]["outcome"].get("optionId") for m in self.sent() if m.get("id") == 900]
 
     def test_a_request_to_leave_its_sandbox_is_refused_while_the_sandbox_is_on(self):
@@ -84,6 +87,42 @@ class CodexSandbox(AcpCase):
         server = providers.ADAPTERS["antigravity"].acp({"access": "edit", "folder": str(self.work), "system": ""})
         self.assertIn("--sandbox", server["argv"])
         self.assertFalse(server.get("sandboxed"))  # its commands still come to command_guard.py
+
+
+class Stopped(TurnCase):
+    """A command that the sandbox stopped is told to the page."""
+    BLOCK = "<sandbox_violations>\ndeny network-outbound github.com:443 (host is not on the allow list)\n</sandbox_violations>"
+
+    def test_what_a_command_says_when_it_does_not_reach_the_network(self):
+        # as Claude Code 2.1.316 gave them on macOS
+        ssh = "Exit code 255\nssh: Could not resolve hostname github.com: nodename nor servname provided, or not known"
+        for text, failed, told in ((f"CONNECT tunnel failed, response 403\n{self.BLOCK}", False, True), (f"npm error\n{self.BLOCK}", True, True),
+                                   (ssh, True, True), (ssh, False, False), ("deny network-outbound", True, False), ("Exit code 1\n2 tests failed", True, False),
+                                   ("<sandbox_violations>\ndeny file-write-create /x\n</sandbox_violations>", True, False), (None, True, False)):
+            self.assertIs(toolstream.off_network(text, failed), told, (text, failed))
+        self.assertTrue(toolstream.off_network([{"type": "text", "text": ssh}], True))
+
+    def test_only_a_command_counts(self):
+        def seen(name: str) -> bool:
+            events = toolstream.ChatEvents()
+            events.feed(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": name, "input": {}}]}}))
+            events.feed(json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": self.BLOCK}]}}))
+            return events.off_network
+        self.assertEqual((seen("Bash"), seen("Read")), (True, False))
+        events = toolstream.ChatEvents()
+        for update in ({"sessionUpdate": "tool_call", "toolCallId": "c1", "title": "curl", "kind": "execute"}, {"sessionUpdate": "tool_call_update", "toolCallId": "c1",
+                       "status": "failed", "content": [{"type": "content", "content": {"type": "text", "text": "curl: (6) Could not resolve host: x.org"}}]}):
+            events.feed(json.dumps({"method": "session/update", "params": {"update": update}}))
+        self.assertTrue(events.off_network)
+
+    def test_the_result_says_it_only_while_the_sandbox_is_on(self):
+        for on in (True, False):
+            chat = self.chat("edit", commands=str(self.tmp / "commands.json"), home=str(self.home), sandbox=on)
+            self.ask("claude", "OFFLINE push it", chat)
+            self.assertIs(self.result(chat).get("blocked", False), on)
+
+    def test_it_is_said_only_of_tools_that_follow_the_switch(self):
+        self.assertEqual([name for name in ("claude", "codex", "antigravity") if providers.ADAPTERS[name].chat_sandbox], ["claude", "codex"])
 
 
 class Kept(HomeCase):

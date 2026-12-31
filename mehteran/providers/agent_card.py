@@ -17,6 +17,7 @@ class AgentCard(Adapter):
     billing = "unknown"
     stream_json = True  # the messages of the protocol (toolstream.py)
     only_acp = True
+    chat_sandbox = True  # its commands are refused while the sandbox is on (acp.py)
 
     def __init__(self, spec: dict):
         self.id, self.spec = spec["card"], spec

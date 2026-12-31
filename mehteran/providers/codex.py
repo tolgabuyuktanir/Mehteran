@@ -53,6 +53,7 @@ class Codex(Adapter):
     efforts = ("low", "medium", "high", "xhigh")
     fast_model, strong_model = "", ""
     slow_forget = True
+    chat_sandbox = True
     chat_runs_unasked = True  # it reads files with commands too: without its shell tool it sees none
 
     @property

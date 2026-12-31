@@ -166,9 +166,12 @@ def _chat_call(job: dict, spec: dict, prompt: str, log: Path | None, provider: s
         uses = dict(out.uses)
         for name in info.get("denied") or []:  # a use that the tool refused was not a use
             uses[name] = uses.get(name, 0) - 1
+        # the sandbox of the chat stopped a command: only of a tool whose commands follow the chat's switch, so that turning it off helps
+        blocked = cli and adapter.chat_sandbox and bool(chat.get("sandbox")) and bool(info.get("blocked") or out.events and out.events.off_network)
         try:
             _write(Path(chat["result"]), json.dumps({"session": info["session"], "resume_failed": bool(info["resume_failed"]),
-                                                    "tools": [name for name, n in uses.items() if n > 0], "steps": out.calls}))
+                                                    "tools": [name for name, n in uses.items() if n > 0], "steps": out.calls,
+                                                    **({"blocked": True} if blocked else {})}))
         except OSError:
             pass  # the answer or the error is still written; the next turn then sends the whole context
 

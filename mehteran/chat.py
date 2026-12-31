@@ -312,7 +312,8 @@ def _message(role: str, **fields) -> dict:
     return {"id": 0, "role": role, "text": "", "model": "", "created": time.time(), "status": "ok", "error": "",
             "error_key": None, "error_params": None, "until": None, "files": [], "source": "", "seconds": None,
             "tools": [], "memory": [], "memory_left": 0, "team": None, "ask": False, "asks": [],
-            "skills": [], "suggest": False, "guide": False, "offers": [], "hooks": [], "changes": None, "compact": False, **fields}
+            "skills": [], "suggest": False, "guide": False, "offers": [], "hooks": [], "changes": None, "compact": False,
+            "blocked": False, **fields}
 
 
 def compact_cut(messages: list[dict], before) -> int:
@@ -359,6 +360,7 @@ class Turn:
         self.started = time.time()
         self.lang = i18n.current()
         self.tools: list[str] = []   # the tool names the worker has reported so far (result.json)
+        self.blocked = False         # the commands' sandbox stopped a command (result.json): the reply offers to turn it off
         self.steps: list[dict] = []  # its last tool steps (result.json), shown while the turn waits
         self.given: list[str] = []   # what Mehteran itself looked up for the model, named as a used tool
         self.ask = False             # the model may give tasks to other models
@@ -1393,6 +1395,7 @@ class Chats:
         if turn.entry:  # also when the turn failed or was stopped
             reply["changes"] = self._changed(turn)
         reply["memory_left"] = turn.memory_left
+        reply["blocked"] = turn.blocked or self._outcome(turn.result).get("blocked") is True  # also when the turn failed or was stopped
         with self.lock:  # also when the turn failed or was stopped
             reply["asks"] = [{**{key: value for key, value in item.items() if key != "started"},
                               "status": "stopped" if item["status"] in ("waiting", "running") else item["status"]} for item in turn.asks]
@@ -1713,6 +1716,7 @@ class Chats:
         if documents:
             doc_search.go_on(self.home, project["id"])
         result = self._outcome(turn.result)
+        turn.blocked = turn.blocked or result.get("blocked") is True  # also of an answer before a hook's
         told = offers.mark(offer) or (known.get("offers") if resume else "")  # the list the session was given
         # An unattended turn was not asked to propose facts: -1 makes the next turn send the memory again.
         return answer, result, {"id": str(result.get("session") or ""), "access": access, "folder": where, **({"ask": True} if turn.ask else {}),

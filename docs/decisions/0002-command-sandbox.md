@@ -22,6 +22,10 @@ klasöre) yazabilir, Mehteran'ın veri klasörünü (`chat["home"]`) okuyamaz.
 3. **Onay değişmez.** Korumalı alan, izin verilen bir komutun neler yapabileceğini sınırlar; hangi komutun çalışacağına yine kart,
    "hep izin ver" kalıpları ve Claude Code'un otomatik kip denetimi karar verir.
 4. **Kapatmak gerekebilir.** Ağ gereken komutlar (`npm install` gibi) için kullanıcı anahtarı kapatır. Arayüzdeki cümle bunu söyler.
+   Korumalı alan bir komutu durdurduğunda yanıtın altındaki kart da bunu söyler ve kapatma düğmesini verir (`chat.js`,
+   `chatSandboxCard`). İşaretler: Claude Code'un çıktıya eklediği `<sandbox_violations>` içindeki `deny network-outbound`; işaretsiz
+   durumda (ssh) başarısız komutun "adres bulunamadı" hatası (`toolstream.off_network`); Codex'in ya da kullanıcının ajanının reddedilen
+   isteği (`acp.turn`, `"blocked"`). Kart yalnızca anahtarı izleyen araçlarda çıkar (`Adapter.chat_sandbox`; Antigravity'de çıkmaz).
 5. **Her araç kendi korumalı alanını kullanır.** Mehteran aracın sürecini `sandbox-exec` ile sarmaz: araç modelle konuşmak için ağa,
    bağlantılar için Mehteran'ın MCP sunucusu veri klasörüne gerek duyar; Codex ve Claude Code komutlarını zaten `sandbox-exec` ile
    çalıştırır ve iç içe bir korumalı alan denenmedi.

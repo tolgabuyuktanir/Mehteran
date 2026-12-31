@@ -464,7 +464,7 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
         cwd.mkdir(parents=True, exist_ok=True)
     asked = chat.get("session") or {}
     resume = str(asked.get("id") or "") if asked.get("resume") else ""
-    state = {"session": "", "live": False, "refused": "", "message": None}  # refused: with no text since then
+    state = {"session": "", "live": False, "refused": "", "message": None, "blocked": False}  # refused: with no text since then
     own = (chat.get("tools") or {}).get("server")
     calls: dict = {}  # the calls to MCP servers by their id: Codex's question names only the id. Of an agent of the user every call
     parts, denied = [""], []  # the reply's text, a new part after each tool use and for each new message
@@ -514,12 +514,14 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
                 agreed.append(call)
             return {"outcome": "selected", "optionId": options["allow_once"]}
         denied.append(tool_name(call))
+        state["blocked"] = state["blocked"] or leaves
         state["refused"] = " ".join(str(call.get("title") or tool_name(call)).split())[:300]
         refuse = options.get("reject_once") or options.get("reject_always")
         return {"outcome": "selected", "optionId": refuse} if refuse else {"outcome": "cancelled"}
 
     def info(lost: bool = False) -> dict:
-        return {"session": state["session"] if server.get("resume", True) else "", "resume_failed": lost, "denied": denied}
+        return {"session": state["session"] if server.get("resume", True) else "", "resume_failed": lost, "denied": denied,
+                **({"blocked": True} if state["blocked"] else {})}
 
     deadline = time.monotonic() + timeout
     start = min(deadline, time.monotonic() + START_SECONDS)

@@ -824,6 +824,7 @@ function chatReply(m, facts) {
     m.live_unconfirmed?.length ? h("p", {class: "small warn-text"}, S("chat_live_unconfirmed", {count: m.live_unconfirmed.length})) : null,
     (m.hooks || []).length ? chatHooks(m.hooks) : null, chatMade(m), chatChanges(m),
     (m.offers || []).map((o) => (o.kind === "packages" ? chatPythonOffer(o.names, m) : o.kind === "tool" && o.id === "python" ? chatPythonOffer(CHAT_PACKAGES, m, true) : o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : o.kind === "addon" ? chatAddonOffer(o) : o.kind === "skill" ? chatSkillOffer(o) : o.kind === "hook" ? chatHookOffer(o) : o.kind === "remove" ? chatRemoveOffer(o) : chatWorkflowOffer(o.id, m.id))),
+    m.blocked === true && chat.sandboxSystem ? chatSandboxCard(m) : null,
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
     m.memory_left > 0 ? h("p", {class: "small muted chat-memory-left"}, S("chat_memory_left", {count: m.memory_left})) : null,
     h("div", {class: "small muted chat-meta"}, copy,
@@ -992,6 +993,41 @@ function chatToolOffer(id) {
       started || !tool ? h("button", {type: "button", class: "linkish small", onclick: () => go("setup")}, S("go_setup")) : null);
   };
   draw();
+  return card;
+}
+
+// The commands' sandbox stopped a command of the reply (docs/decisions/0002): what that means, and a button that turns it off, for the whole
+// project where the project has it on. Then "Go on" sends a message. Shown under the last reply only (chatMarkLast).
+function chatSandboxCard(m) {
+  const project = projectNow(), whole = Boolean(project) && project.sandbox !== false, off = chat.conv.sandbox === false;
+  const turnOff = async (e) => {
+    const epoch = chat.epoch, id = chat.id;
+    const done = await act(e.currentTarget, async () => {
+      if (whole) await api("PUT", `/api/projects/${project.id}`, {sandbox: false});
+      return api("PUT", `/api/chat/${id}`, {sandbox: false});  // also in a project: the chat may have turned it on itself
+    });
+    if (whole) await projectsLoad();
+    if (!done || epoch !== chat.epoch) return;
+    chat.ui.sandboxSaved();
+    await route();  // the composer and this card with the new setting; it keeps the draft
+    const next = chat.id === id && chat.col.querySelector(".chat-sandbox-off:not([hidden]) .btn");
+    if (next) next.focus();
+  };
+  const goOn = () => {
+    const ui = chat.ui, queue = chat.queues.get(chat.id) || [];
+    queue.push({body: {text: S("chat_sandbox_go_text"), model: ui.picker.read(), team: false, ask: Boolean(ui.team() && ui.leads()), suggest: ui.suggest(), skills: [], guide: false},
+      files: [], settings: ui.settings()});
+    chat.queues.set(chat.id, queue);
+    ui.drawQueue();
+    chatDrain();
+  };
+  const card = chatOfferCard("terminal", S("chat_sandbox"), h("p", {class: "chat-offer-title"}, S(off ? "chat_sandbox_is_off" : "chat_sandbox_stopped")),
+    h("p", {class: "small"}, S(off ? "chat_sandbox_is_off_note" : "chat_sandbox_stopped_note")),
+    h("div", {class: "row"}, off ? h("button", {type: "button", class: "btn small primary", onclick: goOn}, S("chat_sandbox_go"))
+      : h("button", {type: "button", class: "btn small", onclick: turnOff}, S(whole ? "chat_sandbox_off_project" : "chat_sandbox_off_chat"))));
+  card.classList.add("chat-sandbox-off");
+  card.dataset.forId = String(m.id);
+  card.hidden = true;
   return card;
 }
 
@@ -1187,6 +1223,7 @@ function chatMarkLast() {
   for (const button of chat.col ? chat.col.querySelectorAll(".change-status") : []) {
     button.hidden = !(want && button.closest(".chat-msg").dataset.id === want && chat.ui && chat.ui.settings().access === "edit");
   }
+  for (const card of chat.col ? chat.col.querySelectorAll(".chat-sandbox-off") : []) card.hidden = card.dataset.forId !== want;
   const old = $(".chat-retry", chat.col);
   if (old && old.dataset.forId === want) return;  // nothing changed: the focus in it stays
   if (old) old.remove();
@@ -1570,7 +1607,7 @@ function chatDrawComposer(kept) {
   const folderNote = h("p", {class: "small muted", id: "chat-folder-note"});
   const folderRow = h("div", {class: "stack chat-folder", hidden: true}, h("label", {class: "fld-label", for: "chat-folder"}, S("chat_folder")), folder, folderNote);
   // The commands' sandbox (chat.py, docs/decisions/0002): in the modes that run commands. A project with it on keeps it on.
-  let sandboxWanted = from.sandbox !== false, sandboxTouched = false;  // untouched: the chat keeps what it has (or its project's)
+  let sandboxWanted = (kept && "sandbox" in kept ? kept : conv).sandbox !== false, sandboxTouched = false;  // untouched: the chat keeps what it has (or its project's)
   const sandboxBox = h("input", {type: "checkbox", id: "chat-sandbox", "aria-describedby": "chat-sandbox-note", onchange: () => { sandboxWanted = sandboxBox.checked; sandboxTouched = true; }});
   const sandboxNote = h("p", {class: "small muted", id: "chat-sandbox-note"});
   const sandboxRow = h("div", {class: "stack chat-sandbox", hidden: true}, h("label", {class: "check"}, sandboxBox, h("span", {}, S("chat_sandbox"))), sandboxNote);
@@ -1891,7 +1928,7 @@ function chatDrawComposer(kept) {
   const box = h("div", {class: "chat-box"}, slashList, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
     h("div", {class: "chat-acts"}, modeBox, h("span", {class: "chat-box-pick", id: "chat-head-pick"}, picker), steer, stop, send), h("div", {class: "chat-more"}, teamNote, autoWarn, folderRow, sandboxRow, status), menu);
   // a file dropped on the chat (chatSetUp) is added here
-  chat.ui = {text, picker, sync, say, drawSend, drawFiles, grow, drawSlash, setMode: (m) => { const later = m === "auto" && autoClosed; setLevel(m); return later ? "" : level; }, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles, drawQueue,
+  chat.ui = {text, picker, sync, sandboxSaved: () => { sandboxTouched = false; }, say, drawSend, drawFiles, grow, drawSlash, setMode: (m) => { const later = m === "auto" && autoClosed; setLevel(m); return later ? "" : level; }, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles, drawQueue,
     stop: () => { if (chat.running && !stop.disabled) stop.click(); },
     settings: () => ({access: CHAT_MODE_RIGHTS[level][0], commands: CHAT_MODE_RIGHTS[level][1],
       folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",

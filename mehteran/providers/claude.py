@@ -161,6 +161,7 @@ class Claude(Adapter):
     chat_access = ("chat", "read", "edit")
     chat_tools = True
     chat_commands = True
+    chat_sandbox = True
     chat_auto_checked = True
     chat_manual = True  # the hook of command_guard.py on the file tools
 

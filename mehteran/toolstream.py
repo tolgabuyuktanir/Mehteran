@@ -55,9 +55,20 @@ TAIL_LINES, TAIL_CHARS = 4, 400  # of a command's output under its step
 COMMAND_TOOLS = ("Bash", "PowerShell")
 
 
-def output_tail(content) -> str:
-    """The last lines of a command's output (a text, or a list of text blocks as Claude Code and the Agent Client Protocol give
-    it), with secrets hidden; "" when there is no text."""
+# What tells that a command's sandbox kept it off the network. Claude Code adds a block to the output, also of a command that ended
+# well. Without it (ssh) only a command that failed because it found no address counts.
+_VIOLATIONS = re.compile(r"<sandbox_violations>(.*?)</sandbox_violations>", re.S)
+_NO_NETWORK = re.compile(r"could not resolve host|nodename nor servname|getaddrinfo|ENOTFOUND|EAI_AGAIN|network is unreachable", re.I)
+
+
+def off_network(content, failed: bool) -> bool:
+    """Does the output of a command say that it did not reach the network? The caller knows whether the command ran in a sandbox."""
+    text = output_text(content)
+    return any("deny network-outbound" in block for block in _VIOLATIONS.findall(text)) or failed and bool(_NO_NETWORK.search(text))
+
+
+def output_text(content) -> str:
+    """The output of a command as one text: it comes as a text, or as a list of text blocks (Claude Code, the Agent Client Protocol)."""
     if isinstance(content, list):
         parts = []
         for block in content:
@@ -65,9 +76,12 @@ def output_tail(content) -> str:
             if isinstance(inner, dict) and isinstance(inner.get("text"), str):
                 parts.append(inner["text"])
         content = "\n".join(parts)
-    if not isinstance(content, str):
-        return ""
-    lines = [line.rstrip() for line in content.splitlines() if line.strip()][-TAIL_LINES:]
+    return content if isinstance(content, str) else ""
+
+
+def output_tail(content) -> str:
+    """The last lines of a command's output, with secrets hidden; "" when there is no text."""
+    lines = [line.rstrip() for line in output_text(content).splitlines() if line.strip()][-TAIL_LINES:]
     text = _GIVEN_SECRET.sub(r"\1[hidden]", livelog.redact("\n".join(lines)))
     return text if len(text) <= TAIL_CHARS else "…" + text[-(TAIL_CHARS - 1):]
 
@@ -197,7 +211,8 @@ class ChatEvents:
     calls: the last tool steps, [{"name", "detail", "at", "seconds"}] ("seconds" is None while the step runs; a command's step
     gets "tail", the end of its output, when it ends); a step ends
     with its result (Claude Code: a "tool_result" of the "user" event; ACP: "tool_call_update" completed or failed;
-    Antigravity: the step's DONE). changes counts what changed in tools and calls."""
+    Antigravity: the step's DONE). changes counts what changed in tools and calls.
+    off_network: a command said that it did not reach the network (off_network)."""
 
     def __init__(self) -> None:
         self.partial = False             # text deltas were seen: the whole messages repeat them
@@ -206,6 +221,7 @@ class ChatEvents:
         self.calls: list[dict] = []
         self.keys: dict = {}             # the id of a running step -> its entry in calls
         self.commands: set = set()       # the ids of the running steps that are commands: their output's end is kept
+        self.off_network = False
         self.changes = 0
         self.gap = False                 # a tool ran since the last text: the next text starts a new paragraph
         self.message = None              # the messageId of the last ACP text
@@ -225,7 +241,7 @@ class ChatEvents:
                 title = step_detail(update.get("title"))
                 self._tool(name, key, title if title != name else "", command=update.get("kind") == "execute")
             if kind in ("tool_call", "tool_call_update") and update.get("status") in ("completed", "failed"):
-                self._done(key, update.get("content"))
+                self._done(key, update.get("content"), update["status"] == "failed")
             text = acp_text(update)
             if text and update.get("messageId") != self.message:
                 self.gap, self.message = self.gap or bool(self.end), update.get("messageId")
@@ -259,7 +275,7 @@ class ChatEvents:
         if kind == "user":
             for block in (event.get("message") or {}).get("content") or []:
                 if isinstance(block, dict) and block.get("type") == "tool_result":
-                    self._done(block.get("tool_use_id"), block.get("content"))
+                    self._done(block.get("tool_use_id"), block.get("content"), block.get("is_error") is True)
             return ""
         if event.get("event") == "step_update":
             step = event.get("step_update") if isinstance(event.get("step_update"), dict) else {}
@@ -300,12 +316,13 @@ class ChatEvents:
             entry["detail"] = detail
             self.changes += 1
 
-    def _done(self, key, output=None) -> None:
+    def _done(self, key, output=None, failed: bool = False) -> None:
         """A step ends; a command's step keeps the end of its output (output_tail)."""
         entry = self.keys.pop(key, None) if key is not None else None
         if entry is not None:
             entry["seconds"] = round(time.time() - entry["at"], 1)
             tail = output_tail(output) if key in self.commands else ""
+            self.off_network = self.off_network or key in self.commands and off_network(output, failed)
             self.commands.discard(key)
             if tail:
                 entry["tail"] = tail

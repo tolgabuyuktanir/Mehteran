@@ -353,6 +353,7 @@ class UseTests(AgentCase):
                 self.forget()
                 _, reply = self.say("RUN mkdir made", conv)
                 self.assertEqual((reply["text"], (self.folder / "made").exists()), (f"allowed: {not on}", not on))
+                self.assertIs(reply["blocked"], on)  # the page offers to turn it off
                 self.assertEqual("its sandbox for commands is on" in self.sent("session/prompt")[0]["params"]["prompt"][0]["text"], on)
 
     def test_the_editor_asks_it_too(self):
