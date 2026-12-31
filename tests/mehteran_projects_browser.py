@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mehteran import codex_acp, projects
 from mehteran.chat import Turn
 from mehteran.engine import Engine
+from mehteran.request import Request
 from mehteran.web import App, Server, make_handler
 from tests.mehteran_support import adapter_cfg, ready_tools
 
@@ -258,7 +259,7 @@ with TemporaryDirectory() as tmp:
             projects.update(home, own, {"access": "edit", "commands": "ask"})
             first_chat = page.locator(".chat-row.in-project").get_attribute("data-id")
             field, waits = page.locator("#chat-input"), page.locator(".chat-queue li")
-            other_turn = Turn("0" * 12, 1, "claude", Path(tmp) / "other", False)
+            other_turn = Turn("0" * 12, 1, "claude", Path(tmp) / "other", Request())
             other_turn.where, other_turn.edits = str(folder.resolve()), True
             app.chats.turns["0" * 12] = other_turn
             page.goto(f"http://127.0.0.1:{port}/#chat/project/{own}")

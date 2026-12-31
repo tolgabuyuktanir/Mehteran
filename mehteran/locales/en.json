@@ -2375,6 +2375,7 @@
   "agent_command_secret": "The command contains something that looks like a key. Mehteran does not keep keys in a card: sign in with the tool itself.",
   "agent_try_first": "'{name}' works only after its trial. Try it in Setup first: Mehteran shows you there what it starts.",
   "agent_changed": "'{name}' has another version than the one that you tried. Try it again in Setup before you use it.",
+  "agent_did_not_ask": "'{name}' changed a file or ran a command without asking, although it asked in its trial. Mehteran stopped it. Look at what it changed, and at the settings of the tool and of the project. Then try it again in Setup.",
   "agent_command_changed": "The command of '{name}' changed after you agreed to it. Nothing was started. Try it again.",
   "agent_unattended": "Mehteran does not know which account '{name}' uses, so scheduled and batch runs do not use it. You can allow subscriptions for these runs on the Setup tab.",
   "agent_protocol": "'{name}' does not speak version 1 of the Agent Client Protocol (its answer: {version}).",

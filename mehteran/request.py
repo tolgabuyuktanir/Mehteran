@@ -23,6 +23,7 @@ class Request:
     privacy: str = ""           # "local": nothing leaves this computer
     access: str = "chat"        # the folder: chat (none) < read < edit
     allow_paid: frozenset = frozenset()  # the ids of the paid cards that the user chose by name
+    subscriptions: bool = False  # the user lets work that nobody watches use an account of a person
     timeout: float = 1200.0     # seconds for one execution, not for a whole run
 
     def __post_init__(self):
@@ -44,8 +45,7 @@ class Request:
         wider += [name for name in ("memory_scopes", "allow_paid") if not getattr(new, name) <= getattr(self, name)]
         wider += [name for name, order in (("privacy", PRIVACY), ("access", ACCESS))
                   if order.index(getattr(new, name)) < order.index(getattr(self, name))]
-        if new.timeout > self.timeout:
-            wider.append("timeout")
+        wider += [name for name in ("timeout", "subscriptions") if getattr(new, name) > getattr(self, name)]
         if wider:
             raise ValueError("A request cannot be widened: " + ", ".join(wider))
         return new

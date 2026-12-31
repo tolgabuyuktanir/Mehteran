@@ -18,7 +18,7 @@ import test_mehteran_chat  # noqa: E402
 import test_mehteran_plugins  # noqa: E402
 from mehteran_support import HomeCase, adapter_cfg, ready_tools  # noqa: E402
 
-from mehteran import addons, chat, hooks, nodes, plugins, projects  # noqa: E402
+from mehteran import addons, chat, hooks, nodes, plugins, projects, providers  # noqa: E402
 from mehteran.chat import Chats  # noqa: E402
 from mehteran.engine import Engine, RunError  # noqa: E402
 
@@ -447,8 +447,8 @@ class TurnTests(Case):
 
     def test_not_for_a_schedule(self):
         self.hook("start", self.program("print('x')"))
-        with mock.patch.object(self.chats.engine, "unattended_problem", lambda name: None):
-            reply = self.say(self.chat(access="chat", folder=""), unattended=True)
+        providers.write_settings(self.home, {"unattended_subscriptions": True})
+        reply = self.say(self.chat(access="chat", folder=""), unattended=True)
         self.assertEqual(reply["hooks"], [])
 
     def test_an_address_in_an_output_is_no_word_of_the_user(self):

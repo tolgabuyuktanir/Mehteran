@@ -49,8 +49,8 @@ A chat turn (chat_argv; flags from `claude --help`, and each line below seen in 
     could leave in an address. Without the rule a fetch and a search still worked.
   - "edit" with commands and chat["sandbox"] (macOS, docs/decisions/0002-command-sandbox.md): the same --settings adds
     Claude Code's own sandbox (sandbox_settings): the shell commands run with no network, write only in the folder and the
-    temporary folder, and cannot read chat["home"]. The keys are from Claude Code's settings documentation; not yet tried
-    with a real call. The user's own sandbox settings are loaded too (--setting-sources user) and their lists add to these
+    temporary folder, and cannot read chat["home"]. Tried with a real call (2.1.316): a script could do none of the three.
+    The user's own sandbox settings are loaded too (--setting-sources user) and their lists add to these
     (for example an allowed host or an excludedCommands entry of the user).
   - An unattended turn (chat["unattended"], a schedule): WebFetch leaves the allow rules and is denied: it is not in
     the session (ToolSearch did not find it, a call was refused). Nobody reads along: a file of the folder could

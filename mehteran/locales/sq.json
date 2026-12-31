@@ -2361,6 +2361,7 @@
   "agent_command_secret": "Komanda përmban diçka që duket si çelës. Mehteran nuk ruan çelësa në një kartë: hyni në vetë mjetin.",
   "agent_try_first": "'{name}' funksionon vetëm pas provës. Provojeni më parë te Instalimi: atje Mehteran ju tregon se çfarë nis.",
   "agent_changed": "'{name}' ka version tjetër nga ai që provuat. Provojeni përsëri te Instalimi para se ta përdorni.",
+  "agent_did_not_ask": "'{name}' ndryshoi një skedar ose ekzekutoi një komandë pa pyetur, edhe pse në provë pyeti. Mehteran e ndaloi. Shikoni çfarë ndryshoi, si dhe cilësimet e mjetit dhe të projektit. Pastaj provojeni përsëri te Instalimi.",
   "agent_command_changed": "Komanda e '{name}' ndryshoi pasi e pranuat. Asgjë nuk u nis. Provoni përsëri.",
   "agent_unattended": "Mehteran nuk e di se cilën llogari përdor '{name}', prandaj ekzekutimet e planifikuara dhe në grup nuk e përdorin. Mund t’i lejoni abonimet për këto ekzekutime te skeda \"Instalimi\".",
   "agent_protocol": "'{name}' nuk flet versionin 1 të Agent Client Protocol (përgjigjja e tij: {version}).",

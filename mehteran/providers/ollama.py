@@ -17,7 +17,6 @@ class Ollama(Adapter):
     concurrency = 1
     local = True
     cli = False
-    chat_access = ("chat", "read", "edit")
     chat_tools = True
 
     def list_models(self) -> list[str]:

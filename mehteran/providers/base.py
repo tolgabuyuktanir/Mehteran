@@ -16,6 +16,7 @@ where Adapter.acp gives an answer, the turn goes over the Agent Client Protocol 
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import tempfile
 import threading
@@ -67,7 +68,7 @@ class Adapter:
     access_tool = ""         # the local tool (Setup) that opens folders to a chat of this tool, when it is not there yet
     slow_forget = False       # forget() starts a program
     chat_tools = False        # a chat turn of this tool may use the user's connections (mehteran/connections.py)
-    chat_access: tuple = ("chat",)  # the access levels of a chat turn that this tool can do ("chat", "read", "edit")
+    chat_access: tuple = ("chat",)  # the access levels of a chat turn that this tool can do ("chat", "read", "edit"); not of a model without a tool (cli = False): agents.access()
     chat_commands = False     # with "edit" it can run commands that the user allows (providers/command_guard.py)
     chat_runs_unasked = False  # with "edit" it runs commands in its own sandbox without a question, and cannot work without them
     chat_auto_checked = False  # in "auto" a safety check of its own reviews the commands, so they need no question
@@ -150,6 +151,11 @@ def guarded_env(adapter_keys: tuple, allow_api_key: bool, base: dict | None = No
         if not (allow_api_key and key in adapter_keys):
             env.pop(key, None)
     return env
+
+
+def without_secrets(env: dict) -> dict:
+    """For a program that nobody here knows: what the names call a key, a token or a password is not its business."""
+    return {key: value for key, value in env.items() if not re.search(r"KEY|TOKEN|SECRET|PASSW|CREDENTIAL", key.upper())}
 
 
 class Stopped(CallError):
@@ -327,6 +333,8 @@ def _run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, tim
             argv = [*program, *argv[1:]]
         argv = resolve(argv)
         env = guarded_env(adapter.keys, spec.get("api_key") is True)
+        if server and server.get("card"):
+            env, server = without_secrets(env), {**server, "start": str(Path(tmp) / "empty")}
         try:
             if server:
                 from . import acp

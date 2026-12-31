@@ -6,18 +6,26 @@ Each message that it gets is a line of <how.json>.log, and its environment is in
 
 import json
 import os
+import subprocess
 import sys
 import time
 
 HOW = {"version": "1.0", "protocol": 1, "modes": None, "resume": False, "sign_in": False, "silent": False, "slow": 0,
        "file": "asks",       # asks | writes (without a question) | talks (does nothing) | ignores (asks, and writes after a refusal) | odd (asks with no path)
-       "command": "asks"}    # asks | runs | talks
+       "command": "asks",    # asks | runs | talks
+       "input": {},          # more of the input of a command
+       "kind": "execute",    # what it calls a command
+       "leaves": "",         # a file for the id of a program that it starts and leaves behind
+       "floods": ""}         # updates (without an end) | line (one without an end) | deaf (reads nothing after the first message)
 path = sys.argv[1]
 with open(path, encoding="utf-8") as f:
     how = {**HOW, **json.load(f)}
 log = open(path + ".log", "a", encoding="utf-8")
 with open(path + ".env", "w", encoding="utf-8") as f:
-    json.dump(dict(os.environ), f)
+    json.dump({**os.environ, "started in": os.getcwd()}, f)
+if how["leaves"]:
+    with open(how["leaves"], "w", encoding="utf-8") as f:
+        f.write(str(subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).pid))
 cwd, number = "", 0
 
 
@@ -48,6 +56,15 @@ def ask(call):
     return read()["result"]["outcome"].get("optionId") == "ok"
 
 
+def done(call):
+    """It says that the call is made; without a question before, it is told for the first time."""
+    global number
+    if how["file" if call["kind"] == "edit" else "command"] in ("writes", "runs"):
+        number += 1
+        update(sessionUpdate="tool_call", toolCallId=f"c{number}", status="pending", **call)
+    update(sessionUpdate="tool_call_update", toolCallId=f"c{number}", status="completed")
+
+
 def change(name):
     target = os.path.join(cwd, name)
     call = {"title": "Write a file", "kind": "edit", **({} if how["file"] == "odd" else {"locations": [{"path": target}]})}
@@ -55,18 +72,30 @@ def change(name):
     if allowed or how["file"] in ("writes", "ignores"):
         with open(target, "w", encoding="utf-8") as f:
             f.write("test")
+        done(call)
     return allowed
 
 
 def run(command):
-    allowed = how["command"] == "asks" and ask({"title": "Shell", "kind": "execute", "rawInput": {"command": command}})
+    call = {"title": "Shell", "kind": how["kind"], "rawInput": {"command": command, **how["input"]}}
+    allowed = how["command"] == "asks" and ask(call)
     if allowed or how["command"] == "runs":
-        os.makedirs(os.path.join(cwd, command.split()[-1]), exist_ok=True)
+        if command.startswith("mkdir "):
+            os.makedirs(os.path.join(cwd, command.split()[-1]), exist_ok=True)
+        done(call)
     return allowed
 
 
 while True:
     message = read()
+    while how["floods"] == "updates":
+        update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": "x" * 50})
+    while how["floods"] == "line":
+        sys.stdout.write("x" * 65536)
+    if how["floods"] == "deaf":  # its questions are answered until the pipe is full
+        for i in range(20000):
+            out({"id": i + 1000, "method": "session/request_permission", "params": {"options": []}})
+        time.sleep(60)
     method, params = message.get("method"), message.get("params") or {}
     if method == "initialize":
         out({"id": message["id"], "result": {"protocolVersion": how["protocol"], "agentInfo": {"name": "fake", "version": how["version"]},

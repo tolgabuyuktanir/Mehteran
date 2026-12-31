@@ -63,7 +63,6 @@ class OpenAILocal(Adapter):
     concurrency = 1
     local = True
     cli = False
-    chat_access = ("chat", "read", "edit")  # Mehteran runs the tools itself (mehteran/local_agent.py)
     chat_tools = True
 
     def list_models(self, url: str = "") -> list[str]:

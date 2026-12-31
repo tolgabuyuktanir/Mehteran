@@ -2361,6 +2361,7 @@
   "agent_command_secret": "Arahan mengandungi sesuatu yang kelihatan seperti kunci. Mehteran tidak menyimpan kunci dalam kad: log masuk pada alat itu sendiri.",
   "agent_try_first": "'{name}' hanya berfungsi selepas dicuba. Cuba dahulu dalam Persediaan: di sana Mehteran menunjukkan apa yang dimulakannya.",
   "agent_changed": "'{name}' mempunyai versi lain daripada yang anda cuba. Cuba semula dalam Persediaan sebelum menggunakannya.",
+  "agent_did_not_ask": "'{name}' mengubah fail atau menjalankan arahan tanpa bertanya, walaupun ia bertanya semasa percubaan. Mehteran menghentikannya. Semak apa yang diubahnya serta tetapan alat dan projek. Kemudian cuba semula dalam Persediaan.",
   "agent_command_changed": "Arahan '{name}' berubah selepas anda bersetuju. Tiada apa-apa dimulakan. Cuba lagi.",
   "agent_unattended": "Mehteran tidak tahu akaun mana yang digunakan '{name}', jadi larian berjadual dan kelompok tidak menggunakannya. Anda boleh membenarkan langganan untuk larian ini pada tab \"Persediaan\".",
   "agent_protocol": "'{name}' tidak menyokong versi 1 Agent Client Protocol (jawapannya: {version}).",

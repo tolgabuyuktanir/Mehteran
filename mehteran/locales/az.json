@@ -2361,6 +2361,7 @@
   "agent_command_secret": "Əmrdə açara oxşayan bir şey var. Mehteran kartda açar saxlamır: alətin özündə daxil olun.",
   "agent_try_first": "'{name}' yalnız sınaqdan sonra işləyir. Əvvəlcə onu Quraşdırma bölməsində sınayın: Mehteran nəyi işə saldığını orada göstərir.",
   "agent_changed": "'{name}' sınadığınızdan fərqli versiyadır. İstifadə etməzdən əvvəl onu Quraşdırma bölməsində yenidən sınayın.",
+  "agent_did_not_ask": "'{name}' sınaqda soruşmuşdu, amma indi soruşmadan bir faylı dəyişdi və ya bir əmr icra etdi. Mehteran onu dayandırdı. Nəyi dəyişdiyinə, alətin və layihənin ayarlarına baxın. Sonra onu Quraşdırma bölməsində yenidən sınayın.",
   "agent_command_changed": "'{name}' əmri siz razılıq verdikdən sonra dəyişdi. Heç nə işə salınmadı. Yenidən cəhd edin.",
   "agent_unattended": "Mehteran '{name}' agentinin hansı hesabdan istifadə etdiyini bilmir, ona görə planlı və toplu icralar ondan istifadə etmir. \"Quraşdırma\" tabında bu icralar üçün abunələrə icazə verə bilərsiniz.",
   "agent_protocol": "'{name}' Agent Client Protocol-un 1-ci versiyasında danışmır (cavabı: {version}).",

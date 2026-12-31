@@ -2361,6 +2361,7 @@
   "agent_command_secret": "Perintah berisi sesuatu yang mirip kunci. Mehteran tidak menyimpan kunci di kartu: masuklah melalui alat itu sendiri.",
   "agent_try_first": "'{name}' baru bekerja setelah dicoba. Coba dulu di Penyiapan: di sana Mehteran menunjukkan apa yang dijalankannya.",
   "agent_changed": "Versi '{name}' berbeda dari yang Anda coba. Coba lagi di Penyiapan sebelum memakainya.",
+  "agent_did_not_ask": "'{name}' mengubah file atau menjalankan perintah tanpa bertanya, padahal saat dicoba ia bertanya. Mehteran menghentikannya. Periksa apa yang diubahnya serta pengaturan alat dan proyek. Lalu coba lagi di Penyiapan.",
   "agent_command_changed": "Perintah '{name}' berubah setelah Anda menyetujuinya. Tidak ada yang dijalankan. Coba lagi.",
   "agent_unattended": "Mehteran tidak tahu akun mana yang dipakai '{name}', jadi eksekusi terjadwal dan batch tidak memakainya. Anda dapat mengizinkan langganan untuk eksekusi ini di tab \"Penyiapan\".",
   "agent_protocol": "'{name}' tidak mendukung versi 1 Agent Client Protocol (jawabannya: {version}).",

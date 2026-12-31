@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mehteran_support import adapter_cfg, ready_tools, workflow  # noqa: E402
 
-from mehteran import connections, drafting, memory, schema, sharing, skills, step_tools, templates  # noqa: E402
+from mehteran import connections, drafting, memory, providers, schema, sharing, skills, step_tools, templates  # noqa: E402
 from mehteran.engine import Engine, RunError  # noqa: E402
 from mehteran.http_errors import HTTPError  # noqa: E402
 from mehteran.providers.claude import Claude  # noqa: E402
@@ -64,8 +64,8 @@ class CheckTests(StepCase):
             self.engine_.unattended_check(READS, {})
         self.assertIn("Notes", str(raised.exception))
         self.allow()
-        with mock.patch.object(self.engine_, "unattended_problem", lambda name: None):
-            self.engine_.unattended_check(READS, {})
+        providers.write_settings(self.home, {"unattended_subscriptions": True})
+        self.engine_.unattended_check(READS, {})
 
     def test_the_permission_is_for_these_connections_and_not_for_an_imported_file(self):
         self.notes()

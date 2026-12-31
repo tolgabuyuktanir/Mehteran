@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from mehteran.request import Request  # noqa: E402
 
 TIGHT = Request(origin="schedule", workspace_id="p1", memory_scopes=frozenset({"project"}), privacy="local", access="read",
-                allow_paid=frozenset({"a"}), timeout=60)
+                allow_paid=frozenset({"a"}), subscriptions=False, timeout=60)
 
 
 class RequestTests(unittest.TestCase):
@@ -39,7 +39,7 @@ class NarrowTests(unittest.TestCase):
     WIDER = {
         "owner_id": ["other"], "origin": ["chat", "run", "batch"], "workspace_id": ["p2", ""],
         "memory_scopes": [frozenset({"personal"}), frozenset({"personal", "project"})], "privacy": [""], "access": ["edit"],
-        "allow_paid": [frozenset({"b"}), frozenset({"a", "b"})], "timeout": [61, float("inf"), float("nan"), 0],
+        "allow_paid": [frozenset({"b"}), frozenset({"a", "b"})], "subscriptions": [True], "timeout": [61, float("inf"), float("nan"), 0],
     }
 
     def test_no_field_can_be_widened(self):

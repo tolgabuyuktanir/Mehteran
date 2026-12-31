@@ -2375,6 +2375,7 @@
   "agent_command_secret": "Komutta anahtara benzeyen bir şey var. Mehteran kartta anahtar saklamaz: aracın kendisiyle oturum açın.",
   "agent_try_first": "'{name}' ancak denendikten sonra çalışır. Önce onu Kurulum'da deneyin: Mehteran neyi başlatacağını size orada gösterir.",
   "agent_changed": "'{name}' denediğiniz sürümden farklı. Kullanmadan önce onu Kurulum'da yeniden deneyin.",
+  "agent_did_not_ask": "'{name}' denemesinde sormuştu ama şimdi sormadan bir dosyayı değiştirdi ya da bir komut çalıştırdı. Mehteran onu durdurdu. Neyi değiştirdiğine, aracın ve projenin ayarlarına bakın. Sonra onu Kurulum'da yeniden deneyin.",
   "agent_command_changed": "'{name}' ajanının komutu siz onayladıktan sonra değişti. Hiçbir şey başlatılmadı. Yeniden deneyin.",
   "agent_unattended": "Mehteran '{name}' ajanının hangi hesabı kullandığını bilmez; bu yüzden zamanlanmış ve toplu çalıştırmalar onu kullanmaz. Kurulum sekmesinde bu çalıştırmalar için aboneliklere izin verebilirsiniz.",
   "agent_protocol": "'{name}' Agent Client Protocol'ün 1. sürümünü konuşmuyor (yanıtı: {version}).",

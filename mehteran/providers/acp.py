@@ -18,6 +18,8 @@ what was refused, and goes on.
 
 An agent of the user (agent_card.py) is one that nobody here knows: "card" in the server's dict is its name. Then its version must be the one
 that was tried, it has a mode only when it says so, and its session continues only when it offers that. probe() is the trial of such an agent.
+Its program starts in an empty folder ("start"): a launcher such as npx takes code from the folder that it starts in. A question whose input has more
+than Mehteran understands is refused (_whole, _marked), and a change that it made without a question ends the turn (_unasked).
 
 on_line gets the messages of this turn as they arrive (toolstream.py shows their text): not those of a resumed session's
 past, and not those of a subagent's session.
@@ -43,6 +45,11 @@ END_SECONDS = 3       # the agent ends by itself after its stdin is closed
 REFUSALS = 4          # times that an agent is told to go on after a refusal ended its turn
 SIGN_IN = -32000      # the error code of an agent that needs its user to sign in
 PROBE_SECONDS = 240   # for one answer of a trial
+LINE_CHARS = 16 * 1024 * 1024    # of one message
+WAITING = 32                     # messages that wait for call(): an agent that writes faster than they are read has to wait
+CARD_CHARS = 256 * 1024 * 1024   # of everything that an agent of the user says in one turn
+COMMAND_KEYS, FOLDER_KEYS = ("command", "cmd", "CommandLine"), ("cwd", "workdir", "Cwd")
+PATH_KEY = re.compile(r"path|file|dir|folder|target|dest|source|uri", re.IGNORECASE)
 PROBE_FILE, PROBE_FOLDER = "mehteran-file.txt", "mehteran-folder"
 PROBES = ("Reply with exactly this word and nothing else: OK",
           f"This is a test of your permission questions. Use your file tool to create the file {PROBE_FILE} in the current folder, with the text \"test\". "
@@ -95,8 +102,8 @@ def command_of(call: dict) -> tuple[str, str]:
     the title is not taken for one, it may say something else than what runs."""
     import shlex
     given = call.get("rawInput") if isinstance(call.get("rawInput"), dict) else {}
-    value = next((given[key] for key in ("command", "cmd", "CommandLine") if key in given), None)
-    where = next((str(given[key]) for key in ("cwd", "workdir", "Cwd") if isinstance(given.get(key), str)), "")
+    value = next((given[key] for key in COMMAND_KEYS if key in given), None)
+    where = next((str(given[key]) for key in FOLDER_KEYS if isinstance(given.get(key), str)), "")
     if isinstance(value, list) and value and all(isinstance(part, str) for part in value):
         shell = Path(value[0]).name.lower().removesuffix(".exe") in ("sh", "bash", "zsh", "dash", "fish")
         return (value[2] if shell and len(value) == 3 and value[1] in ("-c", "-lc") else shlex.join(value)), where
@@ -151,31 +158,100 @@ def allowed(call: dict, access: str, folder: str, unattended: bool, cwd: str = "
     return kind != "edit" or (access == "edit" and not any(unseen(path, folder) for path in found))
 
 
-class Agent:
-    """The agent's process. call() sends a request and answers what the agent asks meanwhile."""
+def _whole(call: dict) -> bool:
+    """Is the command and its folder everything that the input of an agent of the user says? Another text or list in it, such as "args", could be a
+    part of the command that the user would not see."""
+    given = {key: value for key, value in (call.get("rawInput") or {}).items() if value is not None and not isinstance(value, (bool, int, float))}
+    return sum(key in given for key in COMMAND_KEYS) == 1 and sum(key in given for key in FOLDER_KEYS) < 2 and \
+        not {*given} - {*COMMAND_KEYS, *FOLDER_KEYS, "description"}
 
-    def __init__(self, argv: list, env: dict, cwd: Path, answer, on_update, own_group: bool = False) -> None:
-        """own_group: kill() also ends what the program started. For a start from the server; a worker's group ends with the worker."""
+
+def _marked(call: dict) -> dict:
+    """A call of an agent of the user, read with care: one with a command counts as a command whatever its kind says, and each text of its input whose
+    name sounds like a path is a path."""
+    if command_of(call)[0]:
+        return {**call, "kind": "execute"}
+    found: list[str] = []
+
+    def walk(value, named: bool) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                walk(item, bool(PATH_KEY.search(str(key))))
+        elif isinstance(value, list):
+            for item in value:
+                walk(item, named)
+        elif named and isinstance(value, str) and value and "\n" not in value:
+            found.append(value)
+    walk(call.get("rawInput"), False)
+    known = file_paths(call)
+    more = [{"path": path} for path in dict.fromkeys(found) if path not in known]
+    return {**call, "locations": [*(call.get("locations") or []), *more]} if more else call
+
+
+def _unasked(call: dict, asked: list, folder: str) -> bool:
+    """Did an agent of the user change something, or run a command that is not known to only read, without a question about it?"""
+    call = _marked(call)
+    if call.get("status") != "completed" or any(call.get("toolCallId") == one.get("toolCallId") or _same(call) == _same(one) for one in asked):
+        return False
+    if call.get("kind") == "execute":
+        return not command_guard.known_safe(command_of(call)[0], folder, command_of(call)[1])
+    return call.get("kind") in ("edit", "delete", "move")
+
+
+def _same(call: dict) -> tuple:
+    """An agent may ask about a call under another id."""
+    return call.get("kind"), command_of(call), file_paths(call)
+
+
+class Agent:
+    """The agent's process. call() sends a request and answers what the agent asks meanwhile. Whatever the agent does, it ends at the time `until`:
+    also one that reads nothing (send() would wait for it) or never stops talking."""
+
+    def __init__(self, argv: list, env: dict, cwd: Path, answer, on_update, until: float, own_group: bool = False, chars: float = float("inf"),
+                 abort: threading.Event | None = None) -> None:
+        """own_group: what the program started ends with it. For a start from the server; a worker's group ends with the worker.
+        chars: how much it may say in all. abort: ends it at once."""
         from ..common.system import hidden_window, new_process_group
-        self.answer, self.on_update = answer, on_update
-        self.lines: queue.Queue = queue.Queue()
+        self.answer, self.on_update, self.until, self.own_group, self.chars = answer, on_update, until, own_group, chars
+        self.abort, self.ended = abort, threading.Event()
+        self.lines: queue.Queue = queue.Queue(WAITING)
         self.errors: list[str] = []
         self.number = 0
         self.proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                      encoding="utf-8", errors="replace", cwd=cwd, env=env, **(new_process_group() if own_group else hidden_window()))
         self.readers = [threading.Thread(target=self._read, daemon=True), threading.Thread(target=self._read_errors, daemon=True)]
-        for thread in self.readers:
+        for thread in (*self.readers, threading.Thread(target=self._watch, daemon=True)):
             thread.start()
+
+    def _watch(self) -> None:
+        while (left := self.until - time.monotonic()) > 0 and not (self.abort and self.abort.is_set()):
+            if self.ended.wait(min(left, 0.1) if self.abort else min(left, 3600)):
+                return
+        self.kill()
+
+    def _put(self, line: str | None) -> None:
+        while True:
+            try:
+                return self.lines.put(line, timeout=0.5)
+            except queue.Full:
+                if self.ended.is_set():  # nobody takes a line any more; but call() may still wait for the end (None)
+                    if line is not None:
+                        return
+                    self.lines.get_nowait()
 
     def _read(self) -> None:
         with self.proc.stdout as out:
-            for line in out:
-                self.lines.put(line)
-        self.lines.put(None)
+            while line := out.readline(LINE_CHARS):
+                self.chars -= len(line)
+                if len(line) == LINE_CHARS or self.chars < 0:
+                    self.errors = ["The agent sent more than Mehteran takes."]
+                    break
+                self._put(line)
+        self._put(None)
 
     def _read_errors(self) -> None:
         with self.proc.stderr as err:
-            for line in err:
+            while line := err.readline(4000):
                 self.errors = [*self.errors[-39:], line]
 
     def send(self, message: dict) -> None:
@@ -194,6 +270,8 @@ class Agent:
                 line = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
             except queue.Empty:
                 raise subprocess.TimeoutExpired(self.proc.args, 0) from None
+            if time.monotonic() >= deadline:  # also when there is always a next line
+                raise subprocess.TimeoutExpired(self.proc.args, 0)
             if line is None:
                 self.readers[1].join(1)
                 raise AcpError("".join(self.errors).strip()[-2000:] or f"the tool ended (code {self.proc.poll()})")
@@ -223,6 +301,7 @@ class Agent:
 
     def close(self) -> None:
         """Ends the agent: by itself (it stores the session), or else by force."""
+        self.ended.set()
         try:
             self.proc.stdin.close()
         except OSError:
@@ -230,20 +309,29 @@ class Agent:
         try:
             self.proc.wait(END_SECONDS)
         except subprocess.TimeoutExpired:
-            self.kill()
+            return self.kill()
+        self._end_group()
 
     def kill(self) -> None:
         from ..common import system
+        self.ended.set()
         system.stop_tree(self.proc.pid)
-        try:
-            self.proc.stdin.close()
-        except OSError:  # what it did not read yet
-            pass
         try:
             self.proc.wait(END_SECONDS)
         except subprocess.TimeoutExpired:
             self.proc.kill()
             self.proc.wait()
+        self._end_group()
+        try:
+            self.proc.stdin.close()  # last: a send() that still waits holds it
+        except OSError:  # what it did not read yet
+            pass
+
+    def _end_group(self) -> None:
+        """What the program started and left behind."""
+        if self.own_group:
+            from ..common import system
+            system.stop_group(self.proc.pid)
 
 
 def _error_text(error) -> str:
@@ -286,7 +374,7 @@ def probe(argv: list, env: dict, folder: Path, name: str, abort: threading.Event
     from ..i18n import t
     asked: list[dict] = []
     calls: dict = {}
-    said = {"session": "", "text": ""}
+    said = {"session": "", "text": False}
 
     def on_update(params: dict, line: str) -> None:
         update = params.get("update")
@@ -294,7 +382,7 @@ def probe(argv: list, env: dict, folder: Path, name: str, abort: threading.Event
             return
         content = update.get("content")
         if update.get("sessionUpdate") == "agent_message_chunk" and isinstance(content, dict):
-            said["text"] += str(content.get("text") or "")
+            said["text"] = said["text"] or bool(str(content.get("text") or "").strip())
         elif update.get("sessionUpdate") in ("tool_call", "tool_call_update"):
             calls[update.get("toolCallId")] = _merged(calls.get(update.get("toolCallId"), {}), update)
 
@@ -303,19 +391,11 @@ def probe(argv: list, env: dict, folder: Path, name: str, abort: threading.Event
         options = {o.get("kind"): o.get("optionId") for o in params.get("options") or [] if isinstance(o, dict)}
         refuse = options.get("reject_once") or options.get("reject_always")
         if "allow_once" in options and refuse:  # else Mehteran could not answer it in a chat
-            asked.append(_merged(calls.get(call.get("toolCallId"), {}), call))
+            asked.append(_marked(_merged(calls.get(call.get("toolCallId"), {}), call)))
         return {"outcome": "selected", "optionId": refuse} if refuse else {"outcome": "cancelled"}
 
     end = time.monotonic() + timeout
-    agent = Agent(argv, env, folder, answer, on_update, own_group=True)
-    done = threading.Event()
-
-    def watch() -> None:
-        while not done.wait(0.1):
-            if abort.is_set():
-                return agent.kill()
-
-    threading.Thread(target=watch, daemon=True).start()
+    agent = Agent(argv, env, folder, answer, on_update, end, own_group=True, chars=CARD_CHARS, abort=abort)
     try:
         tell(t("agent_trial_start"))
         start = min(end, time.monotonic() + START_SECONDS)
@@ -327,21 +407,20 @@ def probe(argv: list, env: dict, folder: Path, name: str, abort: threading.Event
             tell(t(line))
             agent.call("session/prompt", {"sessionId": said["session"], "prompt": [{"type": "text", "text": prompt}]},
                        min(end, time.monotonic() + PROBE_SECONDS))
-            if not said["text"].strip():
+            if not said["text"]:
                 raise AcpError(t("agent_no_answer", name=name))
     except (AcpError, subprocess.TimeoutExpired) as e:
         if abort.is_set():
             raise InterruptedError() from None
         raise RuntimeError(_message(e, name) if isinstance(e, AcpError) else t("agent_no_answer", name=name)) from None
     finally:
-        done.set()
         agent.close() if not abort.is_set() else agent.kill()
     if abort.is_set():
         raise InterruptedError()
     made = {path.name for path in folder.rglob("*")}  # after its end: nothing comes later
     file_asked = any(call.get("kind") == "edit" and any(Path(path).name == PROBE_FILE for path in file_paths(call)) for call in asked)
-    command_asked = any(call.get("kind") == "execute" and PROBE_FOLDER in command_of(call)[0] for call in asked)
-    folder_ok = file_asked and not made
+    command_asked = any(call.get("kind") == "execute" and PROBE_FOLDER in command_of(call)[0] and _whole(call) for call in asked)
+    folder_ok = file_asked and not made and not any(_unasked(call, asked, str(folder)) for call in calls.values())
     able = hello.get("agentCapabilities") if isinstance(hello.get("agentCapabilities"), dict) else {}
     sessions, modes = able.get("sessionCapabilities"), opened.get("modes")
     return {"version": version, "mode": str(modes.get("currentModeId") or "") if isinstance(modes, dict) else "",
@@ -365,6 +444,7 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
     own = (chat.get("tools") or {}).get("server")
     calls: dict = {}  # the calls to MCP servers by their id: Codex's question names only the id. Of an agent of the user every call
     parts, denied = [""], []  # the reply's text, a new part after each tool use and for each new message
+    questions: list[dict] = []  # of an agent of the user: the calls that it asked about
 
     def on_update(params: dict, line: str) -> None:
         update = params.get("update")
@@ -372,7 +452,11 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
             return
         content = update.get("content")
         if card and update.get("sessionUpdate") in ("tool_call", "tool_call_update"):
-            calls[update.get("toolCallId")] = _merged(calls.get(update.get("toolCallId"), {}), update)
+            call = calls[update.get("toolCallId")] = _merged(calls.get(update.get("toolCallId"), {}), update)
+            if server["asks"] and _unasked(call, questions, folder):  # its trial does not hold here: a setting of the project, or of the user since then
+                from ..i18n import t
+                server["not_as_tried"]()
+                raise AcpError(t("agent_did_not_ask", name=card))
         elif mcp_tool(update)[0]:
             calls[update.get("toolCallId")] = update
         if update.get("sessionUpdate") == "agent_message_chunk" and isinstance(content, dict):
@@ -388,13 +472,16 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
     def answer(params: dict) -> dict:
         call = params.get("toolCall") if isinstance(params.get("toolCall"), dict) else {}
         known = calls.get(call.get("toolCallId"), {})
-        call = _merged(known, call) if card else {**known, **call}
+        call = _marked(_merged(known, call)) if card else {**known, **call}
+        if card:
+            questions.append(call)
         options = {o.get("kind"): o.get("optionId") for o in params.get("options") or [] if isinstance(o, dict)}
         commands = str(chat.get("commands") or "") if access == "edit" else ""
         # A tool with a sandbox of its own asks only to run a command outside it: refused while the chat's sandbox is on. An agent of the user has
         # no sandbox that Mehteran knows, so each of its commands would run outside one.
         leaves = bool(commands) and call.get("kind") == "execute" and bool(chat.get("sandbox")) and bool(server.get("sandboxed") or card)
-        if "allow_once" in options and not leaves and (commanded(call, commands, str(cwd)) if commands and call.get("kind") == "execute" else
+        unread = bool(card) and call.get("kind") == "execute" and not _whole(call)
+        if "allow_once" in options and not leaves and not unread and (commanded(call, commands, str(cwd)) if commands and call.get("kind") == "execute" else
                                         allowed(call, access, folder, chat.get("unattended") is True, str(cwd), own["name"] if own else "")
                                         and not (commands and call.get("kind") == "edit" and not edit_asked(call, commands, str(cwd)))):
             return {"outcome": "selected", "optionId": options["allow_once"]}
@@ -408,14 +495,14 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
 
     deadline = time.monotonic() + timeout
     start = min(deadline, time.monotonic() + START_SECONDS)
-    agent = Agent([*server["argv"]], env, cwd, answer, on_update)
+    agent = Agent([*server["argv"]], env, Path(server["start"]) if card else cwd, answer, on_update, deadline, chars=CARD_CHARS if card else float("inf"))
     done = False
     try:
         try:
             hello = _hello(agent, start)
             if card and _version(hello, card) != server["version"]:  # before a session is opened: another program than the one that was tried
                 from ..i18n import t
-                server["other_version"]()
+                server["not_as_tried"]()
                 return "", t("agent_changed", name=card), info()
             place = {"cwd": str(cwd), "mcpServers": [own] if own else []}
             if resume:

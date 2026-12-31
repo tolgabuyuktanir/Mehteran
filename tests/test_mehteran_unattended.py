@@ -1,5 +1,5 @@
 """Scheduled and batch runs use only local models and API keys, unless the user allows subscriptions on the Setup
-tab (Engine.unattended_problem): the providers' consumer terms do not clearly allow automated use of a subscription."""
+tab (policy.py): the providers' consumer terms do not clearly allow automated use of a subscription."""
 
 import sys
 from pathlib import Path

@@ -1,37 +1,34 @@
 # Durum
 
-Son güncelleme: 2026-12-30 · Dal: `docs-chat-and-projects` (commit `4808502`, push edildi, PR açılmadı)
+Son güncelleme: 2026-12-31 · Dal: `main`
 
 ## Bitti
 
-- 0.3.0 yayımlandı: GitHub `v0.3.0` ve npm.
-- #67 `main` dalında: sohbette komut çalıştırma ve onay kartı, modlar (Plan, Manuel, Düzenlemeleri kabul et, Otomatik), `/` komutları ve `/compact`, araç adımları, açılıp kapanan proje sohbetleri, mehter animasyonları, davul ve zil bitiş sesi, kılavuz ve README düzeltmeleri, başlatıcı logosu. Karar: [0001](decisions/0001-shell-access-in-chat.md).
-- #68 `main` dalında: "Otomatik" mod, Claude Code'un kendi otomatik modunu kullanıyor.
-- #3 kapandı.
-- Belge sitesi (`docs-chat-and-projects` dalında):
-  - Sohbet ve projeler artık iş akışlarıyla eşit düzeyde öne çıkıyor.
-  - Sohbet kılavuzu dört sayfaya bölündü: `use/chat`, `use/projects`, `use/toolbox`, `use/team`. Araç adımları `use/chat` sayfasında anlatılıyor.
-  - Kenar çubuğunda yeni bir "Sohbet ve projeler" bölümü var.
-  - Sitenin giriş sayfasında yeni bir bölüm ve menü bağlantısı var.
-  - Kılavuz testleri geçti. `npm run build` iki dilde geçti. Sayfalara ekran görüntüsüyle bakıldı.
+- 0.3.0 yayımlandı (30 Aralık): GitHub `v0.3.0` ve npm.
+- 0.3.0'dan sonra `main`'e girenler:
+  - Sohbette komut çalıştırma, onay kartı ve modlar. "Otomatik", Claude Code'un kendi otomatik modunu kullanır. Karar: [0001](decisions/0001-shell-access-in-chat.md).
+  - Komutlar için korumalı alan (macOS). Gerçek Claude Code ile denendi. Karar: [0002](decisions/0002-command-sandbox.md).
+  - Mesaj, klasörü kullanan başka bir sohbet bitene kadar sırada bekler.
+  - Sohbette yerel resim, kullanıcının kendi ComfyUI modelleri ve ACP ajanları. Bir modelin ne yapabileceğine tek kural karar verir (`policy.py`). Karar: [0003](decisions/0003-orchestrator-architecture.md), 1., 3. ve 4. aşama ile 2. aşamanın ComfyUI bölümü.
+  - Klasöre dosya gelince çalışan iş akışı, web adresinden iş akışı ekleme, sorun raporu.
+  - Belge sitesi ve README (iki dil): sohbet ve projeler iş akışlarıyla eşit düzeyde.
+  - GitHub testleri dal başına bir kez çalışır. Dependabot uyarılarının hepsi kapandı.
 
 ## Sırada
 
-- `docs-chat-and-projects` için PR açmak, denetimler geçince `main` dalına birleştirmek, dalı silmek.
-- README'ye bir proje sohbetini gösteren video eklemek. Metni (iki dil) belge sitesiyle aynı yönde güncellendi; afiş ve videolar hâlâ yalnızca iş akışlarını gösteriyor.
-- Komut onayını gerçek araçlarla uçtan uca denemek: Claude Code, Antigravity CLI, Codex (`codex-acp`).
-- Korumalı alan (macOS `sandbox-exec`): ağ kapalı, yazma yalnızca proje klasöründe, veri klasörü görünmez. Kullanıcı kararı bekliyor.
+- 0.4.0 sürümü: dört GitHub testi geçince.
+- 0003'ün kalanı: konuşma kartları, sohbette video, bellek kapsamları (5. aşama).
+- Gerçek araçlarla denemek: Codex ve Antigravity ile komut onayı ve korumalı alan; gerçek bir ComfyUI ve tanınmayan bir ACP ajanı; aynı klasörde iki gerçek sohbetle mesaj sırası.
+- README'ye bir proje sohbetini gösteren video. Afiş ve videolar hâlâ yalnızca iş akışlarını gösteriyor.
 - Antigravity kalan kullanım göstergesi: `agy usage --json` çıktısının biçimi bekleniyor.
-- Çalışan ajanların grafiği: son durumu bu sohbette doğrulanmadı.
 - Proje belleği iyileştirmeleri (öneri): durum dosyasının yaşını göstermek, oturum yeniden başlayınca kaybolan bilgileri düzeltmek, araç başına kuralların tekrarını önlemek.
-- Çeviriler: Manuel hata metni yalnızca İngilizce ve Türkçe. Diğer 16 dildeki yeni metinler gözden geçirilmeli.
-- `npm audit` ve Dependabot uyarılarına bakmak.
+- Çeviriler: Türkçe ve İngilizce dışındaki 16 dildeki yeni metinler gözden geçirilmeli.
 
 ## Açık sorular
 
+- Korumalı alan varsayılan olarak açık ve ağı kapatıyor: `git push` ve `npm install` için kullanıcının onu kapatması gerekiyor. Böyle kalsın mı?
+- Kuyruk, başka bir sohbete geçince duruyor. Arka planda ilerlemeli mi?
+- Araç adımları ekran okuyucuya duyurulsun mu?
+- Yerel model ve Gemini CLI komut çalıştırmıyor. Gerekli mi?
 - "Bu yanıta ekle" canlı bir Claude hesabıyla doğrulanmadı.
 - Ortak bellekte etkin kayıt var mı? Antigravity oturumuna hiç kayıt gelmedi; nedeni doğrulanmadı.
-- Araç adımları ekran okuyucuya duyurulsun mu?
-- Kuyruk, başka bir sohbete geçince duruyor. Arka planda ilerlemeli mi?
-- Yerel model ve Gemini CLI komut çalıştırmıyor, yerel modelde araç adımlarının açıklaması yok. Gerekli mi?
-- Çalışma ağacında başka bir oturumun commit edilmemiş değişiklikleri var: `mehteran/providers/claude.py`, `tests/test_mehteran_command_guard.py`.

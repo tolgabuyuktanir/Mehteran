@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mehteran_support import HomeCase, adapter_cfg, ai, ready_tools, workflow  # noqa: E402
 
-from mehteran import background, chat, cli, i18n, providers, schedules  # noqa: E402
+from mehteran import agents, background, chat, cli, i18n, providers, schedules  # noqa: E402
 from mehteran.engine import Engine, RunError  # noqa: E402
 from mehteran.http_errors import HTTPError  # noqa: E402
 
@@ -517,7 +517,7 @@ class PromptScheduleTests(HomeCase):
         from mehteran.web import App
         with mock.patch("mehteran.history.Automation.kick"):
             app = App(self.eng)
-        with mock.patch.object(chat.Chats, "access_of", return_value=("chat", "read", "edit")):
+        with mock.patch.object(agents, "access", return_value=("chat", "read", "edit")):
             item = self.make(access="read", folder=str(work))
             conv = self.chats.get(item["conversation"])
             self.assertEqual((conv["access"], conv["folder"], conv["privacy"]), ("read", str(work.resolve()), ""))

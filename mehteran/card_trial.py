@@ -64,6 +64,11 @@ class Trial:
             return True
         return False
 
+    def end(self) -> None:
+        """At the end of the server: the program of a trial does not stay behind."""
+        if self.cancel():
+            self.thread.join(10)
+
     def forget(self, card_id: str) -> None:
         """The card is gone or another one now: what its last trial said is not about it any more."""
         with self.lock:

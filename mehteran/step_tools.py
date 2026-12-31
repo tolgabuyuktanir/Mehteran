@@ -15,7 +15,7 @@ import json
 import uuid
 from pathlib import Path
 
-from . import connections, nodes, schema, skills
+from . import agents, connections, nodes, schema, skills
 from . import providers as adapters
 from .i18n import t
 
@@ -91,11 +91,9 @@ def forget(home: Path, workflow_id: str = "", connection_id: str = "") -> None:
 
 def takes_tools(cfg: dict, name: str) -> bool:
     """Can a call of this model use connections? cfg: {"providers": ...} of the run."""
-    provider, model, _ = adapters.split(name)
-    spec = cfg["providers"].get(provider) or {}
+    spec = cfg["providers"].get(adapters.split(name)[0]) or {}
     if spec.get("api") == "ollama":
-        from . import ollama
-        return ollama.can_use_tools(model or spec.get("model") or "")
+        return agents.calls_tools(name, spec)
     adapter = adapters.adapter_of(spec)
     return bool(adapter) and adapter.chat_tools
 

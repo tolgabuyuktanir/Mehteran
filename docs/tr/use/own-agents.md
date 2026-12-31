@@ -52,15 +52,16 @@ Mehteran ajanın iki sorusunu da reddeder; böylece hiçbir şey değişmez. Aja
 
 macOS'ta sohbet, komutları korumalı bir alanda çalıştırır; bu alan kendi ajanlarınızla çalışmaz. **Komutları korumalı alanda çalıştır** açıkken Mehteran böyle bir ajanın her komutunu reddeder. Ajanın komut çalıştırmasını istiyorsanız bu seçeneği o sohbet ya da proje için kapatın. Komutlar o zaman sizin haklarınızla çalışır.
 
-Deneme, ajanın bir kez nasıl davrandığını gösterir. Ajanın güvenli olduğunu kanıtlamaz.
+Deneme, ajanın bir kez nasıl davrandığını gösterir. Ajanın güvenli olduğunu kanıtlamaz. Aracın bir ayarı ya da projenizdeki bir ayar dosyası, ajanın sormadan çalışmasına izin verebilir. Mehteran, bir ajanın sormadan dosya değiştirdiğini ya da komut çalıştırdığını görürse onu durdurur ve ajan yeniden "denenmedi" sayılır. Değişiklik o sırada yapılmış olur: klasörünüze bakın.
 
-Adını ya da komutunu değiştirdiğinizde ya da aracın sürümü değiştiğinde ajan yeniden "denenmedi" sayılır. Mehteran, metninizi göndermeden önce sürümü denetler. Aracı güncelledikten sonra ajanı yeniden deneyin.
+Adını ya da komutunu değiştirdiğinizde ya da aracın sürümü değiştiğinde ajan yeniden "denenmedi" sayılır. Mehteran, metninizi göndermeden önce sürümü denetler. Aracı güncelledikten sonra ajanı yeniden deneyin. Bazı araçlar sürümünü söylemez: Mehteran böyle bir aracın güncellendiğini fark edemez.
 
 ## Böyle bir ajan ne yapamaz
 
 - Modelini ya da düşünme düzeyini Mehteran'da seçemezsiniz. Ajan, aracın kendisinde ayarlı modeli kullanır.
 - Bağlantılarınızı, eklentilerinizi ve **Bu bilgisayarda resim** gibi Mehteran araçlarını almaz.
-- Ortamınızdaki ücretli hesapların API anahtarlarını almaz.
+- Ortamınızda, adı bir anahtar, jeton, parola ya da kimlik bilgisi tuttuğunu söyleyen değişkenleri almaz. Aracın kendisiyle oturum açın.
+- Sorusunda Mehteran'ın bilmediği bölümler varsa komut çalıştıramaz. Mehteran size komutun tamamını gösteremeyeceği için böyle bir soruyu reddeder.
 
 ## Liste
 
@@ -76,5 +77,6 @@ Adını ya da komutunu değiştirdiğinizde ya da aracın sürümü değiştiği
 | ajan yanıt vermedi | Komutun bir ACP ajanı başlattığını denetleyin. Birçok araç `acp` ya da `--acp` gibi bir sözcük ister. |
 | ajan protokolün 1. sürümünü konuşmuyor | Aracı güncelleyin. |
 | ajanın sürümü denediğinizden farklı | Kurulum'da yeniden deneyin. |
+| ajan sormadan bir dosyayı değiştirdi ya da komut çalıştırdı | Neyi değiştirdiğine, aracın ve projenin ayarlarına bakın. Sonra onu Kurulum'da yeniden deneyin. |
 
 Bir ajanın dosyası için [İş akışı dosyası başvurusuna](../reference/workflow-file.md) bakın.

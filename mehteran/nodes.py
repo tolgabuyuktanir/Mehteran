@@ -106,7 +106,7 @@ class Ctx:
     log: Path | None = None                     # the node's live log (livelog.py)
     waiting: threading.Event = field(default_factory=threading.Event)  # set while the step waits for other work: its timeout stands still
     blocked: Callable[[str], float] | None = None  # provider -> until when a known usage limit blocks it (0: free)
-    allowed: Callable[[str], bool] | None = None  # a local-only run: whether the model still runs on this computer
+    refusal: Callable[[str], str | None] | None = None  # the model -> why the work may not use it now (Engine.refusal), right before each call
     memory: str = ""                            # the user's saved facts as a prompt part (engine.memory_text)
     reviewer: Ctx | None = None                 # ai.refine: the same step with the model that checks the text
     home: Path | None = None                    # Mehteran's data folder, where it is not the one of run_dir (a job of the editor)
@@ -786,12 +786,12 @@ def _ask_model(ctx: Ctx, prompt: Path, stem: str, label: str, stop: threading.Ev
     try:
         _known_limit(ctx)
         held = _provider_slot(ctx, stop)
-        if ctx.allowed and not ctx.allowed(ctx.provider):  # at each call: a loop makes many in one attempt
-            raise NodeError(t("privacy_refused", name=ctx.provider))
+        if refused := ctx.refusal and ctx.refusal(ctx.provider):  # at each call: a loop makes many in one attempt
+            raise NodeError(refused)
         if spec.get("card"):  # an agent of the user: its card may have changed since the work was accepted
             from . import agents
             try:
-                now = agents.current(provider, home, chat, ctx.provider_cfg)
+                now = agents.current(provider, home)
             except ValueError as e:
                 raise NodeError(message_of(e)) from None
             write_job({**ctx.provider_cfg, "providers": {**ctx.provider_cfg["providers"], provider: now}})
@@ -1661,8 +1661,8 @@ register(NodeType("ai.refine", {
 
 def _premium_video(ctx: Ctx) -> bool:
     premium = ctx.config.get("premium", False)
-    if premium and ctx.provider_cfg.get("privacy") == "local":
-        raise NodeError(t("privacy_refused", name="OpenAI Images / ElevenLabs"))
+    if premium:
+        _service(ctx, "OpenAI Images / ElevenLabs")
     return premium
 
 
@@ -1763,14 +1763,26 @@ def _failures():
         raise NodeError(message_of(err)) from err
 
 
+def _request(ctx: Ctx, card) -> Request:
+    """The request of a step for a capability. The workflow names the card: that allows a paid one, not a free one that becomes paid. The engine
+    ends the step at its timeout, with its own message; the request's limit is a little later, so that the two never race."""
+    return Request(origin="schedule" if ctx.provider_cfg.get("unattended") else "run",
+                   privacy=ctx.provider_cfg.get("privacy") or "", timeout=ctx.timeout + 15,
+                   allow_paid=frozenset(() if card.cost in ("free", "subscription") else {card.id}))
+
+
+def _service(ctx: Ctx, name: str) -> None:
+    """A paid service on the internet that the step names and that has no card of its own yet: may this run use it?"""
+    from . import cards, policy
+    card = cards.Card(name, "capability", name, runs="cloud", cost="paid", trust="builtin")
+    if refused := policy.check(_request(ctx, card), card):
+        raise NodeError(refused)
+
+
 def _made(ctx: Ctx, card, name: str, shape: str, picture: Path | None = None) -> Path:
     """The file that the card makes of the step's description, in the step's folder."""
     from . import sockets
-    # The workflow names the card: that allows a paid one, not a free one that becomes paid. The engine ends the
-    # step at its timeout, with its own message; the request's limit is a little later, so that the two never race.
-    request = Request(origin="schedule" if ctx.provider_cfg.get("unattended") else "run",
-                      privacy=ctx.provider_cfg.get("privacy") or "", timeout=ctx.timeout + 15,
-                      allow_paid=frozenset(() if card.cost in ("free", "subscription") else {card.id}))
+    request = _request(ctx, card)
 
     def emit(kind: str, **data) -> None:
         if kind == "waiting":
@@ -1879,8 +1891,7 @@ def _video_make(ctx: Ctx) -> dict:
         raise NodeError(t("bad_language", value=lang))
     speak_cloud, voice_id = None, ""
     if voice == "elevenlabs":
-        if ctx.provider_cfg.get("privacy") == "local":
-            raise NodeError(t("privacy_refused", name="ElevenLabs"))
+        _service(ctx, "ElevenLabs")
         from . import video_media
         config = video_media.credentials(ctx.run_dir.parent.parent)
         if not config.get("elevenlabs_key"):

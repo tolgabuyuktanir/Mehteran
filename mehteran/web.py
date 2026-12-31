@@ -630,11 +630,7 @@ class App:
 
     def _auto_now(self, kind: str) -> str:
         """The model that `kind` would use if a run started now ("" when none can)."""
-        cfg = self.engine.provider_cfg
-        found = [c for c in adapters.candidates(kind, self._tool_states(), adapters.read_settings(self.home))
-                 if adapters.split(c)[0] in cfg["providers"]]
-        blocked = self.engine.known_limits()
-        return sorted(found, key=lambda c: adapters.split(c)[0] in blocked)[0] if found else ""
+        return self.engine.resolve_model(kind)
 
     def providers_get(self, m, body) -> dict:
         """Each adapter with its state, billing and calls at once; the model order; what each `auto` kind uses now."""
@@ -1994,6 +1990,8 @@ def serve(port: int = 8766, open_browser: bool = True, engine: Engine | None = N
         server.server_close()
         app.scheduler.stop()
         app.automation.stop()
+        if trial := app.__dict__.get("_trial"):
+            trial.end()
     if app.restart_wanted:  # "Restart": the same command again, with the code on disk; no new browser window
         argv = [sys.executable, *sys.orig_argv[1:]]
         if "ui" in argv and "--no-browser" not in argv:

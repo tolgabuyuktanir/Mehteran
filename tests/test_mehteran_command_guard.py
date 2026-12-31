@@ -18,7 +18,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mehteran_support import HomeCase  # noqa: E402
 
-from mehteran import projects, toolstream  # noqa: E402
+from mehteran import agents, projects, toolstream  # noqa: E402
 from mehteran.chat import Busy, Chats  # noqa: E402
 from mehteran.providers import acp, command_guard  # noqa: E402
 from mehteran.engine import RunError  # noqa: E402
@@ -595,7 +595,7 @@ class Kept(HomeCase):
     def test_a_tool_that_runs_commands_unasked_changes_no_files_where_they_are_off(self):
         project = projects.create(self.home, "P", folder=str(self.work), commands="")
         conv = self.chats.create(project=project["id"], access="edit", commands="ask")
-        with mock.patch.object(self.chats, "access_of", return_value=("chat", "read", "edit")), \
+        with mock.patch.object(agents, "access", return_value=("chat", "read", "edit")), \
                 mock.patch.object(self.chats, "can_use_tools", return_value=True), \
                 mock.patch.object(self.chats, "runs_unasked", return_value=True):
             with self.assertRaisesRegex(RunError, "commands"):

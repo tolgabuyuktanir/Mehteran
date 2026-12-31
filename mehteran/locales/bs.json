@@ -2361,6 +2361,7 @@
   "agent_command_secret": "Naredba sadrži nešto što liči na ključ. Mehteran ne čuva ključeve u kartici: prijavite se u samom alatu.",
   "agent_try_first": "'{name}' radi tek nakon probe. Prvo ga isprobajte u Postavljanju: Mehteran vam tamo pokazuje šta pokreće.",
   "agent_changed": "'{name}' ima drugu verziju od one koju ste isprobali. Isprobajte ga ponovo u Postavljanju prije upotrebe.",
+  "agent_did_not_ask": "'{name}' je promijenio datoteku ili pokrenuo naredbu bez pitanja, iako je u probi pitao. Mehteran ga je zaustavio. Pogledajte šta je promijenio, te postavke alata i projekta. Zatim ga ponovo isprobajte u Postavljanju.",
   "agent_command_changed": "Naredba za '{name}' promijenila se nakon vašeg pristanka. Ništa nije pokrenuto. Pokušajte ponovo.",
   "agent_unattended": "Mehteran ne zna koji račun '{name}' koristi, pa ga zakazana i skupna pokretanja ne koriste. Pretplate za ta pokretanja možete dozvoliti na kartici \"Postavljanje\".",
   "agent_protocol": "'{name}' ne govori verziju 1 protokola Agent Client Protocol (odgovor: {version}).",

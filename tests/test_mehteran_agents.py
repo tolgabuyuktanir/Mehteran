@@ -19,6 +19,7 @@ from mehteran_support import ai, fake_config_toml, ready_tools, workflow  # noqa
 from mehteran import agents, cards, drafting, i18n, policy, projects, providers, settings, sockets, team  # noqa: E402
 from mehteran.chat import Chats  # noqa: E402
 from mehteran.engine import Engine, RunError  # noqa: E402
+from mehteran.providers import acp  # noqa: E402
 from mehteran.request import Request  # noqa: E402
 from mehteran.web import App  # noqa: E402
 
@@ -95,7 +96,7 @@ class CardTests(AgentCase):
         self.assertIsNone(policy.check(Request(access="read", **ask), card))
         self.assertEqual(policy.check(Request(access="edit", **ask), card).key, "chat_access_unsupported")
         self.assertEqual(policy.check(Request(), card).key, "card_cost_unknown")  # nobody named it
-        self.assertEqual(policy.check(Request(privacy="local", **ask), card).key, "card_runs_unknown")
+        self.assertEqual(policy.check(Request(privacy="local", **ask), card).key, "chat_privacy_refused")
 
 
 class TrialTests(AgentCase):
@@ -107,6 +108,41 @@ class TrialTests(AgentCase):
         self.assertEqual(len(self.sent("session/prompt")), 3)
         self.assertEqual({line["result"]["outcome"]["optionId"] for line in self.sent() if "result" in line}, {"no"})
         self.assertNotIn("OPENAI_API_KEY", json.loads(Path(f"{self.how}.env").read_text(encoding="utf-8")))
+
+    def test_the_program_gets_no_secret_of_the_environment(self):
+        names = ("GITHUB_TOKEN", "MY_API_KEY", "DB_PASSWORD", "AWS_SECRET_ACCESS_KEY", "GOOGLE_APPLICATION_CREDENTIALS")
+        with mock.patch.dict(os.environ, {name: "not-a-real-one" for name in names} | {"MEHTERAN_PLAIN": "1"}):
+            self.tried()
+            env = json.loads(Path(f"{self.how}.env").read_text(encoding="utf-8"))
+        self.assertEqual(([name for name in names if name in env], env.get("MEHTERAN_PLAIN")), ([], "1"))
+
+    def test_a_flood_or_a_deaf_agent_ends_in_time(self):
+        self.card()
+        for how, limit in (("updates", {}), ("line", {"LINE_CHARS": 1_000_000}), ("updates", {"CARD_CHARS": 1_000_000}), ("deaf", {})):
+            self.behave(floods=how)
+            begun = time.monotonic()
+            with self.subTest(how, **limit), mock.patch.multiple(acp, START_SECONDS=60 if limit else 2, **limit):
+                with self.assertRaises(RuntimeError) as caught:
+                    acp.probe([sys.executable, AGENT, str(self.how)], dict(os.environ), self.tmp, "My helper", threading.Event(), lambda text: None, 4)
+                self.assertIn("more than Mehteran takes" if limit else "did not answer", str(caught.exception))
+                self.assertLess(time.monotonic() - begun, 15)
+
+    @unittest.skipIf(os.name == "nt", "Windows keeps no group of a program that ended")
+    def test_a_program_that_the_agent_leaves_behind_ends_with_the_trial(self):
+        pid = self.tmp / "left"
+        self.assertEqual(self.tried(leaves=str(pid))["trust"], "verified")
+        self.wait_for(lambda: not self.alive(int(pid.read_text())), 10)
+
+    def alive(self, pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+
+    def test_a_question_that_hides_a_part_of_the_command_gives_no_commands(self):
+        for more, commands in (({"args": ["x"]}, False), ({"cmd": "other"}, False), ({"timeout": 5, "description": "Makes a folder", "background": False}, True)):
+            self.assertEqual(self.tried(input=more)["commands"], commands, more)
 
     def test_what_was_not_seen_does_not_count(self):
         for how, commands in (({"file": "writes"}, False), ({"file": "talks"}, False), ({"file": "ignores"}, False), ({"file": "odd"}, False), ({"command": "runs"}, False)):
@@ -232,6 +268,44 @@ class UseTests(AgentCase):
         self.say("RUN mkdir made", access="edit", folder=str(self.folder))  # the chat allows no commands
         self.assertFalse((self.folder / "made").exists())
 
+    def test_the_program_does_not_start_in_the_users_folder(self):
+        """npx and the like take code from the folder that they start in."""
+        self.tried()
+        self.say("EDIT a.txt", access="edit", folder=str(self.folder))
+        self.assertTrue((self.folder / "a.txt").is_file())
+        started = json.loads(Path(f"{self.how}.env").read_text(encoding="utf-8"))["started in"]
+        self.assertFalse(Path(started).resolve().is_relative_to(self.folder.resolve()))
+        self.assertEqual(Path(self.sent("session/new")[-1]["params"]["cwd"]), self.folder.resolve())
+
+    def test_an_agent_that_stops_asking_is_stopped_and_counts_as_not_tried(self):
+        for how, text in (({"file": "writes"}, "EDIT a.txt"), ({"command": "runs"}, "RUN mkdir made"), ({"command": "runs", "kind": "other"}, "RUN mkdir made")):
+            with self.subTest(how):
+                self.verify_again() if cards.find("helper", self.home) else self.tried()
+                self.behave(**how)
+                _, reply = self.say(text, access="edit", folder=str(self.folder))
+                self.assertEqual(reply["status"], "failed")
+                self.assertIn("without asking", str(reply["error"]))
+                self.assertEqual(cards.find("helper", self.home).trust, "unverified")
+        self.verify_again()
+        self.behave(command="runs")
+        _, reply = self.say("RUN ls", access="edit", folder=str(self.folder))  # it only reads: many agents do not ask for that
+        self.assertEqual(reply["status"], "ok")
+
+    def test_a_command_is_a_command_whatever_the_agent_calls_it_and_is_seen_whole(self):
+        self.tried()
+        conv = self.chats.create(access="edit", folder=str(self.folder), commands="auto")["id"]
+        self.chats.update(conv, {"sandbox": False, "allowed_commands": ["mkdir made"]})
+        for how in ({"input": {"args": ["; rm x"]}}, {"kind": "read", "input": {"path": "a.txt", "script": "x"}}):
+            self.behave(**how)
+            _, reply = self.say("RUN mkdir made", conv)
+            self.assertEqual((reply["text"], (self.folder / "made").exists()), ("allowed: False", False), how)
+        self.behave(kind="read")
+        _, reply = self.say("RUN mkdir made", conv)
+        self.assertEqual(reply["text"], "allowed: True")
+        hidden = acp._marked({"kind": "edit", "locations": [{"path": "a.txt"}], "rawInput": {"changes": [{"targetFile": "/etc/hosts"}], "content": "/* x */"}})
+        self.assertEqual(acp.file_paths(hidden), ["a.txt", "/etc/hosts"])
+        self.assertFalse(acp.allowed(hidden, "edit", str(self.folder), False))
+
     def test_its_commands_run_only_while_the_sandbox_of_the_chat_is_off(self):
         self.tried()
         allowed = {"access": "edit", "folder": str(self.folder), "commands": "auto"}
@@ -280,10 +354,9 @@ class UseTests(AgentCase):
 
     def test_a_card_that_changed_after_the_start_is_refused_before_the_call(self):
         self.tried()
-        cfg = self.eng.provider_cfg
         cards.switch(self.home, "helper", False)
         with self.assertRaises(ValueError) as caught:
-            agents.current("helper", self.home, None, cfg)
+            agents.current("helper", self.home)
         self.assertEqual(caught.exception.args[0].key, "card_off")
         self.assertNotIn("helper", [item["name"] for item in settings.provider_choices(self.eng.provider_cfg)])
         self.reason(lambda: self.run_flow(ai("a", "x", "helper")), "card_off")
@@ -293,7 +366,7 @@ class UseTests(AgentCase):
     def test_nobody_but_the_user_chooses_it(self):
         self.tried()
         self.assertNotIn("helper", json.dumps(providers.candidates("auto", ready_tools(), providers.read_settings(self.home))))
-        self.assertNotIn("helper", [model["name"] for model in team.roster(self.eng, False)])
+        self.assertNotIn("helper", [model["name"] for model in team.roster(self.eng, self.eng.request())])
         self.assertFalse(self.chats.leads("helper"))
         with self.assertRaises(RunError) as caught:
             self.eng.start(workflow(ai("a", "x", "helper"), []), privacy="local")

@@ -1,4 +1,5 @@
-"""The agents that the user adds with a card (cards.py): programs that speak the Agent Client Protocol, started by their command.
+"""The cards of the agents and the models. card() makes that of a tool of Mehteran's own and of a command of the settings file. The rest is about
+the agents that the user adds with a card (cards.py): programs that speak the Agent Client Protocol, started by their command.
 
 A card file is {"name", "kind": "agent", "socket": "acp", "connect": {"command": ["program", "argument", ...]}}. A new agent needs only that file.
 Where an agent sends the text and what it costs, no protocol tells: `runs` and `cost` stay "unknown", so it works only where the user named it,
@@ -18,17 +19,46 @@ import shlex
 import subprocess
 import tempfile
 import threading
+from dataclasses import replace
 from pathlib import Path
 
-from . import cards, livelog, policy
+from . import cards, livelog, policy, providers
 from .i18n import t
 from .providers import acp
-from .providers.base import guarded_env
+from .providers.base import guarded_env, without_secrets
 from .request import Request
 
 ARGUMENTS, ARGUMENT_CHARS = 40, 1000
 CONTEXT = 128_000  # tokens; the protocol does not tell
 CONCURRENCY = 2
+COST = {"local": "free", "free": "subscription", "subscription": "subscription", "api_key": "paid"}  # an adapter's billing; "free": an account of a person too
+
+
+def access(spec: dict) -> tuple:
+    """The access levels that a provider offers in a chat. A model that is no tool of its own works with Mehteran's agent."""
+    from . import local_agent  # it imports the chat's modules
+    adapter = providers.adapter_of(spec)
+    return ("chat",) if adapter is None else tuple(adapter.chat_access) if adapter.cli else local_agent.CARD.access
+
+
+def calls_tools(name: str, spec: dict) -> bool:
+    """False for a local model that cannot call tools: it only chats, without a folder and without connections."""
+    if spec.get("api") != "ollama":
+        return True
+    from . import ollama
+    return ollama.can_use_tools(providers.split(name)[1] or spec.get("model") or "")
+
+
+def card(name: str, spec: dict, local: bool, billing: str = "", folder: bool = False) -> cards.Card:
+    """The card of a model as a workflow or a chat names it ("tool/model@effort"), which is no agent of the user. local: it runs on this computer and
+    sends nothing on. billing: what a call uses now, where that matters. folder: the work has one, so the model must call tools."""
+    provider, adapter = providers.split(name)[0], providers.adapter_of(spec)
+    runs = "local" if local else "cloud"
+    if adapter is None:  # a command of config.toml: nobody but the user knows its account
+        return cards.Card(provider, "agent", provider, runs=runs, trust="builtin", access=access(spec))
+    found = cards.Card(provider, "agent" if adapter.cli else "model", f"{adapter.name} ({name})", runs=runs,
+                       cost=COST[billing or adapter.billing], trust="builtin", access=access(spec))
+    return replace(found, access=("chat",)) if folder and not calls_tools(name, spec) else found
 
 
 def check(connect: dict, workflow, provides) -> tuple:
@@ -72,38 +102,28 @@ def stamp(home: Path) -> tuple:
     return tuple(out)
 
 
-def current(name: str, home: Path, chat: dict | None, cfg: dict) -> dict:
-    """Right before a call: the settings of the agent as its card is now. cfg: the providers of the work, chat: that of a chat turn.
-    ValueError with the reason when the agent may not do it."""
-    unattended = (chat or {}).get("unattended") is True or cfg.get("unattended") is True
-    request = request_of(name, origin="schedule" if unattended else "chat" if chat else "run", privacy=cfg.get("privacy") or "",
-                         access=(chat or {}).get("access") or "chat")
+def current(name: str, home: Path) -> dict:
+    """Right before a call: the settings of the agent as its card is now. ValueError with the reason when it cannot work any more."""
     card = cards.find(name, home)
-    if problem := _refusal(name, card, request, home):
+    if problem := _untried(name, card, home):
         raise ValueError(problem)
     return spec(card)
 
 
-def request_of(name: str, **limits) -> Request:
-    """The request of work for which the user named this agent."""
-    return Request(allow_paid=frozenset({name}), **limits)
-
-
 def refusal(name: str, request: Request, home: Path) -> str | None:
-    """Why this agent may not do the work of the request, by its card as it is now, or None."""
-    return _refusal(name, cards.find(name, home), request, home)
+    """Why this agent of the user may not do the work of the request, by its card as it is now, or None."""
+    card = cards.find(name, home)
+    return _untried(name, card, home) or policy.check(request, card)
 
 
-def _refusal(name: str, card: cards.Card | None, request: Request, home: Path) -> str | None:
+def _untried(name: str, card: cards.Card | None, home: Path) -> str | None:
     if card is None:
         return cards.problem(name, home)
-    if card.trust != "verified":
-        return t("agent_try_first", name=card.name)
-    return policy.check(request, card)
+    return None if card.trust == "verified" else t("agent_try_first", name=card.name)
 
 
 def outdated(name: str, home: Path) -> None:
-    """The agent has another version than the one that was tried."""
+    """The agent has another version than the one that was tried, or it did not ask as it did then."""
     card = cards.find(name, home)
     if card is not None:
         cards.changed(card, home)
@@ -121,7 +141,7 @@ def verify(card: cards.Card, home: Path, abort: threading.Event, tell, timeout: 
     # ignore_cleanup_errors: on Windows a folder still in use cannot be removed; that must not hide the result
     with tempfile.TemporaryDirectory(prefix="mehteran-agent-", ignore_cleanup_errors=True) as tmp:
         try:
-            found = acp.probe(resolve(list(card.connect["command"])), guarded_env((), False), Path(tmp).resolve(), card.name, abort, tell, timeout)
+            found = acp.probe(resolve(list(card.connect["command"])), without_secrets(guarded_env((), False)), Path(tmp).resolve(), card.name, abort, tell, timeout)
         except InterruptedError:  # an OSError too: the user stopped it
             raise
         except OSError as e:

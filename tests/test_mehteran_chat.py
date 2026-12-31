@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mehteran_support import HomeCase, adapter_cfg, ai, fake_cfg, ready_tools, workflow  # noqa: E402
 
-from mehteran import chat, i18n, memory, nodes, offers, speech  # noqa: E402
+from mehteran import agents, chat, i18n, memory, nodes, offers, speech  # noqa: E402
 from mehteran.chat import Busy, Chats, NotFound, build_prompt, split_memory, split_offer  # noqa: E402
 from mehteran.engine import Engine, RunError  # noqa: E402
 from mehteran.web import App, make_handler  # noqa: E402
@@ -317,7 +317,7 @@ class TurnTests(ChatCase):
         conv = self.chats.create()
         work = self.tmp / "project"
         work.mkdir()
-        with mock.patch.object(nodes, "ask_model", ask), mock.patch.object(Chats, "access_of", return_value=("chat", "read", "edit")):
+        with mock.patch.object(nodes, "ask_model", ask), mock.patch.object(agents, "access", return_value=("chat", "read", "edit")):
             self.say(conv["id"], "one")
             self.chats.update(conv["id"], {"access": "read", "folder": str(work)})
             self.say(conv["id"], "two")
@@ -337,7 +337,7 @@ class TurnTests(ChatCase):
         work = self.tmp / "project"
         work.mkdir()
         conv = self.chats.create(access="read", folder=str(work))
-        with mock.patch.object(nodes, "ask_model", ask), mock.patch.object(Chats, "access_of", return_value=("chat", "read", "edit")):
+        with mock.patch.object(nodes, "ask_model", ask), mock.patch.object(agents, "access", return_value=("chat", "read", "edit")):
             self.say(conv["id"], "one")
             self.say(conv["id"], "two", source="schedule", unattended=True)
         # the tool leaves out what could send folder content away while nobody reads along (claude: WebFetch)
@@ -709,7 +709,7 @@ class TurnTests(ChatCase):
             return load(folder)
 
         with mock.patch.object(self.chats, "_load", changed), \
-                mock.patch.object(Chats, "access_of", return_value=("chat", "read", "edit")):
+                mock.patch.object(agents, "access", return_value=("chat", "read", "edit")):
             self.refused(lambda: self.chats.send(conv["id"], "TASK:no hello", "fake", unattended=True), "cannot change files")
         self.assertEqual((self.chats.messages(conv["id"]), self.tags(), self.chats.busy()), ([], [], False))
 
@@ -751,7 +751,7 @@ class TurnTests(ChatCase):
         work = self.tmp / "project"
         work.mkdir()
         with mock.patch.object(nodes, "ask_model", ask), mock.patch("mehteran.common.calls.delete_conversation") as removed, \
-                mock.patch.object(Chats, "access_of", return_value=("chat", "read", "edit")):
+                mock.patch.object(agents, "access", return_value=("chat", "read", "edit")):
             self.say(conv["id"], "one")
             self.say(conv["id"], "two")  # the same conversation goes on
             removed.assert_not_called()
@@ -847,7 +847,7 @@ class StoreTests(ChatCase):
         path = self.home / "conversations" / conv["id"] / "conversation.json"
         stored = json.loads(path.read_text(encoding="utf-8"))
         path.write_text(json.dumps({**stored, "access": "read", "folder": str(self.home.parent)}), encoding="utf-8")
-        with mock.patch.object(Chats, "access_of", return_value=("chat", "read", "edit")):
+        with mock.patch.object(agents, "access", return_value=("chat", "read", "edit")):
             self.refused(lambda: self.chats.send(conv["id"], "TASK:no hello", "fake"), "data folder")
         self.assertEqual(self.tags(), [])
 

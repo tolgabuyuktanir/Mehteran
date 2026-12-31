@@ -37,10 +37,11 @@ from pathlib import Path
 
 from .common import system
 
-from . import agents, failures, i18n, languages, livelog, needs, paths, placeholders, schema, settings
+from . import agents, failures, i18n, languages, livelog, needs, paths, placeholders, policy, resolver, schema, settings
 from . import providers as adapters
 from .i18n import t
 from .nodes import REGISTRY, PROVIDER_RE, Aborted, Ctx, NodeError, QuotaWait, wrap_data
+from .request import Request
 from .store import ACTIVE_NODE, BLOCKING_NODE, FINISHED_RUN, Store
 
 RUN_ID_RE = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}\Z")
@@ -141,12 +142,11 @@ class Engine:
 
     @property
     def provider_cfg(self) -> dict:
-        if self._provider_cfg is not None and "source" in self._provider_cfg and self._cards != agents.stamp(self.home):
-            self._provider_cfg = None  # an agent of the user was added, tried, changed or removed
-        if self._provider_cfg is None:
+        cfg = self._provider_cfg  # another thread may drop it meanwhile
+        if cfg is None or "source" in cfg and self._cards != agents.stamp(self.home):  # or an agent of the user was added, tried, changed or removed
             self._cards = agents.stamp(self.home)
-            self._provider_cfg = settings.provider_config()
-        return self._provider_cfg
+            cfg = self._provider_cfg = settings.provider_config()
+        return cfg
 
     def run_dir(self, run_id: str) -> Path:
         if not RUN_ID_RE.match(run_id or ""):
@@ -166,7 +166,7 @@ class Engine:
         privacy "local" (or the workflow's "privacy: local"): only models that run on this computer.
         every_step: one model ("codex", "claude/opus@high", or an `auto` kind) for every model step of the run, in
         place of the models the workflow and its inputs set (for a person who has only one of the AI tools).
-        unattended: a scheduled or batch run: see unattended_problem."""
+        unattended: a scheduled or batch run: nobody watches it (policy.py)."""
         wf = schema.parse(workflow_yaml)
         inputs, problems = self._inputs(wf, values or {}, files or {})
         every_step = (every_step or "").strip()
@@ -227,15 +227,17 @@ class Engine:
                 stored.append(target.relative_to(run_dir).as_posix())
             inputs[input_id] = stored if several else stored[0]
         (run_dir / "workflow.yaml").write_text(workflow_yaml, encoding="utf-8", newline="\n")
-        auto = auto or {"nodes": {}, "candidates": {}}
+        auto = dict(auto or {"nodes": {}, "candidates": {}})
+        named = auto.pop("named", [])
         used = {name.partition("@")[0].partition("/")[0]
                 for name in [*providers.values(), *(c for found in auto["candidates"].values() for c in found)]}
         cfg = self.provider_cfg
         frozen = {"providers": {name: cfg["providers"][name] for name in sorted(used)}, "general": cfg["general"]}
         if privacy:
             frozen["privacy"] = privacy
-        if unattended:  # its steps may use only the cards that were tried (policy.py)
+        if unattended:
             frozen["unattended"] = True
+        frozen["named"] = named  # what the workflow, the form or the user chose by name (step_request)
         if auto["nodes"]:  # the steps of an `auto` model and the models each kind may move to (frozen with the run)
             frozen["auto"] = auto
         self.store.create_run({"id": run_id, "workflow_id": wf.id, "workflow_name": json.dumps(wf.data["name"], ensure_ascii=False),
@@ -252,7 +254,7 @@ class Engine:
         provider = provider.partition("@")[0]
         effort = name.partition("@")[2]
         spec = self.provider_cfg["providers"].get(provider)
-        if spec and spec.get("card") and (problem := agents.refusal(provider, agents.request_of(provider), self.home)):
+        if spec and spec.get("card") and (problem := self.refusal(self.request(named=[name]), name)):
             return problem
         if spec is None:
             return t("provider_not_configured", name=provider, names=", ".join(self.provider_cfg["providers"]) or "-")
@@ -263,26 +265,39 @@ class Engine:
     # --- stream P: the model of each step (aliases, `auto`, privacy, known usage limits) -------------------------
     tool_states = None  # tests: a function that gives providers.statuses() without asking the real tools
 
-    def unattended_problem(self, name: str) -> str | None:
-        """Why a scheduled or batch run may not use this model (a message), or None. Unless the user allowed it on
-        the Setup tab (providers.toml: unattended_subscriptions), such runs use only local models and API keys: the
-        providers' consumer terms do not clearly allow automated use of a subscription (docs: "Subscriptions and
-        the providers' terms"). A provider given by its command has no known billing and is not refused."""
+    def request(self, privacy: str = "", unattended: bool = False, named=(), origin: str = "run", **limits) -> Request:
+        """The request of a work that the user started. named: the models that the user chose by name; an `auto` kind is none."""
+        return Request(origin="schedule" if unattended else origin, privacy=privacy, subscriptions=adapters.read_settings(self.home)["unattended_subscriptions"],
+                       allow_paid=frozenset(adapters.split(name)[0] for name in named if name and name not in adapters.AUTO), **limits)
+
+    def step_request(self, run: dict, key: str) -> Request:
+        """The request of a step's model as it is now. key: as in run["providers"]. When the user gave the step this model by hand (switch), somebody
+        watched. A run from before this record has no "named": its models count as named."""
+        cfg, name = run["provider_cfg"], run["providers"].get(key, "")
+        by_hand = (cfg.get("by_hand") or {}).get(key) == name
+        return self.request(cfg.get("privacy") or "", cfg.get("unattended") is True and not by_hand, named=cfg.get("named", [name]))
+
+    def refusal(self, request: Request, name: str, frozen: dict | None = None) -> str | None:
+        """Why the request may not use this model now (a message of policy.py), or None. frozen: the settings that the work goes on with."""
         provider = adapters.split(name)[0]
-        spec = self.provider_cfg["providers"].get(provider) or {}
-        adapter = spec.get("adapter")
-        if spec.get("card"):  # what its account is, nobody knows: as a subscription
-            problem = agents.refusal(provider, agents.request_of(provider, origin="schedule"), self.home)
-            return problem or (None if adapters.read_settings(self.home)["unattended_subscriptions"] else t("agent_unattended", name=spec["label"]))
-        if adapter not in adapters.ADAPTERS:
-            return None
-        user = adapters.read_settings(self.home)
-        if user["unattended_subscriptions"]:
-            return None
-        state = ((self.tool_states or adapters.statuses)()).get(adapter) or {}
-        if adapters.effective_billing(adapter, state, user) in ("subscription", "free"):
-            return t("unattended_subscription", name=adapters.ADAPTERS[adapter].name)
-        return None
+        spec = frozen or self.provider_cfg["providers"].get(provider) or {}
+        if spec.get("card"):
+            return agents.refusal(provider, request, self.home)
+        # The state of the tool is asked for only when the cost decides: this may start the tool.
+        billing, tool = "", spec.get("adapter")
+        if tool in adapters.ADAPTERS and (provider not in request.allow_paid or request.unattended and not request.subscriptions):
+            user = {"providers": {tool: {"api_key": frozen.get("api_key") is True}}} if frozen else adapters.read_settings(self.home)
+            state = self.tool_states().get(tool) if self.tool_states else adapters.status(tool)
+            billing = adapters.effective_billing(tool, state or {}, user)
+        return policy.check(request, agents.card(name, spec, self.is_local(name), billing, request.access != "chat"))
+
+    def choose(self, request: Request, kind: str) -> tuple[list[str], dict[str, str]]:
+        """(the models that this kind of `auto` may use now for the request, best first; {model: why not} of the others)."""
+        kind = "auto:local" if request.privacy == "local" else kind
+        states, user = (self.tool_states or adapters.statuses)(), adapters.read_settings(self.home)
+        configured, limited = self.provider_cfg["providers"], self.known_limits()
+        found = [name for name in adapters.candidates(kind, states, user) if adapters.split(name)[0] in configured]
+        return resolver.models(found, lambda name: self.refusal(request, name), {name for name in found if adapters.split(name)[0] in limited})
 
     def unattended_check(self, workflow_yaml: str, values: dict, privacy: str = "", every_step: str = "",
                          given: str = "") -> None:
@@ -304,37 +319,25 @@ class Engine:
     def _resolve_providers(self, wf: schema.Workflow, inputs: dict, problems: list, privacy: str,
                            every_step: str = "", unattended: bool = False) -> tuple[dict, dict]:
         """({node_id: model, "<node>:fallback": model, "<node>:review": the model that checks (ai.refine)},
-        {"nodes": {node_id or "<node>:review": kind}, "candidates": {kind: [model]}}).
+        {"nodes": {node_id or "<node>:review": kind}, "candidates": {kind: [model]}, "named": [model]}).
 
-        An old name becomes the adapter's ("chatgpt" -> "codex"). `auto` kinds take the first usable model of the
-        user's model order whose provider has no known usage limit now; the others stay as candidates for a later
-        usage limit. privacy "local": `auto` becomes auto:local and any model that does not run here is refused.
+        An old name becomes the adapter's ("chatgpt" -> "codex"). `auto` kinds take the first model of the user's model order
+        that the request may use and whose provider has no known usage limit now; the others stay as candidates for a later
+        usage limit (choose). A model named by the workflow or the form that policy.py refuses is a problem.
         every_step: this model for every step and every fallback, whatever the workflow sets (a browser agent keeps its
-        own model unless every_step is Claude Code or `auto`). privacy "local" refuses a browser agent: it reads sites.
-        unattended (a scheduled or batch run): `auto` takes only the models that unattended_problem accepts, and a
-        model named by the workflow or the form that it refuses is a problem."""
+        own model unless every_step is Claude Code or `auto`). privacy "local" refuses a browser agent: it reads sites."""
         from . import step_tools  # connections.py imports this module
         cfg = self.provider_cfg
         local_only = privacy == "local"
-        auto: dict = {"nodes": {}, "candidates": {}}
-        known: dict = {}
-
-        def choose(kind: str) -> list[str]:
-            if kind not in auto["candidates"]:
-                if "states" not in known:
-                    known["user"] = adapters.read_settings(self.home)
-                    known["states"] = (self.tool_states or adapters.statuses)()
-                    known["blocked"] = self.known_limits()
-                found = [c for c in adapters.candidates(kind, known["states"], known["user"], local_only)
-                         if adapters.split(c)[0] in cfg["providers"] and not (unattended and self.unattended_problem(c))]
-                auto["candidates"][kind] = sorted(found, key=lambda c: adapters.split(c)[0] in known["blocked"])
-            return auto["candidates"][kind]
+        auto: dict = {"nodes": {}, "candidates": {}, "named": []}
 
         def resolve(template: str, where: str, agent: bool = False, key: str = "") -> str:
             name = adapters.canonical(placeholders.render(template.strip(), lambda ref: inputs.get(ref[7:], "")), cfg["providers"])
             if name in adapters.AUTO:
                 kind = "auto:local" if local_only else name
-                found = choose(kind)
+                if kind not in auto["candidates"]:
+                    auto["candidates"][kind] = self.choose(self.request(privacy, unattended), kind)[0]
+                found = auto["candidates"][kind]
                 if agent:  # a browser agent: only Claude Code
                     found = [c for c in found if adapters.split(c)[0] == "claude"]
                 if key and (wf.nodes.get(key, {}).get("config") or {}).get("connections"):
@@ -345,13 +348,9 @@ class Engine:
                 if key:  # a step's own model or its second one (not its fallback)
                     auto["nodes"][key] = kind
                 return found[0]
-            problem = self.provider_problem(name)
-            if not problem and local_only and not self.is_local(name):
-                problem = t("privacy_refused", name=name)
-            if not problem and unattended:
-                problem = self.unattended_problem(name)
-            if problem:
+            if problem := self.provider_problem(name) or self.refusal(self.request(privacy, unattended, named=[name]), name):
                 problems.append(f"{where}: {problem}")
+            auto["named"] = sorted({*auto["named"], name})
             return name
 
         providers = {}
@@ -384,11 +383,7 @@ class Engine:
         none can), an old name as the adapter's."""
         if name not in adapters.AUTO:
             return adapters.canonical(name, self.provider_cfg["providers"])
-        problems: list = []
-        wf = schema.parse(f"schema_version: {schema.SCHEMA_VERSION}\nid: one-call\nname: x\nnodes:\n"
-                          f"  - {{id: a, type: ai.cli, config: {{provider: '{name}', prompt: x}}}}\n")
-        found, _ = self._resolve_providers(wf, {}, problems, "")
-        return "" if problems else found["a"]
+        return next(iter(self.choose(self.request(), name)[0]), "")
 
     def reload_providers(self) -> None:
         """The user changed providers.toml: read the settings again at the next run (not when a test gave them)."""
@@ -935,12 +930,16 @@ class Engine:
             provider = fresh["providers"].get(node_id, "")
             livelog.append(log, t("log_attempt", attempt=attempt, node=node_id) + (f" ({provider})" if provider else ""),
                            stamp=True)
-            if fresh["provider_cfg"].get("privacy") == "local":  # checked again: a server may have been marked `forwards`
-                refused = [m for m in (provider, fresh["providers"].get(review_key)) if m and not self.is_local(m)]
-                if refused:
-                    error = t("privacy_refused", name=refused[0])
-                    self.store.event(run_id, node_id, "attempt_failed", t("event_attempt_failed", attempt=attempt, error=error))
-                    break
+
+            def refusal(key: str):
+                """Checked again, here and before each call: a server may have been marked `forwards`, a tool may cost money by now."""
+                request, frozen = self.step_request(fresh, key), fresh["provider_cfg"]["providers"]
+                return lambda name: self.refusal(request, name, frozen.get(adapters.split(name)[0]))
+            refused = next(filter(None, (refusal(key)(fresh["providers"][key]) for key in (node_id, review_key) if fresh["providers"].get(key))), None)
+            if refused:
+                error = refused
+                self.store.event(run_id, node_id, "attempt_failed", t("event_attempt_failed", attempt=attempt, error=error))
+                break
             abort = threading.Event()
 
             def limits(name: str):
@@ -960,10 +959,9 @@ class Engine:
                       record=lambda name, started, outcome, until=None, message="": (asked.append(name), self.store.record_call(
                           run_id, node_id, name, started, outcome, until, message)),
                       log=log, memory=self.memory_text(provider, fresh["provider_cfg"], bool((node.get("config") or {}).get("connections"))) if provider else "",
-                      blocked=limits(provider),
-                      allowed=self.is_local if fresh["provider_cfg"].get("privacy") == "local" else None)
+                      blocked=limits(provider), refusal=refusal(node_id))
             if reviewer := fresh["providers"].get(review_key):
-                ctx.reviewer = replace(ctx, provider=reviewer, blocked=limits(reviewer),
+                ctx.reviewer = replace(ctx, provider=reviewer, blocked=limits(reviewer), refusal=refusal(review_key),
                                        memory=self.memory_text(reviewer, fresh["provider_cfg"]))
             result: dict = {}
             asked: list = []  # the model calls of this attempt that ended
@@ -1092,18 +1090,15 @@ class Engine:
         local_only = run["provider_cfg"].get("privacy") == "local" or wf.data.get("privacy") == "local"
         if provider in adapters.AUTO:
             provider = self.resolve_model("auto:local" if local_only else provider)
-        problem = self.provider_problem(provider)
-        if problem:
+        if problem := self.provider_problem(provider) or self.refusal(self.request("local" if local_only else "", named=[provider]), provider):
             raise RunError([problem])
-        if local_only and not self.is_local(provider):
-            raise RunError([t("privacy_refused", name=provider)])
-        self._set_provider(run_id, f"{node_id}:review" if review else node_id, provider, "event_switched")
+        self._set_provider(run_id, f"{node_id}:review" if review else node_id, provider, "event_switched", by_hand=True)
         if status != "waiting_quota":  # the waiting thread sees the switch by itself
             self.store.update_node(run_id, node_id, quota_until=None)
             self.resume(run_id, node_id)
 
-    def _set_provider(self, run_id: str, key: str, provider: str, event: str) -> None:
-        """key: the node id, or "<node>:review" for the model that checks (ai.refine). event: the message's key."""
+    def _set_provider(self, run_id: str, key: str, provider: str, event: str, by_hand: bool = False) -> None:
+        """key: the node id, or "<node>:review" for the model that checks (ai.refine). event: the message's key. by_hand: the user chose it now."""
         node_id = key.partition(":")[0]
         run = self.store.run(run_id)
         old = run["providers"].get(key, "")
@@ -1111,6 +1106,10 @@ class Engine:
         name = provider.partition("@")[0].partition("/")[0]
         if name not in cfg["providers"]:  # frozen with the run from now on, like the others
             cfg["providers"][name] = self.provider_cfg["providers"][name]
+        if by_hand:
+            cfg["by_hand"] = {**(cfg.get("by_hand") or {}), key: provider}
+            if "named" in cfg:
+                cfg["named"] = sorted({*cfg["named"], provider})
         self.store.update_run(run_id, providers=json.dumps({**run["providers"], key: provider}),
                               provider_cfg=json.dumps(cfg, ensure_ascii=False))
         message = t(event, old=old, new=provider)

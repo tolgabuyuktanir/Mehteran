@@ -2361,6 +2361,7 @@
   "agent_command_secret": "命令中含有类似密钥的内容。Mehteran 不在卡片中保存密钥：请在工具本身中登录。",
   "agent_try_first": "“{name}”只有在试用后才能工作。请先在“安装设置”中试用：Mehteran 会在那里显示它要启动的内容。",
   "agent_changed": "“{name}”的版本与您试用过的版本不同。使用前请在“安装设置”中重新试用。",
+  "agent_did_not_ask": "“{name}”在试用时会先询问，但这次未经询问就更改了文件或运行了命令。Mehteran 已将其停止。请检查它更改了什么，以及该工具和项目的设置。然后在“安装设置”中重新试用。",
   "agent_command_changed": "“{name}”的命令在您同意后发生了更改。未启动任何程序。请重试。",
   "agent_unattended": "Mehteran 不知道“{name}”使用哪个账号，因此计划运行和批量运行不会使用它。您可以在“安装设置”标签页中允许这些运行使用订阅。",
   "agent_protocol": "“{name}”不支持 Agent Client Protocol 第 1 版（它的回答：{version}）。",

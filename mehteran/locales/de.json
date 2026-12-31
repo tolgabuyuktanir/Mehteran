@@ -2361,6 +2361,7 @@
   "agent_command_secret": "Der Befehl enthält etwas, das wie ein Schlüssel aussieht. Mehteran speichert keine Schlüssel in einer Karte: Melden Sie sich im Werkzeug selbst an.",
   "agent_try_first": "'{name}' funktioniert erst nach dem Test. Probieren Sie ihn zuerst unter Einrichtung aus: Dort zeigt Mehteran, was es startet.",
   "agent_changed": "'{name}' hat eine andere Version als die ausprobierte. Probieren Sie ihn unter Einrichtung erneut aus, bevor Sie ihn verwenden.",
+  "agent_did_not_ask": "'{name}' hat eine Datei geändert oder einen Befehl ausgeführt, ohne zu fragen, obwohl es beim Ausprobieren gefragt hat. Mehteran hat es angehalten. Prüfen Sie die Änderungen sowie die Einstellungen des Werkzeugs und des Projekts. Probieren Sie es dann unter Einrichtung erneut aus.",
   "agent_command_changed": "Der Befehl von '{name}' hat sich nach Ihrer Zustimmung geändert. Es wurde nichts gestartet. Versuchen Sie es erneut.",
   "agent_unattended": "Mehteran weiß nicht, welches Konto '{name}' nutzt; geplante Läufe und Stapelläufe verwenden ihn deshalb nicht. Im Tab „Einrichtung“ können Sie Abonnements für diese Läufe erlauben.",
   "agent_protocol": "'{name}' spricht nicht Version 1 des Agent Client Protocol (Antwort: {version}).",

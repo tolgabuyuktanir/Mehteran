@@ -25,9 +25,10 @@ fact it was given is deleted, switched off or changed (it would still remember t
 most a quarter of the model's context; a reply says how many were left out (`memory_left`).
 
 Rules that a turn checks before it starts: a conversation with privacy "local" takes only models on this computer;
-an unattended turn (a schedule) passes Engine.unattended_problem and never gets the access level "edit"; the access
-levels "read" and "edit" need a folder and a tool that offers them (its adapter's chat_access). The access level,
-the folder and the privacy of a conversation (RIGHTS) do not change while its turn runs.
+an unattended turn (a schedule) needs a model that such work may use, and never gets the access level "edit"; the access
+levels "read" and "edit" need a folder and a tool that offers them. What a model may do says policy.py, for the request of the
+turn (Turn.request): when the turn starts, and again right before each call. A task that another model gives has a request with
+less (_given). The access level, the folder and the privacy of a conversation (RIGHTS) do not change while its turn runs.
 
 Projects (projects.py): a conversation with a `project` has the project's folder, and its access and privacy are at most
 the project's; they are worked out each time it is read, so a change of the project holds for all its chats. Its turns
@@ -89,7 +90,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import addons, asks, chat_code, chat_media, checkpoints, code_map, connections, copies, doc_search, folder_tools, guide_help, hooks, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team, toolstream
+from . import addons, agents, asks, chat_code, chat_media, checkpoints, code_map, connections, copies, doc_search, folder_tools, guide_help, hooks, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team, toolstream
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -349,15 +350,14 @@ def shown(message: dict) -> dict:
 class Turn:
     """One running turn: the answer to the user message `message_id` of a conversation."""
 
-    def __init__(self, conv_id: str, message_id: int, model: str, folder: Path, unattended: bool):
+    def __init__(self, conv_id: str, message_id: int, model: str, folder: Path, request: Request):
         self.conv_id, self.message_id, self.model, self.folder = conv_id, message_id, model, folder
-        self.unattended = unattended
+        self.request = request
         self.stream, self.result, self.log = folder / "stream.txt", folder / "result.json", folder / livelog.NAME
         self.abort = threading.Event()
         self.cut = threading.Event()  # a team's tasks that still run or wait end, and the lead answers ("Answer now")
         self.started = time.time()
         self.lang = i18n.current()
-        self.local_only = False
         self.tools: list[str] = []   # the tool names the worker has reported so far (result.json)
         self.steps: list[dict] = []  # its last tool steps (result.json), shown while the turn waits
         self.given: list[str] = []   # what Mehteran itself looked up for the model, named as a used tool
@@ -381,6 +381,14 @@ class Turn:
         self.compact = False                    # the answer is a summary of the conversation ("/compact")
         self.commands: Path | None = None       # where its commands wait for the user's answer (command_guard.py)
         self.commands_spec: Path | None = None  # the rules that decide on them
+
+    @property
+    def unattended(self) -> bool:
+        return self.request.unattended
+
+    @property
+    def local_only(self) -> bool:
+        return self.request.privacy == "local"
 
     def live_token(self) -> str:
         path = self.live_input
@@ -834,10 +842,8 @@ class Chats:
 
     # --- the checks of a turn ---
     def access_of(self, provider: str) -> tuple:
-        """The access levels a provider's tool offers in a chat (its adapter's chat_access; else only "chat")."""
-        spec = self.engine.provider_cfg["providers"].get(provider) or {}
-        adapter = adapters.adapter_of(spec)
-        return tuple(getattr(adapter, "chat_access", ("chat",))) if adapter else ("chat",)
+        """The access levels a provider's tool offers in a chat."""
+        return agents.access(self.engine.provider_cfg["providers"].get(provider) or {})
 
     def commands_of(self, provider: str) -> bool:
         """Can a chat turn of this provider's tool run commands that the user allows (its adapter's chat_commands)?"""
@@ -865,39 +871,35 @@ class Chats:
 
     def can_use_tools(self, name: str) -> bool:
         """False for a local model that cannot call tools: it only chats, without a folder and without connections."""
-        provider, model, _ = adapters.split(name)
-        spec = self.engine.provider_cfg["providers"].get(provider) or {}
-        if spec.get("api") != "ollama":
-            return True
-        from . import ollama
-        return ollama.can_use_tools(model or spec.get("model") or "")
+        return agents.calls_tools(name, self.engine.provider_cfg["providers"].get(adapters.split(name)[0]) or {})
+
+    def _request(self, conv: dict, model: str, unattended: bool) -> Request:
+        """The request of a turn. model: as the user chose it. Its time is the most that a turn may take, also one that gives tasks."""
+        return self.engine.request(conv["privacy"], unattended, named=[model], origin="chat", workspace_id=conv["project"], access=conv["access"],
+                                   timeout=self.engine.provider_cfg["general"].get("timeout", 1200) * LEAD_TIME)
+
+    def _given(self, turn_request: Request, lead: str, model: str, access: str = "chat") -> Request:
+        """The request of a task that the model `lead` gives to `model`: with no more rights than the turn's, and nothing paid, for the user did not
+        name this model. Raises RunError when the model may not do it (checked again: a tool may have been signed out since the plan)."""
+        request = turn_request.narrow(actor_id=f"agent:{adapters.split(lead)[0]}", access=access, allow_paid=frozenset())
+        if problem := self.engine.provider_problem(model) or self.engine.refusal(request, model):
+            raise RunError([problem])
+        return request
 
     def _model(self, name: str, local_only: bool, unattended: bool, access: str = "chat") -> str:
-        """The model this turn uses. An `auto` kind takes the first usable model of the model order, as a run does
-        (Engine._resolve_providers): only local ones for privacy "local", only those the unattended rule accepts
-        for a schedule, a provider with a known usage limit last, and after it one that does not offer `access`."""
+        """The model this turn uses. An `auto` kind takes the first model of the model order that may do this, as a run does (Engine.choose)."""
         engine = self.engine
-        problem = engine.provider_problem(name)
-        if problem:
+        request = engine.request("local" if local_only else "", unattended, named=[name], origin="chat", access=access)
+        if problem := engine.provider_problem(name):
             raise RunError([problem])
-        configured = engine.provider_cfg["providers"]
         if name in adapters.AUTO:
-            kind = "auto:local" if local_only else name
-            blocked = engine.known_limits()
-            found = [c for c in adapters.candidates(kind, (engine.tool_states or adapters.statuses)(),
-                                                    adapters.read_settings(engine.home), local_only)
-                     if adapters.split(c)[0] in configured and not (unattended and engine.unattended_problem(c))]
-            found.sort(key=lambda c: (access != "chat" and not (access in self.access_of(adapters.split(c)[0]) and self.can_use_tools(c)),
-                                      adapters.split(c)[0] in blocked))
-            if not found:
-                raise RunError([t("auto_none_local" if kind == "auto:local" else
-                                  "auto_none_unattended" if unattended else "auto_none")])
+            found, why = engine.choose(request, name)
+            if not found:  # when only the folder is in the way, that is the reason
+                raise RunError([next((one for one in why.values() if one.key in ("chat_access_unsupported", "chat_model_no_tools")), None) or
+                                t("auto_none_local" if local_only or name == "auto:local" else "auto_none_unattended" if unattended else "auto_none")])
             return found[0]
-        name = adapters.canonical(name, configured)
-        if local_only and not engine.is_local(name):
-            raise RunError([t("chat_privacy_refused", name=name)])
-        problem = engine.unattended_problem(name) if unattended else None
-        if problem:
+        name = adapters.canonical(name, engine.provider_cfg["providers"])
+        if problem := engine.refusal(request, name):
             raise RunError([problem])
         return name
 
@@ -908,6 +910,8 @@ class Chats:
         access = conv["access"]
         if conv["project"]:
             project = projects.get(self.home, conv["project"])  # gone: the chat has no folder and no rules
+        if unattended and access == "edit":
+            raise RunError([t("chat_unattended_edit")])
         resolved = self._model(asked, conv["privacy"] == "local", unattended, access)
         if access != "chat":
             if not conv["folder"] or not Path(conv["folder"]).is_dir():
@@ -915,16 +919,10 @@ class Chats:
             self._folder(conv["folder"])  # also at this time: the file may be older than the rule
             if access == "edit":
                 self._editable(conv["folder"])
-            if unattended and access == "edit":
-                raise RunError([t("chat_unattended_edit")])
-            if access not in self.access_of(adapters.split(resolved)[0]):
-                raise RunError([t("chat_access_unsupported", name=adapters.split(resolved)[0])])
             if access == "edit" and conv.get("commands") == "manual" and not self.manual_of(adapters.split(resolved)[0]):
                 raise RunError([t("chat_manual_unsupported", name=adapters.split(resolved)[0])])  # it would change files without asking
             if access == "edit" and conv["project"] and not project.get("commands") and self.runs_unasked(adapters.split(resolved)[0]):
                 raise RunError([t("chat_commands_off_unsupported", name=adapters.split(resolved)[0])])
-            if not self.can_use_tools(resolved):
-                raise RunError([t("chat_model_no_tools", name=resolved)])
         return resolved
 
     def _upload(self, upload_id) -> Path:
@@ -963,6 +961,7 @@ class Chats:
         if not text.strip() and not files:
             raise RunError([t("chat_empty")])
         checked = self._load(folder)
+        asked = (model if isinstance(model, str) else "").strip() or checked["model"]
         if team_mode:  # first: its reason says more than "this tool has no folder access"
             self._team_check(checked, unattended)
         if ask and team_mode:
@@ -993,7 +992,7 @@ class Chats:
             if source != "schedule" and isinstance(model, str) and nodes.PROVIDER_RE.match(model.strip()):
                 conv["model"] = model.strip()  # what the user chose (also `auto`): the picker shows it next time
             self._append(folder, conv, message)
-            turn = self._begin(folder, message["id"], resolved, unattended, conv)
+            turn = self._begin(folder, message["id"], resolved, self._request(conv, asked, unattended), conv)
             turn.ask, turn.suggest, turn.compact = ask, message["suggest"], compact
             if team_mode:
                 turn.kind, turn.phase = "plan", "plan"
@@ -1012,9 +1011,8 @@ class Chats:
             raise RunError([t("chat_team_unattended")])
         if not self.leads(model):
             raise RunError([t("chat_team_access")])
-        own, access = model.partition("@")[0], conv["access"]
-        models = [m for m in team.roster(self.engine, conv["privacy"] == "local") if m["name"] != own and
-                  (access == "chat" or access in self.access_of(adapters.split(m["name"])[0]) and self.can_use_tools(m["name"]))]
+        own = model.partition("@")[0]
+        models = [m for m in team.roster(self.engine, self._request(conv, "", False)) if m["name"] != own]
         if not models:
             raise RunError([t("chat_team_few_models")])
         return models
@@ -1033,7 +1031,7 @@ class Chats:
             raise RunError([t("chat_team_unattended")])
         if conv["access"] != "chat" or conv["project"]:
             raise RunError([t("chat_team_access")])
-        models = team.roster(self.engine, conv["privacy"] == "local")
+        models = team.roster(self.engine, self._request(conv, "", False))
         if len(models) < 2:
             raise RunError([t("chat_team_few_models")])
         return models
@@ -1059,10 +1057,11 @@ class Chats:
             messages, last = self._proposed(folder)
             plan = last["team"]
             self._team_check(conv, False)
-            local_only = conv["privacy"] == "local"
-            lead = self._model(str(plan.get("lead") or ""), local_only, False)
-            tasks = [{**task, "model": self._model(task["model"], local_only, False), "status": "waiting", "text": "",
-                      "error": "", "started": None, "seconds": None} for task in plan.get("tasks") or []][:team.MAX_TASKS]
+            lead = self._model(str(plan.get("lead") or ""), conv["privacy"] == "local", False)
+            request = self._request(conv, lead, False)
+            tasks = [{**task, "status": "waiting", "text": "", "error": "", "started": None, "seconds": None} for task in plan.get("tasks") or []][:team.MAX_TASKS]
+            for task in tasks:
+                self._given(request, lead, task["model"])
             if not tasks:
                 raise RunError([t("chat_team_no_plan")])
             messages.pop()
@@ -1071,7 +1070,7 @@ class Chats:
             conv["last_id"] = max(conv["last_id"], last["id"])  # its id is not used again
             conv["updated"] = time.time()
             self._store(folder, conv)
-            turn = self._begin(folder, messages[-1]["id"], lead, False)
+            turn = self._begin(folder, messages[-1]["id"], lead, request)
             turn.kind, turn.phase = "team", "tasks"
             turn.team = {"lead": lead, "note": str(plan.get("note") or ""), "tasks": tasks}
         self._start(turn)
@@ -1110,7 +1109,7 @@ class Chats:
             conv["last_id"] = max(conv["last_id"], last["id"])  # its id is not used again
             conv["updated"] = time.time()
             self._store(folder, conv)
-            turn = self._begin(folder, messages[-1]["id"], lead, False)
+            turn = self._begin(folder, messages[-1]["id"], lead, self._request(conv, lead, False))
             turn.kind, turn.phase = "team", "answer"
             turn.team = {"lead": lead, "note": str(done.get("note") or ""), "tasks": tasks}
         self._start(turn)
@@ -1162,7 +1161,8 @@ class Chats:
                 self._store(folder, conv)
             if dropped:
                 shutil.rmtree(folder / "files" / str(dropped["id"]), ignore_errors=True)
-            turn = self._begin(folder, messages[-1]["id"], resolved, False, conv)
+            asked = (model if isinstance(model, str) else "").strip() or conv["model"]
+            turn = self._begin(folder, messages[-1]["id"], resolved, self._request(conv, asked, False), conv)
             turn.ask = messages[-1]["ask"] is True and self.leads(resolved)
             turn.compact = messages[-1].get("compact") is True
             # the user's choice was made for the kind of model that was asked first (off at first for a local one)
@@ -1188,8 +1188,8 @@ class Chats:
             raise RunError([t("upload_not_found")]) from None
         return out
 
-    def _begin(self, folder: Path, message_id: int, model: str, unattended: bool, conv: dict | None = None) -> Turn:
-        turn = Turn(folder.name, message_id, model, folder / "turns" / str(message_id), unattended)
+    def _begin(self, folder: Path, message_id: int, model: str, request: Request, conv: dict | None = None) -> Turn:
+        turn = Turn(folder.name, message_id, model, folder / "turns" / str(message_id), request)
         if conv and conv["access"] != "chat":
             turn.where, turn.edits = conv["folder"], conv["access"] == "edit"
         turn.folder.mkdir(parents=True, exist_ok=True)
@@ -1528,7 +1528,6 @@ class Chats:
         conv = self._load(folder)
         provider, model, _ = adapters.split(turn.model)
         spec = self._spec(provider)
-        turn.local_only = conv["privacy"] == "local"
         last_user = max(turn.live_messages, default=turn.message_id) if more else turn.message_id
         messages = [m for m in self._read(folder) if m["id"] <= last_user]
         new = messages[-1]
@@ -1594,7 +1593,7 @@ class Chats:
         # Pictures (chat_media.py): drawn on this computer and for nothing, by a card that the request of the turn may use. Not for a turn
         # that nobody watches. For a model on this computer only when the message may ask for one.
         timeout = self.engine.provider_cfg["general"].get("timeout", 1200) * (LEAD_TIME if turn.ask else 1)
-        request = Request(workspace_id=conv["project"], privacy="local" if turn.local_only else "", access=access, timeout=timeout)
+        request = turn.request.narrow(allow_paid=frozenset(), access=access, timeout=timeout)
         painter = chat_media.card(request, self.home) if able and self.tools_of(provider) and not turn.unattended and (
             style == "text" or chat_media.wanted(messages)) else None
         if painter:
@@ -1748,7 +1747,8 @@ class Chats:
         attached = dict(list(attached.items())[-MAX_ATTACHED:])
 
         def one(item: dict, number: int, abort: threading.Event, seconds: float, stop: threading.Event) -> str:
-            name = self._model(item["model"], conv["privacy"] == "local", False)  # checked again: a tool may have been signed out
+            name = item["model"]
+            request = self._given(turn.request, turn.model, name, "chat" if item["files"] == "none" else item["files"])
             provider, own = adapters.split(name)[0], adapters.split(name)[0] == lead
             if item["files"] == "edit" and project and not project.get("commands") and self.runs_unasked(provider):
                 raise RunError([t("chat_commands_off_unsupported", name=provider)])
@@ -1760,7 +1760,7 @@ class Chats:
             calls.append((provider, where / "result.json"))
 
             def work() -> str:
-                text, kept[number] = self._task(folder, turn, conv, project, name, item, where, abort, seconds, stop, own, copy, before, attached)
+                text, kept[number] = self._task(folder, turn, request, project, name, item, where, abort, seconds, stop, own, copy, before, attached)
                 return text
             try:
                 if item["files"] != "edit":
@@ -1799,7 +1799,7 @@ class Chats:
                 item["changed"] = changed
             turn.entry = checkpoints.begin(self.home, turn.where, turn.conv_id, turn.message_id)
 
-    def _task(self, folder: Path, turn: Turn, conv: dict, project: dict | None, name: str, item: dict, where: Path,
+    def _task(self, folder: Path, turn: Turn, request: Request, project: dict | None, name: str, item: dict, where: Path,
               abort: threading.Event, seconds: float, stop: threading.Event, free: bool, copy: copies.Copy | None, before: dict,
               attached: dict[str, Path]) -> tuple[str, dict]:
         """One task of asks.py: a call with the memory and no connections, with the folder when the chat has one, or with a copy of
@@ -1807,13 +1807,13 @@ class Chats:
         when the access and the place are the same, else the model gets the earlier tasks and results as text."""
         provider, model, _ = adapters.split(name)
         spec = self._spec(provider)
-        access = "chat" if item["files"] == "none" else item["files"]
+        access = request.access
         place = str(copy.work) if copy else turn.where
         base = " ".join(part for part in (asks.TASK_SYSTEM.format(files=asks.TASK_FILES[item["files"]]).strip(), asks.TASK_COPY if copy else "") if part)
         context = model_context(spec, model)
         chars = memory.limit(context)
         local = spec.get("api") == "ollama" or spec.get("adapter") == "openai-local"
-        about = "\n\n".join(part for part in (memory.block(memory.load(self.home), conv["privacy"] == "local", propose=False, chars=chars),
+        about = "\n\n".join(part for part in (memory.block(memory.load(self.home), turn.local_only, propose=False, chars=chars),
                                               projects.block(project, access, chars) if project else "") if part)
         room = chars if local and access != "chat" else 2 * chars  # a local model with tools: half of the context is for these
         earlier, at = [], item.get("continues")
@@ -1842,7 +1842,7 @@ class Chats:
                     system += "\n\n" + folder_tools.system(access, place, chars // 4)
                 chat["messages"] = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
             try:
-                text = self._call(folder, turn, prompt, chat, f"call-{attempt}", model=name, where=where, abort=abort, timeout=seconds, stop=stop, free=free)
+                text = self._call(folder, turn, prompt, chat, f"call-{attempt}", model=name, where=where, abort=abort, timeout=seconds, stop=stop, free=free, request=request)
                 break
             except nodes.NodeError:
                 if not (resume and self._outcome(where / "result.json").get("resume_failed") is True):
@@ -1856,11 +1856,12 @@ class Chats:
 
     def _call(self, folder: Path, turn: Turn, prompt: str, chat: dict, stem: str, model: str = "",
               where: Path | None = None, abort: threading.Event | None = None, timeout: float = 0,
-              stop: threading.Event | None = None, free: bool = False) -> str:
+              stop: threading.Event | None = None, free: bool = False, request: Request | None = None) -> str:
         """One model call, the way a run's step makes it (drafting.ask). run_dir is the conversation folder, so that
         the worker finds the data folder two levels above it. model, where: a team task's model and its own folder
         (else the turn's). A task of asks.py also has its own abort, timeout (seconds), stop (ends
-        the wait for a free place) and free (takes no place among the tool's calls at once)."""
+        the wait for a free place) and free (takes no place among the tool's calls at once). request: of a task (else the turn's)."""
+        request = request or turn.request
         cfg = self.engine.provider_cfg
         model, where = model or turn.model, where or turn.folder
         provider = adapters.split(model)[0]
@@ -1871,7 +1872,8 @@ class Chats:
                         abort=abort or turn.abort, timeout=timeout or cfg["general"].get("timeout", 1200), attempt=1, lang=turn.lang,
                         record=lambda name, started, outcome, until=None, message="": self.engine.store.record_call(
                             "chat", turn.conv_id, name, started, outcome, until, message),
-                        log=turn.log, blocked=lambda name: self.engine.known_limits().get(name, 0))
+                        log=turn.log, blocked=lambda name: self.engine.known_limits().get(name, 0),
+                        refusal=lambda name: self.engine.refusal(request, name))
         path = where / "prompt.txt"
         path.write_text(prompt, encoding="utf-8")
         return nodes.ask_model(ctx, path, stem, stop=stop, chat=chat)
@@ -1885,7 +1887,6 @@ class Chats:
         conv = self._load(folder)
         provider, model, _ = adapters.split(turn.model)
         spec = self._spec(provider)
-        turn.local_only = conv["privacy"] == "local"
         messages = [m for m in self._read(folder) if m["id"] <= turn.message_id]
         self._extract(folder, messages[-1], turn)
         messages = [{**m, "content": self._text(folder, m)} for m in messages]
@@ -1983,7 +1984,7 @@ class Chats:
                         from . import ollama
                         ollama.ensure_running()
                     text = self._call(folder, turn, prompt, chat, "call", model=task["model"], where=where, abort=turn.cut,
-                                      timeout=seconds)
+                                      timeout=seconds, request=self._given(turn.request, turn.model, task["model"]))
                     set_task(task, status="ok", text=text[:TEXT_LIMIT], seconds=round(time.time() - started, 1))
                 except nodes.Aborted:
                     set_task(task, status="stopped", text=self._partial(where), seconds=round(time.time() - started, 1))

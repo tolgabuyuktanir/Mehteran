@@ -18,8 +18,9 @@ check and the prompts.
 
 from __future__ import annotations
 
-from . import nodes
+from . import nodes, resolver
 from . import providers as adapters
+from .request import Request
 
 MAX_TASKS = 4
 MODELS_PER_TOOL = 6    # models of one tool in the roster, after its default
@@ -104,14 +105,13 @@ class PlanError(ValueError):
     """The lead's plan cannot be used; str(error) says why, in words the lead can act on."""
 
 
-def roster(engine, local_only: bool) -> list[dict]:
+def roster(engine, request: Request) -> list[dict]:
     """The models a lead may give a task to: [{name, label, local, note}]. Every configured tool that can be used
-    now (installed, signed in, no known usage limit), with its default and its models; with local_only only the
-    models on this computer."""
+    now (installed, signed in, no known usage limit), with its default and its models, of which the request of a task may use
+    (policy.py)."""
     from . import settings
     cfg = engine.provider_cfg
     states = (engine.tool_states or adapters.statuses)()
-    user = adapters.read_settings(engine.home)
     blocked = engine.known_limits()
     try:
         import json
@@ -121,10 +121,8 @@ def roster(engine, local_only: bool) -> list[dict]:
     out: list[dict] = []
     for item in settings.provider_choices(cfg):
         name, spec = item["name"], cfg["providers"][item["name"]]
-        if spec.get("card"):
-            continue  # an agent of the user works only where the user named it (agents.py)
         adapter = adapters.adapter_of(spec)
-        if name in blocked or (name in adapters.ADAPTERS and adapters.problem(name, states.get(name) or {}, user)):
+        if name in blocked or (name in adapters.ADAPTERS and adapters.absent(states.get(name) or {})):
             continue
         listed = loaded.get(name) if isinstance(loaded, dict) and isinstance(loaded.get(name), list) else []
         models = list(dict.fromkeys(m for m in [*listed, *item["models"]] if isinstance(m, str) and m))[:MODELS_PER_TOOL]
@@ -133,8 +131,6 @@ def roster(engine, local_only: bool) -> list[dict]:
         for model in ([] if needs_model else [""]) + models:
             full = f"{name}/{model}" if model else name
             local = engine.is_local(full)
-            if local_only and not local:
-                continue
             notes = ["on this computer" if local else ""]
             if adapter and model and model == getattr(adapter, "strong_model", ""):
                 notes.append("the strongest")
@@ -143,7 +139,8 @@ def roster(engine, local_only: bool) -> list[dict]:
             if not model:
                 notes.append("the tool's default model")
             out.append({"name": full, "label": label, "local": local, "note": ", ".join(n for n in notes if n)})
-    return out
+    usable, _ = resolver.models([item["name"] for item in out], lambda name: engine.refusal(request, name))
+    return [item for item in out if item["name"] in usable]
 
 
 def roster_text(models: list[dict]) -> str:

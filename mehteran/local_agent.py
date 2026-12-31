@@ -15,7 +15,10 @@ import json
 import re
 
 from . import asks, chat_media
+from .cards import Card
 
+# The agent of a model that has no tools of its own: what such a model may do in a folder is what this agent can do.
+CARD = Card("local-agent", "agent", "Mehteran", runs="local", cost="free", trust="builtin", access=("chat", "read", "edit"))
 MAX_STEPS = 25   # times that the model may ask for tools in one turn
 MAX_PARTS = 200  # of one tool's fields
 REPEATS = 3      # the same call again and again ends the tools

@@ -2361,6 +2361,7 @@
   "agent_command_secret": "Il comando contiene qualcosa che sembra una chiave. Mehteran non conserva chiavi in una scheda: acceda dallo strumento stesso.",
   "agent_try_first": "'{name}' funziona solo dopo la prova. Lo provi prima in Installazione: lì Mehteran mostra che cosa avvia.",
   "agent_changed": "'{name}' ha una versione diversa da quella provata. Lo provi di nuovo in Installazione prima di usarlo.",
+  "agent_did_not_ask": "'{name}' ha modificato un file o eseguito un comando senza chiedere, anche se nella prova aveva chiesto. Mehteran lo ha fermato. Controlli che cosa ha modificato e le impostazioni dello strumento e del progetto. Poi lo provi di nuovo in Installazione.",
   "agent_command_changed": "Il comando di '{name}' è cambiato dopo il suo consenso. Non è stato avviato nulla. Riprovi.",
   "agent_unattended": "Mehteran non sa quale account usa '{name}', quindi le esecuzioni pianificate e in batch non lo usano. Può consentire gli abbonamenti per queste esecuzioni nella scheda \"Installazione\".",
   "agent_protocol": "'{name}' non parla la versione 1 dell’Agent Client Protocol (la sua risposta: {version}).",

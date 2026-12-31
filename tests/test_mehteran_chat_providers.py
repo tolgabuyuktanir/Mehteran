@@ -24,7 +24,7 @@ from mehteran_fake_ollama import FakeOllama  # noqa: E402
 from mehteran_support import FAKE, HomeCase, adapter_cfg, fake_cfg  # noqa: E402
 from test_mehteran_providers import FakeLocalServer  # noqa: E402
 
-from mehteran import codex_acp, nodes, ollama, providers, team, toolstream  # noqa: E402
+from mehteran import agents, codex_acp, nodes, ollama, providers, team, toolstream  # noqa: E402
 from mehteran.common import calls  # noqa: E402
 from mehteran.providers import base  # noqa: E402
 
@@ -253,7 +253,9 @@ class OtherToolTests(TurnCase):
         with mock.patch.object(codex_acp, "ready", return_value=False):
             levels = {name: adapter.chat_access for name, adapter in providers.ADAPTERS.items()}
         self.assertEqual(levels, {"claude": ("chat", "read", "edit"), "antigravity": ("chat", "read", "edit"),
-                                  "codex": ("chat",), "gemini": ("chat",), "ollama": ("chat", "read", "edit"), "openai-local": ("chat", "read", "edit")})
+                                  "codex": ("chat",), "gemini": ("chat",), "ollama": ("chat",), "openai-local": ("chat",)})
+        for name in ("ollama", "openai-local"):  # these models have no tools of their own: Mehteran's agent works for them
+            self.assertEqual(agents.access({"adapter": name}), ("chat", "read", "edit"))
 
     def test_codex_keeps_its_flags_and_shows_the_answer_at_the_end(self):
         chat = self.chat()

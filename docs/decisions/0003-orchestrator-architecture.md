@@ -1,6 +1,6 @@
 # Orkestratör mimarisi: istek, tek politika, üç kayıt, çözümleyici, olaylar ve çıktılar
 
-Tarih: 2026-12-31 · Durum: Kabul edildi, 1. aşama, 2. aşamanın ComfyUI bölümü ve 3. aşama uygulandı
+Tarih: 2026-12-31 · Durum: Kabul edildi, 1. aşama, 2. aşamanın ComfyUI bölümü, 3. ve 4. aşama uygulandı
 
 ## Bağlam
 
@@ -163,18 +163,18 @@ Python tarafı yalnızca standart kütüphaneyi kullanır, sunucu yalnızca `127
 
 | Konu | Bugün | Hedef | Fark |
 |---|---|---|---|
-| İstek kaydı | `chat.Turn` alanları, `Engine.start` parametreleri; `unattended` bir bayrak | Tek `Request` | Yok, kurulacak |
-| Alt görevin hakkı | `asks.py` ve `chat._ask_check` sınırlar | `narrow` | Kural var, ortak değil |
-| Başlangıç denetimi | `chat._model`, `Engine._resolve_providers` | `check` | Aynı kural iki kez yazılı |
-| Yürütme öncesi denetim | İş akışında model çağrısı için yalnızca `privacy` (`nodes.py:779`); görsel ve ses adımlarında ayrı kod (`nodes.py:1746`, `1811`) | `check` | Kısmen var; ücret ve gözetimsiz kuralı yeniden denetlenmiyor |
-| Ajan ve model | Tek `ADAPTERS` sözlüğü ikisini de tutar | İki kayıt | Ayrılacak |
-| Yetenek | Adım türü ya da `Calls` istemcisi | Yetenek kaydı | Yok, kurulacak |
-| Seçim | `adapters.candidates`, `Chats._model`, `Engine._resolve_providers` | Çözümleyici | Birleşecek |
-| Yeni ajan ekleme | Kod ve yeni sürüm | Kart ve deneme | Yok, kurulacak |
+| İstek kaydı | `chat.Turn.request`, `Engine.step_request` | Tek `Request` | Yapıldı |
+| Alt görevin hakkı | `chat._given` | `narrow` | Yapıldı |
+| Başlangıç denetimi | `Engine.refusal` | `check` | Yapıldı |
+| Yürütme öncesi denetim | Her model çağrısından önce `Ctx.refusal`; görsel ve ses adımlarında `check` | `check` | Yapıldı |
+| Ajan ve model | `agents.card()` araçtan ajan, yerel modelden model kartı yapar; ayarlar `ADAPTERS`'ta | İki kayıt | Yapıldı; ayarların yeri değişmedi |
+| Yetenek | Görsel ve video için `cards.py` ve `sockets.py`; ses adım türü olarak kalır | Yetenek kaydı | Konuşma kartları kaldı |
+| Seçim | `Engine.choose` → `resolver.models` | Çözümleyici | Yapıldı |
+| Yeni ajan ekleme | `agents.py`: kart ve deneme | Kart ve deneme | Yapıldı |
 | Hafıza | Kişisel bilgiler tek listede ve bütün sohbetlere gidebilir (yalnızca `local` ayrımı var); proje hafızası proje klasöründe | `memory_scopes` | Depolar var, istek düzeyinde kapsam yok |
 | Olaylar | İş akışında `events` tablosu ve canlı kayıt; sohbette tur dosyaları | Ortak beş tür | Yeni yetenekler kullanır, eskiler taşınırken geçer |
-| Çıktılar | `text` ya da `file`; sohbette yanıtın dosyaları | `Artifact` | Tür, kaynak ve gizlilik taşınmıyor |
-| Ücret | `BILLED_KEYS`, "API key (billed)" ayarı; `auto` ücretli aracı seçmez | `allow_paid` | Ajanlar için var, yetenekler için yok |
+| Çıktılar | `text` ya da `file`; sohbette yanıtın dosyaları | `Artifact` | Yeni yetenekler `Artifact` verir; metin ve dosya adımları eskisi gibi |
+| Ücret | `BILLED_KEYS`, "API key (billed)" ayarı; `auto` ücretli aracı seçmez | `allow_paid` | Yapıldı |
 
 ## Taşınacak sorumluluklar
 
@@ -203,7 +203,7 @@ bir ajan kullanır; gerçek ComfyUI ve tanınmayan gerçek bir ajanla sohbet den
 
 **0. Önkoşul.**
 - [x] `next-features` birleşir.
-- [ ] [0002](0002-command-sandbox.md) içindeki korumalı alan gerçek Claude Code ve Codex ile denenir.
+- [ ] [0002](0002-command-sandbox.md) içindeki korumalı alan gerçek Claude Code ve Codex ile denenir. *(Claude Code ile denendi, Codex kaldı.)*
 
 **1. İlk dikey dilim: sohbette yerel görsel.** `Request`, `check`, yetenek kaydı ve çözümleyici yalnızca bu yolun gerektirdiği kadar yazılır.
 - [x] Sohbetteki bir model yerel görsel üretir; dosya yanıtın altında görünür ve sonraki mesajlarda Python aracı onu adıyla açar.
@@ -231,9 +231,18 @@ sırada bekledi, durdurulan işten süreç kalmadı. Gerçek bir ajanın aracı 
 - [x] Doğrulanmamış ajan klasör, komut ya da zamanlanmış iş alamaz.
 
 **4. Mevcut yolların taşınması.** Ajan ve model seçimi kayıtlara ve çözümleyiciye geçer; yerel döngü Ajan kaydına girer.
-- [ ] Eski iş akışları, sohbetler, zamanlamalar ve `provider/model@effort` yazımı değişmeden çalışır.
-- [ ] Bütün mevcut testler geçer; `test_mehteran_local_agent.py` değiştirilmez.
-- [ ] Bir kural yeni yere taşınınca eski kopyası silinir.
+- [x] Eski iş akışları, sohbetler, zamanlamalar ve `provider/model@effort` yazımı değişmeden çalışır.
+- [x] Bütün mevcut testler geçer; `test_mehteran_local_agent.py` değiştirilmez. (Eski kuralın yerini taklit eden testler yeni yeri taklit eder.)
+- [x] Bir kural yeni yere taşınınca eski kopyası silinir.
+
+Uygulamadaki kararlar:
+- Kural `policy.py`'de, seçim `resolver.models()`'ta, kartın kendisi `agents.card()`'dadır. Üçünü `Engine.refusal()` ve `Engine.choose()` birleştirir;
+  sohbet, iş akışı, düzenleyici ve ekip listesi yalnızca bu ikisini çağırır.
+- `Request`'e bir alan eklendi: `subscriptions`. Kullanıcının "zamanlanmış ve toplu çalıştırmalar aboneliklerimi kullanabilir" yanıtını taşır; `narrow` onu açamaz.
+- `config.toml`'daki bir komutun ücretini Mehteran bilmez, ama komutu kullanıcı yazmıştır: adıyla seçilmiş sayılır (`trust: builtin`, `cost: unknown`).
+- Bir çalıştırma, adıyla seçilen modelleri (`named`) ve kullanıcının sonradan elle verdiği modeli (`by_hand`) kaydeder. `auto` ile gelen bir araç iş başladıktan
+  sonra ücretli olursa çağrıdan önce reddedilir. Eski çalıştırmalarda bu kayıt yoktur; onların modelleri adıyla seçilmiş sayılır.
+- Başka bir modelin verdiği görev ücretli araç kullanamaz; ana yanıt için adıyla seçilmiş olması göreve geçmez.
 
 **5. Hafıza kapsamları.**
 - [ ] `personal` kapsamı olmayan istek kişisel bilgi almaz; proje hafızası başka projeye gitmez.

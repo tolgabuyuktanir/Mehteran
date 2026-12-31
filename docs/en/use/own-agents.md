@@ -52,15 +52,16 @@ Mehteran refuses both questions of the agent, so nothing is changed. The result 
 
 On macOS a chat runs commands in a sandbox, and this sandbox does not work with your own agents. While **Run commands in a sandbox** is on, Mehteran refuses each command of such an agent. If you want the agent to run commands, switch it off for that chat or project. The commands then run with your rights.
 
-A trial shows how the agent behaved once. It does not prove that the agent is safe.
+A trial shows how the agent behaved once. It does not prove that the agent is safe. A setting of the tool, or a settings file in your project, can let the agent work without a question. When Mehteran sees that an agent changed a file or ran a command without a question, it stops the agent, and the agent counts as "not tried" again. The change is made by then: look at your folder.
 
-The agent counts as "not tried" again when you change its name or command, or when the tool has another version. Mehteran checks the version before it sends your text. After an update of the tool, try the agent again.
+The agent counts as "not tried" again when you change its name or command, or when the tool has another version. Mehteran checks the version before it sends your text. After an update of the tool, try the agent again. Some tools do not tell their version: Mehteran cannot notice an update of such a tool.
 
 ## What such an agent cannot do
 
 - You cannot choose its model or its thinking level in Mehteran. The agent uses the model that is set in the tool itself.
 - It does not get your connections, plugins or Mehteran's own tools, such as **Pictures on this computer**.
-- It does not get the API keys of billed accounts from your environment.
+- It does not get the variables of your environment whose names say that they hold a key, a token, a password or credentials. Sign in with the tool itself.
+- It cannot run a command when its question has parts that Mehteran does not know. Mehteran refuses such a question, because it could not show you the whole command.
 
 ## The list
 
@@ -76,5 +77,6 @@ The agent counts as "not tried" again when you change its name or command, or wh
 | the agent did not answer | Check that the command starts an ACP agent. Many tools need a word such as `acp` or `--acp`. |
 | the agent does not speak version 1 of the protocol | Update the tool. |
 | the agent has another version than the one you tried | Try it again in Setup. |
+| the agent changed a file or ran a command without asking | Look at what it changed, and at the settings of the tool and of the project. Then try it again in Setup. |
 
 For the file behind an agent, see [Workflow file reference](../reference/workflow-file.md).

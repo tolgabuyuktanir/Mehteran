@@ -83,6 +83,15 @@ def stop_tree(pid: int) -> None:
         pass
 
 
+def stop_group(group: int) -> None:
+    """Ends at once what is left of a group of new_process_group(), also when its first process ended before."""
+    if not IS_WINDOWS:  # Windows keeps no such group
+        try:
+            os.killpg(group, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):  # nobody is left (macOS: only what already ended)
+            pass
+
+
 # --- file lock ----------------------------------------------------------------
 
 def try_lock(handle) -> bool:

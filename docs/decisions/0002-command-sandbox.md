@@ -1,6 +1,6 @@
 # Sohbet komutları için korumalı alan
 
-Tarih: 2026-12-31 · Durum: Kabul edildi, uygulandı (gerçek araçlarla denenmedi)
+Tarih: 2026-12-31 · Durum: Kabul edildi, uygulandı (gerçek Claude Code ile denendi; Codex ve Antigravity ile denenmedi)
 
 ## Bağlam
 
@@ -49,8 +49,9 @@ klasöre) yazabilir, Mehteran'ın veri klasörünü (`chat["home"]`) okuyamaz.
 
 ## Sonuçlar ve riskler
 
-- Gerçek çağrıyla denenmedi. Bu oturumda kabuk yoktu: `claude --help`, tek bir `claude -p --model haiku` denemesi ve birim testleri
-  çalıştırılamadı. İlk deneme: klasör içine yazma çalışmalı; klasör dışına yazma, `curl` ve veri klasörünü okuma reddedilmeli.
+- 31 Aralık 2026'da gerçek Claude Code (2.1.316, macOS) ile denendi. Onaylı bir betik klasörün içine yazdı; ev klasöründeki başka bir klasöre
+  yazması, `curl` ve veri klasörünü okuması engellendi. Korumalı alan kapalıyken ağ ve veri klasörü aynı betiğe açıktı. Codex ve Antigravity denenmedi.
+- `git push` ve `npm install` ağ ister, bu yüzden korumalı alan açıkken çalışmaz.
 - **Codex veri klasörünü okuyabilir.** Codex'in korumalı alanı okumayı sınırlamaz. Belgelerde bir yolu okunmaz yapan tek yol izin
   profilleridir (`[permissions.<ad>.filesystem]` içinde `"deny"`, Beta). Bunlar `sandbox_mode` / `sandbox_workspace_write` ile birlikte
   kullanılamaz ve codex-acp kipi ayarlar; denenmedi. Üç kuraldan biri Codex için eksik.

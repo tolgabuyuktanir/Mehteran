@@ -287,8 +287,8 @@ class TurnTests(HomeCase):
         self.folder = self.tmp / "work"
         self.folder.mkdir()
         self.conv = self.chats.create()["id"]
-        patch = mock.patch.object(team, "roster", lambda engine, local: [m for m in MODELS if not local] + [
-            {"name": n, "label": n, "note": "", "local": False} for n in ("lead", "lead/opus", "other") if not local])
+        patch = mock.patch.object(team, "roster", lambda engine, request: [model for model in MODELS + [
+            {"name": n, "label": n, "note": "", "local": False} for n in ("lead", "lead/opus", "other")] if not engine.refusal(request, model["name"])])
         patch.start()
         self.addCleanup(patch.stop)
 

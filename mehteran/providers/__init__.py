@@ -84,7 +84,7 @@ def split(name: str) -> tuple[str, str, str]:
 def read_settings(home: Path) -> dict:
     """{"order": [entry], "unattended_subscriptions": bool, "primary": str, "providers": {id: {...}}}:
     only known keys and values. unattended_subscriptions: scheduled and batch runs may use a tool signed in with a
-    consumer subscription or a free account (off: only local models and API keys; see Engine.unattended_check)."""
+    consumer subscription or a free account (off: only local models and API keys; see policy.py)."""
     try:
         with settings_path(home).open("rb") as f:
             data = tomllib.load(f)
@@ -257,12 +257,16 @@ def effective_billing(name: str, st: dict, user: dict) -> str:
     return billing
 
 
+def absent(st: dict) -> str | None:
+    """Why a tool cannot work now, whoever asks (a message key), or None."""
+    return "provider_not_installed" if not st.get("installed") else "provider_not_signed_in" if not st.get("signed_in") else None
+
+
 def problem(name: str, st: dict, user: dict) -> str | None:
-    """Why a tool cannot be used by `auto` now (a message key), or None."""
-    if not st.get("installed"):
-        return "provider_not_installed"
-    if not st.get("signed_in"):
-        return "provider_not_signed_in"
+    """Why the Setup tab shows a tool as not used by `auto`, and why the default order leaves it out (a message key), or None. That a work does not
+    use a paid tool which nobody named is a rule of policy.py."""
+    if why := absent(st):
+        return why
     if effective_billing(name, st, user) == "api_key":
         return "provider_billed"
     return None
@@ -309,19 +313,19 @@ def _shape(entry: str, kind: str) -> str:
     return provider + (f"/{model}" if model else "") + (f"@{effort}" if effort else "")
 
 
-def candidates(kind: str, states: dict, user: dict, local_only: bool = False) -> list[str]:
-    """The models that `kind` may use now, best first."""
+def candidates(kind: str, states: dict, user: dict) -> list[str]:
+    """The models that `kind` stands for now, best first. What a request may use of them, policy.py says (Engine.choose)."""
     out = []
     for entry in order(states, user):
         provider, model, _ = split(entry)
-        if provider not in ADAPTERS or problem(provider, states.get(provider) or {}, user):
+        if provider not in ADAPTERS or absent(states.get(provider) or {}):
             continue
         if provider in NEEDS_MODEL and not model:
             model = _local_model(provider, states.get(provider) or {}, user)
             if not model:
                 continue
             entry = f"{provider}/{model}" + (f"@{split(entry)[2]}" if split(entry)[2] else "")
-        if (kind == "auto:local" or local_only) and not ADAPTERS[provider].model_is_local(model):
+        if kind == "auto:local" and not ADAPTERS[provider].model_is_local(model):
             continue
         out.append(_shape(entry, kind))
     return list(dict.fromkeys(out))

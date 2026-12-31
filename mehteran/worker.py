@@ -280,7 +280,7 @@ def _with_tools(job: dict, spec: dict, prompt: str, model: str, out: toolstream.
 
 
 def _outdated(adapter, job: dict) -> None:
-    """The agent of a card has another version than the one that was tried: the card counts as not tried again."""
+    """The agent of a card is not as it was in its trial (its version, or it did not ask): the card counts as not tried again."""
     if getattr(adapter, "outdated", False) and job.get("home"):
         from mehteran import agents
         try:

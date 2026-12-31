@@ -2361,6 +2361,7 @@
   "agent_command_secret": "La commande contient quelque chose qui ressemble à une clé. Mehteran ne garde pas de clé dans une carte : connectez-vous dans l’outil lui-même.",
   "agent_try_first": "'{name}' ne fonctionne qu’après son essai. Essayez-le d’abord dans Installation : Mehteran vous y montre ce qu’il démarre.",
   "agent_changed": "'{name}' a une autre version que celle que vous avez essayée. Essayez-le de nouveau dans Installation avant de l’utiliser.",
+  "agent_did_not_ask": "'{name}' a modifié un fichier ou exécuté une commande sans demander, alors qu'il avait demandé lors de son essai. Mehteran l'a arrêté. Vérifiez ce qu'il a modifié, ainsi que les réglages de l'outil et du projet. Essayez-le ensuite de nouveau dans Installation.",
   "agent_command_changed": "La commande de '{name}' a changé après votre accord. Rien n’a été lancé. Réessayez.",
   "agent_unattended": "Mehteran ne sait pas quel compte '{name}' utilise ; les exécutions planifiées et par lots ne l’utilisent donc pas. Vous pouvez autoriser les abonnements pour ces exécutions dans l’onglet « Installation ».",
   "agent_protocol": "'{name}' ne parle pas la version 1 de l’Agent Client Protocol (sa réponse : {version}).",
