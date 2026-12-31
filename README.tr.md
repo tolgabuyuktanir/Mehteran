@@ -360,6 +360,7 @@ Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolga
 
 ## Yenilikler
 
+- **31 Aralık 2026: 0.4.0 sürümü:** sohbette onayınızla çalışan komutlar ve resim, kendi ajanlarınız ve ComfyUI modelleriniz, dosya gelince başlayan iş akışları. [0.3.0'dan beri değişenler](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.4.0)
 - **31 Aralık 2026:** kod yazmadan kendi araçlarınız: [ACP konuşan her ajan](docs/tr/use/own-agents.md), resim ve video için [ComfyUI modelleri](docs/tr/use/own-models.md). Bir model [sohbette resim](docs/tr/reference/chat.md) de çizebilir: bu bilgisayarda, bir servis olmadan.
 - **31 Aralık 2026:** sohbetler [komut çalıştırır](docs/tr/use/chat.md): her komut yanıtınızı bekler ya da "Otomatik", Claude Code'daki gibi karar verir. macOS'ta korumalı alan komutları klasörde ve ağdan uzak tutar.
 - **31 Aralık 2026:** bir iş akışı [klasöre dosya gelince](docs/tr/reference/schedules.md) başlar ve [web adresinden](docs/tr/reference/templates.md) eklenir; anahtarlarınızı içermeyen bir [sorun raporu](docs/tr/help/troubleshooting.md).

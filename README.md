@@ -360,6 +360,7 @@ The documentation is the same in three places: on the [website](https://tolgabuy
 
 ## What's new
 
+- **December 31, 2026: version 0.4.0:** commands in a chat, with your approval; pictures in a chat; your own agents and ComfyUI models; workflows that start when a file arrives. [What changed since 0.3.0](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.4.0)
 - **December 31, 2026:** your own tools without code: [any agent that speaks ACP](docs/en/use/own-agents.md) and [ComfyUI models](docs/en/use/own-models.md) for pictures and videos. A model can also draw a [picture in a chat](docs/en/reference/chat.md) on this computer, without a service.
 - **December 31, 2026:** chats [run commands](docs/en/use/chat.md): each one waits for your answer, or "Auto" decides as in Claude Code. On macOS a sandbox keeps the commands in the folder and off the network.
 - **December 31, 2026:** a workflow starts [when a file arrives in a folder](docs/en/reference/schedules.md), and comes in [from a web address](docs/en/reference/templates.md); a [problem report](docs/en/help/troubleshooting.md) without your keys.
