@@ -140,13 +140,16 @@ def _opener():
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), _HTTPHandler(), _HTTPSHandler(), _NoRedirect())
 
 
-def fetch(url: str, abort: threading.Event | None = None) -> tuple[str, str, bytes, str]:
-    """(final url, media type, charset, body). FetchError with the reason when the page cannot be read."""
+def fetch(url: str, abort: threading.Event | None = None, https_only: bool = False) -> tuple[str, str, bytes, str]:
+    """(final url, media type, charset, body). FetchError with the reason when the page cannot be read.
+    https_only: also each address on the way must be https, before it is asked."""
     deadline = time.monotonic() + TIMEOUT
     for _ in range(MAX_REDIRECTS + 1):
         problem = url_problem(url)
         if problem:
             raise FetchError(problem)
+        if https_only and urlsplit(url).scheme != "https":
+            raise FetchError(t("import_url_https", url=url[:200]))
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": ACCEPT})
         try:
             res = _opener().open(req, timeout=TIMEOUT)

@@ -68,7 +68,7 @@ def fetch_workflow(url: str) -> str:
     if problem:
         raise urlfetch.FetchError(problem)
     target = raw_workflow_url(raw)
-    final, media, _charset, body = urlfetch.fetch(target)
+    final, media, _charset, body = urlfetch.fetch(target, https_only=True)
     if urlsplit(final).scheme.lower() != "https":
         raise urlfetch.FetchError(i18n.t("import_url_https", url=final[:200]))
     if len(body) > FETCH_MAX_BYTES:

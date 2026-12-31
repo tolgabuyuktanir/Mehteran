@@ -4,12 +4,14 @@ IPv6 loopback addresses, a redirect to a private address, too many redirects, a 
 not read, and addresses with another scheme or with credentials. No request leaves this computer.
 """
 
+import io
 import ipaddress
 import json
 import socket
 import sys
 import threading
 import unittest
+import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -96,6 +98,26 @@ class GuardTests(unittest.TestCase):
     def test_html_text(self):
         text = urlfetch.html_text(PAGE.decode())
         self.assertEqual(text, "# Test page\n\n# Heading\n\nFirst paragraph.\n\n- one\n- two")
+
+
+class HttpsOnlyTests(unittest.TestCase):
+    def test_every_address_on_the_way_must_be_https(self):
+        """https -> http -> https: the answer of the http step could be anybody's, and it would choose the last address."""
+        asked = []
+
+        class Opener:
+            def open(self, req, timeout):
+                asked.append(req.full_url)
+                where = {"https://a.example/x": "http://b.example/x", "http://b.example/x": "https://c.example/x"}[req.full_url]
+                raise urllib.error.HTTPError(req.full_url, 302, "Found", {"Location": where}, io.BytesIO())
+        with mock.patch.object(urlfetch, "_opener", Opener):
+            with self.assertRaises(urlfetch.FetchError):
+                urlfetch.fetch("https://a.example/x", https_only=True)
+            self.assertEqual(asked, ["https://a.example/x"])
+            asked.clear()
+            with self.assertRaises(KeyError):  # without the rule all three are asked, as for a page to read
+                urlfetch.fetch("https://a.example/x")
+            self.assertEqual(asked, ["https://a.example/x", "http://b.example/x", "https://c.example/x"])
 
 
 class FetchTests(unittest.TestCase):

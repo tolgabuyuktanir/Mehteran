@@ -40,8 +40,10 @@ import os
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from contextlib import contextmanager
@@ -188,11 +190,34 @@ def _look(rule: dict) -> dict[str, list[int]]:
             try:
                 if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
                     continue
-                stat = entry.stat(follow_symlinks=False)
+                stat = os.stat(entry.path, follow_symlinks=False)  # not of the entry: Windows keeps an older size there
             except OSError:
                 continue  # it went away meanwhile
             found[name] = [stat.st_size, stat.st_mtime_ns]
     return found
+
+
+class _Changed(Exception):
+    """The file is not the one that was looked at."""
+
+
+def _take(path: str, seen: list[int], into: str) -> str:
+    """A copy of a file of a watched folder. Somebody else may write there: between the look and the copy the name may have become a link to
+    another file of the user. So what is read is the open file, and only when it is the plain file with the size and time that _look() saw."""
+    target = os.path.join(into, os.path.basename(path))
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
+    except OSError as e:
+        if os.path.islink(path) or not os.path.exists(path):
+            raise _Changed() from None
+        raise RunError([f"{os.path.basename(path)}: {e.strerror or type(e).__name__}"]) from None
+    with os.fdopen(fd, "rb") as source:
+        now = os.fstat(source.fileno())
+        if os.path.islink(path) or not stat.S_ISREG(now.st_mode) or [now.st_size, now.st_mtime_ns] != list(seen):
+            raise _Changed()
+        with open(target, "xb") as copy:
+            shutil.copyfileobj(source, copy)
+    return target
 
 
 def _baseline(rule: dict) -> dict[str, list]:
@@ -470,7 +495,7 @@ def _send(chats, item: dict) -> int:
 
 def start(engine, item: dict, kick=None, file: str | None = None) -> str:
     """One run of a schedule, now. kick: the Automation's, for a run that saves its results to a folder. file: for a
-    folder rule, the new file (the run copies it; the folder is not changed)."""
+    folder rule, a copy of the new file (_take), which goes into the run."""
     with _language(item.get("lang")):
         text, ref = _workflow(item["template"], engine.home)  # as it is now
         files = {}
@@ -480,7 +505,7 @@ def start(engine, item: dict, kick=None, file: str | None = None) -> str:
             files = {_file_input(schema.parse(text))[0]: [file]}  # the engine checks it and the other inputs
         else:
             _check_inputs(engine, text, item.get("values") or {})
-        run_id = engine.start(text, item.get("values") or {}, files, template=ref, launch=False,
+        run_id = engine.start(text, item.get("values") or {}, files, template=ref, launch=False, move_files=bool(files),
                               privacy=item.get("privacy") or "", every_step=item.get("every_step") or "", unattended=True)
     engine.store.update_run(run_id, schedule=item["id"], output_dir=item.get("output_dir"))
     engine.launch(run_id)
@@ -634,7 +659,11 @@ class Scheduler:
                     formats = _file_input(wf)[1].get("formats", list(schema.FILE_FORMATS))
                     if Path(name).suffix.lower().lstrip(".") not in formats:
                         continue  # not a file this workflow reads: left alone
-                    run_id = start(self.engine, item, self.kick, os.path.join(rule["path"], name))
+                    with tempfile.TemporaryDirectory(prefix="mehteran-watched-") as tmp:
+                        run_id = start(self.engine, item, self.kick, _take(os.path.join(rule["path"], name), found[name], tmp))
+                except _Changed:
+                    seen[name][2] = False  # the next looks decide
+                    continue
                 except (RunError, templates.TemplateError, schema.WorkflowError) as e:
                     messages = e.messages() if isinstance(e, schema.WorkflowError) else e.messages
                     error = str(messages[0]) if messages else str(e)

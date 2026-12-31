@@ -180,6 +180,40 @@ class FolderRuleTests(HomeCase):
         self.assertEqual(self.look(), [])
         self.assertEqual(self.look(), [])
 
+    def test_a_file_that_becomes_another_one_after_the_look_is_not_read(self):
+        self.make()
+        private = self.tmp / "private.txt"
+        private.write_text("mine", encoding="utf-8")
+        look = schedules._look
+
+        def swapped(how):
+            def then(rule):
+                found = look(rule)
+                (self.watched / "a.txt").unlink()
+                how()
+                return found
+            return then
+
+        def link():
+            try:
+                (self.watched / "a.txt").symlink_to(private)
+            except OSError:
+                self.skipTest("no links on this system")
+        for how in (link, lambda: self.drop("a.txt", "another text"), lambda: None):
+            self.drop("a.txt", "mine")
+            self.look()
+            with mock.patch.object(schedules, "_look", swapped(how)):
+                self.assertEqual(self.look(), [])
+            (self.watched / "a.txt").unlink(missing_ok=True)
+            self.assertIsNone(schedules.load(self.home)[0]["last_error"])
+            self.look()  # it is gone: forgotten
+        self.drop("a.txt", "mine")
+        self.look()
+        [run_id] = self.look()
+        [stored] = (self.eng.run_dir(run_id) / "inputs").rglob("a.txt")
+        self.assertEqual(stored.read_text(encoding="utf-8"), "mine")
+        self.assertTrue((self.watched / "a.txt").exists(), "the folder is not changed")
+
     def test_the_pattern_and_the_formats_choose_the_files(self):
         self.make("*.csv")
         self.drop("a.txt")

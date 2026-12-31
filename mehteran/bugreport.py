@@ -26,8 +26,12 @@ EMAIL = re.compile(rf"(?<![{EMAIL_CHARS}])[{EMAIL_CHARS}]+@[\w.-]+\.[^\W\d_]{{2,
 URL_QUERY = re.compile(r"""(\b[a-z][a-z0-9+.-]*://[^\s<>"'?#]*)\?[^\s<>"']*""", re.I)
 URL_USER = re.compile(r"""(\b[a-z][a-z0-9+.-]*://)[^\s<>"'/@]+@""", re.I)  # a user name and password in an address
 NAMED_SECRET = re.compile(
-    r"""((?<![\w-])(?:[\w-]*[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|client[_-]?secret|password)"""
+    r"""((?<![\w-])(?:[\w-]*[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|"""
+    r"""secret(?:[_-]?(?:access[_-]?)?key)?|private[_-]?key|password|passwd|passphrase|pwd)"""
     r"""["']?\s*[:=]\s*)(?:\[hidden\]|"[^"\n]*"|'[^'\n]*'|[^\s,;\]}]+)""", re.I)
+HEADER = re.compile(r"""((?<![\w-])(?:(?:proxy-)?authorization|(?:set-)?cookie)["']?\s*[:=]\s*)[^\n]+""", re.I)  # the whole line
+PEM = re.compile(r"-----BEGIN ([A-Z ]*PRIVATE KEY)-----.*?(?:-----END \1-----|\Z)"
+                 r"|(?:^[A-Za-z0-9+/=]{16,}[ \t\r]*\n)*^-----END [A-Z ]*PRIVATE KEY-----", re.S | re.M)  # also one whose start the log tail cut off
 VERSION = re.compile(r"\b\d+\.\d+(?:\.\d+)?(?:[-+][A-Za-z0-9.-]+)?\b")
 
 # The doctor uses a longer timeout in the terminal. Run each check in its own process so the report can stop
@@ -186,6 +190,7 @@ def _failed_run(home: Path, database: Path) -> list[str]:
 
 def _redact(text: str) -> str:
     text = URL_USER.sub(r"\1[hidden]@", URL_QUERY.sub(r"\1", text))
+    text = HEADER.sub(r"\1[hidden]", PEM.sub("[hidden]", text))
     text = NAMED_SECRET.sub(r"\1[hidden]", livelog.redact(text))
     text = EMAIL.sub("[hidden]", text)
     homes = {str(Path.home()), str(Path.home().resolve()), Path.home().as_posix()}

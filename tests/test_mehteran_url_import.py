@@ -167,7 +167,7 @@ class FetchRouteTests(HomeCase):
     def test_successful_fetch_converts_link_does_not_import_and_previews(self):
         seen = []
 
-        def fake_fetch(target, abort=None):
+        def fake_fetch(target, abort=None, https_only=False):
             seen.append(target)
             return target, "text/plain", "utf-8", b"\xef\xbb\xbf" + SAMPLE_FLOW.encode("utf-8")
 
