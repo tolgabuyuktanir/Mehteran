@@ -1722,7 +1722,7 @@
   "chat_sandbox_note": "命令无法访问网络，只能写入此文件夹；Mehteran 的数据文件夹对它们不可见。如果某个命令需要网络，例如 npm install，请将其关闭。",
   "chat_sandbox_project": "项目设置会让它保持开启。",
   "chat_sandbox_unavailable": "目前沙盒仅适用于 macOS。在这里，命令会在没有沙盒的情况下运行。",
-  "chat_sandbox_stopped": "沙盒阻止了一个命令",
+  "chat_sandbox_stopped": "沙盒可能阻止了一个命令",
   "chat_sandbox_stopped_note": "在沙盒中，命令无法访问网络，只能写入此文件夹。例如，git push 和 npm install 在其中无法运行。仅当您信任这些命令的操作时才关闭它。",
   "chat_sandbox_off_chat": "为此聊天关闭",
   "chat_sandbox_off_project": "为整个项目关闭",

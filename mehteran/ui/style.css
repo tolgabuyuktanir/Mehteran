@@ -1704,7 +1704,7 @@ pre.json-view { font: var(--t-ui)/1.55 var(--mono); white-space: pre-wrap; overf
   border-radius: 999px; color: var(--muted); cursor: pointer; }
 .chat-mode[hidden] { display: none; }
 .chat-mode svg { width: 14px; height: 14px; flex: none; }
-.chat-mode-select { min-height: 28px; max-width: 13em; padding: 0 2px; border: 0; background: none; color: inherit; font: inherit;
+.chat-mode-select { min-height: 28px; min-width: 0; max-width: 13em; padding: 0 2px; border: 0; background: none; color: inherit; font: inherit;
   font-size: var(--t-meta); cursor: pointer; text-overflow: ellipsis; }
 .chat-mode-select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .chat-mode[data-mode="plan"] { color: var(--ink); border-color: var(--ink); }
@@ -1806,7 +1806,7 @@ pre.json-view { font: var(--t-ui)/1.55 var(--mono); white-space: pre-wrap; overf
    a longer message or a pill (.tall) puts the field over the row. Notes, the folder and the status come under it. */
 .chat-composer { padding: 0 16px 8px; }
 .chat-composer > * { max-width: 760px; margin-inline: auto; }
-.chat-box { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; column-gap: 4px; padding: 6px 10px;
+.chat-box { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); align-items: end; column-gap: 4px; padding: 6px 10px;
   grid-template-areas: "files files files" "text text text" "lead pills acts" "more more more";
   border: 1px solid var(--edge); border-radius: 22px; background: var(--surface); }
 .chat-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -1818,7 +1818,13 @@ pre.json-view { font: var(--t-ui)/1.55 var(--mono); white-space: pre-wrap; overf
 .chat-input::placeholder { color: var(--muted); opacity: 1; }
 .chat-lead { grid-area: lead; display: flex; align-items: center; }
 .chat-pills { grid-area: pills; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; padding-inline: 2px; }
-.chat-acts { grid-area: acts; display: flex; align-items: center; gap: 4px; }
+.chat-acts { grid-area: acts; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.chat-acts > .chat-send { flex: none; }  /* the mode and the model give way, not the buttons */
+/* the box is narrower than its 760px (the side list is open, too): no room for the pills beside the mode and the model */
+@media (max-width: 1050px) {
+  .chat-box { grid-template-areas: "files files files" "text text text" "pills pills pills" "lead acts acts" "more more more"; }
+  .chat-acts { justify-content: flex-end; }
+}
 .chat-steer { max-width: 32vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-steer[hidden] { display: none; }
 .chat-more { grid-area: more; display: flex; flex-direction: column; gap: 6px; padding: 6px 6px 0; }
@@ -2197,6 +2203,7 @@ pre.json-view { font: var(--t-ui)/1.55 var(--mono); white-space: pre-wrap; overf
 .chat-starters { display: none; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
 .chat-main.fresh .chat-starters { display: flex; }
 @media (max-width: 560px) {
+  .chat-stop.inactive { display: none; }  /* its place goes to the names of the mode and the model */
   .chat-box-pick { max-width: 34vw; }
   .chat-box-pick .chat-pick-btn { padding-inline: 4px; }
 }

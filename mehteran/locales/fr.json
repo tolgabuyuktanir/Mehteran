@@ -1722,7 +1722,7 @@
   "chat_sandbox_note": "Les commandes n'ont pas accès au réseau et ne peuvent écrire que dans ce dossier ; le dossier de données de Mehteran leur est masqué. Désactivez le bac à sable pour une commande qui a besoin du réseau, par exemple npm install.",
   "chat_sandbox_project": "Les paramètres du projet le laissent activé.",
   "chat_sandbox_unavailable": "Le bac à sable n'est disponible que sur macOS pour l'instant. Ici, les commandes s'exécutent sans lui.",
-  "chat_sandbox_stopped": "Le bac à sable a arrêté une commande",
+  "chat_sandbox_stopped": "Le bac à sable a peut-être arrêté une commande",
   "chat_sandbox_stopped_note": "Dans le bac à sable, les commandes n'ont pas accès au réseau et ne peuvent écrire que dans ce dossier. Par exemple, git push et npm install n'y fonctionnent pas. Désactivez-le seulement si vous faites confiance à ces commandes.",
   "chat_sandbox_off_chat": "Désactiver pour ce chat",
   "chat_sandbox_off_project": "Désactiver pour tout le projet",

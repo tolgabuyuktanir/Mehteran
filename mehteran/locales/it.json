@@ -1722,7 +1722,7 @@
   "chat_sandbox_note": "I comandi non hanno accesso alla rete e possono scrivere solo in questa cartella; la cartella dei dati di Mehteran è nascosta. Disattiva la sandbox per un comando che usa la rete, ad esempio npm install.",
   "chat_sandbox_project": "Le impostazioni del progetto la tengono attiva.",
   "chat_sandbox_unavailable": "Per ora la sandbox è disponibile solo su macOS. Qui i comandi vengono eseguiti senza di essa.",
-  "chat_sandbox_stopped": "La sandbox ha fermato un comando",
+  "chat_sandbox_stopped": "La sandbox potrebbe aver fermato un comando",
   "chat_sandbox_stopped_note": "Nella sandbox i comandi non hanno rete e possono scrivere solo in questa cartella. Ad esempio, git push e npm install lì non funzionano. Disattivala solo se ti fidi di ciò che fanno i comandi.",
   "chat_sandbox_off_chat": "Disattiva per questa chat",
   "chat_sandbox_off_project": "Disattiva per tutto il progetto",

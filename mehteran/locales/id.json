@@ -1722,7 +1722,7 @@
   "chat_sandbox_note": "Perintah tidak mendapat akses jaringan dan hanya bisa menulis di folder ini; folder data Mehteran disembunyikan dari perintah. Matikan untuk perintah yang butuh jaringan, misalnya npm install.",
   "chat_sandbox_project": "Pengaturan proyek membuatnya tetap aktif.",
   "chat_sandbox_unavailable": "Sandbox saat ini hanya tersedia di macOS. Di sini perintah berjalan tanpa sandbox.",
-  "chat_sandbox_stopped": "Sandbox menghentikan sebuah perintah",
+  "chat_sandbox_stopped": "Sandbox mungkin menghentikan sebuah perintah",
   "chat_sandbox_stopped_note": "Di dalam sandbox, perintah tidak punya jaringan dan hanya bisa menulis di folder ini. Misalnya, git push dan npm install tidak berfungsi di sana. Matikan hanya jika Anda memercayai perintahnya.",
   "chat_sandbox_off_chat": "Matikan untuk obrolan ini",
   "chat_sandbox_off_project": "Matikan untuk seluruh proyek",

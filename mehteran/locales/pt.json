@@ -1722,7 +1722,7 @@
   "chat_sandbox_note": "Os comandos não têm acesso à rede e só podem gravar nesta pasta; a pasta de dados do Mehteran fica oculta para eles. Desative para um comando que precisa da rede, por exemplo npm install.",
   "chat_sandbox_project": "As configurações do projeto mantêm essa opção ativada.",
   "chat_sandbox_unavailable": "Por enquanto, o sandbox só está disponível no macOS. Aqui os comandos são executados sem ele.",
-  "chat_sandbox_stopped": "O sandbox parou um comando",
+  "chat_sandbox_stopped": "O sandbox pode ter parado um comando",
   "chat_sandbox_stopped_note": "No sandbox, os comandos não têm rede e só podem gravar nesta pasta. Por exemplo, git push e npm install não funcionam nele. Desative-o somente se confiar no que os comandos fazem.",
   "chat_sandbox_off_chat": "Desativar para este chat",
   "chat_sandbox_off_project": "Desativar para todo o projeto",

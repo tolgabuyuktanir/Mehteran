@@ -73,6 +73,10 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                     button = card.locator(".btn")
                     assert button.inner_text() == text("chat_sandbox_off_project" if whole else "chat_sandbox_off_chat")
                     assert chats.get(conv["id"])["sandbox"] is True, "Nothing changes before the click"
+                    box = page.locator(".chat-box").bounding_box()
+                    for part in page.locator(".chat-mode, .chat-box-pick, .chat-send.idle").all():
+                        at = part.bounding_box()
+                        assert at["x"] >= box["x"] and at["x"] + at["width"] <= box["x"] + box["width"] + 1, f"Out of the message box: {at} {box}"
                     shot("stopped")
 
                     page.locator("#chat-input").fill("a draft")
@@ -84,6 +88,20 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                     assert page.locator("#chat-input").input_value() == "a draft"
                     assert not page.locator("#chat-sandbox").is_checked(), "The switch under the message box shows it too"
                     shot("off")
+
+                    # turned on again and not sent yet: a new drawing of the screen keeps it, and the next message is sent with it
+                    if not whole:
+                        page.locator("#chat-sandbox").check()
+                        page.evaluate("route()")
+                        page.wait_for_function("chat.ui && chat.ui.settings().sandbox === true")
+                        assert page.locator("#chat-sandbox").is_checked()
+                        page.keyboard.press("Tab")
+                        page.locator("#chat-input").press("Enter")
+                        page.locator(".chat-msg.assistant").nth(1).wait_for()
+                        assert asked[-1][1] is True and chats.get(conv["id"])["sandbox"] is True
+                        card.locator(".btn").click()
+                        card.get_by_text(text("chat_sandbox_is_off"), exact=True).wait_for()
+                        page.locator("#chat-input").fill("a draft")
 
                     count = len(asked)
                     card.locator(".btn").click()

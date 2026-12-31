@@ -1723,7 +1723,7 @@
   "chat_sandbox_note": "Commands get no network and can write only in this folder; Mehteran's data folder is hidden from them. Turn it off for a command that needs the network, for example npm install.",
   "chat_sandbox_project": "The project's settings keep it on.",
   "chat_sandbox_unavailable": "The sandbox is only on macOS for now. Here commands run without it.",
-  "chat_sandbox_stopped": "The sandbox stopped a command",
+  "chat_sandbox_stopped": "The sandbox may have stopped a command",
   "chat_sandbox_stopped_note": "In the sandbox, commands have no network and can write only in this folder. For example, git push and npm install do not work there. Turn it off only if you trust what the commands do.",
   "chat_sandbox_off_chat": "Turn off for this chat",
   "chat_sandbox_off_project": "Turn off for the whole project",

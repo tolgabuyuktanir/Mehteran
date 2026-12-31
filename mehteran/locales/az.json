@@ -1722,7 +1722,7 @@
   "chat_sandbox_note": "Əmrlərin şəbəkəyə çıxışı yoxdur və yalnız bu qovluğa yaza bilər; Mehteran-ın məlumat qovluğu onlardan gizlidir. Şəbəkə lazım olan əmr üçün (məsələn, npm install) bunu söndürün.",
   "chat_sandbox_project": "Layihənin parametrləri onu açıq saxlayır.",
   "chat_sandbox_unavailable": "Sandbox hələlik yalnız macOS-da mövcuddur. Burada əmrlər onsuz işləyir.",
-  "chat_sandbox_stopped": "Sandbox bir əmri dayandırdı",
+  "chat_sandbox_stopped": "Sandbox bir əmri dayandırmış ola bilər",
   "chat_sandbox_stopped_note": "Sandbox-da əmrlərin şəbəkəyə çıxışı yoxdur və yalnız bu qovluğa yaza bilər. Məsələn, git push və npm install orada işləmir. Yalnız əmrlərin etdiyinə güvənirsinizsə söndürün.",
   "chat_sandbox_off_chat": "Bu söhbət üçün söndür",
   "chat_sandbox_off_project": "Bütün layihə üçün söndür",

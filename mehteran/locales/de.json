@@ -1722,7 +1722,7 @@
   "chat_sandbox_note": "Befehle erhalten keinen Netzzugang und können nur in diesem Ordner schreiben; der Datenordner von Mehteran bleibt für sie unsichtbar. Schalten Sie die Sandbox für einen Befehl aus, der das Netzwerk braucht, zum Beispiel npm install.",
   "chat_sandbox_project": "Die Einstellungen des Projekts lassen sie eingeschaltet.",
   "chat_sandbox_unavailable": "Die Sandbox gibt es vorerst nur auf macOS. Hier laufen Befehle ohne sie.",
-  "chat_sandbox_stopped": "Die Sandbox hat einen Befehl gestoppt",
+  "chat_sandbox_stopped": "Die Sandbox hat vielleicht einen Befehl gestoppt",
   "chat_sandbox_stopped_note": "In der Sandbox haben Befehle keinen Netzzugang und können nur in diesem Ordner schreiben. git push und npm install funktionieren dort zum Beispiel nicht. Schalten Sie sie nur aus, wenn Sie den Befehlen vertrauen.",
   "chat_sandbox_off_chat": "Für diesen Chat ausschalten",
   "chat_sandbox_off_project": "Für das ganze Projekt ausschalten",

@@ -97,7 +97,8 @@ class Stopped(TurnCase):
         # as Claude Code 2.1.316 gave them on macOS
         ssh = "Exit code 255\nssh: Could not resolve hostname github.com: nodename nor servname provided, or not known"
         for text, failed, told in ((f"CONNECT tunnel failed, response 403\n{self.BLOCK}", False, True), (f"npm error\n{self.BLOCK}", True, True),
-                                   (ssh, True, True), (ssh, False, False), ("deny network-outbound", True, False), ("Exit code 1\n2 tests failed", True, False),
+                                   (ssh, True, True), (ssh, False, False), ("deny network-outbound", True, False),
+                                   (f"a file that shows one:\n{self.BLOCK}\nand goes on", False, False), ("Exit code 1\n2 tests failed", True, False),
                                    ("<sandbox_violations>\ndeny file-write-create /x\n</sandbox_violations>", True, False), (None, True, False)):
             self.assertIs(toolstream.off_network(text, failed), told, (text, failed))
         self.assertTrue(toolstream.off_network([{"type": "text", "text": ssh}], True))

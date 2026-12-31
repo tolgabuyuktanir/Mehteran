@@ -1607,7 +1607,8 @@ function chatDrawComposer(kept) {
   const folderNote = h("p", {class: "small muted", id: "chat-folder-note"});
   const folderRow = h("div", {class: "stack chat-folder", hidden: true}, h("label", {class: "fld-label", for: "chat-folder"}, S("chat_folder")), folder, folderNote);
   // The commands' sandbox (chat.py, docs/decisions/0002): in the modes that run commands. A project with it on keeps it on.
-  let sandboxWanted = (kept && "sandbox" in kept ? kept : conv).sandbox !== false, sandboxTouched = false;  // untouched: the chat keeps what it has (or its project's)
+  const sandboxKept = Boolean(kept && "sandbox" in kept);  // turned by the user and not sent yet
+  let sandboxWanted = (sandboxKept ? kept : conv).sandbox !== false, sandboxTouched = sandboxKept;  // untouched: the chat keeps what it has (or its project's)
   const sandboxBox = h("input", {type: "checkbox", id: "chat-sandbox", "aria-describedby": "chat-sandbox-note", onchange: () => { sandboxWanted = sandboxBox.checked; sandboxTouched = true; }});
   const sandboxNote = h("p", {class: "small muted", id: "chat-sandbox-note"});
   const sandboxRow = h("div", {class: "stack chat-sandbox", hidden: true}, h("label", {class: "check"}, sandboxBox, h("span", {}, S("chat_sandbox"))), sandboxNote);

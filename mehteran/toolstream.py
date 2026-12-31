@@ -55,16 +55,18 @@ TAIL_LINES, TAIL_CHARS = 4, 400  # of a command's output under its step
 COMMAND_TOOLS = ("Bash", "PowerShell")
 
 
-# What tells that a command's sandbox kept it off the network. Claude Code adds a block to the output, also of a command that ended
-# well. Without it (ssh) only a command that failed because it found no address counts.
-_VIOLATIONS = re.compile(r"<sandbox_violations>(.*?)</sandbox_violations>", re.S)
+# What tells that a command's sandbox kept it off the network. Claude Code adds a block at the end of the output, also of a
+# command that ended well. Without it (ssh) only a command that failed because it found no address counts.
+_VIOLATIONS = re.compile(r"<sandbox_violations>((?:(?!<sandbox_violations>).)*)</sandbox_violations>\s*\Z", re.S)
 _NO_NETWORK = re.compile(r"could not resolve host|nodename nor servname|getaddrinfo|ENOTFOUND|EAI_AGAIN|network is unreachable", re.I)
 
 
 def off_network(content, failed: bool) -> bool:
-    """Does the output of a command say that it did not reach the network? The caller knows whether the command ran in a sandbox."""
+    """Does the output of a command say that it did not reach the network? The caller knows whether the command ran in a sandbox.
+    Only a hint: a command can print the same. So the page shows none of the output, and nothing changes without the user's click."""
     text = output_text(content)
-    return any("deny network-outbound" in block for block in _VIOLATIONS.findall(text)) or failed and bool(_NO_NETWORK.search(text))
+    block = _VIOLATIONS.search(text)
+    return block is not None and "deny network-outbound" in block[1] or failed and bool(_NO_NETWORK.search(text))
 
 
 def output_text(content) -> str:

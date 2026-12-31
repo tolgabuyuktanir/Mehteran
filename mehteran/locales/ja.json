@@ -1722,7 +1722,7 @@
   "chat_sandbox_note": "コマンドはネットワークを使えず、このフォルダーにしか書き込めません。Mehteranのデータフォルダーは見えないようになります。npm installのようにネットワークが必要なコマンドでは、オフにしてください。",
   "chat_sandbox_project": "プロジェクトの設定により、オンのままになります。",
   "chat_sandbox_unavailable": "サンドボックスは今のところmacOSでのみ使えます。この環境では、サンドボックスなしでコマンドが実行されます。",
-  "chat_sandbox_stopped": "サンドボックスがコマンドを止めました",
+  "chat_sandbox_stopped": "サンドボックスがコマンドを止めた可能性があります",
   "chat_sandbox_stopped_note": "サンドボックス内のコマンドはネットワークを使えず、このフォルダーにしか書き込めません。たとえば git push や npm install は動きません。コマンドの内容を信頼できる場合にのみオフにしてください。",
   "chat_sandbox_off_chat": "このチャットでオフにする",
   "chat_sandbox_off_project": "プロジェクト全体でオフにする",

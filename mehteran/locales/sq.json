@@ -1722,7 +1722,7 @@
   "chat_sandbox_note": "Komandat nuk kanë qasje në rrjet dhe mund të shkruajnë vetëm në këtë dosje; dosja e të dhënave të Mehteran u fshihet atyre. Çaktivizojeni për një komandë që ka nevojë për rrjet, për shembull npm install.",
   "chat_sandbox_project": "Cilësimet e projektit e mbajnë të aktivizuar.",
   "chat_sandbox_unavailable": "Sandbox-i është në dispozicion vetëm në macOS për momentin. Këtu komandat ekzekutohen pa të.",
-  "chat_sandbox_stopped": "Sandbox-i ndaloi një komandë",
+  "chat_sandbox_stopped": "Sandbox-i mund të ketë ndaluar një komandë",
   "chat_sandbox_stopped_note": "Në sandbox komandat nuk kanë rrjet dhe mund të shkruajnë vetëm në këtë dosje. Për shembull, git push dhe npm install nuk funksionojnë atje. Çaktivizojeni vetëm nëse u besoni komandave.",
   "chat_sandbox_off_chat": "Çaktivizo për këtë bisedë",
   "chat_sandbox_off_project": "Çaktivizo për gjithë projektin",

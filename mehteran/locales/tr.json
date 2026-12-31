@@ -1723,7 +1723,7 @@
   "chat_sandbox_note": "Komutlar ağa çıkamaz ve yalnızca bu klasöre yazabilir; Mehteran'ın veri klasörünü göremez. Ağ gereken bir komut için kapatın, örneğin npm install.",
   "chat_sandbox_project": "Projenin ayarları bunu açık tutuyor.",
   "chat_sandbox_unavailable": "Korumalı alan şimdilik yalnızca macOS'ta var. Burada komutlar onsuz çalışır.",
-  "chat_sandbox_stopped": "Korumalı alan bir komutu durdurdu",
+  "chat_sandbox_stopped": "Korumalı alan bir komutu durdurmuş olabilir",
   "chat_sandbox_stopped_note": "Korumalı alanda komutlar ağa çıkamaz ve yalnızca bu klasöre yazabilir. Örneğin git push ve npm install orada çalışmaz. Yalnızca komutların yaptığına güveniyorsanız kapatın.",
   "chat_sandbox_off_chat": "Bu sohbet için kapat",
   "chat_sandbox_off_project": "Projenin tamamı için kapat",
