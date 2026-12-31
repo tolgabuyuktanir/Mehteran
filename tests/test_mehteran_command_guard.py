@@ -442,7 +442,8 @@ class ClaudeAuto(unittest.TestCase):
                             "cd \"C:\\Users\\me\\work\\app\" && npm test", "cd C:\\Users\\me\\work\\app && ls", "cd src\\app && ls"):
                 self.assertFalse(command_guard.reaches_home(command, home, work), command)
             for command in ("cd C:/Users/me && cat Libr*/*/*/k", "cd 'C:/Users/me/Library/Store Box' && cat d*/k", "cd C:/ && cat U*/me/L*/S*/d*/k", "cd C: && ls",
-                            "cd 'C:\\Users\\me' && cat Libr*/*/*/k", "cd '..\\..' && cat Libr*/*/*/k", "cd \\.. && cd \\.. && cat Libr*/*/*/k"):
+                            "cd 'C:\\Users\\me' && cat Libr*/*/*/k", "cd '..\\..' && cat Libr*/*/*/k", "cd \\.. && cd \\.. && cat Libr*/*/*/k",
+                            "cd 'C:\\Users'/m\\e && cat Libr*/*/*/k", "cd \"C:\\Users\"\\/me && cat Libr*/*/*/k", "c\\d ../.. && cat Libr*/*/*/k"):
                 self.assertTrue(command_guard.reaches_home(command, home, work), command)
 
     @unittest.skipIf(os.name == "nt", "links need a right on Windows")

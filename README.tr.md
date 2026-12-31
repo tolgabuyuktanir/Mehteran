@@ -360,6 +360,9 @@ Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolga
 
 ## Yenilikler
 
+- **31 Aralık 2026:** kod yazmadan kendi araçlarınız: [ACP konuşan her ajan](docs/tr/use/own-agents.md), resim ve video için [ComfyUI modelleri](docs/tr/use/own-models.md). Bir model [sohbette resim](docs/tr/reference/chat.md) de çizebilir: bu bilgisayarda, bir servis olmadan.
+- **31 Aralık 2026:** sohbetler [komut çalıştırır](docs/tr/use/chat.md): her komut yanıtınızı bekler ya da "Otomatik", Claude Code'daki gibi karar verir. macOS'ta korumalı alan komutları klasörde ve ağdan uzak tutar.
+- **31 Aralık 2026:** bir iş akışı [klasöre dosya gelince](docs/tr/reference/schedules.md) başlar ve [web adresinden](docs/tr/reference/templates.md) eklenir; anahtarlarınızı içermeyen bir [sorun raporu](docs/tr/help/troubleshooting.md).
 - **30 Aralık 2026: 0.3.0 sürümü:** ortak bellekli Sohbet sekmesi, projeler ve model takımı, bağlantılar, beceriler ve kancalar, Python adımları; Excel, PowerPoint ve video olarak sonuçlar. [0.2.0'dan beri değişenler](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.3.0)
 - **30 Aralık 2026:** model yanıt verirken yazmaya devam edin: mesajlarınız [sırada](docs/tr/use/chat.md) bekler; proje, [belleğinde](docs/tr/reference/projects.md) ne olduğunu söyler ve doldurmanıza yardım eder.
 - **29 Aralık 2026:** [Mehteran'ın nasıl kullanıldığını](docs/tr/use/chat.md) sohbete sorun: model, kullanım kılavuzundan yanıtlar. Örnek belgeyle birlikte ilk çalıştırma, web sitesinde bir [ürün turu](https://tolgabuyuktanir.github.io/Mehteran/tr/#tour) ve [ortak belleği](docs/tr/use/memory.md) anlatan yeni bir sayfa.
