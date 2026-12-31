@@ -10,7 +10,7 @@ Sekmenin ilk sayfası bir aramayla başlar: bağlantı, eklenti, beceri ya da ye
 - **Arka planda çalışma**: Mehteran bilgisayarda oturum açınca kendiliğinden başlar; zamanlanmış çalıştırmalar böylece vaktinde başlar.
 - **Yerel araçlar**: bu bilgisayarın isteğe bağlı araçları (bkz. [Yerel modeller ve araçlar](../use/local-models.md)). PDF okuyucu ilk sıradadır ve kurulu değilken **Gerekli** olarak işaretlidir.
 - **Yerel modeller**: Ollama ve modelleri (aynı bölüme bakın).
-- **Resim ve video servisleri**: resim adımının (OpenAI, Gemini) ve [Sosyal medya video serisi](../use/video-series.md) şablonunun API anahtarları.
+- **Resim ve video servisleri**: resim adımının (OpenAI, Gemini) ve [Sosyal medya video serisi](../use/video-series.md) şablonunun API anahtarları. [Kendi ComfyUI modellerinizi](../use/own-models.md) de buradan eklersiniz.
 
 | Araç | Gösterilen ücretlendirme | Metin nereye gider |
 |---|---|---|

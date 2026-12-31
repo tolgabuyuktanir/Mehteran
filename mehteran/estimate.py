@@ -19,7 +19,7 @@ attempt of every step is used (retries + 1, and one more by another model for a 
 
 from __future__ import annotations
 
-from . import placeholders, schema
+from . import needs, placeholders, schema
 from .nodes import MAP_LIMIT, MAX_CHECKS, PROVIDER_RE, REGISTRY
 
 
@@ -65,8 +65,10 @@ def _sent_to(model: str, cfg: dict, privacy: str) -> dict:
     return {"sent_to": where["vendor"], "local": where["local"], "refused": privacy == "local" and not where["local"]}
 
 
-def _services(wf: schema.Workflow, privacy: str) -> list[dict]:
-    """The steps that call a paid cloud service with a key of Setup, not a model: a cloud picture, an ElevenLabs voice."""
+def _services(wf: schema.Workflow, privacy: str, home=None) -> list[dict]:
+    """The steps that call a paid cloud service, not a model: a cloud picture, an ElevenLabs voice, and a card of the user that is not known
+    to run on this computer (cards.py; without home none is known)."""
+    from .cards import find
     from .images import CLOUD
     out = []
     for node_id in wf.order:
@@ -74,16 +76,19 @@ def _services(wf: schema.Workflow, privacy: str) -> list[dict]:
         config = node.get("config") or {}
         service = CLOUD.get(config.get("source") or "openai") if node["type"] == "image.generate" else \
             "ElevenLabs" if node["type"] == "video.make" and config.get("voice") == "elevenlabs" else None
+        if chosen := needs.card_of(node):
+            card = find(chosen, home) if home else None
+            service = None if card and card.runs == "local" else card.name if card else chosen
         if service:
             out.append({"node": node_id, "label": node.get("label"), "sent_to": service, "refused": privacy == "local"})
     return out
 
 
-def estimate(wf: schema.Workflow, values: dict, cfg: dict, resolve=None, privacy: str = "", every_step: str = "") -> dict:
+def estimate(wf: schema.Workflow, values: dict, cfg: dict, resolve=None, privacy: str = "", every_step: str = "", home=None) -> dict:
     """The model calls of a run of wf with the given input values (a missing value: the input's default).
     Each step says where its prompt goes (sent_to, local); an `auto` model is shown as resolve(kind) chooses it.
     privacy "local" (or the workflow's "privacy: local"): a step that would leave this computer is "refused".
-    every_step: one model for every step (Engine.start's every_step).
+    every_step: one model for every step (Engine.start's every_step). home: the data folder, where the user's cards are.
 
     {steps: [{node, role, label, type, provider, model, retries, calls, per_part, max_parts, conditional, max_calls}],
      models: [{provider, model, configured, calls, loops, max_parts, max_calls}],
@@ -142,7 +147,7 @@ def estimate(wf: schema.Workflow, values: dict, cfg: dict, resolve=None, privacy
         for role, (step, group) in group_of.items():
             step["max_calls"] = per_attempt * (2 if role else 1) * (step["retries"] + 1 + extra)
             group["max_calls"] += step["max_calls"]
-    services = _services(wf, privacy)
+    services = _services(wf, privacy, home)
     return {"steps": steps, "services": services, "models": list(models.values()),
             "calls": sum(s["calls"] for s in steps), "loops": sum(1 for s in steps if s["per_part"]),
             "max_parts": sum(s["max_parts"] for s in steps),

@@ -73,6 +73,7 @@ Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **�
 
 - [Kullanım sınırları ve model değiştirme](use/usage-limits.md)
 - [Yerel modeller ve araçlar](use/local-models.md)
+- [Kendi modelleriniz (ComfyUI)](use/own-models.md)
 - [Diller](use/languages.md)
 
 ### Yardım

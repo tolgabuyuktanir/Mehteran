@@ -1,4 +1,4 @@
-"""The images of an "image.generate" step (nodes.py): one picture from a description.
+"""One picture from a description, for an "image.generate" step (nodes.py) and for a model in a chat.
 
 Sources:
 - openai: OpenAI's image API (POST /v1/images/generations, GPT Image 2.6), with the key of Setup → Image and video services.
@@ -6,8 +6,9 @@ Sources:
 - diagram: the step's own model (a command-line tool such as Claude Code, or a local model) writes an SVG drawing: a
   diagram, a chart, a scheme. The drawing is cleaned (svg_clean) before it is saved: only shapes, text and styles stay.
 - local: stable-diffusion.cpp draws the picture on this computer (imagegen.py), installed on the Setup tab.
-The keys are kept with the video keys (video_media.py). A cloud source is refused when the run accepts only models on
-this computer (nodes.py).
+The keys are kept with the video keys (video_media.py). Each source but the diagram, which is a call of the step's model,
+has a card (CARDS). make() uses any card for pictures, also one of the user (cards.py): sockets.py asks policy.py right before
+the work, and calls run() here for the sources above.
 """
 
 from __future__ import annotations
@@ -16,9 +17,15 @@ import base64
 import binascii
 import json
 import re
+import struct
 import xml.etree.ElementTree as ET
+import zlib
+from pathlib import Path
 
-from .i18n import t
+from . import artifacts, imagegen
+from .cards import Card
+from .i18n import message_of, t
+from .request import Request
 
 OPENAI_MODEL = "gpt-image-2.6-sunburst"
 GEMINI_MODEL = "gemini-nano-banana-3"
@@ -34,10 +41,73 @@ SHAPES = {
 }
 CLOUD = {"openai": "OpenAI Images", "gemini": "Gemini"}
 MAGIC = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpg"}
+CARDS = (
+    Card(id="image-local", kind="capability", name=imagegen.MODEL_NAME, connect={"source": "local"}, runs="local", cost="free",
+         needs={"memory": imagegen.MEMORY_NEEDED}, trust="builtin", provides="image.generate", makes="image"),
+    *(Card(id=f"image-{source}", kind="capability", name=name, connect={"source": source}, runs="cloud", cost="paid",
+           trust="builtin", provides="image.generate", makes="image") for source, name in CLOUD.items()),
+)
 
 
 class ImageError(ValueError):
     pass
+
+
+def ready(card: Card, home: Path) -> str | None:
+    """Why the source of the card cannot draw yet, or None."""
+    from .video_media import credentials
+    source = card.connect["source"]
+    if source == "local":
+        return None if imagegen.binary()[0] and imagegen.models_ready() else t("image_local_missing")
+    try:
+        _key(credentials(home), source)
+    except ValueError as err:  # also a settings file that cannot be read
+        return message_of(err)
+    return None
+
+
+def live(card: Card, home: Path, abort) -> Card:
+    return card  # what the built-in sources are does not change
+
+
+def make(request: Request, card: Card, prompt: str, shape: str, folder: Path, name: str, home: Path, abort,
+         emit=None) -> artifacts.Artifact:
+    """Makes the picture with any card, built in or the user's (sockets.make): folder/<name>.<ext>. A refusal is an ImageError,
+    a failure any ValueError or a ToolError, a stop (abort) an InterruptedError."""
+    from . import sockets  # it imports this module
+    return sockets.make(request, card, prompt, shape, folder, name, home, abort, emit)
+
+
+def run(card: Card, prompt: str, shape: str, stem: Path, home: Path, abort, timeout: float, tell, picture, small) -> Path:
+    """The work of a built-in source for sockets.py. They read no picture and have no trial: picture and small do not count."""
+    source = card.connect["source"]
+    if source == "local":
+        tell(t("image_drawing_here"))
+        data, ext = imagegen.generate(prompt, shape, abort, timeout), "png"
+    else:
+        from .video_media import credentials
+        tell(t("image_calling", name=CLOUD[source]))
+        data, ext = cloud(source, prompt, shape, abort, credentials(home))
+    path = stem.with_name(f"{stem.name}.{ext}")
+    path.write_bytes(data)
+    return path
+
+
+def extension(data: bytes) -> str | None:
+    """png, jpg or webp by the first bytes of a picture; None for anything else."""
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return next((ext for magic, ext in MAGIC.items() if data.startswith(magic)), None)
+
+
+def sample(size: int = 512) -> bytes:
+    """A plain PNG picture with a soft light, for the trial of a card that starts from a picture."""
+    rows = b"".join(b"\0" + bytes(255 * (x + y) // (2 * size) for x in range(size)) for y in range(size))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + \
+        chunk(b"IEND", b"")
 
 
 def _key(config: dict, source: str) -> str:
@@ -52,12 +122,10 @@ def _decoded(data: str, service: str) -> tuple[bytes, str]:
         raw = base64.b64decode(data, validate=True)
     except (binascii.Error, ValueError, TypeError):
         raise ImageError(t("image_bad_answer", name=service)) from None
-    for magic, ext in MAGIC.items():
-        if raw.startswith(magic):
-            return raw, ext
-    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
-        return raw, "webp"
-    raise ImageError(t("image_bad_answer", name=service))
+    ext = extension(raw)
+    if ext is None:
+        raise ImageError(t("image_bad_answer", name=service))
+    return raw, ext
 
 
 def _gemini_image(answer) -> str | None:

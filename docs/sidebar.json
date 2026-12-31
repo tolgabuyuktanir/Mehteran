@@ -54,6 +54,7 @@
     "pages": [
       "use/usage-limits",
       "use/local-models",
+      "use/own-models",
       "use/languages"
     ]
   },

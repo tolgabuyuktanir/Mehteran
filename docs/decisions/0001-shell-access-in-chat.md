@@ -79,6 +79,7 @@ argümanlardan oluşan bir komut (`rm -rf build`) ve birden çok komut içeren b
   yazarak sonraki komutları onaylatabilir. Bu, onaylı bir komutun zaten yapabildiğinden fazlası değildir; ama "Sormadan çalıştır"
   kipindeki "yine sorulan komutlar" listesi bir güvenlik sınırı değil, bir hız kesicidir. Gerçek sınır için komutların bir sanal
   alanda çalışması gerekir (sonraki adım).
+- Korumalı alan [0002](0002-command-sandbox.md) ile eklendi (macOS, varsayılan olarak açık); kalan boşluklar orada yazılı.
 - Codex, kendi sanal alanının izin verdiği komutları kart göstermeden çalıştırır (ağ kapalı, yazma yalnızca klasörde).
 - Claude Code belgelerine göre becerilerdeki kabuk satırları (`!` komutları) PreToolUse'dan geçmez; `PreSkillShellCommand` olayı
   (2.1.332 ve sonrası) geçer. Bu yol henüz denetlenmiyor: olayın girdi biçimi doğrulanmadı ve 2.1.316 bu olayı tanımayabilir.

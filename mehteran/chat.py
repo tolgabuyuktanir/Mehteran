@@ -33,6 +33,11 @@ Projects (projects.py): a conversation with a `project` has the project's folder
 the project's; they are worked out each time it is read, so a change of the project holds for all its chats. Its turns
 get the project's rules and status with the memory.
 
+Sandbox (docs/decisions/0002-command-sandbox.md): `sandbox` puts the commands of a turn that may run them in the tool's sandbox:
+no network, writes only in the folder, Mehteran's data folder unreadable. Only where projects.SANDBOXED (macOS). Stored as the
+user chose it (null: not chosen); as read it is true or false: on outside a project unless turned off, in a project the
+project's, or on where the chat turned it on (projects.sandbox_limit).
+
 Undo (checkpoints.py): a turn with the access "edit" starts only after the state of the folder was kept. Its reply
 carries `changes`: {folder, message, files: [{path, kind, line}], total}. One such turn at a time works in a folder.
 After an undo every tool session that worked in the folder starts anew: it would still believe in the old files.
@@ -62,6 +67,9 @@ What a model offers with the tools of addons.py is there too: {kind: "addon", id
 Python (chat_code.py): with the sandbox of pycode.py installed, the model can run code. What the code saves is in the `files` of the reply; for packages
 that are not there the reply offers {kind: "packages", names}.
 
+Pictures (chat_media.py): where pictures on this computer are installed, the model can make some, at most three for a message. They are
+in the `files` of the reply too.
+
 Hooks (hooks.py): commands that the user allowed run before the model gets the message, after it changed files and when its reply is
 ready. What they print before it is in hooks.txt of the turn and stays a part of that message, for every model that answers later. A check that fails sends the
 model back to work in the same turn (_reply): its texts together are the reply. The reply carries `hooks`: hooks.Turn.ran.
@@ -81,11 +89,12 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import addons, asks, chat_code, checkpoints, code_map, connections, copies, doc_search, folder_tools, guide_help, hooks, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team, toolstream
+from . import addons, asks, chat_code, chat_media, checkpoints, code_map, connections, copies, doc_search, folder_tools, guide_help, hooks, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team, toolstream
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
 from .providers import command_guard
+from .request import Request
 
 MAX_CONVERSATIONS = 500
 TITLE_LIMIT = 120
@@ -98,7 +107,7 @@ MAX_FILES = 10         # attachments of one message
 MAX_RUNNING = 3        # turns at once in this process
 MEMORY_LINES = 3       # MEMORY: lines taken from the end of one reply
 ACCESS = ("chat", "read", "edit")
-RIGHTS = ("access", "folder", "privacy", "commands")  # what a turn was checked with
+RIGHTS = ("access", "folder", "privacy", "commands", "sandbox")  # what a turn was checked with
 CHARS_PER_TOKEN = 3    # a low estimate, as ollama.py uses: rather drop a turn too early than overflow the context
 UPLOAD_RE = re.compile(r"[0-9a-f]{32}\Z")
 SCHEDULE_RE = re.compile(r"[0-9a-f]{12}\Z")
@@ -119,7 +128,8 @@ COMPACT_PROMPT = ("Summarize this conversation so far, so that the work can go o
                   "and names that must not be lost. Keep exact paths, commands and identifiers. Do not use any tool and change no "
                   "file. Write in the language of the conversation, in at most about 400 words, with short headings.")
 BLANK = {"title": "", "created": 0.0, "updated": 0.0, "model": "", "access": "chat", "folder": "", "privacy": "",
-         "project": "", "sessions": {}, "schedule": "", "last_id": 0, "tools_off": [], "commands": "", "allowed_commands": []}
+         "project": "", "sessions": {}, "schedule": "", "last_id": 0, "tools_off": [], "commands": "", "allowed_commands": [],
+         "sandbox": None}  # None: not chosen (on outside a project, the project's inside one)
 # A chat's mode (the page's mode picker): "plan" with access "read"; "manual", "ask" (Accept edits) and "auto" with "edit".
 COMMAND_MODES = ("", "plan", *command_guard.MODES)
 PLAN_NOTE = ("Plan mode: change nothing and run no command. Read what you need in the user's folder, then answer with a short "
@@ -353,6 +363,7 @@ class Turn:
         self.memory_left = 0          # facts of the memory that did not fit the model's context
         self.asks: list[dict] = []   # its tasks so far; they change under Chats.lock
         self.asks_at: Path | None = None  # where their calls write
+        self.pictures: list[dict] = []  # the pictures that the model made so far (chat_media.py); they change under Chats.lock
         self.kind = "reply"          # "reply" | "plan" (the lead plans) | "team" (the tasks, then the lead's answer)
         self.phase = ""              # of a team turn: "plan" | "tasks" | "answer"
         self.phase_started = self.started
@@ -421,12 +432,14 @@ class Chats:
         if not conv["project"]:
             commands = conv["commands"] if (conv["access"] == "edit" and conv["commands"] in command_guard.MODES) or \
                 (conv["access"] == "read" and conv["commands"] == "plan") else ""
-            return {**conv, "commands": commands}
-        own = conv.get("_own") or {key: conv[key] for key in ("access", "privacy", "commands")}
+            return {**conv, "commands": commands, "sandbox": conv["sandbox"] is not False}
+        own = conv.get("_own") or {key: conv[key] for key in ("access", "privacy", "commands", "sandbox")}
         project = projects.find(self.home, conv["project"])
         access, privacy = projects.limits(project, own["access"], own["privacy"]) if project else ("chat", own["privacy"])
         commands = projects.commands_limit(project, own.get("commands", ""), access) if project else ""
-        return {**conv, "_own": own, "access": access, "privacy": privacy, "commands": commands, "folder": project["folder"] if project else ""}
+        sandbox = projects.sandbox_limit(project, own.get("sandbox")) if project else own.get("sandbox") is not False
+        return {**conv, "_own": own, "access": access, "privacy": privacy, "commands": commands, "sandbox": sandbox,
+                "folder": project["folder"] if project else ""}
 
     def _allowed(self, conv: dict) -> list:
         """The command patterns that the user allowed for always: the project's for a chat of a project, else the chat's."""
@@ -512,6 +525,9 @@ class Chats:
             if key == "commands" and value in COMMAND_MODES:
                 out[key] = value
                 continue
+            if key == "sandbox" and isinstance(value, bool):  # the commands' sandbox (projects.SANDBOXED)
+                out[key] = value
+                continue
             if key not in ("title", "model", "access", "folder", "privacy", "schedule", "project") or not isinstance(value, str):
                 raise RunError([t("bad_request")])
             if key == "title":
@@ -566,7 +582,7 @@ class Chats:
             project = projects.get(self.home, conv["project"])
             conv.update({"access": project["access"], "model": project["model"], "commands": project.get("commands") or "",
                          **{k: v for k, v in conv.items() if k in fields}})
-            conv = self.in_project(conv)
+        conv = self.in_project(conv)  # as get() shows it (the sandbox's default, the project's limits)
         with self.lock:
             if sum(1 for p in self.root.iterdir() if RUN_ID_RE.match(p.name)) >= MAX_CONVERSATIONS:
                 raise RunError([t("chat_too_many", limit=MAX_CONVERSATIONS)])
@@ -703,7 +719,7 @@ class Chats:
 
     def project_update(self, project_id: str, changes: dict) -> dict:
         with self.lock:
-            if "access" in changes or "privacy" in changes or "commands" in changes:
+            if any(key in changes for key in ("access", "privacy", "commands", "sandbox")):
                 self._project_free(project_id)  # a running turn was checked with the rights it has
             project = projects.update(self.home, project_id, changes)
         if not doc_search.searched(project):
@@ -1411,7 +1427,7 @@ class Chats:
 
     @staticmethod
     def _made(folder: Path, turn: Turn, reply_id: int) -> list[dict]:
-        """Moves what the code of this turn made (chat_code.py) to the files of its reply: [{name, size}]."""
+        """Moves what the code of this turn made (chat_code.py), and its pictures (chat_media.py), to the files of its reply: [{name, size}]."""
         out, place = [], folder / "files" / str(reply_id)
         for path in chat_code.made(turn.folder / "tools"):
             try:
@@ -1565,6 +1581,14 @@ class Chats:
             style == "text" or tools or chats or documents or code or may_read or turn.ask or access != "chat" or chat_code.wanted(messages)) else None
         if python is not None:
             tools_mark = f"{tools_mark} python".strip()
+        # Pictures (chat_media.py): drawn on this computer and for nothing, by a card that the request of the turn may use. Not for a turn
+        # that nobody watches. For a model on this computer only when the message may ask for one.
+        timeout = self.engine.provider_cfg["general"].get("timeout", 1200) * (LEAD_TIME if turn.ask else 1)
+        request = Request(workspace_id=conv["project"], privacy="local" if turn.local_only else "", access=access, timeout=timeout)
+        painter = chat_media.card(request, self.home) if able and self.tools_of(provider) and not turn.unattended and (
+            style == "text" or chat_media.wanted(messages)) else None
+        if painter:
+            tools_mark = f"{tools_mark} image".strip()
         # The tool's own session continues only with the same access, folder and connections: it was started with those rights.
         resume = style == "text" and bool(known.get("id")) and known.get("access") == access and known.get("folder") == where \
             and bool(known.get("ask")) == turn.ask and known.get("tools", "") == tools_mark \
@@ -1575,10 +1599,9 @@ class Chats:
         work = folder / "work" / provider
         work.mkdir(parents=True, exist_ok=True)
         context = whole = model_context(spec, model)
-        runs_tools = style == "messages" and bool(tools or chats or documents or code or may_read or said is not None or python is not None or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
+        runs_tools = style == "messages" and bool(tools or chats or documents or code or may_read or said is not None or python is not None or painter or turn.ask or access != "chat")  # local_agent.py: half of the context is for the tools
         if runs_tools:
             context //= 2
-        timeout = self.engine.provider_cfg["general"].get("timeout", 1200) * (LEAD_TIME if turn.ask else 1)
         written = turn.stream.read_text(encoding="utf-8") if more else ""
         for attempt in (1, 2):
             facts = memory.load(self.home)
@@ -1621,7 +1644,8 @@ class Chats:
                 with self.lock:
                     turn.commands, turn.commands_spec = asked, spec_file
                 checked = conv["commands"] == "auto" and not turn.unattended and self.auto_checked(provider)
-                chat.update(commands=str(spec_file), auto=checked, home=str(self.home), edits_asked=conv["commands"] == "manual" and not turn.unattended)
+                chat.update(commands=str(spec_file), auto=checked, home=str(self.home), edits_asked=conv["commands"] == "manual" and not turn.unattended,
+                            sandbox=bool(conv["sandbox"]) and projects.SANDBOXED)  # docs/decisions/0002-command-sandbox.md
                 chat["system"] = f"{chat['system']} {COMMANDS_NOTE['auto_checked' if checked else conv['commands']]}" + (" Commands are off in this project." if no_commands else "")
             elif access == "edit" and project and not project.get("commands") and self.commands_of(provider):
                 chat["system"] = f"{chat['system']} {COMMANDS_OFF}"
@@ -1635,12 +1659,15 @@ class Chats:
                     turn.live_rights = (*[conv[key] for key in RIGHTS], frozenset(off))
                 chat.update(live_input=str(live), live_prompt_id=str(uuid.uuid4()))
             served = self._serve_asks(folder, turn, conv, attempt, timeout) if turn.ask and not more else None
-            if tools or served or chats or documents or code or may_read or said is not None or python is not None:
+            drawn = chat_media.Served(turn.folder / "pictures" / str(attempt), request, painter, self.home, turn.folder / "pictures" / "drawn",
+                                      chat_code.place(turn.folder / "tools"), {name for name, _ in chat_code.given(folder, messages)}, turn.lang,
+                                      turn.pictures, self.lock) if painter else None
+            if tools or served or chats or documents or code or may_read or said is not None or python is not None or drawn:
                 chat["tools"] = connections.serve(self.home, turn.folder / "tools", tools, turn.unattended, served and served.folder,
                                                   {"project": project["id"], "chat": conv["id"], "only": turn.local_only, "chats": chats} if chats else None, may_read, said, not turn.local_only and not local_model,  # it may know what stays here: no word of it goes to the registry
-                                                  project["id"] if documents else "", project["id"] if code else "", access, where, python)
+                                                  project["id"] if documents else "", project["id"] if code else "", access, where, python, drawn and drawn.folder)
                 leading = asks.SYSTEM + (("" if "edit" not in served.files else asks.SYSTEM_APART if served.apart else asks.SYSTEM_ALONE) + asks.SYSTEM_END) if served else ""
-                chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], addons.SYSTEM if said is not None else "", chat_code.SYSTEM if python is not None else "", leading) if part)
+                chat["system"] = " ".join(part for part in (chat["system"], chat["tools"]["system"], addons.SYSTEM if said is not None else "", chat_code.SYSTEM if python is not None else "", chat_media.SYSTEM if drawn else "", leading) if part)
             if built["messages"] is not None:
                 first, *others = built["messages"]
                 parts = [chat["system"] + first["content"].removeprefix(CHAT_SYSTEM)]
@@ -1655,13 +1682,15 @@ class Chats:
                     chat["messages"][-1] = {**last, "content": f"{looked_up}\n\n{last['content']}"}
                 chat.update({"context": whole} if runs_tools else {})
             try:
-                with served or contextlib.nullcontext():
+                with served or contextlib.nullcontext(), drawn or contextlib.nullcontext():
                     answer = self._call(folder, turn, built["prompt"], chat, f"turn-{attempt}" + (f"-{len(more) // 2}" if more else ""), timeout=timeout)
                 break
             except nodes.NodeError:
                 if not (resume and attempt == 1 and self._outcome(turn.result).get("resume_failed") is True):
                     raise
                 resume = False  # the tool no longer knows its session: a new one, with the whole context
+                if drawn:
+                    drawn.forget()
                 for old in (turn.result, turn.stream):  # what the first attempt wrote is not part of the reply
                     old.unlink(missing_ok=True)
                 turn.tools, turn.steps = [], []

@@ -6,7 +6,7 @@ kind(text) -> one of
 - "credit":  the account has no money left (a usage limit resets by itself, this does not)
 - "long":    the text does not fit the model's context
 - "model":   the service does not know the model, or this account may not use it
-- "missing": the tool is not installed, or it refuses this kind of account; Mehteran's own message says what to do
+- "missing": the tool is not installed, it refuses this kind of account, or a model of the user's own needs its trial; Mehteran's own message says what to do
 - "offline": no connection to the service
 - "timeout": no answer in time
 - "":        anything else
@@ -35,7 +35,7 @@ _KINDS = (
                 r"could not resolve host|connection (refused|reset|error)|fetch failed"),
 )
 _WORDS = tuple((kind, re.compile(words, re.I)) for kind, words in _KINDS)
-_OWN = {"ollama_too_long": "long", "command_not_found": "missing", "account_refused": "missing",
+_OWN = {"ollama_too_long": "long", "command_not_found": "missing", "account_refused": "missing", "card_changed": "missing", "card_try_first": "missing",
         "no_answer_in_time": "timeout", "node_timeout": "timeout"}
 
 

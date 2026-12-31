@@ -685,6 +685,61 @@ function confirmPop(button) {
 // --- the guide and the version ------------------------------------------------------------------------------------------------
 const footerState = {stamp: "", stale: false};
 
+async function openBugReport() {
+  const happened = h("textarea", {id: "bug-report-what", rows: 3});
+  const report = h("textarea", {id: "bug-report-text", rows: 12, spellcheck: "false", readonly: true});
+  const status = h("p", {class: "small muted", role: "status"}, S("loading"));
+  const fullText = () => {
+    const what = happened.value.trim();
+    return (what ? `## ${S("bug_report_what")}\n\n${what}\n\n` : "") + report.value;
+  };
+  const copyText = async (text, message) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = message;
+    } catch {
+      status.textContent = S("bug_report_copy_failed");
+    }
+  };
+  const copy = h("button", {type: "button", class: "btn", disabled: true,
+    onclick: () => copyText(fullText(), S("bug_report_copied"))}, S("copy"));
+  const issue = h("button", {type: "button", class: "btn primary", disabled: true, onclick: () => {
+    const text = fullText();
+    const url = (body) => `${REPO_URL}/issues/new?${new URLSearchParams({title: S("footer_report"), body})}`;
+    let href = url(text);
+    if (href.length > 7000) {
+      const chars = Array.from(text);
+      let low = 0, high = chars.length;
+      while (high - low > 1) {
+        const middle = Math.floor((low + high) / 2);
+        if (url(chars.slice(0, middle).join("")).length <= 7000) low = middle;
+        else high = middle;
+      }
+      href = url(chars.slice(0, low).join(""));
+      copyText(text, S("bug_report_copied_long"));
+    }
+    window.open(href, "_blank", "noopener,noreferrer");
+  }}, S("bug_report_open_issue"));
+  openDrawer(
+    h("div", {class: "drawer-head"}, h("h2", {id: "drawer-title"}, S("footer_report")),
+      h("button", {type: "button", class: "icon-btn line-icon drawer-x", "aria-label": S("close"), title: S("close"),
+        onclick: closeDrawer}, icon("close"))),
+    h("p", {class: "drawer-desc"}, S("bug_report_description")),
+    h("label", {class: "fld", for: "bug-report-what"}, h("span", {class: "fld-label"}, S("bug_report_what")), happened),
+    h("label", {class: "fld", for: "bug-report-text"}, h("span", {class: "fld-label"}, S("bug_report_text")), report),
+    h("div", {class: "row drawer-actions"}, copy, issue), status);
+  happened.focus();
+  try {
+    report.value = (await api("GET", "/api/bug-report")).text;
+    report.readOnly = false;
+    copy.disabled = false;
+    issue.disabled = false;
+    status.textContent = S("bug_report_ready");
+  } catch {
+    status.textContent = S("bug_report_load_failed");
+  }
+}
+
 // Two buttons in the foot of the side panel: the guide, and a small window with the links, the data folder and the version.
 function drawFooter() {
   const foot = document.getElementById("footer");
@@ -698,7 +753,10 @@ function drawFooter() {
   const link = (name, href) => h("li", {}, h("a", {href, target: "_blank", rel: "noopener noreferrer"}, name + " ↗"));
   const pop = h("div", {class: "activity-pop card about-pop", id: "about-pop", hidden: true},
     h("ul", {class: "about-links"}, h("li", {}, h("button", {type: "button", class: "linkish", onclick: () => { close(); openDocs(); }}, S("footer_docs"))),
-      link(S("footer_website"), siteUrl("")), link("GitHub", REPO_URL), link(S("footer_report"), `${REPO_URL}/issues/new/choose`)),  // guide.js
+      link(S("footer_website"), siteUrl("")), link("GitHub", REPO_URL),
+      h("li", {}, h("button", {type: "button", class: "linkish", id: "bug-report-open", "aria-haspopup": "dialog", onclick: () => {
+        close(); button.focus(); openBugReport();
+      }}, S("footer_report")))),
     h("h3", {}, S("footer_data")), path, h("div", {class: "row"}, copy), h("p", {class: "small muted"}, S("footer_local")),
     h("h3", {}, S("footer_version")), h("p", {class: "small"}, `v${INFO.version}`, footerState.stamp ? h("code", {}, footerState.stamp) : null),
     h("p", {class: "small " + (footerState.stale ? "warn-text" : "muted")}, S(footerState.stale ? "footer_stale" : "footer_updates")));

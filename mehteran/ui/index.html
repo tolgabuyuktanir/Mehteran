@@ -30,6 +30,7 @@
 <script src="/skills.js" defer></script>
 <script src="/plugins.js" defer></script>
 <script src="/hooks.js" defer></script>
+<script src="/cards.js" defer></script>
 <script src="/addons.js" defer></script>
 <script src="/tour.js" defer></script>
 <script src="/app.js" defer></script>
@@ -204,9 +205,10 @@
             <p class="small muted config-note" id="config-note"></p></details></section>
         <section class="setup-part" data-part="background" hidden><h2 data-i18n="setup_background"></h2>
           <section class="card box background-panel" id="background-panel"></section></section>
-        <!-- the keys of the image services (image step) and the voice service (video workflow) -->
+        <!-- the keys of the image services (image step) and the voice service (video workflow), and the user's own models (cards.js) -->
         <section class="setup-part" data-part="keys" hidden><h2 data-i18n="video_settings_title"></h2>
-          <section class="card box" id="video-settings"></section></section>
+          <section class="card box" id="video-settings"></section>
+          <section class="card box stack" id="own-models"></section></section>
       </div>
     </div>
   </section>

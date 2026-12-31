@@ -63,7 +63,7 @@ function pen(parts) {
 const PLAYERS = {"document.extract": "sancaktar", "ai.cli": "zurnaci", "ai.map": "davulcu", "ai.refine": "nakkareci",
   "expense.validate": "nakkareci", "code.python": "nakkareci", "ai.agent": "tugcu", "text.merge": "zilci", "condition": "cevgenci",
   "approval": "mehterbasi", "document.export": "borucu", "share.x": "borucu", "image.generate": "koscu",
-  "video.make": "koscu", "video.series": "koscu", "video.preview": "koscu", "video.check": "koscu"};
+  "video.make": "koscu", "video.generate": "koscu", "video.series": "koscu", "video.preview": "koscu", "video.check": "koscu"};
 
 // The logo and the chat's waiting indicator use the same crescent and player positions.
 const BAND_BOX = "0 0 712 104";

@@ -44,6 +44,7 @@ Proje önemli bilgileri kendi klasöründe, okuyup değiştirebileceğiniz düz 
 ## Klasörde çalışmak
 
 - Her sohbetin **modu** aracın neler yapabileceğini belirler: plan yapmak, dosyaları sorarak ya da sormadan değiştirmek ve onayınızla komut çalıştırmak. Bkz. [Modelin yapabilecekleri](chat.md#modelin-yapabilecekleri-mod).
+- **Komutları korumalı alanda çalıştır** (macOS; varsayılan olarak açık, proje ayarlarında komutların yanında): projenin sohbetlerindeki komutlar ağa çıkamaz ve yalnızca proje klasörüne yazar. Açıkken projenin bir sohbeti onu kapatamaz. Ağ gereken bir komut için kapatın, örneğin `npm install`.
 - Her yanıtın altındaki **Geri al**, mesajın değiştirdiği dosyaları geri alır.
 - **VS Code'da aç** klasörü ya da değişen bir dosyayı ilgili satırında açar.
 - Dosyaları Claude Code ve Antigravity CLI açabilir; Codex CLI da küçük bir kurulumdan sonra açar. Öteki modeller yalnızca `AGENTS.md` ve `docs/status.md` dosyalarını alır; mesaj kutusu bunu söyler.

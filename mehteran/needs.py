@@ -12,9 +12,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import browser, imagegen, ocr, pandoc, pycode, schema, speech, typst
+from . import browser, cards, imagegen, ocr, pandoc, policy, pycode, schema, speech, typst
+from .nodes import REGISTRY
 from .placeholders import only_reference
 from .placeholders import parse as parse_ref
+from .request import Request
 
 # tool -> True when it can do its work now
 READY = {
@@ -77,6 +79,32 @@ def packages(wf: schema.Workflow) -> dict[str, list[str]]:
     """{code step: its Python packages}, of the steps that cannot run yet."""
     wanted = {node_id: pycode.packages((wf.nodes[node_id].get("config") or {}).get("packages") or "") for node_id in wf.order if wf.nodes[node_id]["type"] == "code.python"}
     return {node_id: names for node_id, names in wanted.items() if not pycode.prepared(names)}
+
+
+def card_of(node: dict) -> str | None:
+    """The id of the user's card that a step names (cards.py)."""
+    config = node.get("config") or {}
+    named = (str(config.get(key) or "") for key, spec in REGISTRY[node["type"]].config.items() if spec.cards)
+    return next((value.removeprefix("card:") for value in named if value.startswith("card:")), None)
+
+
+def missing_cards(wf: schema.Workflow, home: Path) -> dict[str, str]:
+    """{step: why its card cannot be used}, of the steps that name a card of the user which is not there, is off or cannot be read. A workflow
+    that came from somebody else names cards of their computer."""
+    named = {node_id: card_of(wf.nodes[node_id]) for node_id in wf.order}
+    return {node_id: cards.problem(card_id, home) for node_id, card_id in named.items() if card_id and not cards.find(card_id, home)}
+
+
+def card_problems(wf: schema.Workflow, home: Path, unattended: bool) -> list[str]:
+    """Why a run of this workflow cannot start, by its cards: one is missing, or nobody watches the run and one was not tried."""
+    found = missing_cards(wf, home)
+    if unattended:
+        for node_id in wf.order:
+            if node_id not in found and (card_id := card_of(wf.nodes[node_id])):
+                card = cards.find(card_id, home)  # None: it was removed since the look above
+                refused = policy.check(Request(origin="schedule", allow_paid=frozenset({card_id})), card) if card else cards.problem(card_id, home)
+                found.update({node_id: refused} if refused else {})
+    return [f"nodes.{node_id}: {why}" for node_id, why in found.items()]
 
 
 def missing(wf: schema.Workflow, files: dict[str, list[str]]) -> dict[str, list[str]]:

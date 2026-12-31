@@ -2,6 +2,7 @@
 
 import sys
 import threading
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -15,7 +16,7 @@ from tests.mehteran_support import ai, fake_cfg, ready_tools, workflow
 
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
-with TemporaryDirectory() as tmp:
+with TemporaryDirectory() as tmp, TemporaryDirectory() as beside:  # beside: a watched folder may not be in the data folder
     home = Path(tmp)
     (home / "templates").mkdir()
     for name, kind in (("daily", "text"), ("other", "text"), ("needs-file", "file")):
@@ -101,11 +102,29 @@ with TemporaryDirectory() as tmp:
                     row.wait_for(state="detached")
                     assert schedules.load(home) == []
 
-                    # a workflow that needs a file says why there is no choice
+                    # a workflow that needs a file can be scheduled only on a folder: each new file there starts it
+                    watched = Path(beside) / f"inbox-{width}"
+                    watched.mkdir()
+                    (watched / "old.txt").write_text("there before", encoding="utf-8")
                     page.goto(f"http://127.0.0.1:{port}/#workflows/user/needs-file/run")
-                    page.get_by_text("Bu iş akışı dosya istediği için zamanlanamaz.").wait_for()
-                    assert page.locator("#sched-on").count() == 0
+                    page.get_by_label("Şimdi değil, zamanlayarak çalıştır").check()
+                    kind = page.locator(".run-schedule .sched-rule select")
+                    assert kind.locator("option").evaluate_all("os => os.map((o) => o.value)") == ["folder"]
+                    page.locator(".run-schedule .sched-folder input").first.fill(str(watched))
+                    page.locator(".run-schedule .sched-folder input").nth(1).fill("*.txt")
                     shot("needs-file")
+                    page.get_by_role("button", name="Zamanlamayı kaydet").click()
+                    page.wait_for_url("**/#runs")  # saved, although the form has no file: the folder gives it
+                    page.locator(".toast", has_text=watched.name).wait_for()
+                    [item] = schedules.load(home)
+                    assert item["rule"] == {"kind": "folder", "path": str(watched), "pattern": "*.txt"}, item["rule"]
+                    (watched / "new.txt").write_text("a new file", encoding="utf-8")
+                    first = time.time() + schedules.FOLDER_POLL
+                    assert scheduler.tick(first) == []  # seen once: it may still be copied
+                    [run_id] = scheduler.tick(first + schedules.FOLDER_POLL)
+                    assert engine.wait(run_id, 30) == "succeeded"
+                    assert scheduler.tick(first + 2 * schedules.FOLDER_POLL) == []  # old.txt and new.txt are done
+                    schedules.delete(home, item["id"])
                     fits()
                     assert not errors, errors
                     page.close()

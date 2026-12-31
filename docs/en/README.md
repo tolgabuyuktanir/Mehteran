@@ -73,6 +73,7 @@ The interface has four tabs: **Workflows** (the library and the editor), **Runs*
 
 - [Usage limits and switching models](use/usage-limits.md)
 - [Local models and tools](use/local-models.md)
+- [Your own models (ComfyUI)](use/own-models.md)
 - [Languages](use/languages.md)
 
 ### Help

@@ -26,7 +26,7 @@ import copy
 import re
 from dataclasses import dataclass, field
 
-from . import languages, placeholders, yamlio
+from . import cards, languages, placeholders, yamlio
 from .i18n import t
 from .nodes import FORMATS, ID_RE, OPERATORS, PROVIDER_RE, REGISTRY
 
@@ -392,8 +392,9 @@ def _nodes(value, add) -> dict[str, dict]:
                 add(where, "bad_number", low=spec.low, high=spec.high)
             elif spec.kind == "bool" and not isinstance(item, bool):
                 add(where, "not_a_bool")
-            elif spec.kind == "choice" and item not in [value for value, _ in spec.options]:
-                add(where, "bad_choice", options=", ".join(value for value, _ in spec.options))
+            elif spec.kind == "choice" and item not in [value for value, _ in spec.options] and not (
+                    spec.cards and isinstance(item, str) and re.fullmatch(f"card:{cards.ID}", item)):
+                add(where, "bad_choice", options=", ".join([*(value for value, _ in spec.options), *(["card:<id>"] if spec.cards else [])]))
             elif spec.kind == "id":
                 _ident(item, where, add)
             elif spec.kind == "formats" and not (isinstance(item, list) and item and all(f in FORMATS for f in item)
@@ -642,7 +643,7 @@ def warnings(wf: Workflow) -> list[Problem]:
             if not str(config.get("script") or "").strip() and not any(
                     wf.ports(source).get(port or "text") == "text" for source, port in wf.incoming(node_id)):
                 out.append(Problem(f"nodes.{node_id}", "warn_step_no_input"))
-        elif node["type"] not in ("document.extract", "image.generate", "code.python") and not wf.upstream[node_id]:
+        elif node["type"] not in ("document.extract", "image.generate", "video.generate", "code.python") and not wf.upstream[node_id]:
             named = [parsed for key, spec in node_type.config.items()
                      if spec.kind == "template" and spec.widget != "provider" and isinstance(config.get(key), str)
                      for ref in placeholders.references(config[key]) for parsed in [placeholders.parse(ref)]

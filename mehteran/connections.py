@@ -45,6 +45,7 @@ ADDON_TOOLS = {"find_addons", "offer_addon", "offer_skill", "offer_hook", "offer
 DOCUMENT_TOOLS = {"search_documents", "read_document"}  # doc_search.py, which does too
 CODE_TOOLS = {"code_map"}  # code_map.py
 PYTHON_TOOLS = {"run_python"}  # chat_code.py
+IMAGE_TOOLS = {"make_image", "wait_for_image"}  # chat_media.py
 PREFIX = f"mcp__{SERVER}__"
 NAME_CHARS = 64 - len(PREFIX)  # the tools take names of at most 64 characters
 MAX_CONNECTIONS = 30
@@ -602,18 +603,20 @@ def offered(home: Path, ids: list, reading: bool, access: str = "chat") -> dict[
 
 def serve(home: Path, folder: Path, found: list[dict], reading: bool, tasks: Path | None = None,
           chats: dict | None = None, own_skills: bool = False, said: str | None = None, outside: bool = True, documents: str = "",
-          code: str = "", access: str = "chat", where: str = "", python: list | None = None) -> dict:
+          code: str = "", access: str = "chat", where: str = "", python: list | None = None, pictures: Path | None = None) -> dict:
     """What a command-line tool needs to start tool_server.py: {"server" (for the Agent Client Protocol), "file" (for Claude
     Code), "list" (tools.json itself, for local_agent.py), "system" (for the model)}. tasks: the folder of asks.Served, when the
     model may give tasks to other models. chats: {"project", "chat", "only", "chats"} of project_chats.Client, when it may read
     the project's other chats. own_skills: it may read the user's skills (skills.py). said: the user's words, when it may offer
     skills, plugins and connections (addons.py); outside: a search for them may ask the public registry. documents: the project
     whose documents it may search (doc_search.py); code: the one whose code map it may ask (code_map.py). access and where: of the chat
-    to its folder, for the connections that work there. python: the files of the chat, when it may run Python (chat_code.py)."""
+    to its folder, for the connections that work there. python: the files of the chat, when it may run Python (chat_code.py).
+    pictures: the folder of chat_media.Served, when it may make pictures."""
     folder.mkdir(parents=True, exist_ok=True)
     spec = folder / "tools.json"
     spec.write_text(json.dumps({"home": str(home), "ids": [c["id"] for c in found], "reading": reading,
                                 "tasks": str(tasks) if tasks else "", "chats": chats, "skills": own_skills, "said": said, "outside": outside, "documents": documents, "code": code, "access": access, "where": where, "python": python,
+                                "pictures": str(pictures) if pictures else "",
                                 "runtime": os.environ.get("MEHTERAN_RUNTIME_ROOT", "")}), encoding="utf-8")
     args = ["-I", str(Path(__file__).with_name("tool_server.py")), str(spec)]
     config = folder / "mcp.json"
@@ -640,6 +643,8 @@ def shown(home: Path, name: str) -> str:
         return t("code_map_used")
     if name.removeprefix(PREFIX) in PYTHON_TOOLS:
         return "Python"
+    if name.removeprefix(PREFIX) in IMAGE_TOOLS:
+        return t("chat_image_used")
     connection, _, tool = name.removeprefix(PREFIX).partition("__")
     label = next((c["name"] for c in load(home) if c["id"] == connection), connection)
     return f"{label}: {tool}" if tool else name
@@ -648,7 +653,7 @@ def shown(home: Path, name: str) -> str:
 class Calls:
     """The calls of one turn (tool_server.py). A connection is opened at its first call and stays open. own: Mehteran's own
     tools, each a client with `tools`, `names` and `call`: asks.Client, project_chats.Client, doc_search.Client, code_map.Client,
-    skills.Client, addons.Client, chat_code.Client."""
+    skills.Client, addons.Client, chat_code.Client, and asks.Client again for the pictures (chat_media.py)."""
 
     def __init__(self, home: Path, ids: list, reading: bool, own: tuple = (), access: str = "chat", where: str = "") -> None:
         self.home, self.reading, self.own, self.access, self.where = Path(home), reading, own, access, where
@@ -681,6 +686,8 @@ class Calls:
         if given.get("python") is not None:
             from . import chat_code
             own.append(chat_code.Client(str(Path(spec).parent), given["python"], given["where"]))
+        if given.get("pictures"):
+            own.append(asks.Client(given["pictures"]))
         return cls(home, given["ids"], given["reading"] is not False, tuple(own), given["access"], given["where"])
 
     def own_tools(self) -> list[dict]:

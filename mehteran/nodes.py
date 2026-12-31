@@ -9,6 +9,7 @@ A node type is registered in REGISTRY. Each type declares:
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import html
 import json
@@ -32,6 +33,7 @@ from .ollama import MODEL_NAME as OLLAMA_NAME
 from .placeholders import only_reference, references
 from .placeholders import parse as parse_ref
 from .placeholders import render as render_template
+from .request import Request
 
 ID = r"[a-z][a-z0-9_-]{0,63}"
 ID_RE = re.compile(rf"{ID}\Z")  # \Z, not $: "$" also matches before a final newline
@@ -74,6 +76,7 @@ class Field:
     low: int = 1               # int: the allowed range
     high: int = 10_000_000
     item: bool = False         # template: may use {{item.text}}, {{item.title}}, {{item.index}}, {{item.count}}
+    cards: str = ""            # choice: also "card:<id>", a card of the user that provides this (cards.py)
     basic: bool = False        # shown in the editor's simple panel (the instruction, the model); the rest is advanced
 
 
@@ -101,6 +104,7 @@ class Ctx:
     several_urls: frozenset = frozenset()       # the url inputs with "multiple: true" (one address per line)
     record: Callable[..., None] | None = None  # record(name, started, outcome, until=None, message="") for usage
     log: Path | None = None                     # the node's live log (livelog.py)
+    waiting: threading.Event = field(default_factory=threading.Event)  # set while the step waits for other work: its timeout stands still
     blocked: Callable[[str], float] | None = None  # provider -> until when a known usage limit blocks it (0: free)
     allowed: Callable[[str], bool] | None = None  # a local-only run: whether the model still runs on this computer
     memory: str = ""                            # the user's saved facts as a prompt part (engine.memory_text)
@@ -1723,44 +1727,68 @@ def _image_description(ctx: Ctx) -> str:
         f"\n\n{text}" for _, _, text in upstream_texts(ctx)))
 
 
+def _card_of(ctx: Ctx, choice: str, provides: str):
+    """The card that a step names: "card:<id>" is one of the user."""
+    from . import cards
+    home, card_id = ctx.run_dir.parent.parent, choice.removeprefix("card:")
+    card = cards.find(card_id, home)
+    if card is None:
+        raise NodeError(cards.problem(card_id, home))
+    if card.provides != provides:
+        raise NodeError(t("card_wrong_kind", name=card.name))
+    return card
+
+
+@contextlib.contextmanager
+def _failures():
+    """A stop, a refusal, a failed call to a service, a missing or failed tool, as the engine knows them."""
+    try:
+        yield
+    except InterruptedError:
+        raise Aborted() from None
+    except (ValueError, RuntimeError) as err:
+        raise NodeError(message_of(err)) from err
+
+
+def _made(ctx: Ctx, card, name: str, shape: str, picture: Path | None = None) -> Path:
+    """The file that the card makes of the step's description, in the step's folder."""
+    from . import sockets
+    # The workflow names the card: that allows a paid one, not a free one that becomes paid. The engine ends the
+    # step at its timeout, with its own message; the request's limit is a little later, so that the two never race.
+    request = Request(origin="schedule" if ctx.provider_cfg.get("unattended") else "run",
+                      privacy=ctx.provider_cfg.get("privacy") or "", timeout=ctx.timeout + 15,
+                      allow_paid=frozenset(() if card.cost in ("free", "subscription") else {card.id}))
+
+    def emit(kind: str, **data) -> None:
+        if kind == "waiting":
+            (ctx.waiting.set if data["on"] else ctx.waiting.clear)()
+        elif kind == "progress" and ctx.progress:
+            ctx.progress(data["text"])
+    with _failures():
+        return sockets.make(request, card, _image_description(ctx), shape, ctx.node_dir, name, ctx.run_dir.parent.parent, ctx.abort, emit, picture).path
+
+
 def _image(ctx: Ctx) -> dict:
     from . import images
-    source = ctx.config.get("source") or "openai"
-    shape = ctx.config.get("shape") or "square"
+    source, shape = ctx.config.get("source") or "openai", ctx.config.get("shape") or "square"
     if has_empty_input(ctx, str(ctx.config.get("prompt") or "")):
         raise NodeError(t("ai_input_empty"))
     ctx.node_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        if source == "local":  # drawn on this computer: allowed also when only local models may run
-            from . import imagegen
-            if ctx.progress:
-                ctx.progress(t("image_drawing_here"))
-            data, ext = imagegen.generate(_image_description(ctx), shape, ctx.abort), "png"
-        elif source == "diagram":
-            if not ctx.provider:
-                raise NodeError(t("image_needs_model"))
-            prompt = DATA_PREAMBLE + images.diagram_prompt(instruction(ctx), shape)
-            (ctx.node_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
-            data, ext = images.svg_clean(ask_model(ctx, ctx.node_dir / "prompt.txt", f"attempt-{ctx.attempt}")), "svg"
-        else:
-            if ctx.provider_cfg.get("privacy") == "local":
-                raise NodeError(t("privacy_refused", name=images.CLOUD[source]))
-            from . import video_media
-            if ctx.progress:
-                ctx.progress(t("image_calling", name=images.CLOUD[source]))
-            data, ext = images.cloud(source, _image_description(ctx), shape, ctx.abort,
-                                     video_media.credentials(ctx.run_dir.parent.parent))
-    except InterruptedError:
-        raise Aborted() from None
-    except (ValueError, RuntimeError) as err:  # ImageError, a failed call to the service, ToolError of imagegen
-        raise NodeError(str(err)) from err
-    path = ctx.node_dir / f"image.{ext}"
-    path.write_bytes(data)
+    if source != "diagram":
+        card = next((card for card in images.CARDS if card.connect["source"] == source), None) or _card_of(ctx, source, "image.generate")
+        return {"image": _made(ctx, card, "image", shape)}
+    if not ctx.provider:
+        raise NodeError(t("image_needs_model"))
+    path = ctx.node_dir / "image.svg"
+    with _failures():
+        prompt = DATA_PREAMBLE + images.diagram_prompt(instruction(ctx), shape)
+        (ctx.node_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
+        path.write_bytes(images.svg_clean(ask_model(ctx, ctx.node_dir / "prompt.txt", f"attempt-{ctx.attempt}")))
     return {"image": path}
 
 
 register(NodeType("image.generate", {
-    "source": Field("choice", default="openai", label=_l("Kaynak", "Source"), basic=True, options=(
+    "source": Field("choice", default="openai", label=_l("Kaynak", "Source"), basic=True, cards="image.generate", options=(
         ("openai", _l("OpenAI (GPT Image)", "OpenAI (GPT Image)")),
         ("gemini", _l("Google Gemini (Nano Banana)", "Google Gemini (Nano Banana)")),
         ("diagram", _l("Diyagram: adımın modeli SVG çizer", "Diagram: the step's model draws an SVG")),
@@ -1788,6 +1816,36 @@ register(NodeType("image.generate", {
                    "adımın modeliyle bir diyagram (SVG).",
                    "Creates one picture from a description: an image (PNG) with OpenAI, Gemini or on this computer, or a "
                    "diagram (SVG) drawn by the step's model.")))
+
+
+# --- video.generate: a video from a description, made by a card of the user (mehteran/cards.py) -------------------
+
+def _video_generate(ctx: Ctx) -> dict:
+    if has_empty_input(ctx, str(ctx.config.get("prompt") or "")):
+        raise NodeError(t("ai_input_empty"))
+    card = _card_of(ctx, ctx.config["card"], "video.generate")
+    pictures = [value for ref, _ in (ctx.upstream(pictures=True) if ctx.upstream else []) if ref.endswith(".image") and (value := ctx.value(ref)).strip()]
+    if len(pictures) > 1 and "image" in card.reads:
+        raise NodeError(t("card_needs_picture", name=card.name))
+    return {"video": _made(ctx, card, "video", ctx.config.get("shape") or "wide", Path(pictures[0]) if pictures else None)}
+
+
+register(NodeType("video.generate", {
+    "card": Field("choice", True, label=_l("Video modeli", "Video model"), basic=True, cards="video.generate",
+                  help=_l("Kurulum'da eklediğiniz bir video modelinin kartı.", "The card of a video model that you added in Setup.")),
+    "prompt": Field("template", True, label=_l("Videonun tarifi", "Description of the video"), widget="area", basic=True,
+                    help=_l("Ne görünecek ve nasıl hareket edecek. Bağlı adımların metni tarifin sonuna eklenir. Kart bir resimle başlıyorsa bir "
+                            "resim adımı bağlayın.",
+                            "What is seen and how it moves. The texts of the connected steps are added after the description. When the card "
+                            "starts from a picture, connect one image step.")),
+    "shape": Field("choice", default="wide", label=_l("Biçim", "Shape"), basic=True, options=(
+        ("wide", _l("Geniş (16:9)", "Wide (16:9)")),
+        ("tall", _l("Uzun, telefon (9:16)", "Tall, a phone (9:16)")),
+        ("square", _l("Kare (1:1)", "Square (1:1)"))))},
+    lambda c: {"video": "file"}, _video_generate, default_timeout=3600,
+    label=_l("Video üret", "Generate a video"),
+    description=_l("Bir tariften, istenirse bir resimden başlayarak, eklediğiniz bir modelle kısa bir video üretir.",
+                   "Makes a short video from a description, and from a start picture if you like, with a model that you added.")))
 
 
 # --- video.make: the pictures of the connected image steps and a narration become an MP4 (mehteran/movie.py) ------

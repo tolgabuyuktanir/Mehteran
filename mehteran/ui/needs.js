@@ -11,7 +11,7 @@ const needUrl = (id, what) => `/api/${id === "pdf" ? "tools" : "local-tools"}/${
 async function ensureStepTools(ask) {
   const load = () => api("POST", "/api/needs", ask);
   let now = await load();
-  const open = () => now.connections.length || now.skills.length;
+  const open = () => now.connections.length || now.skills.length || now.cards.length;
   if (!open() && !now.allow.length) return true;
   const dialog = $("#confirm-dialog");
   return new Promise((resolve) => {
@@ -45,7 +45,10 @@ async function ensureStepTools(ask) {
             : c.state === "missing" ? link("#setup/add", S("step_needs_open")) : link("#setup/connections", S("step_needs_setup"))),
           h("p", {class: "small"}, S("step_connection_" + c.state)), steps(c.steps))),
         ...now.skills.map((s) => h("li", {class: "need-row", "data-id": s.id},
-          h("div", {class: "row"}, h("b", {class: "grow"}, s.id), link("#setup/add", S("step_needs_open"))), h("p", {class: "small"}, S("step_skill_state")), steps(s.steps)))]);
+          h("div", {class: "row"}, h("b", {class: "grow"}, s.id), link("#setup/add", S("step_needs_open"))), h("p", {class: "small"}, S("step_skill_state")), steps(s.steps))),
+        // a model of the user's own that the step names and that is not here, is off or cannot be read (cards.py)
+        ...now.cards.map((c) => h("li", {class: "need-row"},
+          h("div", {class: "row"}, h("b", {class: "grow", dir: "auto"}, L(c.step) || c.step), link("#setup/keys", S("go_setup"))), h("p", {class: "small", dir: "auto"}, c.problem)))]);
       ok.textContent = S(asks ? "step_allow" : "step_needs_again");
     };
     const go = async (e) => {

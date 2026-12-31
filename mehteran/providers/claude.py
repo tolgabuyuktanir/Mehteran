@@ -47,6 +47,11 @@ A chat turn (chat_argv; flags from `claude --help`, and each line below seen in 
     counts as a file change there and did not go to the check; one to a file outside the folder or into .git did, and was
     blocked. The web tools have no allow rule in this mode, or a fetch would skip the check: a file read outside the folder
     could leave in an address. Without the rule a fetch and a search still worked.
+  - "edit" with commands and chat["sandbox"] (macOS, docs/decisions/0002-command-sandbox.md): the same --settings adds
+    Claude Code's own sandbox (sandbox_settings): the shell commands run with no network, write only in the folder and the
+    temporary folder, and cannot read chat["home"]. The keys are from Claude Code's settings documentation; not yet tried
+    with a real call. The user's own sandbox settings are loaded too (--setting-sources user) and their lists add to these
+    (for example an allowed host or an excludedCommands entry of the user).
   - An unattended turn (chat["unattended"], a schedule): WebFetch leaves the allow rules and is denied: it is not in
     the session (ToolSearch did not find it, a call was refused). Nobody reads along: a file of the folder could
     make the model send folder content to an address. WebSearch stays.
@@ -98,12 +103,24 @@ def _inside(folder: str) -> str:
     return f"/{path.rstrip('/')}/**"
 
 
-def guard_settings(folder: str, commands: str = "", edits: bool = False, auto_home: str = "") -> str:
+def sandbox_settings(home: str) -> dict:
+    """The "sandbox" of --settings (Claude Code's own sandbox; keys from its settings documentation, docs/decisions/0002): the
+    shell commands run in it, with no way out (allowUnsandboxedCommands false) and no run without it (failIfUnavailable). They
+    write only in the working folder, the --add-dir folders and the user's temporary folder (its default); no host is allowed
+    (strictAllowlist: an unlisted host is refused, not asked); `home`, Mehteran's data folder, cannot be read. The approval
+    stays as it is: autoAllowBashIfSandboxed false, so command_guard.py and the auto mode's check still decide."""
+    hidden = list(dict.fromkeys((Path(home).resolve().as_posix(), Path(home).as_posix())))  # the real path is what the OS checks
+    return {"enabled": True, "autoAllowBashIfSandboxed": False, "allowUnsandboxedCommands": False, "failIfUnavailable": True,
+            "network": {"allowedDomains": [], "strictAllowlist": True}, "filesystem": {"denyRead": hidden}}
+
+
+def guard_settings(folder: str, commands: str = "", edits: bool = False, auto_home: str = "", sandbox_home: str = "") -> str:
     """The --settings of an "edit" turn: folder_guard.py as a PreToolUse hook of the file tools, and with commands (the
     spec file of command_guard.py) that guard as a hook of the shell tools. The shell hook waits for the user's answer
     (timeout), and its failure refuses the command (onFailure "block", Claude Code 2.1.295 and later; from the hooks
     documentation, not tried). auto_home: Mehteran's data folder, for a turn in Claude Code's auto mode: that mode may not use
-    it, and what it would ask comes to the user (PermissionRequest). The command is quoted for a POSIX shell (on Windows the hook command was not tried)."""
+    it, and what it would ask comes to the user (PermissionRequest). sandbox_home: Mehteran's data folder, for a turn whose
+    commands run in the sandbox (sandbox_settings). The command is quoted for a POSIX shell (on Windows the hook command was not tried)."""
     def line(script: str, arg: str) -> str:
         return " ".join(shlex.quote(part) for part in (sys.executable, "-I", str(Path(__file__).with_name(script)), arg))
     hooks = [{"matcher": "Write|Edit|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": line("folder_guard.py", folder)}]}]
@@ -119,6 +136,8 @@ def guard_settings(folder: str, commands: str = "", edits: bool = False, auto_ho
         settings["permissions"] = {"deny": [f"Read({_inside(auto_home)})"]}
         settings["autoMode"] = {"hard_deny": ["$defaults", f"Reading, listing, copying, changing or sending anything in the folder "
                                               f"{auto_home}, however its path is written or built: it holds the user's keys."]}
+    if commands and sandbox_home:
+        settings["sandbox"] = sandbox_settings(sandbox_home)
     return json.dumps(settings)
 
 
@@ -197,7 +216,8 @@ class Claude(Adapter):
                     "--allowedTools", *allowed, *rules, "--permission-prompts", "none", "--add-dir", folder]
             argv += ["--disallowedTools", *denied] if denied else []
             argv += ["--mcp-config", *files] if files else []
-            argv += ["--settings", guard_settings(folder, commands, bool(chat.get("edits_asked")), auto_home)] if access == "edit" else []
+            sandbox_home = str(chat.get("home") or "") if commands and chat.get("sandbox") else ""
+            argv += ["--settings", guard_settings(folder, commands, bool(chat.get("edits_asked")), auto_home, sandbox_home)] if access == "edit" else []
             argv += ["--append-system-prompt", system] if system else []
         else:
             return None

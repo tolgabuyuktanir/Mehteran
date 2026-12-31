@@ -12,6 +12,8 @@
 - `conversations/<id>/`: one folder per conversation of the Chat tab: its messages and their files.
 - `configurations/`: the Setup tab's settings (model order, calls at once, API-key permission), the schedules, the connections and the memory of the Chat tab.
 
+Mehteran prepares the problem report on this computer. It leaves only when you choose to share it, including when you open the draft on GitHub.
+
 ## Files that hold secrets
 
 Two files in `configurations/` hold secrets. Do not share them and do not attach them to a bug report:

@@ -3,7 +3,8 @@ parts of the work to other models while it does (chat.py).
 
 The lead has two tools of Mehteran's own MCP server (tool_server.py; local_agent.py for a local model): give_tasks and
 wait_for_tasks. The two sides meet in <turn>/asks/<attempt>/: Client, in the process of the lead's tool, writes
-<n>.request.json; Served, in Mehteran, runs the tasks and writes <n>.reply.json. There is no network address and no token.
+<n>.request.json; Served, in Mehteran, runs the tasks and writes <n>.reply.json (Serving: the loop that answers such calls).
+There is no network address and no token.
 
 The limits are checked here, whatever the request says: MAX_TASKS tasks in a turn, AT_ONCE at the same time, only a model
 of the roster that the turn began with, only the file access that the chat has. The tasks run at the same time. One that changes
@@ -148,23 +149,17 @@ def _name(path: str) -> str:
     return json.dumps(re.sub(r"[<>\s\x00-\x1f\x7f-\x9f]+", " ", path)[:200], ensure_ascii=False)
 
 
-class Served:
-    """Mehteran's side, for one attempt of a turn: `with Served(...)` runs the tasks until the block ends, and then stops
-    those that still run. run(item, number, abort, seconds, stop) does one task and returns its result; it may add to the item.
-    after() is called when all have ended.
-    items: the list that the turn shows; it changes under `lock`."""
+class Serving:
+    """Mehteran's side of the calls that a Client writes into `folder`, for one attempt of a turn: `with` answers them until the block
+    ends, each in a thread of its own, and then waits for these threads. answer(tool, arguments) gives {"text"} or {"error"};
+    ended() is called when the block ends, after `abort` is set. Also for the pictures of a chat (chat_media.py)."""
 
-    def __init__(self, folder: Path, models: list[dict], files: tuple, timeout: float, lang: str, items: list, lock, run, apart: bool = True,
-                 after=lambda: None, attachments: tuple = ()):
-        self.folder, self.models, self.files, self.lang, self.items, self.lock, self.run = folder, models, files, lang, items, lock, run
-        self.end = time.monotonic() + timeout - min(RESERVE_SECONDS, timeout / 4)
-        self.apart, self.after, self.attachments = apart, after, attachments
+    def __init__(self, folder: Path, lang: str, tools: list[dict]):
+        self.folder, self.lang = folder, lang
         self.abort = threading.Event()
-        self.changed = threading.Condition(lock)
-        self.given: set[int] = set()  # the tasks whose results the lead has
         self.threads: list[threading.Thread] = []
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "tools.json").write_text(json.dumps(definitions(models, files, apart, attachments)), encoding="utf-8")
+        (folder / "tools.json").write_text(json.dumps(tools), encoding="utf-8")
 
     def __enter__(self):
         self._thread(self._serve)
@@ -172,11 +167,15 @@ class Served:
 
     def __exit__(self, *exc) -> None:
         self.abort.set()
-        with self.changed:
-            self.changed.notify_all()
+        self.ended()
         for thread in self.threads:  # a task that changes files must have ended before the turn does; the list may grow until the first ended
             thread.join(60)
-        self.after()
+
+    def ended(self) -> None:
+        pass
+
+    def answer(self, tool: str, arguments: dict) -> dict:
+        raise NotImplementedError
 
     def _thread(self, target, *args) -> None:
         def work() -> None:
@@ -213,13 +212,41 @@ class Served:
                 data = json.loads(request.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass
-        if not isinstance(data, dict) or data.get("tool") not in (GIVE, WAIT):
+        if not isinstance(data, dict) or not isinstance(data.get("tool"), str):
             return {"error": f"A call may have at most {REQUEST_BYTES} bytes."}
-        if data["tool"] == WAIT:
+        return self.answer(data["tool"], data["arguments"] if isinstance(data.get("arguments"), dict) else {})
+
+
+class Served(Serving):
+    """The tasks of one attempt of a turn: `with Served(...)` runs the tasks until the block ends, and then stops
+    those that still run. run(item, number, abort, seconds, stop) does one task and returns its result; it may add to the item.
+    after() is called when all have ended.
+    items: the list that the turn shows; it changes under `lock`."""
+
+    def __init__(self, folder: Path, models: list[dict], files: tuple, timeout: float, lang: str, items: list, lock, run, apart: bool = True,
+                 after=lambda: None, attachments: tuple = ()):
+        self.models, self.files, self.items, self.lock, self.run = models, files, items, lock, run
+        self.end = time.monotonic() + timeout - min(RESERVE_SECONDS, timeout / 4)
+        self.apart, self.after, self.attachments = apart, after, attachments
+        self.changed = threading.Condition(lock)
+        self.given: set[int] = set()  # the tasks whose results the lead has
+        super().__init__(folder, lang, definitions(models, files, apart, attachments))
+
+    def __exit__(self, *exc) -> None:
+        super().__exit__(*exc)
+        self.after()
+
+    def ended(self) -> None:
+        with self.changed:
+            self.changed.notify_all()
+
+    def answer(self, tool: str, given: dict) -> dict:
+        if tool not in (GIVE, WAIT):
+            return {"error": f"A call may have at most {REQUEST_BYTES} bytes."}
+        if tool == WAIT:
             with self.lock:
                 mine = [n for n in range(len(self.items)) if n not in self.given]
             return {"text": self._results(mine) if mine else "No task runs, and you have all results."}
-        given = data.get("arguments") if isinstance(data.get("arguments"), dict) else {}
         with self.lock:
             found = self._checked(given.get("tasks"))
             if isinstance(found, str):

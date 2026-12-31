@@ -8,6 +8,7 @@ import sys
 import threading
 import unittest
 import urllib.request
+from dataclasses import replace
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -16,7 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mehteran_support import HomeCase, ai, workflow  # noqa: E402
 
-from mehteran import images, imagegen, localtools, schema, video_media  # noqa: E402
+from mehteran import artifacts, cards, images, imagegen, localtools, policy, schema, sockets, video_media  # noqa: E402
+from mehteran.request import Request  # noqa: E402
 from mehteran.web import App, make_handler  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
@@ -26,6 +28,8 @@ KEYS = {"openai_key": "fixture-openai-key", "gemini_key": "fixture-gemini-key"}
 def image_node(node_id: str, source: str, prompt: str, **extra) -> str:
     more = "".join(f", {k}: {v}" for k, v in extra.items())
     return (f"  - {{id: {node_id}, type: image.generate, config: {{source: {source}, prompt: {json.dumps(prompt)}{more}}}}}\n")
+
+BINARY = imagegen.binary  # HomeCase hides what this computer has installed
 
 
 class CloudTests(HomeCase):
@@ -230,7 +234,8 @@ class LocalTests(RunTests):
             got.append((url, sha256))
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(b"12345")
-        with mock.patch.object(imagegen, "MODEL_FILES", files), mock.patch.object(imagegen, "install_archive", side_effect=archive), \
+        with mock.patch.object(imagegen, "binary", BINARY), mock.patch.object(imagegen, "MODEL_FILES", files), \
+                mock.patch.object(imagegen, "install_archive", side_effect=archive), \
                 mock.patch.object(imagegen, "download_verified", side_effect=download), \
                 mock.patch.object(imagegen, "platform_key", return_value=("darwin", "arm64")), mock.patch("sys.stdout"):
             self.assertFalse(imagegen.status()["installed"])
@@ -241,6 +246,186 @@ class LocalTests(RunTests):
         self.assertEqual(got[0], (f"{imagegen.RELEASE}/{imagegen.ASSETS[('darwin', 'arm64')][0]}", imagegen.ASSETS[("darwin", "arm64")][1]))
         self.assertEqual(got[1], ("https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/"
                                   "z_image_turbo-Q4_K.gguf", files[0][4]))
+
+
+class MakeTests(HomeCase):
+    """images.make: the one way to a picture, for the step and for a chat. The drawing is a fake."""
+
+    LOCAL, OPENAI, GEMINI = images.CARDS
+
+    def setUp(self):
+        super().setUp()
+        self.running, self.drawn = 0, []
+        self.started, self.go_on = threading.Semaphore(0), threading.Event()
+        self.go_on.set()
+        generate = mock.patch.object(imagegen, "generate", side_effect=self.generate)
+        self.fake = generate.start()
+        self.addCleanup(generate.stop)
+
+    def generate(self, prompt, shape, abort, timeout):
+        self.running += 1
+        self.drawn.append((prompt, self.running))
+        self.started.release()
+        try:
+            while not self.go_on.wait(0.01):
+                if abort.is_set():
+                    raise InterruptedError()
+            if prompt == "FAIL":
+                raise localtools.ToolError("fake failure")
+            return PNG
+        finally:
+            self.running -= 1
+
+    def make(self, card=LOCAL, prompt="A red apple", name="apple", abort=None, emit=None, **limits):
+        return images.make(Request(**limits), card, prompt, "wide", self.tmp / "out", name, self.home, abort or threading.Event(), emit)
+
+    def in_thread(self, prompt, abort):
+        result = []
+
+        def work():
+            try:
+                result.append(self.make(prompt=prompt, name=prompt, abort=abort))
+            except Exception as err:  # noqa: BLE001 - checked by the test
+                result.append(err)
+        thread = threading.Thread(target=work, daemon=True)
+        thread.start()
+        return thread, result
+
+    def test_the_picture_its_origin_and_the_events(self):
+        events = []
+        made = self.make(privacy="local", timeout=90, emit=lambda kind, **data: events.append((kind, data)))
+        self.assertEqual(made, artifacts.Artifact("image", self.tmp / "out" / "apple.png", "image/png", "image-local", "local"))
+        self.assertEqual(made.path.read_bytes(), PNG)
+        self.assertEqual(events, [("progress", {"text": "Drawing the picture on this computer…"}), ("artifact", {"artifact": made})])
+        self.assertEqual(self.fake.call_args.args[3], 90)
+
+    def test_a_card_that_became_cloud_or_paid_is_refused_right_before_the_work(self):
+        for change, limits, why in (({"runs": "cloud"}, {"privacy": "local"}, "chat_privacy_refused"), ({"cost": "paid"}, {}, "card_paid_refused")):
+            now = replace(self.LOCAL, **change)
+            self.assertIsNone(policy.check(Request(**limits), self.LOCAL))  # when the request was accepted
+            with self.subTest(why), mock.patch.object(images, "CARDS", (now,)), self.assertRaises(images.ImageError) as caught:
+                self.make(**limits)
+            self.assertEqual(getattr(caught.exception.args[0], "key", caught.exception.args[0]), why)
+        self.fake.assert_not_called()
+
+    def test_a_card_that_changes_while_the_work_waits_is_refused(self):
+        self.go_on.clear()
+        first, _ = self.in_thread("first", threading.Event())
+        self.assertTrue(self.started.acquire(timeout=10))
+        second, result = self.in_thread("second", threading.Event())
+        with mock.patch.object(images, "CARDS", (replace(self.LOCAL, cost="paid"),)):
+            self.go_on.set()
+            first.join(10)
+            second.join(10)
+        self.assertIsInstance(result[0], images.ImageError)
+        self.assertEqual([prompt for prompt, _ in self.drawn], ["first"])
+
+    def test_a_paid_source_runs_only_when_that_card_is_allowed(self):
+        video_media.save(self.home, KEYS)
+        answer = json.dumps({"data": [{"b64_json": base64.b64encode(PNG).decode()}]}).encode()
+        with mock.patch.object(video_media, "_post", return_value=answer) as post:
+            for allowed in ((), {self.GEMINI.id}):
+                with self.assertRaises(images.ImageError):
+                    self.make(self.OPENAI, allow_paid=allowed)
+            post.assert_not_called()
+            self.assertEqual(self.make(self.OPENAI, allow_paid={self.OPENAI.id}).made_by, "image-openai")
+
+    def test_the_second_drawing_waits_for_the_first(self):
+        self.go_on.clear()
+        threads = [self.in_thread(prompt, threading.Event()) for prompt in ("first", "second")]
+        self.assertTrue(self.started.acquire(timeout=10))
+        self.assertFalse(self.started.acquire(timeout=0.4))
+        self.go_on.set()
+        for thread, result in threads:
+            thread.join(10)
+            self.assertIsInstance(result[0], artifacts.Artifact)
+        self.assertEqual([running for _, running in self.drawn], [1, 1])
+
+    def test_a_stop_ends_the_wait_and_leaves_the_first_alone(self):
+        self.go_on.clear()
+        first, drawn = self.in_thread("first", threading.Event())
+        self.assertTrue(self.started.acquire(timeout=10))
+        abort = threading.Event()
+        second, stopped = self.in_thread("second", abort)
+        second.join(0.3)
+        self.assertTrue(second.is_alive())
+        abort.set()
+        second.join(1)
+        self.assertFalse(second.is_alive())
+        self.assertIsInstance(stopped[0], InterruptedError)
+        self.assertTrue(first.is_alive())
+        self.go_on.set()
+        first.join(10)
+        self.assertIsInstance(drawn[0], artifacts.Artifact)
+        self.assertEqual([prompt for prompt, _ in self.drawn], ["first"])
+
+    def test_the_next_drawing_begins_after_a_failure_or_a_stop(self):
+        with self.assertRaises(localtools.ToolError):
+            self.make(prompt="FAIL")
+        self.go_on.clear()
+        abort = threading.Event()
+        thread, result = self.in_thread("stopped", abort)
+        self.started.acquire(timeout=10)
+        self.started.acquire(timeout=10)
+        abort.set()
+        thread.join(10)
+        self.assertIsInstance(result[0], InterruptedError)
+        self.go_on.set()
+        self.assertEqual(self.make().kind, "image")
+
+    def test_ready_says_what_is_missing(self):
+        with mock.patch.dict(os.environ, {"OPENAI_API_KEY": "", "GEMINI_API_KEY": ""}):
+            self.assertIn("API key", cards.ready(self.GEMINI, self.home))
+            video_media.save(self.home, KEYS)
+            self.assertIsNone(cards.ready(self.GEMINI, self.home))
+        for program, models in ((None, True), (Path("sd-cli"), False), (Path("sd-cli"), True)):
+            with mock.patch.object(imagegen, "binary", return_value=(program, None)), \
+                    mock.patch.object(imagegen, "models_ready", return_value=models):
+                self.assertEqual(cards.ready(self.LOCAL, self.home) is None, bool(program and models))
+
+
+class StepTests(HomeCase):
+    """What the step asks sockets.make for."""
+
+    def test_a_step_allows_only_the_paid_source_that_it_names(self):
+        engine, asked = self.engine(), {}
+
+        def make(request, card, prompt, shape, folder, name, *rest):
+            asked[card.connect["source"]] = request
+            (folder / f"{name}.png").write_bytes(PNG)
+            return artifacts.Artifact("image", folder / f"{name}.png", "image/png", card.id, request.privacy)
+        with mock.patch.object(sockets, "make", side_effect=make):
+            for source, privacy in (("openai", ""), ("gemini", ""), ("local", "local")):
+                run_id = engine.start(workflow(image_node("pic", source, "A red apple", shape="wide"), []), privacy=privacy)
+                self.assertEqual(engine.wait(run_id, 30), "succeeded")
+        self.assertEqual({source: (set(r.allow_paid), r.privacy, r.origin) for source, r in asked.items()}, {
+            "openai": ({"image-openai"}, "", "run"), "gemini": ({"image-gemini"}, "", "run"), "local": (set(), "local", "run")})
+
+    def test_a_refusal_keeps_its_key_so_that_it_can_be_shown_in_another_language(self):
+        engine = self.engine()
+        run_id = engine.start(workflow(image_node("pic", "openai", "A red apple"), []), privacy="local")
+        self.assertEqual(engine.wait(run_id, 30), "failed")
+        self.assertEqual(engine.get(run_id)["nodes"]["pic"]["error_key"], "privacy_refused")
+
+    def test_a_missing_tool_keeps_its_key_so_that_the_run_page_offers_it(self):
+        engine = self.engine()
+        with mock.patch.object(imagegen, "binary", return_value=(None, None)):
+            run_id = engine.start(workflow(image_node("pic", "local", "A red apple"), []))
+            self.assertEqual(engine.wait(run_id, 30), "failed")
+        info = engine.get(run_id)["nodes"]["pic"]
+        self.assertEqual((info["error_key"], info["needs"]), ("image_local_missing", "image"))
+
+    def test_the_timeout_of_a_step_keeps_its_message(self):
+        def draw(prompt, shape, abort, timeout):
+            self.assertGreater(timeout, 1)
+            abort.wait(20)
+            raise InterruptedError()
+        engine = self.engine()
+        step = image_node("pic", "local", "A red apple").replace("config:", "timeout: 1, retries: 0, config:")
+        with mock.patch.object(imagegen, "generate", side_effect=draw):
+            run_id = engine.start(workflow(step, []))
+            self.assertEqual(engine.wait(run_id, 30), "failed")
+        self.assertEqual(engine.get(run_id)["nodes"]["pic"]["error_key"], "node_timeout")
 
 
 if __name__ == "__main__":

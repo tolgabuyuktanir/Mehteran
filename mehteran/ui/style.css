@@ -685,6 +685,7 @@ details.advanced > .node-settings { gap: 12px; }
 .about-pop h3 { margin: 8px 0 0; }
 .about-links { list-style: none; margin: 0; padding: 0; line-height: 24px; }
 .about-links .linkish { color: var(--link); text-decoration: underline; }
+#bug-report-text { min-height: 220px; resize: vertical; }
 .foot-path { word-break: break-all; }
 .side-foot { position: relative; }
 .side-about { display: flex; justify-content: space-between; }
@@ -1043,6 +1044,9 @@ dialog.draft-dialog { width: min(680px, calc(100vw - 32px)); }
 .sched-box { gap: 8px; }
 .sched-days { flex-wrap: wrap; gap: 6px 12px; }
 .sched-box input[type=number] { width: 5em; }
+.sched-folder { gap: 6px; }
+.sched-folder input[type=text] { width: 100%; }
+.sched-folder > p { margin: 0; }
 .rl-schedule { flex-wrap: wrap; }
 .rl-schedule-actions { width: 100%; gap: 6px; padding: 0 10px 8px; flex-wrap: wrap; }
 .book-list li .rl-schedule-actions button { width: auto; min-height: var(--h-xs); padding: 1px 8px; font-size: var(--t-meta); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -1053,6 +1057,11 @@ dialog.draft-dialog { width: min(680px, calc(100vw - 32px)); }
 pre.json-view { font: var(--t-ui)/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
 .share-box .row { gap: 8px; flex-wrap: wrap; }
 .share-box input { flex: 1; min-width: 180px; }
+.import-sources { display: flex; flex-direction: column; gap: 10px; }
+.import-url { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.import-url-row { gap: 8px; flex-wrap: wrap; }
+.import-url-row input { flex: 1 1 240px; min-width: 0; }
+.import-url .notice { margin: 4px 0 0; }
 .preview-prompt { margin-top: 10px; }
 .preview-prompt p { margin: 0 0 4px; }
 .preview-prompt pre.code { max-height: 260px; direction: ltr; text-align: left; }

@@ -1,5 +1,15 @@
 # Sorun giderme
 
+## Sorun bildirme
+
+1. Kenar çubuğunun altındaki sürüm numarasına, ardından **Sorun bildir** düğmesine tıklayın.
+2. **Ne oldu?** alanında ne yaptığınızı ve ne gördüğünüzü yazın. Raporu gözden geçirin, değiştirmek veya çıkarmak istediğiniz yerleri düzenleyin.
+3. Raporu kopyalamak için **Kopyala**, GitHub'da bir taslak açmak için **GitHub'da bir sorun kaydı aç** düğmesine tıklayın. Rapor taslak bağlantısına sığmazsa Mehteran tam metni panoya kopyalar. Metni sorun kaydına yapıştırabilirsiniz. Sorun kaydını GitHub'da siz gönderirsiniz.
+
+Rapor, Mehteran sürümünü ve biliniyorsa kurulum yöntemini, işletim sistemini, işlemci mimarisini, Python sürümünü ve arayüz dilini listeler. Her yapay zekâ aracının kurulu olup olmadığını, sürümünü ve oturum durumunu gösterir. Hesap adlarını ve e-posta adreslerini içermez. Yerel Doctor denetimlerinin sonuçlarını ve varsa son başarısız çalıştırmanın iş akışı kimliğini, başarısız adımını, hata mesajını ve adım günlüğünün son 40 satırını içerir.
+
+Mehteran ev klasörünüzün yolunu `~` ile değiştirir. E-posta adreslerini, tanıyabildiği anahtarları ve belirteçleri, ayrıca URL sorgularını kaldırır. Rapor bu bilgisayarda hazırlanır ve hiçbir bilgi otomatik olarak gönderilmez.
+
 ## macOS dosyayı açamadığını söylüyor
 
 **Sistem Ayarları** → **Gizlilik ve Güvenlik**'i açın, aşağı kaydırın, `Open Mehteran.command` için **Yine de Aç**'a tıklayın ve onaylayın. Eski macOS sürümlerinde `Open Mehteran.command` dosyasına sağ tıklayıp **Aç**'ı seçin. "Uygun erişim izinleriniz yok" mesajını görürseniz Terminal'i açın, `sh` yazın (bir boşlukla), dosyayı pencereye sürükleyin ve Enter'a basın.

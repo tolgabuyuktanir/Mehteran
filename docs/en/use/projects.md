@@ -44,6 +44,7 @@ A project keeps what matters in its folder, as plain files that you can read and
 ## Work in the folder
 
 - **The mode** of each chat says what the tool may do: plan, change files with or without asking, and run commands with your approval. See [What the model may do](chat.md#what-the-model-may-do-the-mode).
+- **Run commands in a sandbox** (macOS; on by default, in the project settings next to the commands): the commands of the project's chats get no network and write only in the project folder. While it is on, a chat of the project cannot turn it off. Turn it off for a command that needs the network, for example `npm install`.
 - **Undo** under each reply takes back the files that the message changed.
 - **Open in VS Code** opens the folder, or a changed file at its line.
 - Claude Code and Antigravity CLI can open the files, and Codex CLI after one small install. Other models get only `AGENTS.md` and `docs/status.md`; the message field says so.
