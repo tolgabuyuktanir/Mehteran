@@ -426,13 +426,23 @@ class ClaudeAuto(unittest.TestCase):
                         f"cd {root}/work/app && npm test", "cd -- src && ls", "grep cd a.txt", f"cd '{root}/work/app' && ls"):
             self.assertEqual(self.call(command)[1], [], command)
 
+    def test_many_changes_of_folder_are_followed_or_asked(self):
+        deep = self.work.joinpath(*"abcdefghij")
+        deep.mkdir(parents=True)
+        self.assertEqual(self.call("cd ..; " * 12 + "cat Libr*/*/*/k", cwd=str(deep))[0], "allow")
+        self.assertEqual(len(self.call("cd ..; " * 12 + "cat Libr*/*/*/k", cwd=str(deep))[1]), 1)
+        self.assertEqual(len(self.call("; ".join(f"cd {name}" for name in "abcdefgh"))[1]), 1)
+        self.assertEqual(self.call("cd a; cd b; cd c; ls")[1], [])
+
     def test_a_drive_letter_in_a_change_of_folder(self):
         """The paths of Windows, on every system."""
         home, work = "C:\\Users\\me\\Library\\Store Box\\data", "C:\\Users\\me\\work\\app"
         with mock.patch.object(command_guard.os, "path", ntpath), mock.patch.object(command_guard.os, "sep", "\\"):
-            for command in ("cd C:/Users/me/work/app && npm test", "cd 'C:/Users/me/work/app' && ls", "cd D:/x && ls"):
+            for command in ("cd C:/Users/me/work/app && npm test", "cd 'C:/Users/me/work/app' && ls", "cd D:/x && ls",
+                            "cd \"C:\\Users\\me\\work\\app\" && npm test", "cd C:\\Users\\me\\work\\app && ls", "cd src\\app && ls"):
                 self.assertFalse(command_guard.reaches_home(command, home, work), command)
-            for command in ("cd C:/Users/me && cat Libr*/*/*/k", "cd 'C:/Users/me/Library/Store Box' && cat d*/k", "cd C:/ && cat U*/me/L*/S*/d*/k", "cd C: && ls"):
+            for command in ("cd C:/Users/me && cat Libr*/*/*/k", "cd 'C:/Users/me/Library/Store Box' && cat d*/k", "cd C:/ && cat U*/me/L*/S*/d*/k", "cd C: && ls",
+                            "cd 'C:\\Users\\me' && cat Libr*/*/*/k", "cd '..\\..' && cat Libr*/*/*/k", "cd \\.. && cd \\.. && cat Libr*/*/*/k"):
                 self.assertTrue(command_guard.reaches_home(command, home, work), command)
 
     @unittest.skipIf(os.name == "nt", "links need a right on Windows")

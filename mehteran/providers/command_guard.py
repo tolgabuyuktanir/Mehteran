@@ -348,10 +348,13 @@ def reaches_home(command: str, home: str, cwd: str) -> bool:
     kept_spaces = re.sub(r"\\ |\"[^\"]*\"|'[^']*'", lambda found: found[0].replace("\\ ", " ").replace(" ", "\0"), command)
     starts = [cwd]
     moves = re.sub(r"\\(.)", r"\1", kept_spaces.replace('"', "").replace("'", "")) if os.sep == "/" else kept_spaces.replace('"', "").replace("'", "")
-    for found in re.finditer(r"(?<![\w./-])(cd|pushd|popd|-C)(?![\w./-])(?:[ \t]+(?:--[ \t]+)?((?:[A-Za-z]:(?=/)|~)?[\w./@+\0-]+)(?=[ \t]*(?:$|[;&|)\n])))?", moves):
+    for found in re.finditer(r"(?<![\w./-])(cd|pushd|popd|-C)(?![\w./-])(?:[ \t]+(?:--[ \t]+)?((?:[A-Za-z]:(?=[/\\])|~)?[\w./\\@+\0-]+)(?=[ \t]*(?:$|[;&|)\n])))?", moves):
         if found[2] and not found[2].startswith("-") and found[1] != "popd":
             target = os.path.expanduser(found[2].replace("\0", " "))
-            starts += [os.path.join(start, target) for start in list(starts)[:64]]
+            # a backslash parts the folders of a quoted path of Windows; without quotes the shell drops it: both
+            starts = list(dict.fromkeys(starts + [os.path.normpath(os.path.join(start, to)) for start in starts for to in {target, target.replace("\\", "")}]))
+            if len(starts) > 64:  # too many changes to follow
+                return True
         elif found[1] != "-C":  # the home folder, an earlier folder, or one that the shell builds: what follows starts there
             return True
     words_seen = set()
