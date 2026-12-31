@@ -13,7 +13,8 @@
 | `code.python` | Runs Python code in a sandbox: totals, tables, charts, files. See [Python code steps](../reference/python-steps.md). | `code`, `packages` |
 | `ai.agent` | Browser agent: a model opens the sites that you list and reads them. After an approval it can fill in forms. See [Browser agent steps](../reference/browser-agent.md). | `prompt`, `sites`, `mode` (`read`, `act`) |
 | `share.x` | Gives a link that opens the post window of X with the text filled in. You press "Post" yourself. | `text` |
-| `image.generate` | Makes one picture from a description. | `prompt`, `source` (`openai`, `gemini`, `diagram`, `local`), `shape` |
+| `image.generate` | Makes one picture from a description. | `prompt`, `source` (`openai`, `gemini`, `diagram`, `local`, or `card:<id>` for [your own model](../use/own-models.md)), `shape` |
+| `video.generate` | Makes a short video from a description with [your own video model](../use/own-models.md). When the model's workflow loads exactly one picture, one connected image step gives it. | `card` (`card:<id>`), `prompt`, `shape` |
 | `video.make` | Makes an MP4 with a narration and subtitles from the pictures of the connected image steps. | `script`, `voice` (`local`, `elevenlabs`, `none`), `shape` |
 | `video.check` | Validates the topics and checks the video tools before any model call. | `topics`, `lang`, `premium` |
 | `video.preview` | Renders the first scene’s narration as a WAV file for review. | `source`, `lang`, `premium` |

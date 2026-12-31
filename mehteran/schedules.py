@@ -19,19 +19,31 @@ scheduled messages: a prompt that is sent to a conversation of the Chat tab at s
   A run that waits for an approval does not hold up the next one.
 - Each run uses the workflow as it is at that moment. When it was deleted or is no longer valid, the run does not
   start and last_error says why. (Older versions kept a copy, `workflow_yaml`, in the schedule: it is ignored.)
-- File inputs cannot be scheduled: a schedule keeps only text values.
+- File inputs cannot be scheduled: a schedule keeps only text values. The one exception is a folder rule.
+- A folder rule: {"kind": "folder", "path": "/abs/folder", "pattern": "*.pdf"}. Instead of a time, a new file in the
+  folder starts a run with that file in the workflow's first file input (the other inputs keep their saved values).
+  The Scheduler looks at the folder about every FOLDER_POLL seconds. The schedule keeps `seen`, {name: [size, mtime_ns,
+  done]}, so that a restart does not run old files: the files there when the rule is set are done. A new file runs
+  when its size and time stayed the same at two looks; at most FOLDER_RUNS runs start per look. Hidden files, `~$*`,
+  `.part`, `.crdownload` and `.tmp` files, folders, links and subfolders are left alone. While the folder cannot be
+  read, `folder_gone` is true and last_error says so; it clears itself when the folder is back. Nothing is ever
+  written into the folder: the run copies the file.
 - A desktop notification tells when a scheduled run waits for an approval, succeeded or failed (notify()), and
   when the reply to a scheduled message is ready or failed (Chats.on_finish), in the schedule's language.
 """
 
 from __future__ import annotations
 
+import fnmatch
 import json
+import os
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from contextlib import contextmanager
@@ -39,13 +51,17 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import chat, i18n, paths, schema, templates
-from .engine import RunError
+from .engine import FILES_SIZE_LIMIT, RunError
 from .i18n import t
 
 MAX_SCHEDULES = 50
 NAME_LIMIT = 120
 PROMPT_LIMIT = 20_000  # characters of a scheduled message
 TICK = 20  # seconds between two checks of the Scheduler thread
+FOLDER_POLL = 15  # seconds between two looks at a watched folder
+FOLDER_RUNS = 5  # runs that start at one look at a folder; the other new files wait for the next look
+PATTERN_LIMIT = 100
+SKIP_SUFFIXES = (".part", ".crdownload", ".tmp")  # files that a download or a program is still writing
 TIME_RE = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
 AT_RE = re.compile(r"\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d")
 NOTIFY = {"waiting_approval": "notify_approval", "succeeded": "notify_succeeded", "failed": "notify_failed",
@@ -100,6 +116,15 @@ def _moment(at: str) -> float:
 def clean_rule(rule) -> dict:
     if not isinstance(rule, dict):
         raise RunError([t("schedule_bad_rule")])
+    if rule.get("kind") == "folder":
+        path, pattern = rule.get("path"), rule.get("pattern")
+        pattern = "*" if pattern is None else pattern
+        if not isinstance(path, str) or not os.path.isabs(path) or not os.path.isdir(path):
+            raise RunError([t("schedule_bad_folder")])
+        if not isinstance(pattern, str) or not pattern.strip() or len(pattern) > PATTERN_LIMIT \
+                or "/" in pattern or "\\" in pattern:
+            raise RunError([t("schedule_bad_pattern")])
+        return {"kind": "folder", "path": path, "pattern": pattern.strip()}
     if "at" in rule:
         at = rule["at"]
         try:
@@ -124,6 +149,8 @@ def clean_rule(rule) -> dict:
 def next_time(rule: dict, after: float) -> float:
     """The first time after `after` (epoch seconds) that the rule names. A one-off has one time, also when it
     has passed."""
+    if rule.get("kind") == "folder":
+        return after + FOLDER_POLL  # the next look
     if "at" in rule:
         return _moment(rule["at"])
     if "every_hours" in rule:
@@ -144,6 +171,101 @@ def _first(rule: dict, now: float) -> float:
     if moment <= now:
         raise RunError([t("schedule_at_past")])
     return moment
+
+
+# --- watched folders -----------------------------------------------------------------------------------------
+
+def _look(rule: dict) -> dict[str, list[int]]:
+    """{name: [size, mtime_ns]} of the plain files in the rule's folder that match its pattern. Hidden files, the
+    files of a download or an editor in progress, folders and links are left out. Raises OSError when the folder
+    cannot be read. Only reads."""
+    found = {}
+    pattern = rule["pattern"].lower()
+    with os.scandir(rule["path"]) as entries:
+        for entry in entries:
+            name = entry.name
+            if name.startswith((".", "~$")) or name.lower().endswith(SKIP_SUFFIXES) \
+                    or not fnmatch.fnmatchcase(name.lower(), pattern):
+                continue
+            try:
+                if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                    continue
+                stat = os.stat(entry.path, follow_symlinks=False)  # not of the entry: Windows keeps an older size there
+            except OSError:
+                continue  # it went away meanwhile
+            found[name] = [stat.st_size, stat.st_mtime_ns]
+    return found
+
+
+class _Changed(Exception):
+    """The file is not the one that was looked at."""
+
+
+class _TooLarge(RunError):
+    """No run can take this file: it does not wait, and those after it go on."""
+
+
+def _take(path: str, seen: list[int], into: str) -> str:
+    """A copy of a file of a watched folder. Somebody else may write there: between the look and the copy the name may have become a link to
+    another file of the user. So what is read is the open file, and only when it is the plain file with the size and time that _look() saw."""
+    target = os.path.join(into, os.path.basename(path))
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
+    except OSError as e:
+        if os.path.islink(path) or not os.path.exists(path):
+            raise _Changed() from None
+        raise RunError([f"{os.path.basename(path)}: {e.strerror or type(e).__name__}"]) from None
+    with os.fdopen(fd, "rb") as source:
+        now = os.fstat(source.fileno())
+        if os.path.islink(path) or not stat.S_ISREG(now.st_mode) or [now.st_size, now.st_mtime_ns] != list(seen):
+            raise _Changed()
+        if now.st_size > FILES_SIZE_LIMIT:
+            raise _TooLarge([t("input_files_too_large", id=os.path.basename(path), limit=FILES_SIZE_LIMIT // 1024 // 1024)])
+        if now.st_size > shutil.disk_usage(into).free:
+            raise RunError([t("run_disk_full")])
+        left = now.st_size
+        try:
+            with open(target, "xb") as copy:
+                while left and (data := source.read(min(left, 1024 * 1024))):
+                    copy.write(data)
+                    left -= len(data)
+                more = source.read(1)
+        except OSError as e:
+            raise RunError([f"{os.path.basename(path)}: {e.strerror or type(e).__name__}"]) from None
+        if left or more:
+            raise _Changed()
+    return target
+
+
+def _baseline(rule: dict) -> dict[str, list]:
+    """The `seen` of a folder rule that was just set: the files that are there now are done."""
+    try:
+        return {name: [*stat, True] for name, stat in _look(rule).items()}
+    except OSError:
+        raise RunError([t("schedule_bad_folder")]) from None
+
+
+def watch_step(seen: dict, found: dict, limit: int = FOLDER_RUNS) -> tuple[dict, list[str]]:
+    """One look at a folder. seen: {name: [size, mtime_ns, done]} of the last look; found: what _look returns now.
+    Returns the new `seen` and the names to run now: new files whose size and time are the same as at the last
+    look, the oldest first, at most `limit`. A name that is gone from the folder is forgotten."""
+    out, ready = {}, []
+    for name, stat in sorted(found.items(), key=lambda kv: (kv[1][1], kv[0])):
+        old = seen.get(name)
+        done = bool(old and old[2])
+        if old and not done and old[:2] == stat and len(ready) < limit:
+            ready.append(name)
+            done = True
+        out[name] = [*stat, done]
+    return out, ready
+
+
+def _file_input(wf) -> tuple[str, dict]:
+    """The first file input of a workflow: the one that a new file of a watched folder goes into."""
+    found = next(((key, spec) for key, spec in wf.inputs.items() if spec["type"] == "file"), None)
+    if found is None:
+        raise RunError([t("schedule_folder_needs_input")])
+    return found
 
 
 # --- the schedules -------------------------------------------------------------------------------------------
@@ -179,10 +301,14 @@ def _workflow(ref: str, home: Path) -> tuple[str, str]:
     return templates.read(source, template_id, home), f"{source}:{template_id}"
 
 
-def _check_inputs(engine, text: str, values: dict) -> None:
+def _check_inputs(engine, text: str, values: dict, folder: bool = False) -> None:
+    """folder: a folder rule gives the first file input its file at each run, so that input is not checked here."""
     wf = schema.parse(text)
-    if any(spec["type"] == "file" and spec.get("required", True) for spec in wf.inputs.values()):
+    first = _file_input(wf)[0] if folder else None
+    if any(spec["type"] == "file" and spec.get("required", True) for key, spec in wf.inputs.items() if key != first):
         raise RunError([t("schedule_needs_files")])
+    if first:
+        wf.inputs[first] = {**wf.inputs[first], "required": False}
     _, problems = engine._inputs(wf, values, {})
     if problems:
         raise RunError(problems)
@@ -193,15 +319,19 @@ def create(engine, ref: str, values: dict, rule, name: str = "", every_step: str
     home = engine.home
     text, ref = _workflow(ref, home)
     values = {str(k): v for k, v in (values or {}).items()}
-    _check_inputs(engine, text, values)
-    engine.unattended_check(text, values, privacy, every_step)  # its models, as at its time
     rule = clean_rule(rule)
+    folder = rule.get("kind") == "folder"
+    _check_inputs(engine, text, values, folder)
+    given = _file_input(schema.parse(text))[0] if folder else ""
+    engine.unattended_check(text, values, privacy, every_step, given)  # its models, as at its time
     name = _name(name)
     now = time.time()
     item = {"id": secrets.token_hex(6), "name": name or i18n.localized(schema.parse(text).data.get("name")) or ref,
             "template": ref, "values": values, "every_step": every_step or "", "privacy": privacy or "",
             "output_dir": output_dir, "lang": i18n.current(), "rule": rule, "enabled": True, "created": now,
             "next_at": _first(rule, now), "last_at": None, "last_run": None, "last_error": None}
+    if folder:
+        item["seen"] = _baseline(rule)
     _add(home, item)
     return item
 
@@ -233,6 +363,8 @@ def create_prompt(chats, prompt, model, rule, name: str = "", conversation: str 
     target = chats.get(conversation) if conversation else chats.in_project({**chat.BLANK, **rights})
     prompt, model = _check_prompt(chats, target, prompt, model)
     rule = clean_rule(rule)
+    if rule.get("kind") == "folder":
+        raise RunError([t("bad_request")])  # a folder starts a workflow with the file, not a message
     name = _name(name) or " ".join(prompt.split())[:60]
     now = time.time()
     item = {"id": secrets.token_hex(6), "kind": "prompt", "name": name, "prompt": prompt, "model": model,
@@ -263,6 +395,12 @@ def update(engine, schedule_id: str, changes: dict, chats=None) -> dict:
     name = _name(changes.get("name")) if "name" in changes else None
     if name is not None and not name:
         raise RunError([t("label_too_long", limit=NAME_LIMIT)])
+    seen = None
+    if rule is not None and rule.get("kind") == "folder" and rule != current["rule"]:
+        if current.get("kind") == "prompt":
+            raise RunError([t("bad_request")])
+        _check_inputs(engine, _workflow(current["template"], home)[0], current.get("values") or {}, True)
+        seen = _baseline(rule)  # the files that are there now are not run
     text = {}
     if current.get("kind") == "prompt" and ("prompt" in changes or "model" in changes):
         if chats is None:
@@ -277,6 +415,11 @@ def update(engine, schedule_id: str, changes: dict, chats=None) -> dict:
             item["enabled"] = changes["enabled"] is True
         if new_rule:
             item["rule"] = rule
+            item.pop("folder_gone", None)
+            if seen is not None:
+                item["seen"] = seen
+            else:
+                item.pop("seen", None)
         if name is not None:
             item["name"] = name
         if item.get("kind") == "prompt":
@@ -332,7 +475,7 @@ def listing(engine, chats=None) -> list[dict]:
             out.append({**item, "last_status": _message_status(chats, item.get("conversation") or "")})
             continue
         run = engine.store.run(item["last_run"]) if item.get("last_run") else None
-        out.append({**{key: value for key, value in item.items() if key != "workflow_yaml"}, "kind": "workflow",
+        out.append({**{key: value for key, value in item.items() if key not in ("workflow_yaml", "seen")}, "kind": "workflow",
                     "last_status": run["status"] if run else None})
     return out
 
@@ -367,12 +510,19 @@ def _send(chats, item: dict) -> int:
             raise
 
 
-def start(engine, item: dict, kick=None) -> str:
-    """One run of a schedule, now. kick: the Automation's, for a run that saves its results to a folder."""
+def start(engine, item: dict, kick=None, file: str | None = None) -> str:
+    """One run of a schedule, now. kick: the Automation's, for a run that saves its results to a folder. file: for a
+    folder rule, a copy of the new file (_take), which goes into the run."""
     with _language(item.get("lang")):
         text, ref = _workflow(item["template"], engine.home)  # as it is now
-        _check_inputs(engine, text, item.get("values") or {})
-        run_id = engine.start(text, item.get("values") or {}, {}, template=ref, launch=False,
+        files = {}
+        if item["rule"].get("kind") == "folder":
+            if file is None:
+                raise RunError([t("schedule_folder_run_now")])
+            files = {_file_input(schema.parse(text))[0]: [file]}  # the engine checks it and the other inputs
+        else:
+            _check_inputs(engine, text, item.get("values") or {})
+        run_id = engine.start(text, item.get("values") or {}, files, template=ref, launch=False, move_files=bool(files),
                               privacy=item.get("privacy") or "", every_step=item.get("every_step") or "", unattended=True)
     engine.store.update_run(run_id, schedule=item["id"], output_dir=item.get("output_dir"))
     engine.launch(run_id)
@@ -413,6 +563,7 @@ class Scheduler:
         self.stopping = threading.Event()
         self.maintenance = maintenance
         self.next_maintenance = 0.0
+        self.watching = False  # a folder rule is on: the loop looks every FOLDER_POLL seconds
         self.thread: threading.Thread | None = None
 
     def begin(self) -> None:
@@ -434,7 +585,7 @@ class Scheduler:
                     self.maintenance()
             except Exception as e:  # noqa: BLE001 - the thread must not die; shown in the terminal (or the log)
                 print(f"[mehteran scheduler] {type(e).__name__}: {e}", flush=True)
-            self.wake.wait(TICK)
+            self.wake.wait(FOLDER_POLL if self.watching else TICK)
             self.wake.clear()
 
     def tick(self, now: float | None = None) -> list[str]:
@@ -442,7 +593,12 @@ class Scheduler:
         a scheduled message: the id of its conversation)."""
         now = time.time() if now is None else now
         started = []
+        self.watching = False
         for item in load(self.engine.home):
+            if item.get("enabled") and item["rule"].get("kind") == "folder":
+                self.watching = True
+                started += self._watch(item, now)
+                continue
             if not item.get("enabled") or (item.get("next_at") or 0) > now:
                 continue
             prompt = item.get("kind") == "prompt"
@@ -492,6 +648,62 @@ class Scheduler:
             if prompt and not changed.get("enabled"):  # a one-off that was sent: its conversation loses the mark
                 _mark(self.engine.home, self.chats, item.get("conversation") or "")
         self._notifications()
+        return started
+
+    def _watch(self, item: dict, now: float) -> list[str]:
+        """One look at the folder of a folder rule: starts a run for each new file that is ready. A run that cannot
+        start (for example, a deleted workflow) leaves its file waiting for the next look. Returns the run ids."""
+        if now - (item.get("looked_at") or 0) < FOLDER_POLL - 1:
+            return []  # a wake-up of the loop, not a new look: "the same at two looks" needs time between them
+        rule, result, started = item["rule"], {"looked_at": now}, []
+        seen = item.get("seen") or {}
+        try:
+            found = _look(rule)
+        except OSError:
+            error = t("schedule_folder_gone", folder=rule["path"])
+            result.update(folder_gone=True, last_error=error)
+            if not item.get("folder_gone"):
+                self.notify("Mehteran", t("notify_not_started", name=item["name"], error=error))
+        else:
+            seen, ready = watch_step(seen, found)
+            result.update(seen=seen, folder_gone=False)
+            if item.get("folder_gone"):
+                result["last_error"] = None
+            skipped = None
+            for number, name in enumerate(ready):
+                try:
+                    with _language(item.get("lang")):
+                        wf = schema.parse(_workflow(item["template"], self.engine.home)[0])
+                    formats = _file_input(wf)[1].get("formats", list(schema.FILE_FORMATS))
+                    if Path(name).suffix.lower().lstrip(".") not in formats:
+                        continue  # not a file this workflow reads: left alone
+                    with tempfile.TemporaryDirectory(prefix="mehteran-watched-") as tmp:
+                        run_id = start(self.engine, item, self.kick, _take(os.path.join(rule["path"], name), found[name], tmp))
+                except _Changed:
+                    seen[name][2] = False  # the next looks decide
+                    continue
+                except (RunError, templates.TemplateError, schema.WorkflowError) as e:
+                    messages = e.messages() if isinstance(e, schema.WorkflowError) else e.messages
+                    error = str(messages[0]) if messages else str(e)
+                    result["last_error"] = error
+                    for waiting in ready[number:] if not isinstance(e, _TooLarge) else ():
+                        seen[waiting][2] = False
+                    if error != item.get("last_error"):
+                        self.notify("Mehteran", t("notify_not_started", name=item["name"], error=error))
+                    if isinstance(e, _TooLarge):
+                        skipped = error  # stays to be read when a later file starts
+                        continue
+                    break
+                result.update(last_at=now, last_run=run_id, last_error=skipped)
+                started.append(run_id)
+
+        def apply(s: dict) -> None:
+            if s.get("rule") == item["rule"]:  # not edited during the look
+                s.update(result)
+        try:
+            _change(self.engine.home, item["id"], apply)
+        except RunError:
+            pass  # deleted meanwhile
         return started
 
     def _notifications(self) -> None:

@@ -13,7 +13,8 @@
 | `code.python` | Python kodunu korumalı bir alanda çalıştırır: toplamlar, tablolar, grafikler, dosyalar. [Python kodu adımları](../reference/python-steps.md) sayfasına bakın. | `code`, `packages` |
 | `ai.agent` | Tarayıcı ajanı: bir model, listelediğiniz siteleri açar ve okur. Bir onaydan sonra form da doldurabilir. [Tarayıcı ajanı adımları](../reference/browser-agent.md) sayfasına bakın. | `prompt`, `sites`, `mode` (`read`, `act`) |
 | `share.x` | X'in paylaşım penceresini metin doldurulmuş olarak açan bir bağlantı verir. "Gönder"e siz basarsınız. | `text` |
-| `image.generate` | Bir tariften tek bir resim oluşturur. | `prompt`, `source` (`openai`, `gemini`, `diagram`, `local`), `shape` |
+| `image.generate` | Bir tariften tek bir resim oluşturur. | `prompt`, `source` (`openai`, `gemini`, `diagram`, `local` ya da [kendi modeliniz](../use/own-models.md) için `card:<id>`), `shape` |
+| `video.generate` | [Kendi video modelinizle](../use/own-models.md) bir tariften kısa bir video üretir. Modelin iş akışı tam olarak bir resim yüklüyorsa, resmi bağlı bir resim adımı verir. | `card` (`card:<id>`), `prompt`, `shape` |
 | `video.make` | Bağlı resim adımlarının resimlerinden sesli ve altyazılı bir MP4 yapar. | `script`, `voice` (`local`, `elevenlabs`, `none`), `shape` |
 | `video.check` | Model çağrısından önce konuları ve video araçlarını kontrol eder. | `topics`, `lang`, `premium` |
 | `video.preview` | İlk sahnenin seslendirmesini dinleme ve onay için WAV dosyasına kaydeder. | `source`, `lang`, `premium` |

@@ -271,9 +271,14 @@ function projectSettings(p, auto = false) {
       access.focus();
     }}, icon("close")))) : h("li", {class: "small muted"}, S("project_allowed_none")));
   drawKept();
+  // The commands' sandbox (docs/decisions/0002): on unless the user turned it off; only on macOS for now (chat.sandboxSystem).
+  const sandboxed = h("input", {type: "checkbox", id: "project-sandbox", "aria-describedby": "project-sandbox-note",
+    checked: chat.sandboxSystem && p.sandbox !== false, disabled: !chat.sandboxSystem});
   const commands = h("div", {class: "stack project-field"},
     h("label", {class: "check"}, unasked, h("span", {}, S("chat_commands_auto"))),
     h("p", {class: "small warn-text"}, S("chat_commands_auto_warn")),
+    h("label", {class: "check"}, sandboxed, h("span", {}, S("chat_sandbox"))),
+    h("p", {class: "small muted", id: "project-sandbox-note"}, S(chat.sandboxSystem ? "chat_sandbox_note" : "chat_sandbox_unavailable")),
     h("span", {class: "fld-label"}, S("project_allowed")), keptList);
   const drawCommands = () => { commands.hidden = access.value !== "run"; };
   access.addEventListener("change", drawCommands);
@@ -306,7 +311,7 @@ function projectSettings(p, auto = false) {
       h("p", {class: "small muted"}, S("project_code_map_note"), p.code_map_ready ? null : [" ", h("a", {href: "#setup/tools", onclick: () => dialog.close()}, S("code_map_install_title"))])), connected.el], async () => {
     const run = access.value === "run";
     await api("PUT", `/api/projects/${p.id}`, {name: name.value, access: run ? "edit" : access.value, commands: !run ? "" : unasked.checked ? "auto" : "ask",
-      allowed_commands: kept, privacy: local.checked ? "local" : "", model: model.read(),
+      allowed_commands: kept, ...(chat.sandboxSystem && run ? {sandbox: sandboxed.checked} : {}), privacy: local.checked ? "local" : "", model: model.read(),
       tools_off: connected.read(), shared_chats: shared.checked, search_documents: searched.checked, code_map: mapped.checked});
     await projectsLoad();
     await route();  // the page and the composer show the new rights

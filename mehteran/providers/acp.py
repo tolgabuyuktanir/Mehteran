@@ -8,7 +8,9 @@ Mehteran answers each permission question itself (allowed()); there is no window
 folder when the chat may edit, reading inside the folder, and the web unless nobody reads along. Everything else is
 refused, a command too. Codex runs commands in its own sandbox and asks only for what the sandbox does not let through.
 A turn that may run commands (chat["commands"], "edit" only) decides each "execute" question with command_guard.py: a
-command that the rules do not decide waits for the user's answer on the chat page (commanded()).
+command that the rules do not decide waits for the user's answer on the chat page (commanded()). With chat["sandbox"]
+(docs/decisions/0002-command-sandbox.md) and an agent whose commands run in its own sandbox (Adapter.acp's "sandboxed": Codex),
+an "execute" question is a request to leave that sandbox, and it is refused without a card.
 A turn with connections (connections.py) gives the agent one MCP server, "mehteran", and only its tools are allowed: that
 server checks each call itself. A chat with no folder ("chat") has those tools and nothing else.
 A refusal can end the agent's turn before it says anything (Codex "cancelled", Antigravity "end_turn"): it is then told
@@ -270,7 +272,9 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
         call = {**calls.get(call.get("toolCallId"), {}), **call}
         options = {o.get("kind"): o.get("optionId") for o in params.get("options") or [] if isinstance(o, dict)}
         commands = str(chat.get("commands") or "") if access == "edit" else ""
-        if "allow_once" in options and (commanded(call, commands, str(cwd)) if commands and call.get("kind") == "execute" else
+        # A tool with a sandbox of its own asks only to run a command outside it: refused while the chat's sandbox is on
+        leaves = bool(commands) and call.get("kind") == "execute" and bool(chat.get("sandbox")) and bool(server.get("sandboxed"))
+        if "allow_once" in options and not leaves and (commanded(call, commands, str(cwd)) if commands and call.get("kind") == "execute" else
                                         allowed(call, access, folder, chat.get("unattended") is True, str(cwd), own["name"] if own else "")
                                         and not (commands and call.get("kind") == "edit" and not edit_asked(call, commands, str(cwd)))):
             return {"outcome": "selected", "optionId": options["allow_once"]}

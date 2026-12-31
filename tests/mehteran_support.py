@@ -16,7 +16,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from mehteran import i18n  # noqa: E402
+from mehteran import i18n, imagegen  # noqa: E402
 from mehteran.engine import Engine  # noqa: E402
 
 FAKE = [sys.executable, str(ROOT / "tests" / "mehteran_fake_llm.py")]
@@ -73,6 +73,9 @@ class HomeCase(unittest.TestCase):
                                            "MEHTERAN_FAKE_PROMPTS": str(self.prompts)})
         env.start()
         self.addCleanup(env.stop)
+        drawing = mock.patch.object(imagegen, "binary", return_value=(None, None))  # what this computer has installed does not count
+        drawing.start()
+        self.addCleanup(drawing.stop)
         i18n.set_default("en")
         self.addCleanup(i18n.set_default, "tr")
 

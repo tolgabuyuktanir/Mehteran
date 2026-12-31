@@ -16,7 +16,9 @@ LIMIT = 2 * 1024 * 1024
 READ_LIMIT = 64 * 1024
 NAME = "log.txt"
 SECRET = re.compile(r"\b(sk-(?:ant-)?[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|"
-                    r"xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})|(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}", re.I)
+                    r"xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|"
+                    r"hf_[A-Za-z0-9]{20,}|[sr]k_(?:live|test)_[A-Za-z0-9]{10,}|sk_[A-Za-z0-9]{24,}|"
+                    r"eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*)|((?:Bearer|Basic|Token)\s+)[A-Za-z0-9._~+/=-]{8,}", re.I)
 CUT_NOTE = "\n[log cut: the log reached its size limit]\n"
 
 

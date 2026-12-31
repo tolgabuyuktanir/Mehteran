@@ -1,5 +1,15 @@
 # Troubleshooting
 
+## Report a problem
+
+1. Click the version number at the bottom of the sidebar, then click **Report a problem**.
+2. Under **What happened?**, describe what you did and what you saw. Review the report and edit anything you want to change or remove.
+3. Click **Copy** to copy the report, or click **Open a GitHub issue** to open a draft on GitHub. If the report is too long for the draft link, Mehteran copies the full report so you can paste it into the issue. You submit the issue on GitHub.
+
+The report lists the Mehteran version and installation method when known, operating system, processor architecture, Python version, and interface language. For each AI tool, it lists whether the tool is installed, its version, and whether you are signed in, without account names or email addresses. It includes the results of local Doctor checks and, if a run failed, the latest failed run's workflow ID, failed step, error message, and the last 40 lines of the step log.
+
+Mehteran replaces your home folder path with `~` and removes email addresses, recognizable keys and tokens, and URL queries. The report is prepared on this computer and nothing is sent automatically.
+
 ## macOS says it cannot open the file
 
 Open **System Settings** → **Privacy & Security**, scroll down, click **Open Anyway** for `Open Mehteran.command`, and confirm. On older macOS versions, right-click `Open Mehteran.command` and choose **Open**. If you see "you do not have appropriate access privileges", open Terminal, type `sh` (with a space), drag the file into the window and press Enter.

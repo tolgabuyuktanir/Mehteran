@@ -1,4 +1,4 @@
-"""Pictures on this computer: stable-diffusion.cpp (sd-cli) draws the picture of an image step whose source is
+"""Pictures on this computer: stable-diffusion.cpp (sd-cli) draws the pictures of the source
 "local" (images.py), with the Z-Image Turbo model. Nothing leaves the computer and nothing is billed.
 
 - Finding it: Mehteran's own copy in <code folder>/.runtime/image first, then PATH (sd-cli).
@@ -115,8 +115,8 @@ def install() -> None:
     print(t("image_ready", model=MODEL_NAME), flush=True)
 
 
-def generate(prompt: str, shape: str, abort) -> bytes:
-    """A PNG picture of the description, drawn on this computer."""
+def generate(prompt: str, shape: str, abort, timeout: float = TIMEOUT) -> bytes:
+    """A PNG picture of the description, drawn on this computer in at most `timeout` seconds (never more than TIMEOUT)."""
     program, _ = binary()
     if program is None or not models_ready():
         raise ToolError(t("image_local_missing"))
@@ -128,7 +128,7 @@ def generate(prompt: str, shape: str, abort) -> bytes:
             argv += [flag, str(model_path(name))]
         argv += ["-p", prompt[:PROMPT_LIMIT], "--cfg-scale", str(CFG), "--steps", str(STEPS), "-W", str(width),
                  "-H", str(height), "-s", str(random.randrange(2 ** 31)), "-o", str(out)]
-        code, errors = run(argv, abort, TIMEOUT, cwd=program.parent)
+        code, errors = run(argv, abort, min(timeout, TIMEOUT), cwd=program.parent)
         data = out.read_bytes() if out.is_file() else b""
     if code != 0 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ToolError(t("image_local_failed", error=errors.strip()[-400:] or code))

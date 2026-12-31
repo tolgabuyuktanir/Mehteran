@@ -4,7 +4,8 @@
   model, tools_off, shared_chats, search_documents, code_map, commands, allowed_commands, created}]}. tools_off: the connections (connections.py) that its chats do not use.
   commands: "" | "ask" | "auto", what its chats with "edit" may do with commands (providers/command_guard.py); without the field (a
   project from before it) "ask", and "" only when the user chose no commands; allowed_commands: the
-  patterns that the user allowed for always in its chats.
+  patterns that the user allowed for always in its chats. sandbox: false when the commands of its chats run outside the sandbox
+  (docs/decisions/0002-command-sandbox.md); without the field true. It holds only where SANDBOXED.
   shared_chats: false when a model may not read the project's other chats (project_chats.py). search_documents: false when it may not search
   the project's documents (doc_search.py). code_map: false when it may not use the map of the code (code_map.py). root: where the user made the last new project folder. The folder itself is the user's: removing
   a project from the list leaves it alone.
@@ -40,6 +41,7 @@ MAX_PROJECTS = 100
 NAME_LIMIT = 80
 PURPOSE_LIMIT = 2000
 ACCESS = ("read", "edit")
+SANDBOXED = sys.platform == "darwin"  # the sandbox of chat commands is there only on macOS for now
 ID_RE = re.compile(r"[0-9a-f]{12}\Z")
 BAD_NAME = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f]')
 RULES, STATUS = "AGENTS.md", "docs/status.md"
@@ -81,6 +83,7 @@ def load(home: Path) -> dict:
              and isinstance(p.get("folder"), str) and p.get("access") in ACCESS]
     for project in found:
         project.setdefault("commands", "ask")  # the user never chose: each command waits for the user
+        project.setdefault("sandbox", True)  # the user never chose: on
     root = data.get("root")
     return {"root": root if isinstance(root, str) and root else str(Path.home() / "Projects"), "projects": found}
 
@@ -125,6 +128,12 @@ def commands_limit(project: dict, commands: str, access: str) -> str:
     return min(own, theirs, key=order.index)  # chat.py marks its spec "no_commands"
 
 
+def sandbox_limit(project: dict, sandbox: bool | None) -> bool:
+    """The sandbox of a chat of the project that wants this one (None: the chat did not choose): on when the project has it on
+    (its chats cannot turn it off), else on only when the chat turned it on."""
+    return project.get("sandbox") is not False or sandbox is True
+
+
 def folder_problem(path: Path, home: Path) -> str | None:
     """Why the files of this folder are not to be changed by a tool: a system folder, the user's whole home folder or
     Mehteran's own data. path: resolved."""
@@ -153,7 +162,7 @@ def _fields(changes: dict) -> dict:
         if key == "tools_off":
             out[key] = connections.ids(value)
             continue
-        if key in ("shared_chats", "search_documents", "code_map") and isinstance(value, bool):
+        if key in ("shared_chats", "search_documents", "code_map", "sandbox") and isinstance(value, bool):
             out[key] = value
             continue
         if key == "allowed_commands" and isinstance(value, list):
@@ -198,7 +207,7 @@ def folder_name(value) -> str:
 def create(home: Path, name, folder="", root="", directory="", purpose="", docs: bool = True, **more) -> dict:
     """A project in the existing `folder`, or in the new folder `root`/`directory`. docs: AGENTS.md and docs/status.md
     are written where they are missing."""
-    fields = {"access": "edit", "commands": "ask", "privacy": "", "model": "", **_fields(more), "name": _name(name)}
+    fields = {"access": "edit", "commands": "ask", "sandbox": True, "privacy": "", "model": "", **_fields(more), "name": _name(name)}
     if not isinstance(purpose, str) or len(purpose) > PURPOSE_LIMIT:
         raise RunError([t("chat_text_too_long", limit=PURPOSE_LIMIT)])
     new = not folder

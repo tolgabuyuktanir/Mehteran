@@ -55,10 +55,15 @@ def given(folder: Path, messages: list[dict]) -> list[list[str]]:
     return [[name, path] for name, path in out.items()]
 
 
+def place(folder: Path) -> Path:
+    """Where the files of a turn wait for its reply: what its code saved, and the pictures of chat_media.py. folder: of the turn's tools."""
+    return Path(folder) / "python" / "files"
+
+
 def made(folder: Path) -> list[Path]:
-    """The files that the code of a turn made, in their order. folder: of the turn's tools."""
+    """The files that a turn made, in their order. folder: of the turn's tools."""
     try:
-        return sorted((Path(folder) / "python" / "files").iterdir(), key=lambda path: (path.stat().st_mtime_ns, path.name))
+        return sorted(place(folder).iterdir(), key=lambda path: (path.stat().st_mtime_ns, path.name))
     except OSError:
         return []
 

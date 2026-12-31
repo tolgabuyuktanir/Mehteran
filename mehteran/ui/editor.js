@@ -22,7 +22,7 @@ const Editor = (() => {
     lastKey: "", lastTime: 0, canvas: null, modelsLoaded: false};
   const SHORT = {"document.extract": "extract", "ai.cli": "ai", "text.merge": "merge", "approval": "approval", "document.export": "export",
     "condition": "condition", "ai.map": "loop", "ai.refine": "refine", "ai.agent": "agent", "share.x": "share",
-    "image.generate": "image", "video.make": "video", "code.python": "code"};
+    "image.generate": "image", "video.make": "video", "video.generate": "clip", "code.python": "code"};
   const arr = (v) => (Array.isArray(v) ? v : []);
   const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
   const nodes = () => arr(ed.model && ed.model.nodes).filter((n) => obj(n) && typeof n.id === "string");
@@ -915,6 +915,24 @@ const Editor = (() => {
     return configField(n, spec, w);
   }
 
+  // A choice that also takes a model of the user's own (cards.js, "card:<id>"): those come after the fixed options. One that the step names
+  // and that is not here stays in the list, marked. Returns the line that says where to add one, shown when the list is empty.
+  function cardOptions(select, spec, current) {
+    const named = current.startsWith("card:") ? current : "";
+    const gone = named ? select.appendChild(h("option", {value: named, selected: true}, `${named.slice(5)} (${S("step_not_here")})`)) : null;
+    const none = h("span", {class: "small warn-text", hidden: true}, S("card_none_here", {place: `${S("tab_setup")} → ${S("video_settings_title")}`}));
+    cardChoices(spec.cards).then((cards) => {
+      const chosen = select.value;  // the user may have chosen another one while the list was on its way
+      if (gone && cards.some((card) => "card:" + card.id === named)) gone.remove();
+      for (const card of cards) {
+        select.append(h("option", {value: "card:" + card.id, selected: "card:" + card.id === chosen},
+          card.trust === "verified" ? card.name : S("card_option_untried", {name: card.name})));
+      }
+      none.hidden = Boolean(cards.length || spec.options.length);
+    }).catch(() => {});  // no list when the question fails: the check of the workflow says what is wrong
+    return none;
+  }
+
   // One config field of a node, made from its description (kind, widget, options, limits, help).
   function configField(n, spec, w) {
     const key = spec.name;
@@ -934,9 +952,10 @@ const Editor = (() => {
     }
     if (spec.kind === "choice") {
       const current = n.config[key] ?? spec.default ?? "";
-      return field(label, h("select", {"data-key": w, onchange: (e) => { setOrDelete(n.config, key, e.target.value); changed({keepInspector: true}); }},
-        spec.required || spec.default != null ? null : h("option", {value: ""}, "–"),
-        spec.options.map((o) => h("option", {value: o.value, selected: o.value === current}, L(o.label) || o.value))), w, {hint, after: help});
+      const select = h("select", {"data-key": w, onchange: (e) => { setOrDelete(n.config, key, e.target.value); changed({keepInspector: true}); }},
+        spec.default != null || (spec.required && spec.options.length) ? null : h("option", {value: ""}, "–"),
+        spec.options.map((o) => h("option", {value: o.value, selected: o.value === current}, L(o.label) || o.value)));
+      return field(label, select, w, {hint, after: [help, spec.cards ? cardOptions(select, spec, String(current)) : null]});
     }
     if (spec.kind === "formats") {
       const current = () => (Array.isArray(n.config[key]) ? n.config[key] : spec.default || []);

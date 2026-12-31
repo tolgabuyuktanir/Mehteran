@@ -8,11 +8,24 @@ Bir iş akışı sayfasının Çalıştır bölümünde girdileri doldurun ve "�
 
 - Zamanlamalar Çalıştırmalar sekmesinde, "Zamanlanmış" grubundadır; bir iş akışının zamanlamaları kendi sayfasının Çalıştırmalar bölümünde de görünür: kural, sonraki zaman ve son çalıştırmanın durumu. Her birinde Duraklat/Sürdür, "Şimdi çalıştır", Düzenle (ad ve kural; zamanlanmış mesajda metni ve modeli de) ve Sil vardır. Bir zamanlamaya tıklamak son çalıştırmasını açar; zamanlanmış bir mesaj ([Sohbet, bellek ve zamanlanmış mesajlar](chat.md) bölümüne bakın) sohbetini açar.
 - Her çalıştırma iş akışını o anki hâliyle kullanır. Değiştirilen bir şablon sonraki çalıştırmadan itibaren geçerlidir. Bir çalıştırma başlayamazsa (örneğin silinmiş bir şablon ya da eksik bir girdi), zamanlama nedenini gösterir.
-- Dosya isteyen bir iş akışı zamanlanamaz, çünkü zamanlama yalnızca metin değerlerini saklar.
+- Dosya isteyen bir iş akışı yalnızca "Bir klasöre dosya geldiğinde" ile zamanlanabilir (aşağıya bakın), çünkü zamanlama yalnızca metin değerlerini saklar.
 - Mehteran kapalıyken geçen zamanlar, Mehteran yeniden açılınca tek bir çalıştırma başlatır; kaçan her zaman için ayrı çalıştırma başlamaz.
 - Bir zamanlamanın son çalıştırması hâlâ sırada bekliyor ya da çalışıyorsa, o zaman atlanır. Onay bekleyen bir çalıştırma sonrakini engellemez.
 - Onay adımları sizi bekler. Zamanlanmış bir çalıştırma onay beklediğinde, hazır olduğunda ya da tamamlanamadığında bir masaüstü bildirimi gelir (macOS: Bildirim Merkezi; Linux: `notify-send`; Windows: henüz bildirim yok).
 - Zamanlamalar `<veri>/configurations/schedules.json` dosyasında saklanır. Komut satırı: `mehter schedules`.
+
+## Bir klasöre dosya geldiğinde
+
+Bir zamanlama, bir klasörde yeni bir dosya göründüğünde çalıştırma başlatabilir; örneğin `~/Faturalar` klasörüne bıraktığınız faturalar. Zamanlama formunda "Bir klasöre dosya geldiğinde"yi seçin, sonra klasörün tam yolunu ve isterseniz `*.pdf` gibi bir dosya desenini yazın (varsayılan `*`; yalnızca dosya adı, klasör yolu olmadan). İş akışının bir dosya girdisi olmalıdır. Yeni dosya ilk dosya girdisine girer; diğer girdiler zamanlamayla saklanan değerlerini korur.
+
+- Mehteran açıkken (arka planda da) klasöre yaklaşık 15 saniyede bir bakar.
+- Kuralı koyduğunuzda klasörde zaten bulunan dosyalar çalışmaz. Mehteran gördüğü dosyaları zamanlamada saklar; bu yüzden yeniden başlatma eski dosyaları tekrar çalıştırmaz. Mehteran kapalıyken gelen bir dosya, Mehteran açılınca çalışır.
+- Yeni bir dosya, boyutu ve değişiklik zamanı iki bakışta aynı kaldığında çalışır; bu yüzden hâlâ kopyalanan ya da indirilen bir dosya bekler.
+- Mehteran şunlara dokunmaz: gizli dosyalar (adı `.` ile başlayanlar), `~$*` dosyaları, `.part`, `.crdownload` ve `.tmp` dosyaları, klasörler, bağlantılar ve alt klasörler. İş akışının ilk dosya girdisinin kabul etmediği dosyalara (`formats`) da dokunulmaz.
+- Bir bakışta en çok 5 çalıştırma başlar. Diğer yeni dosyalar sonraki bakışı bekler.
+- Klasör bulunamazsa zamanlama "klasör bulunamadı" der ve bir bildirim sizi bir kez uyarır. Klasör geri gelince izleme sürer.
+- Çalıştırma dosyanın yalnızca bir kopyasını okur. Mehteran izlenen klasöre hiçbir şey yazmaz.
+- Klasör zamanlamasının "sonraki zamanı" ve "Şimdi çalıştır"ı yoktur. Bir çalıştırma başlayamazsa (örneğin iş akışı silinmişse) dosya bekler ve zamanlama nedenini gösterir.
 
 ## Arka planda çalıştırmak
 

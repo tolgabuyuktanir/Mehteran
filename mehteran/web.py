@@ -55,6 +55,8 @@ WELCOME_CHOICES = (
     ("research", {"category": "research"}),
 )
 JSON_LIMIT = 2 * 1024 * 1024
+CARD_WORKFLOW_LIMIT = 1024 * 1024  # bytes of the workflow of a card (cards.py), as JSON
+CARD_NODE_KINDS = 300              # each kind of node is one question to the card's server
 STATIC = Path(__file__).resolve().parent / "ui"
 STATIC_TYPES = {"index.html": "text/html", "app.js": "text/javascript", "style.css": "text/css", "base.css": "text/css",
                 "band.js": "text/javascript", "band.svg": "image/svg+xml", "band-dark.svg": "image/svg+xml",
@@ -62,7 +64,7 @@ STATIC_TYPES = {"index.html": "text/html", "app.js": "text/javascript", "style.c
                 "icon.svg": "image/svg+xml", "langpicker.js": "text/javascript", "markdown.js": "text/javascript",
                 "history.js": "text/javascript", "runs.js": "text/javascript", "setup.js": "text/javascript",
                 "chat.js": "text/javascript", "projects.js": "text/javascript", "graph.js": "text/javascript", "graph.css": "text/css",
-                "folders.js": "text/javascript", "needs.js": "text/javascript", "connections.js": "text/javascript", "skills.js": "text/javascript", "plugins.js": "text/javascript", "hooks.js": "text/javascript", "addons.js": "text/javascript", "tour.js": "text/javascript",
+                "folders.js": "text/javascript", "needs.js": "text/javascript", "connections.js": "text/javascript", "skills.js": "text/javascript", "plugins.js": "text/javascript", "hooks.js": "text/javascript", "cards.js": "text/javascript", "addons.js": "text/javascript", "tour.js": "text/javascript",
                 # the sample document of "Try with a sample document" (the library's first panel)
                 "sample-tr.md": "text/markdown; charset=utf-8", "sample-en.md": "text/markdown; charset=utf-8"}
 FLAG_RE = re.compile(r"/flags/([a-z]{2}(?:-[a-z]{2})?)\.svg\Z")  # the flags of the language picker (ui/flags)
@@ -74,6 +76,7 @@ TEXT_FILES = {".md", ".txt", ".yaml", ".json"}
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml"}
 IMAGE_MAGIC = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff", "image/webp": b"RIFF",
                "image/svg+xml": b"<?xml"}
+VIDEO_TYPES = {".mp4": "video/mp4", ".webm": "video/webm"}  # what the run page plays; a .mov is a download
 VIDEO_PART = 8 * 1024 * 1024  # bytes of one answer to a video player's Range request
 EDIT_LIMIT = 1024 * 1024  # bytes of an edited result (UTF-8); the JSON request around it stays under JSON_LIMIT
 EDITABLE_RE = re.compile(r"nodes/([a-z][a-z0-9_-]{0,63})/([A-Za-z0-9][A-Za-z0-9_-]{0,99})\.md")  # a step's Markdown output
@@ -237,6 +240,10 @@ class App:
                 "upload_limit_mb": UPLOAD_LIMIT // 1024 // 1024,
                 "formats": list(FORMATS), "file_formats": list(schema.FILE_FORMATS), "input_types": list(schema.INPUT_TYPES)}
 
+    def bug_report(self, m, body) -> dict:
+        from . import bugreport
+        return {"text": bugreport.report(self.home, self.engine.store.path)}
+
     # --- settings that Mehteran keeps itself (<data>/configurations) ---
     def video_settings_get(self, m, body) -> dict:
         from . import video_media
@@ -278,6 +285,131 @@ class App:
         tmp = self.configurations / f"{name}.{secrets.token_hex(4)}.tmp"
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         paths.replace(tmp, self.configurations / name)
+
+    # --- the cards of the user (cards.py): models that a ComfyUI on this computer runs ---
+    @property
+    def trial(self):
+        if "_trial" not in self.__dict__:
+            from .card_trial import Trial
+            with self.conf_lock:
+                if "_trial" not in self.__dict__:
+                    self.__dict__["_trial"] = Trial(self.home)
+        return self.__dict__["_trial"]
+
+    @staticmethod
+    def _card_errors(work):
+        from .cards import CardError
+        try:
+            return work()
+        except CardError as e:
+            raise HTTPError(400, str(i18n.message_of(e))) from None
+
+    @staticmethod
+    def _card_workflow(body) -> dict:
+        """The workflow that the page read from the user's file. The page sends its content, never where it is."""
+        workflow = body.get("workflow")
+        if not isinstance(workflow, dict) or len(json.dumps(workflow, ensure_ascii=False).encode("utf-8", "replace")) > CARD_WORKFLOW_LIMIT:
+            raise HTTPError(400, t("card_workflow_bad", size=CARD_WORKFLOW_LIMIT // 1024))
+        return workflow
+
+    def _card_entry(self, card_id: str) -> dict:
+        from . import cards
+        entry = next((entry for entry in cards.overview(self.home) if entry["id"] == card_id), None)
+        if entry is None:
+            raise HTTPError(404, t("card_missing", name=card_id))
+        return entry
+
+    def _card_idle(self, card_id: str) -> None:
+        if self.trial.running() and self.trial.info().get("id") == card_id:
+            raise HTTPError(409, t("card_trial_running", name=self.trial.info().get("name")))
+
+    def _card_look(self, url: str, workflow: dict) -> dict:
+        """What the server says about the workflow's nodes, or {"problem"} when it does not answer."""
+        from . import comfyui
+        if len({str(node.get("class_type")) for node in workflow.values() if isinstance(node, dict)}) > CARD_NODE_KINDS:
+            raise HTTPError(400, t("card_workflow_bad", size=CARD_WORKFLOW_LIMIT // 1024))
+        try:
+            return {"version": comfyui.version(url), **comfyui.look(url, workflow)}
+        except comfyui.ComfyError as e:
+            return {"problem": str(i18n.message_of(e))}
+
+    def cards_list(self, m, body) -> dict:
+        from . import cards
+        return {"cards": cards.overview(self.home), "trial": self.trial.info()}
+
+    def card_propose(self, m, body) -> dict:
+        """What the page shows before a card is added: the inputs that Mehteran found in the workflow, in words, and what the server at the
+        address says about its nodes. Nothing is saved."""
+        from . import card_trial, comfyui
+        workflow, url = self._card_workflow(body), str(body.get("url") or "")
+        if not comfyui.loopback_url(url):
+            raise HTTPError(400, t("comfy_bad_url"))
+        found = self._card_errors(lambda: comfyui.propose(workflow))
+        return {**found, "places": card_trial.places(workflow, found["inputs"]), "look": self._card_look(url, workflow)}
+
+    def card_add(self, m, body) -> dict:
+        """{name, url, workflow, provides, inputs}: the user's answer to card_propose. The id comes from the name."""
+        from . import cards, images
+        name, workflow = " ".join(str(body.get("name") or "").split()), self._card_workflow(body)
+        taken = {entry["id"] for entry in cards.overview(self.home)} | {card.id for card in images.CARDS}
+        stem = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:32].strip("-") or "model"
+        card_id = next(one for one in (stem, *(f"{stem}-{n}" for n in range(2, 1000))) if one not in taken and not cards.reserved(one))
+        data = {"name": name, "provides": body.get("provides"), "socket": "comfyui", "connect": {"url": body.get("url"), "inputs": body.get("inputs")}}
+        self._card_errors(lambda: cards.add(self.home, card_id, data, workflow))
+        return self._card_entry(card_id)
+
+    def card_update(self, m, body) -> dict:
+        """{name, url}: the rest of the card stays. A card that changed counts as not tried."""
+        from . import cards
+        self._card_idle(m[1])
+        entry = self._card_entry(m[1])
+        if not entry["provides"]:  # its file cannot be read: only removing helps
+            raise HTTPError(400, str(entry["problem"]))
+        data = {"name": " ".join(str(body.get("name") or entry["name"]).split()), "provides": entry["provides"], "socket": entry["socket"],
+                "connect": {**entry["connect"], "url": body.get("url") or entry["connect"].get("url")}}
+        self._card_errors(lambda: cards.update(self.home, m[1], data))
+        self.trial.forget(m[1])
+        return self._card_entry(m[1])
+
+    def card_switch(self, m, body) -> dict:
+        from . import cards
+        if not isinstance(body.get("on"), bool):
+            raise HTTPError(400, t("bad_request"))
+        self._card_errors(lambda: cards.switch(self.home, m[1], body["on"]))
+        return self._card_entry(m[1])
+
+    def card_remove(self, m, body) -> dict:
+        from . import cards
+        self._card_idle(m[1])
+        self._card_entry(m[1])  # a file that somebody put there may have any name, but it must be one that is there
+        self._card_errors(lambda: cards.remove(self.home, m[1]))
+        self.trial.forget(m[1])
+        return {"removed": True}
+
+    def card_trial(self, m, body) -> dict:
+        """Starts the trial of a card. {"started": true}, or {"ask": what the server says about the nodes} when the trial may cost money or
+        send something out: the page asks the user, and sends "allow" with the `runs` that it showed. An answer to another state asks again."""
+        from . import cards
+        entry = self._card_entry(m[1])
+        card = cards.find(m[1], self.home)
+        if card is None:
+            raise HTTPError(400, str(entry["problem"] or t("card_missing", name=m[1])))
+        look = self._card_look(card.connect["url"], card.connect["workflow"])
+        if look.get("problem"):
+            raise HTTPError(400, look["problem"])
+        if look["missing"]:
+            raise HTTPError(400, t("comfy_nodes_missing", name=card.name, nodes=", ".join(look["missing"])[:500]))
+        free = (look["runs"], look["cost"]) == ("local", "free")
+        if not free and body.get("allow") != look["runs"]:
+            return {"started": False, "ask": look}
+        self._card_errors(lambda: self.trial.start(m[1], card.name, not free))
+        return {"started": True}
+
+    def card_trial_state(self, m, body) -> dict:
+        return self.trial.info()
+
+    def card_trial_cancel(self, m, body) -> dict:
+        return {"cancelled": self.trial.cancel()}
 
     # --- setup: installing the tools and signing in ---
     def _used(self) -> dict[str, list[str]]:
@@ -591,7 +723,8 @@ class App:
         run, an editor job or a chat turn of this server goes on: it would end with the process."""
         jobs = self.__dict__.get("_editor_jobs")
         chats = self.__dict__.get("_chats")
-        if self.engine.busy() or (jobs and any(job.status == "running" for job in list(jobs.items.values()))):
+        trial = self.__dict__.get("_trial")
+        if self.engine.busy() or (jobs and any(job.status == "running" for job in list(jobs.items.values()))) or (trial and trial.running()):
             raise HTTPError(409, t("restart_busy"))
         if chats and chats.busy():
             raise HTTPError(409, t("chat_restart_busy"))
@@ -668,7 +801,7 @@ class App:
         out = []
         for name, nt in REGISTRY.items():
             fields = [{"name": key, "kind": f.kind, "widget": f.widget, "required": f.required, "default": f.default,
-                       "label": f.label, "help": f.help, "basic": f.basic,
+                       "label": f.label, "help": f.help, "basic": f.basic, "cards": f.cards,
                        "options": [{"value": value, "label": label} for value, label in f.options],
                        **({"min": f.low, "max": f.high} if f.kind == "int" else {}),
                        **({"item_fields": [f"item.{x}" for x in ITEM_FIELDS]} if f.item else {})}
@@ -719,7 +852,9 @@ class App:
                            **({"packages": lists, "download_size": None if pycode.ready() else pycode.DOWNLOAD_SIZE} if name == "python" else {}),
                            "job": self.jobs.info(f"local:{name}" if name in states else f"install:{name}")}
                           for name, steps in found.items()],
-                **(step_tools.missing(self.home, wf) if wf else {})}
+                # the cards of the user that a step names and that cannot be used here (cards.py)
+                **({"cards": [{"step": wf.nodes[n].get("label") or n, "problem": str(why)} for n, why in needs.missing_cards(wf, self.home).items()],
+                    **step_tools.missing(self.home, wf)} if wf else {})}
 
     def step_tools(self, m, body) -> dict:
         """What an AI step can name (the editor's choice): the connections whose tools can read in a run, and the skills that are on."""
@@ -988,7 +1123,7 @@ class App:
             raise HTTPError(400, t("bad_request"))
         out = estimate.estimate(schema.parse(text), values, self.engine.provider_cfg,
                                 resolve=self._auto_now, privacy="local" if body.get("privacy") == "local" else "",
-                                every_step=_every_step(body))
+                                every_step=_every_step(body), home=self.home)
         by_provider = {name: (tool, spec["name"]) for tool, spec in tools.TOOLS.items() if spec["provider"]
                        for name in {spec["provider"], adapters.canonical(spec["provider"])}}  # "chatgpt" and "codex"
         for item in out["models"]:
@@ -1066,6 +1201,17 @@ class App:
         for item in out.get("models") or []:
             item["tool"], item["tool_name"] = by_provider.get(item["provider"], (None, None))
         return out
+
+    def template_fetch(self, m, body) -> dict:
+        """Downloads a workflow YAML from an https:// address for the import preview; imports nothing."""
+        from . import sharing, urlfetch
+        url = body.get("url")
+        if not isinstance(url, str):
+            raise HTTPError(400, t("import_url_missing"))
+        try:
+            return {"yaml": sharing.fetch_workflow(url)}
+        except urlfetch.FetchError as e:
+            raise HTTPError(400, str(e)) from None
 
     def validate(self, m, body) -> dict:
         try:
@@ -1409,6 +1555,7 @@ ID = r"([a-z][a-z0-9_-]{0,63})"
 RUN = r"(\d{8}-\d{6}-[0-9a-f]{6})"
 ROUTES = [
     ("GET", r"/api/info", App.info),
+    ("GET", r"/api/bug-report", App.bug_report),
     ("GET", r"/api/strings", App.strings),
     ("GET", r"/api/languages", App.languages),
     ("GET", r"/api/templates", App.template_list),
@@ -1418,8 +1565,18 @@ ROUTES = [
     ("DELETE", rf"/api/templates/(builtin|user)/{ID}", App.template_delete),
     ("POST", r"/api/templates/import", App.template_import),
     ("POST", r"/api/templates/preview", App.template_preview),  # the import preview (sharing.py)
+    ("POST", r"/api/templates/fetch", App.template_fetch),  # download a shared workflow from https:// (sharing.py)
     ("PUT", rf"/api/templates/(builtin|user)/{ID}/favorite", App.template_favorite),
     ("POST", rf"/api/templates/(builtin|user)/{ID}/estimate", App.template_estimate),
+    ("GET", r"/api/cards", App.cards_list),
+    ("POST", r"/api/cards", App.card_add),
+    ("POST", r"/api/cards/propose", App.card_propose),
+    ("GET", r"/api/cards/trial", App.card_trial_state),
+    ("POST", r"/api/cards/trial/cancel", App.card_trial_cancel),
+    ("PUT", r"/api/cards/([a-z0-9][a-z0-9-]{0,39})", App.card_update),
+    ("PUT", r"/api/cards/([a-z0-9][a-z0-9-]{0,39})/on", App.card_switch),
+    ("DELETE", r"/api/cards/([^/]+)", App.card_remove),
+    ("POST", r"/api/cards/([a-z0-9][a-z0-9-]{0,39})/trial", App.card_trial),
     ("GET", r"/api/welcome", App.welcome),
     ("PUT", r"/api/welcome", App.welcome_close),
     ("POST", r"/api/validate", App.validate),
@@ -1643,7 +1800,7 @@ def make_handler(app: App, port: int):
                 return self.send(200, path.read_bytes(), "audio/wav")
             if path.suffix.lower() in TEXT_FILES and not download:
                 return self.send(200, path.read_bytes(), "text/plain")
-            if path.suffix.lower() == ".mp4" and not download:
+            if path.suffix.lower() in VIDEO_TYPES and not download:
                 return self.send_video(path)
             if path.suffix.lower() == ".vtt" and not download:  # the subtitles track of a video step's player
                 return self.send(200, path.read_bytes(), "text/vtt")
@@ -1661,24 +1818,25 @@ def make_handler(app: App, port: int):
                              {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
 
         def send_video(self, path: Path):
-            """The MP4 of a video step, played on the run page. A player asks for it in parts (Range: bytes=a-b);
-            each answer is at most VIDEO_PART bytes. A file that is not an MP4 is only downloaded."""
-            size = path.stat().st_size
+            """The MP4 or WebM of a video step, played on the run page. A player asks for it in parts (Range: bytes=a-b);
+            each answer is at most VIDEO_PART bytes. A file that is not what its name says is only downloaded."""
+            size, kind = path.stat().st_size, VIDEO_TYPES[path.suffix.lower()]
             with path.open("rb") as stream:
-                if stream.read(8)[4:8] != b"ftyp":
+                head = stream.read(8)
+                if head[4:8] != b"ftyp" if kind == "video/mp4" else not head.startswith(b"\x1a\x45\xdf\xa3"):
                     return self.send(200, path.read_bytes(), "application/octet-stream",
                                      {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(path.name)}"})
                 asked = re.fullmatch(r"bytes=(\d{0,15})-(\d{0,15})", self.headers.get("Range") or "")
                 if not asked or not (asked[1] or asked[2]):
                     stream.seek(0)
-                    return self.send(200, stream.read(), "video/mp4", {"Accept-Ranges": "bytes"})
+                    return self.send(200, stream.read(), kind, {"Accept-Ranges": "bytes"})
                 start, end = (int(asked[1]), int(asked[2] or size - 1)) if asked[1] else (max(size - int(asked[2]), 0), size - 1)
                 end = min(end, size - 1, start + VIDEO_PART - 1)
                 if start > end:
                     return self.send(416, b"", "text/plain", {"Content-Range": f"bytes */{size}"})
                 stream.seek(start)
                 body = stream.read(end - start + 1)
-            return self.send(206, body, "video/mp4", {"Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{size}"})
+            return self.send(206, body, kind, {"Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{size}"})
 
         def send_chat_file(self, conv_id: str, message_id: int, name: str, download: bool):
             try:

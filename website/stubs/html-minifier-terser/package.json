@@ -1,0 +1,6 @@
+{
+  "name": "html-minifier-terser-stub",
+  "private": true,
+  "description": "Stands in for html-minifier-terser, see index.js.",
+  "main": "index.js"
+}

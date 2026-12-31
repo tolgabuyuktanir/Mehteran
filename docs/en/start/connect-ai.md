@@ -10,7 +10,7 @@ The first page of the tab starts with a search: find a connection, plugin, skill
 - **Background running**: Mehteran starts by itself when you sign in to the computer, so that scheduled runs start on time.
 - **Local tools**: the optional tools of this computer (see [Local models and tools](../use/local-models.md)). The PDF reader comes first and is marked **Required** while it is missing.
 - **Local models**: Ollama and its models (see the same section).
-- **Image and video services**: the API keys of the image step (OpenAI, Gemini) and of the [Social video series](../use/video-series.md) template.
+- **Image and video services**: the API keys of the image step (OpenAI, Gemini) and of the [Social video series](../use/video-series.md) template. Here you also add [your own ComfyUI models](../use/own-models.md).
 
 | Tool | Billing shown | Text goes to |
 |---|---|---|

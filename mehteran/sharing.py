@@ -10,13 +10,87 @@ from __future__ import annotations
 
 import json
 import re
+from urllib.parse import urlsplit
 
-from . import estimate, i18n, schema, step_tools, templates, yamlio
+from . import estimate, i18n, needs, schema, step_tools, templates, urlfetch, yamlio
 from .nodes import REGISTRY
 
 AUTHOR_LIMIT = 80
+FETCH_MAX_BYTES = 256 * 1024
+YAML_MEDIA_TYPES = frozenset({"text/plain", "text/yaml", "application/yaml", "application/x-yaml",
+                              "application/octet-stream"})
+HTML_MEDIA_TYPES = frozenset({"text/html", "application/xhtml+xml"})
+HTML_START = re.compile(rb"\A(?:\xef\xbb\xbf)?\s*(?:<!doctype\s+html\b|<html\b)", re.I)
+GIST_ID_RE = re.compile(r"[0-9a-fA-F]{8,64}")
 AUDIO = {"mp3", "wav", "m4a", "ogg", "opus", "flac", "aac", "mp4", "webm", "mov", "mkv"}
 IMAGES = {"png", "jpg", "jpeg", "tif", "tiff"}
+
+
+def raw_workflow_url(url: str) -> str:
+    """Rewrites common GitHub and Gist share links to their raw file URL; leaves other addresses unchanged."""
+    parts = urlsplit(url)
+    if parts.scheme.lower() != "https" or not parts.hostname or parts.port is not None:
+        return url
+    host = parts.hostname.lower()
+    segments = [p for p in parts.path.split("/") if p]
+    if host in ("github.com", "www.github.com") and len(segments) >= 5 and segments[2] == "blob":
+        owner, repo = segments[0], segments[1]
+        rest = "/".join(segments[3:])
+        return f"https://raw.githubusercontent.com/{owner}/{repo}/{rest}"
+    if host == "gist.github.com" and len(segments) >= 2 and GIST_ID_RE.fullmatch(segments[1]):
+        user, gist_id = segments[0], segments[1]
+        if len(segments) == 2:
+            if parts.fragment.startswith("file-"):
+                raise urlfetch.FetchError(i18n.t("import_url_gist_file"))
+            return f"https://gist.githubusercontent.com/{user}/{gist_id}/raw"
+        if len(segments) == 3 and GIST_ID_RE.fullmatch(segments[2]):
+            if parts.fragment.startswith("file-"):
+                raise urlfetch.FetchError(i18n.t("import_url_gist_file"))
+            return f"https://gist.githubusercontent.com/{user}/{gist_id}/raw/{segments[2]}"
+        if segments[2] == "raw":
+            rest = "/".join(segments[2:])
+            return f"https://gist.githubusercontent.com/{user}/{gist_id}/{rest}"
+    return url
+
+
+def fetch_workflow(url: str) -> str:
+    """Downloads a workflow YAML text from an https:// address with SSRF, size, media-type and UTF-8 checks."""
+    if not isinstance(url, str) or not url.strip():
+        raise urlfetch.FetchError(i18n.t("import_url_missing"))
+    raw = url.strip()
+    try:
+        scheme = urlsplit(raw).scheme.lower()
+    except ValueError:  # for example "https://[::1" (an open bracket)
+        raise urlfetch.FetchError(urlfetch.url_problem(raw) or i18n.t("import_url_missing")) from None
+    if scheme != "https":
+        raise urlfetch.FetchError(i18n.t("import_url_https", url=raw[:200]))
+    problem = urlfetch.url_problem(raw)
+    if problem:
+        raise urlfetch.FetchError(problem)
+    target = raw_workflow_url(raw)
+    final, media, _charset, body = urlfetch.fetch(target, https_only=True)
+    if urlsplit(final).scheme.lower() != "https":
+        raise urlfetch.FetchError(i18n.t("import_url_https", url=final[:200]))
+    if len(body) > FETCH_MAX_BYTES:
+        raise urlfetch.FetchError(i18n.t("import_url_too_large", limit=FETCH_MAX_BYTES // 1024))
+    kind = (media or "").split(";", 1)[0].strip().lower()
+    if kind in HTML_MEDIA_TYPES:
+        raise urlfetch.FetchError(i18n.t("import_url_html"))
+    if kind not in YAML_MEDIA_TYPES:
+        raise urlfetch.FetchError(i18n.t("import_url_type", type=kind or "-"))
+    if b"\x00" in body:
+        raise urlfetch.FetchError(i18n.t("import_url_binary"))
+    try:
+        text = body.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise urlfetch.FetchError(i18n.t("import_url_binary")) from None
+    if any(ord(ch) < 32 and ch not in "\t\n\r" for ch in text):
+        raise urlfetch.FetchError(i18n.t("import_url_binary"))
+    if HTML_START.match(body[:512]):
+        raise urlfetch.FetchError(i18n.t("import_url_html"))
+    if not text.strip():
+        raise urlfetch.FetchError(i18n.t("import_url_empty"))
+    return text
 
 
 def _set_line(text: str, key: str, value: str) -> str:
@@ -105,10 +179,11 @@ def preview(text: str, home, cfg: dict) -> dict:
     except schema.WorkflowError as e:
         out["problems"] = e.messages()
         return out
-    found = estimate.estimate(wf, {}, cfg)
+    found = estimate.estimate(wf, {}, cfg, home=home)
     out.update({"valid": True, "graph": wf.graph(), "input_specs": list(wf.inputs.values()),
                 "outputs": wf.data.get("outputs") or [], "prompts": _prompts(wf), "local_tools": _local_tools(wf),
                 "connections": list(step_tools.wanted(wf, "connections")), "skills": list(step_tools.wanted(wf, "skills")),
+                "cards": [str(why) for why in dict.fromkeys(needs.missing_cards(wf, home).values())],  # models of the sender's computer (cards.py)
                 "models": found["models"], "reads_web": any(s["type"] == "url" for s in wf.inputs.values()),
                 "exists": any(templates._path(source, wf.id, home).exists() for source in templates.SOURCES)})
     return out

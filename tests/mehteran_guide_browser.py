@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from mehteran.engine import Engine
+from mehteran.i18n import UI
 from mehteran.web import App, Server, make_handler
 from tests.mehteran_support import fake_cfg, ready_tools
 
@@ -23,6 +24,10 @@ SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 SITE = "https://tolgabuyuktanir.github.io/Mehteran/"
 REPO = "https://github.com/tolgabuyuktanir/Mehteran"
 PAGES = ["README"] + [name for group in json.loads((ROOT / "docs/sidebar.json").read_text(encoding="utf-8")) for name in group["pages"]]
+# The lead integrates these texts into the locale catalogs.
+staged = ROOT / "scratchpad" / "i18n-bug-report.json"
+if staged.exists():
+    UI.update(json.loads(staged.read_text(encoding="utf-8")))
 # Opens every page, then every link to another page; gives the links whose page or heading does not exist.
 WALK = """() => {
   const bad = [];
@@ -83,12 +88,46 @@ with TemporaryDirectory() as folder:
                     foot.locator(".about-links a").first.wait_for()
                     language = "tr" if locale == "tr-TR" else "en"
                     site = SITE + ("tr/" if language == "tr" else "")
-                    assert foot.locator(".about-links a").evaluate_all("(all) => all.map((a) => a.href)") == [site, REPO, REPO + "/issues/new/choose"]
+                    assert foot.locator(".about-links a").evaluate_all("(all) => all.map((a) => a.href)") == [site, REPO]
                     assert folder in foot.locator(".foot-path").inner_text()
                     shot("footer")
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "no sideways scrolling"
 
-                    foot.locator(".about-links .linkish").click()
+                    if locale == "en-US":
+                        page.route("**/api/bug-report", lambda route: route.fulfill(json={"text": "## System\nFake details"}))
+                        report_button = foot.locator("#bug-report-open")
+                        report_button.focus()
+                        report_button.press("Enter")
+                        drawer = page.get_by_role("dialog", name="Report a problem")
+                        happened = drawer.get_by_label("What happened?")
+                        assert happened.evaluate("(el) => el === document.activeElement")
+                        happened.fill("A step stopped.")
+                        text = drawer.get_by_label("Report text")
+                        text.fill("Edited details")
+                        page.evaluate("""() => {
+                          Object.defineProperty(navigator, "clipboard", {value: {
+                            writeText: async (text) => { window.copiedReport = text; }
+                          }});
+                          window.open = (url) => { window.issueURL = url; };
+                        }""")
+                        drawer.get_by_role("button", name="Copy", exact=True).click()
+                        expected = "## What happened?\n\nA step stopped.\n\nEdited details"
+                        assert page.evaluate("window.copiedReport") == expected
+                        issue = drawer.get_by_role("button", name="Open a GitHub issue")
+                        issue.click()
+                        assert page.evaluate("new URL(window.issueURL).searchParams.get('body')") == expected
+                        assert page.evaluate("new URL(window.issueURL).pathname") == "/tolgabuyuktanir/Mehteran/issues/new"
+                        text.fill("ç🚀" * 3000)
+                        issue.click()
+                        drawer.get_by_text("The GitHub draft is shortened.", exact=False).wait_for()
+                        assert len(page.evaluate("window.issueURL")) <= 7000
+                        assert page.evaluate("window.copiedReport").endswith("ç🚀" * 3000)
+                        happened.press("Escape")
+                        drawer.wait_for(state="hidden")
+                        assert foot.locator("#about-open").evaluate("(el) => el === document.activeElement")
+                        foot.locator("#about-open").click()
+
+                    foot.locator(".about-links .linkish").first.click()
                     pane = page.locator("#guide-page")
                     pane.locator("h1").wait_for()
                     assert page.locator("#reader-tools a").get_attribute("href") == site + "docs/"

@@ -477,6 +477,7 @@ async function chatLoadList() {
   chat.manualTools = data.manual || [];  // the tools that can wait before each file change ("Manual")
   chat.unaskedTools = data.unasked || [];  // the tools that run commands without a question: they change no files where commands are off
   chat.accessTool = data.access_tool || {};
+  chat.sandboxSystem = data.sandbox === true;  // the commands' sandbox is there on this system (macOS)
   chat.noTools = data.no_tools || [];
   chat.connections = data.connections || [];
   chat.connectors = data.tools || [];
@@ -1525,7 +1526,7 @@ function chatStreamEnd(messages) {
 // kept: {model, access, folder, privacy} that the composer held before it is drawn again (showChat).
 function chatDrawComposer(kept) {
   const project = projectNow();
-  const conv = chat.conv || (project ? {access: project.access, commands: project.commands || "", privacy: project.privacy, model: project.model} : {}), key = chatDraftKey(), from = kept || conv;
+  const conv = chat.conv || (project ? {access: project.access, commands: project.commands || "", sandbox: project.sandbox !== false, privacy: project.privacy, model: project.model} : {}), key = chatDraftKey(), from = kept || conv;
   const text = h("textarea", {id: "chat-input", class: "chat-input", rows: 1, dir: "auto", maxlength: CHAT_MAX_TEXT,
     placeholder: project ? S("project_placeholder", {name: project.name}) : S("chat_placeholder"), "aria-label": S("chat_message")});
   text.value = chat.drafts.get(key) || "";
@@ -1568,6 +1569,11 @@ function chatDrawComposer(kept) {
   const folder = folderField("chat-folder", {value: from.folder || "", note: "chat-folder-note"});
   const folderNote = h("p", {class: "small muted", id: "chat-folder-note"});
   const folderRow = h("div", {class: "stack chat-folder", hidden: true}, h("label", {class: "fld-label", for: "chat-folder"}, S("chat_folder")), folder, folderNote);
+  // The commands' sandbox (chat.py, docs/decisions/0002): in the modes that run commands. A project with it on keeps it on.
+  let sandboxWanted = from.sandbox !== false, sandboxTouched = false;  // untouched: the chat keeps what it has (or its project's)
+  const sandboxBox = h("input", {type: "checkbox", id: "chat-sandbox", "aria-describedby": "chat-sandbox-note", onchange: () => { sandboxWanted = sandboxBox.checked; sandboxTouched = true; }});
+  const sandboxNote = h("p", {class: "small muted", id: "chat-sandbox-note"});
+  const sandboxRow = h("div", {class: "stack chat-sandbox", hidden: true}, h("label", {class: "check"}, sandboxBox, h("span", {}, S("chat_sandbox"))), sandboxNote);
   // "Auto" is in the list also when the project does not allow it yet. Where the project runs commands, choosing it is the user's
   // word for the project too; where commands are off or its files are only read, it opens the project's settings (closed by sync()).
   let autoClosed = false;
@@ -1778,6 +1784,12 @@ function chatDrawComposer(kept) {
     folderRow.hidden = level === "chat" || Boolean(project);
     const own = p && ["ollama", "openai-local"].includes(p.name);  // Mehteran runs the tools of these (local_agent.py)
     const runs = levels.includes("run");  // the tool can run commands: the modes that change files ask for them
+    const projectSandbox = Boolean(project) && project.sandbox !== false;
+    sandboxRow.hidden = !runs || !["manual", "accept", "auto"].includes(level) || Boolean(project && !project.commands);
+    sandboxBox.disabled = !chat.sandboxSystem || projectSandbox;
+    sandboxBox.checked = chat.sandboxSystem && (projectSandbox || sandboxWanted);
+    sandboxNote.textContent = !chat.sandboxSystem ? S("chat_sandbox_unavailable")
+      : [S("chat_sandbox_note"), projectSandbox ? S("chat_sandbox_project") : ""].filter(Boolean).join(" ");
     // "auto": its own note says it once (autoWarn), and the mode picker's tooltip
     folderNote.textContent = level === "auto" ? "" : ["manual", "plan"].includes(level) ? S("chat_mode_" + level + "_note")
       : level === "accept" ? (runs ? S("chat_access_run_note") : S(own ? "folder_local_edit" : "chat_access_edit_note"))
@@ -1877,13 +1889,13 @@ function chatDrawComposer(kept) {
   });
 
   const box = h("div", {class: "chat-box"}, slashList, fileList, text, h("div", {class: "chat-lead"}, plus, native), pills,
-    h("div", {class: "chat-acts"}, modeBox, h("span", {class: "chat-box-pick", id: "chat-head-pick"}, picker), steer, stop, send), h("div", {class: "chat-more"}, teamNote, autoWarn, folderRow, status), menu);
+    h("div", {class: "chat-acts"}, modeBox, h("span", {class: "chat-box-pick", id: "chat-head-pick"}, picker), steer, stop, send), h("div", {class: "chat-more"}, teamNote, autoWarn, folderRow, sandboxRow, status), menu);
   // a file dropped on the chat (chatSetUp) is added here
   chat.ui = {text, picker, sync, say, drawSend, drawFiles, grow, drawSlash, setMode: (m) => { const later = m === "auto" && autoClosed; setLevel(m); return later ? "" : level; }, team: teamOn, leads, suggest: suggestOn, skills: () => skills, guide: () => guided, setGuide, clearSkills: () => { skills = []; guided = false; sync(); }, box, addFiles, drawQueue,
     stop: () => { if (chat.running && !stop.disabled) stop.click(); },
     settings: () => ({access: CHAT_MODE_RIGHTS[level][0], commands: CHAT_MODE_RIGHTS[level][1],
       folder: project ? project.folder : level === "chat" ? "" : folder.value, project: project ? project.id : "", privacy: picker.isLocal() ? "local" : "",
-      tools_off: toolsOff})};
+      ...(sandboxBox.disabled || !sandboxTouched ? {} : {sandbox: sandboxWanted}), tools_off: toolsOff})};  // only a switch that the user turned is sent
   // under the box, only when there is one: a tool's problem, a usage limit
   // Under the box of an empty chat (style.css shows them only there): a start for a few usual requests.
   const starter = (key, attach) => h("button", {type: "button", class: "btn small", onclick: () => {
@@ -1959,7 +1971,7 @@ async function chatEnsure(model, epoch, settings = chat.ui.settings()) {
   }
   const conv = chat.conv, id = chat.id;
   if (want.access !== (conv.access || "chat") || want.folder !== (conv.folder || "") || want.privacy !== (conv.privacy || "")
-      || want.commands !== (conv.commands || "") || want.tools_off.join() !== (conv.tools_off || []).join()) {
+      || want.commands !== (conv.commands || "") || ("sandbox" in want && want.sandbox !== (conv.sandbox !== false)) || want.tools_off.join() !== (conv.tools_off || []).join()) {
     const saved = await api("PUT", `/api/chat/${id}`, want);
     if (epoch === chat.epoch) Object.assign(chat.conv, saved);
   }

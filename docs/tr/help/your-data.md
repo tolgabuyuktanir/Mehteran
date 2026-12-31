@@ -12,6 +12,8 @@
 - `conversations/<id>/`: Sohbet sekmesindeki her sohbet için bir klasör: mesajları ve dosyaları.
 - `configurations/`: Kurulum sekmesinin ayarları (model sırası, aynı anda çağrı, API anahtarı izni), zamanlamalar, bağlantılar ve Sohbet sekmesinin belleği.
 
+Mehteran sorun raporunu bu bilgisayarda hazırlar. Rapor yalnızca siz paylaşmayı seçtiğinizde, örneğin GitHub'da taslak açtığınızda, bu bilgisayardan çıkar.
+
 ## Gizli bilgi tutan dosyalar
 
 `configurations/` içindeki iki dosya gizli bilgi tutar. Bu dosyaları paylaşmayın ve bir hata bildirimine eklemeyin:

@@ -57,7 +57,8 @@ def _conversation(conv: dict) -> dict:
 def chat_list(app, m, body) -> dict:
     """The conversations, newest first, the access levels each provider's tool offers in a chat, what is to be installed
     before a provider's tool offers more of them, the providers whose tool may use connections
-    and give tasks to other models, the connections and the skills that are on, and the local models that cannot use tools (they only chat)."""
+    and give tasks to other models, the connections and the skills that are on, the local models that cannot use tools (they only chat),
+    and whether the commands' sandbox is there on this system (projects.SANDBOXED)."""
     found = {name: adapters.ADAPTERS.get(spec.get("adapter") or "") for name, spec in app.engine.provider_cfg["providers"].items()}
     return {"conversations": app.chats.listing(),
             "tools": [name for name in app.engine.provider_cfg["providers"] if app.chats.tools_of(name)],
@@ -68,16 +69,19 @@ def chat_list(app, m, body) -> dict:
             "commands": [name for name in app.engine.provider_cfg["providers"] if app.chats.commands_of(name)],
             "manual": [name for name in app.engine.provider_cfg["providers"] if app.chats.manual_of(name)],
             "unasked": [name for name in app.engine.provider_cfg["providers"] if app.chats.runs_unasked(name)],
-            "access_tool": {name: adapter.access_tool for name, adapter in found.items() if adapter and adapter.access_tool}}
+            "access_tool": {name: adapter.access_tool for name, adapter in found.items() if adapter and adapter.access_tool},
+            "sandbox": projects.SANDBOXED}
 
 
 def _commands(body: dict) -> dict:
-    """"commands" ("" | "ask" | "auto") and "allowed_commands" (a list of patterns), checked by chat.py."""
+    """"commands" ("" | "ask" | "auto"), "allowed_commands" (a list of patterns), checked by chat.py, and "sandbox" (true or false)."""
     out = _fields(body, ("commands",))
     if "allowed_commands" in body:
         if not isinstance(body["allowed_commands"], list):
             raise HTTPError(400, t("bad_request"))
         out["allowed_commands"] = body["allowed_commands"]
+    if "sandbox" in body:
+        out["sandbox"] = _flag(body, "sandbox")
     return out
 
 

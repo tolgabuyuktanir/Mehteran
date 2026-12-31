@@ -12,7 +12,9 @@ import io
 import json
 import os
 import plistlib
+import shutil
 import sys
+import tempfile
 import time
 import unittest
 from datetime import datetime
@@ -78,6 +80,239 @@ class RuleTests(unittest.TestCase):
                     "2026-12-31T08:05\n", 1798700000, None, ""):
             with self.assertRaises(RunError, msg=bad):
                 schedules.clean_rule({"at": bad})
+
+
+class FolderRuleTests(HomeCase):
+    """A folder rule: a new file in a folder starts a run with it. The Scheduler is driven by tick(now) with a fake
+    clock that moves 15 seconds at each look; the model is the fake tool."""
+
+    def setUp(self):
+        super().setUp()
+        (self.home / "templates").mkdir(parents=True, exist_ok=True)
+        (self.home / "templates" / "needs-file.yaml").write_text(FILE_FLOW, encoding="utf-8")
+        (self.home / "templates" / "daily.yaml").write_text(FLOW, encoding="utf-8")
+        self.eng = self.engine()
+        self.sent = []
+        self.scheduler = schedules.Scheduler(self.eng, notify_fn=lambda title, text: self.sent.append(text))
+        self.watched = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.watched, True)
+        self.clock = time.time()
+
+    def rule(self, pattern="*"):
+        return {"kind": "folder", "path": str(self.watched), "pattern": pattern}
+
+    def make(self, pattern="*"):
+        return schedules.create(self.eng, "user:needs-file", {}, self.rule(pattern))
+
+    def drop(self, name, text="x"):
+        (self.watched / name).write_text(text, encoding="utf-8")
+
+    def look(self):
+        self.clock += schedules.FOLDER_POLL
+        started = self.scheduler.tick(self.clock)
+        for run_id in started:
+            self.assertEqual(self.eng.wait(run_id, 30), "succeeded")
+        return started
+
+    def test_the_rule_is_checked(self):
+        rule = schedules.clean_rule({"kind": "folder", "path": str(self.watched), "x": 1})
+        self.assertEqual(rule, {"kind": "folder", "path": str(self.watched), "pattern": "*"})
+        self.assertEqual(schedules.clean_rule(self.rule(" *.pdf "))["pattern"], "*.pdf")
+        for bad in ({"kind": "folder"}, {"kind": "folder", "path": "relative/folder"}, {"kind": "folder", "path": 3},
+                    {"kind": "folder", "path": str(self.watched / "missing")},
+                    {"kind": "folder", "path": str(self.watched / "x") + "\0"},
+                    {**self.rule(), "pattern": "sub/*.pdf"}, {**self.rule(), "pattern": "a\\b"},
+                    {**self.rule(), "pattern": "  "}, {**self.rule(), "pattern": 5}, {**self.rule(), "pattern": "x" * 101}):
+            with self.assertRaises(RunError, msg=bad):
+                schedules.clean_rule(bad)
+        self.drop("a.txt")
+        with self.assertRaises(RunError):  # a path that is a file, not a folder
+            schedules.clean_rule({"kind": "folder", "path": str(self.watched / "a.txt")})
+
+    def test_the_workflow_needs_a_file_input(self):
+        with self.assertRaises(RunError):
+            schedules.create(self.eng, "user:daily", {"topic": "x"}, self.rule())
+        item = self.make()
+        self.assertEqual(item["rule"], self.rule())
+        self.assertNotIn("seen", schedules.listing(self.eng)[0])
+        with self.assertRaises(RunError):  # no file to give it: "Run now" has no meaning
+            schedules.run_now(self.eng, item["id"])
+
+    def test_files_there_at_the_start_do_not_run_and_a_new_one_runs_after_two_looks(self):
+        self.drop("old.txt")
+        item = self.make()
+        self.assertEqual(self.look(), [])
+        self.assertEqual(self.look(), [])
+        self.drop("new.txt")
+        self.assertEqual(self.look(), [])  # seen once: it may still be growing
+        [run_id] = self.look()  # the same at the second look
+        self.assertIn("new.txt", json.dumps(self.eng.get(run_id)["inputs"]))
+        self.assertEqual(self.eng.store.run(run_id)["schedule"], item["id"])
+        self.assertEqual(self.look(), [])  # once only
+        self.assertEqual(sorted(p.name for p in self.watched.iterdir()), ["new.txt", "old.txt"])  # nothing written
+
+    def test_a_file_that_still_grows_waits(self):
+        self.make()
+        self.drop("big.txt", "a")
+        self.assertEqual(self.look(), [])
+        self.drop("big.txt", "a longer text")
+        self.assertEqual(self.look(), [])  # the size changed since the last look
+        self.assertEqual(len(self.look()), 1)
+
+    def test_what_is_not_a_new_file_is_skipped(self):
+        self.make()
+        outside = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, outside, True)
+        (outside / "target.txt").write_text("x", encoding="utf-8")
+        for name in (".hidden.txt", "~$draft.txt", "a.part", "b.crdownload", "c.TMP"):
+            self.drop(name)
+        (self.watched / "sub").mkdir()
+        (self.watched / "sub" / "inside.txt").write_text("x", encoding="utf-8")
+        (self.watched / "dir.txt").mkdir()
+        try:
+            (self.watched / "link.txt").symlink_to(outside / "target.txt")
+        except OSError:
+            pass  # no links on this system
+        self.drop("real.txt")
+        self.assertEqual(self.look(), [])
+        [run_id] = self.look()
+        self.assertIn("real.txt", json.dumps(self.eng.get(run_id)["inputs"]))
+        self.assertEqual(self.look(), [])
+        self.assertEqual(self.look(), [])
+
+    def test_a_file_that_becomes_another_one_after_the_look_is_not_read(self):
+        self.make()
+        private = self.tmp / "private.txt"
+        private.write_text("mine", encoding="utf-8")
+        look = schedules._look
+
+        def swapped(how):
+            def then(rule):
+                found = look(rule)
+                (self.watched / "a.txt").unlink()
+                how()
+                return found
+            return then
+
+        def link():
+            try:
+                (self.watched / "a.txt").symlink_to(private)
+            except OSError:
+                self.skipTest("no links on this system")
+        for how in (link, lambda: self.drop("a.txt", "another text"), lambda: None):
+            self.drop("a.txt", "mine")
+            self.look()
+            with mock.patch.object(schedules, "_look", swapped(how)):
+                self.assertEqual(self.look(), [])
+            (self.watched / "a.txt").unlink(missing_ok=True)
+            self.assertIsNone(schedules.load(self.home)[0]["last_error"])
+            self.look()  # it is gone: forgotten
+        self.drop("a.txt", "mine")
+        self.look()
+        [run_id] = self.look()
+        [stored] = (self.eng.run_dir(run_id) / "inputs").rglob("a.txt")
+        self.assertEqual(stored.read_text(encoding="utf-8"), "mine")
+        self.assertTrue((self.watched / "a.txt").exists(), "the folder is not changed")
+
+    def test_a_file_that_no_run_can_take_is_not_copied_and_does_not_hold_the_others(self):
+        self.make()
+        self.drop("a.txt", "x" * 100)
+        self.drop("b.txt", "small")
+        self.look()
+        with mock.patch.object(schedules, "FILES_SIZE_LIMIT", 50), mock.patch.object(schedules, "open", side_effect=open, create=True) as opened:
+            [run_id] = self.look()
+            self.assertEqual(len(self.sent), 1)
+            self.assertIn("a.txt", self.sent[0])
+            self.assertIn("a.txt", schedules.load(self.home)[0]["last_error"])
+            self.assertIn("b.txt", json.dumps(self.eng.get(run_id)["inputs"]))
+            self.assertEqual([Path(call.args[0]).name for call in opened.call_args_list if call.args[1:] == ("xb",)], ["b.txt"])
+            self.assertEqual(self.look(), [])
+        self.assertEqual(len([text for text in self.sent if "a.txt" in text]), 1)  # told once
+
+    def test_a_copy_that_fails_or_a_full_disk_keeps_the_file_waiting(self):
+        self.make()
+        self.drop("a.txt")
+        self.look()
+        full = mock.patch.object(schedules.shutil, "disk_usage", return_value=mock.Mock(free=0))
+        broken = mock.patch.object(schedules, "open", side_effect=OSError(28, "No space left on device"), create=True)
+        for problem in (full, broken):
+            with problem:
+                self.assertEqual(self.look(), [])
+            self.assertTrue(schedules.load(self.home)[0]["last_error"])
+        self.assertEqual(len(self.look()), 1)
+
+    def test_the_pattern_and_the_formats_choose_the_files(self):
+        self.make("*.csv")
+        self.drop("a.txt")
+        self.drop("B.CSV")
+        self.look()
+        [run_id] = self.look()
+        self.assertIn("B.CSV", json.dumps(self.eng.get(run_id)["inputs"]))
+        schedules.update(self.eng, schedules.load(self.home)[0]["id"], {"rule": self.rule("*")})  # a new rule: a new start
+        self.drop("c.xyz")  # a format that no input reads
+        self.look()
+        self.assertEqual(self.look(), [])
+        self.assertIsNone(schedules.load(self.home)[0]["last_error"])
+
+    def test_at_most_five_runs_start_at_a_look(self):
+        self.make()
+        for number in range(7):
+            self.drop(f"f{number}.txt")
+        self.assertEqual(self.look(), [])
+        self.assertEqual(len(self.look()), schedules.FOLDER_RUNS)
+        self.assertEqual(len(self.look()), 2)  # the others waited
+        self.assertEqual(self.look(), [])
+
+    def test_a_restart_does_not_run_old_files_again(self):
+        self.make()
+        self.drop("a.txt")
+        self.look()
+        self.assertEqual(len(self.look()), 1)
+        self.drop("b.txt")
+        self.look()  # b is seen once, then Mehteran closes
+        again = schedules.Scheduler(self.eng, notify_fn=lambda title, text: None)
+        self.clock += 3600
+        [run_id] = again.tick(self.clock)  # b, as it was the same; a does not run again
+        self.assertEqual(self.eng.wait(run_id, 30), "succeeded")
+        self.clock += 3600
+        self.assertEqual(again.tick(self.clock), [])
+
+    def test_a_missing_folder_is_marked_and_the_loop_goes_on(self):
+        self.make()
+        shutil.rmtree(self.watched)
+        self.assertEqual(self.look(), [])
+        [saved] = schedules.load(self.home)
+        self.assertTrue(saved["folder_gone"] and saved["last_error"] and saved["enabled"])
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.look(), [])
+        self.assertEqual(len(self.sent), 1)  # told once
+        self.watched.mkdir()
+        self.drop("again.txt")
+        self.look()
+        self.assertEqual(len(self.look()), 1)
+        [saved] = schedules.load(self.home)
+        self.assertFalse(saved["folder_gone"])
+        self.assertIsNone(saved["last_error"])
+
+    def test_a_workflow_that_cannot_start_keeps_the_file_waiting(self):
+        self.make()
+        (self.home / "templates" / "needs-file.yaml").unlink()
+        self.drop("a.txt")
+        self.look()
+        self.assertEqual(self.look(), [])
+        self.assertTrue(schedules.load(self.home)[0]["last_error"])
+        (self.home / "templates" / "needs-file.yaml").write_text(FILE_FLOW, encoding="utf-8")
+        self.assertEqual(len(self.look()), 1)
+        self.assertIsNone(schedules.load(self.home)[0]["last_error"])
+
+    def test_a_looks_wake_up_is_not_a_second_look(self):
+        self.make()
+        self.drop("a.txt")
+        self.clock += 100
+        self.scheduler.tick(self.clock)
+        self.assertEqual(self.scheduler.tick(self.clock + 1), [])  # one second later: the same look
+        [run_id] = self.scheduler.tick(self.clock + schedules.FOLDER_POLL)
+        self.assertEqual(self.eng.wait(run_id, 30), "succeeded")
 
 
 class ScheduleTests(HomeCase):

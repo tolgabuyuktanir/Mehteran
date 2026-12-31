@@ -16,7 +16,12 @@ A chat with access "read" or "edit", or with connections (acp): codex-acp (codex
 - A chat with connections and access "chat": the conversation's own empty folder, mode "read-only", no shell, no
   web, no plugins, apps or hooks, and the MCP servers of the user's own Codex settings are off (seen: one that was on was
   started with the session, one with enabled = false was not). Without the list of those servers there is no turn.
-- In a folder the user's own Codex plugins and MCP servers work; what Codex asks about them is refused (acp.allowed)."""
+- In a folder the user's own Codex plugins and MCP servers work; what Codex asks about them is refused (acp.allowed).
+- The sandbox of a chat (chat["sandbox"], docs/decisions/0002-command-sandbox.md): Codex's own sandbox above already keeps the
+  network closed and the writes in the folder (and $TMPDIR). With the chat's sandbox on, a request to run a command outside
+  it ("sandboxed": an "execute" question) is refused without a card; with it off the card decides, as before. Not covered:
+  Codex's sandbox lets a command read any file, Mehteran's data folder too. Its documentation names a "deny" for paths only in
+  the permission profiles (Beta), which cannot be used together with sandbox_mode / sandbox_workspace_write; not tried."""
 
 from __future__ import annotations
 
@@ -94,7 +99,7 @@ class Codex(Adapter):
                       "mcp_servers": {name: {"enabled": False} for name in servers or ()}} if only_tools else {}),
                   **({"web_search": "disabled"} if only_tools or chat.get("unattended") else {})}
         mode = "workspace-write" if chat["access"] == "edit" else "read-only"
-        return {"problem": "Codex did not list its MCP servers (codex mcp list)." if servers is None else "",
+        return {"problem": "Codex did not list its MCP servers (codex mcp list)." if servers is None else "", "sandboxed": True,
                 "argv": [str(codex_acp.node()[0] or "node"), str(codex_acp.script())], "mode": mode, "effort": "reasoning_effort",
                 "env": {"CODEX_PATH": shutil.which(self.program) or self.program, "NO_BROWSER": "1", "INITIAL_AGENT_MODE": mode,
                         "CODEX_CONFIG": json.dumps(config)},

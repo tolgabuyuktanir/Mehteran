@@ -174,6 +174,7 @@ function historyList(runs, selected) {
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];  // 0 is Monday
 
 function ruleText(rule) {
+  if (rule.kind === "folder") return S("schedule_watching", {folder: rule.path, pattern: rule.pattern});
   if (rule.at) return S("schedule_once_at", {when: fmtTime(Date.parse(rule.at) / 1000)});
   if (rule.every_hours) return S("schedule_every_hours", {hours: rule.every_hours});
   const days = rule.days.length === 7 ? S("schedule_every_day")
@@ -193,7 +194,9 @@ function scheduleRow(p, refresh) {
   // one. It is "done" when it started at its time (not by "Run now" earlier, not refused), else its time passed.
   const spent = Boolean(p.rule.at) && !p.enabled && p.next_at * 1000 <= Date.now();
   const done = spent && p.last_at >= p.next_at && !p.last_error;
-  const sub = [ruleText(p.rule), p.enabled ? S("schedule_next", {when: fmtTime(p.next_at)})
+  const watching = p.rule.kind === "folder";  // no next time: a new file in the folder starts it
+  const sub = [ruleText(p.rule), watching ? (p.enabled ? (p.folder_gone ? S("schedule_folder_gone_short") : null) : S("schedule_paused"))
+    : p.enabled ? S("schedule_next", {when: fmtTime(p.next_at)})
     : S(done ? "schedule_done" : spent ? "schedule_time_passed" : "schedule_paused"),
     prompt ? chatModelName(p.model) : null].filter(Boolean).join(" · ");  // chat.js
   const status = MESSAGE_STATUS[p.last_status] || p.last_status;
@@ -220,7 +223,7 @@ function scheduleRow(p, refresh) {
       status ? badge(status) : null),
     h("div", {class: "row rl-schedule-actions"},
       spent ? null : h("button", {type: "button", class: "btn small", onclick: (e) => toggle(e.currentTarget)}, S(p.enabled ? "schedule_pause" : "schedule_resume")),
-      h("button", {type: "button", class: "btn small", onclick: (e) => runNow(e.currentTarget)}, "▶ " + S("schedule_run_now")),
+      watching ? null : h("button", {type: "button", class: "btn small", onclick: (e) => runNow(e.currentTarget)}, "▶ " + S("schedule_run_now")),
       h("button", {type: "button", class: "btn small", onclick: () => editSchedule(p, refresh)}, "✎ " + S("edit")),
       h("button", {type: "button", class: "btn small danger", onclick: (e) => remove(e.currentTarget)}, S("delete"))));
 }
@@ -230,7 +233,7 @@ function editSchedule(p, refresh) {
   const dialog = $("#confirm-dialog");
   const prompt = p.kind === "prompt";
   const name = h("input", {type: "text", id: "sched-edit-name", maxlength: 120, value: p.name || "", required: true});
-  const rule = scheduleRule(p.rule);
+  const rule = scheduleRule(p.rule, {folder: !prompt});
   const text = h("textarea", {id: "sched-edit-prompt", rows: 5, maxlength: 20000, dir: "auto"});
   text.value = p.prompt || "";
   const model = prompt ? chatModelPicker(p.model) : null;  // chat.js
@@ -265,14 +268,21 @@ function editSchedule(p, refresh) {
   name.focus();
 }
 
-// When a schedule starts: on days at a time, every N hours, or once at a date and time. rule: the rule shown at
-// first (editing). read(): the rule; it throws what is missing.
-function scheduleRule(rule) {
+// When a schedule starts: on days at a time, every N hours, once at a date and time, or (folder) when a new file
+// appears in a folder. rule: the rule shown at first (editing). opts.folder: offer the folder choice; opts.onlyFolder:
+// offer nothing else (a workflow that needs a file). read(): the rule; it throws what is missing.
+function scheduleRule(rule, opts = {}) {
   const start = rule || {};
+  const timed = !opts.onlyFolder;
   const kind = h("select", {"aria-label": S("schedule_kind"), onchange: () => draw()},
-    h("option", {value: "days"}, S("schedule_kind_days")), h("option", {value: "hours"}, S("schedule_kind_hours")),
-    h("option", {value: "once"}, S("schedule_kind_once")));
-  kind.value = start.at ? "once" : start.every_hours ? "hours" : "days";
+    timed ? [h("option", {value: "days"}, S("schedule_kind_days")), h("option", {value: "hours"}, S("schedule_kind_hours")),
+      h("option", {value: "once"}, S("schedule_kind_once"))] : null,
+    opts.folder || start.kind === "folder" ? h("option", {value: "folder"}, S("schedule_kind_folder")) : null);
+  kind.value = start.kind === "folder" || !timed ? "folder" : start.at ? "once" : start.every_hours ? "hours" : "days";
+  const folder = h("input", {type: "text", value: start.path || "", placeholder: S("schedule_folder_placeholder"), "aria-label": S("schedule_folder_path"), spellcheck: false});
+  const pattern = h("input", {type: "text", value: start.pattern || "*", maxlength: 100, "aria-label": S("schedule_folder_pattern"), spellcheck: false});
+  const folderRow = h("div", {class: "stack sched-folder"}, h("label", {class: "fld-label"}, S("schedule_folder_path"), folder),
+    h("label", {class: "fld-label"}, S("schedule_folder_pattern"), pattern), h("p", {class: "small muted"}, S("schedule_folder_hint")));
   const days = WEEKDAYS.map((d) => h("input", {type: "checkbox", value: d, checked: !start.days || start.days.includes(d), "aria-label": S("weekday_" + d)}));
   const at = h("input", {type: "time", value: start.time || "08:00", "aria-label": S("schedule_time"), required: true});
   const hours = h("input", {type: "number", min: 1, max: 168, value: start.every_hours || 6, "aria-label": S("schedule_hours")});
@@ -284,10 +294,17 @@ function scheduleRule(rule) {
   const dayRow = h("div", {class: "row sched-days"}, days.map((box, i) => h("label", {class: "check small"}, box, S("weekday_" + i))), at);
   const hourRow = h("div", {class: "row"}, h("span", {class: "small"}, S("schedule_every")), hours, h("span", {class: "small"}, S("schedule_hours")));
   const onceRow = h("div", {class: "row"}, once);
-  const draw = () => { dayRow.hidden = kind.value !== "days"; hourRow.hidden = kind.value !== "hours"; onceRow.hidden = kind.value !== "once"; };
+  const draw = () => {
+    dayRow.hidden = kind.value !== "days"; hourRow.hidden = kind.value !== "hours"; onceRow.hidden = kind.value !== "once";
+    folderRow.hidden = kind.value !== "folder";
+  };
   draw();
-  const el = h("div", {class: "stack sched-rule"}, kind, dayRow, hourRow, onceRow);
+  const el = h("div", {class: "stack sched-rule"}, kind, dayRow, hourRow, onceRow, folderRow);
   el.read = () => {
+    if (kind.value === "folder") {
+      if (!folder.value.trim()) throw new Error(S("schedule_folder_missing"));
+      return {kind: "folder", path: folder.value.trim(), pattern: pattern.value.trim() || "*"};
+    }
     if (kind.value === "hours") return {every_hours: Number(hours.value)};
     if (kind.value === "once") {
       if (!once.value) throw new Error(S("schedule_no_time"));
@@ -302,17 +319,17 @@ function scheduleRule(rule) {
 
 // The run window's "Run on a schedule": the rule (scheduleRule) and a name. read(): the rule, or null.
 function scheduleField(tpl, onChange) {
+  const anyFile = (tpl.input_specs || []).some((s) => s.type === "file");
   const files = (tpl.input_specs || []).some((s) => s.type === "file" && s.required !== false);
-  const on = h("input", {type: "checkbox", id: "sched-on", disabled: files, onchange: () => { box.hidden = !on.checked; onChange(on.checked); }});
-  const rule = scheduleRule();
+  const on = h("input", {type: "checkbox", id: "sched-on", onchange: () => { box.hidden = !on.checked; onChange(on.checked); }});
+  const rule = scheduleRule(null, {folder: anyFile, onlyFolder: files});
   const name = h("input", {type: "text", id: "sched-name", maxlength: 120, placeholder: L(tpl.name) || ""});
   const box = h("div", {class: "stack sched-box", hidden: true}, rule,
     h("label", {class: "fld-label", for: "sched-name"}, S("schedule_name")), name,
     h("p", {class: "small muted"}, S("schedule_hint")), backgroundNote());
-  // A workflow that needs a file cannot be scheduled (a schedule keeps only text values): the reason is shown instead.
+  // A workflow that needs a file can be scheduled only with a folder: each new file in it is that file.
   const el = h("section", {class: "run-schedule stack"},
-    files ? h("p", {class: "small muted"}, S("schedule_needs_files"))
-      : [h("label", {class: "check", for: "sched-on"}, on, S("schedule_on")), box]);
+    h("label", {class: "check", for: "sched-on"}, on, S("schedule_on")), box);
   el.read = () => (on.checked ? rule.read() : null);
   el.name = () => name.value.trim();
   return el;
@@ -591,7 +608,8 @@ async function showImportPreview(text) {
         p.reads_web ? h("li", {class: "small"}, S("preview_web")) : null,
         (p.connections || []).length ? h("li", {class: "small"}, S("preview_connections", {names: p.connections.join(", ")})) : null,
         (p.skills || []).length ? h("li", {class: "small"}, S("preview_skills", {names: p.skills.join(", ")})) : null,
-        !(p.models || []).length && !(p.local_tools || []).length && !p.reads_web && !(p.connections || []).length && !(p.skills || []).length ? h("li", {class: "small muted"}, S("preview_needs_none")) : null)) : null,
+        (p.cards || []).map((why) => h("li", {class: "small warn-text", dir: "auto"}, why)),
+        !(p.models || []).length && !(p.local_tools || []).length && !p.reads_web && !(p.connections || []).length && !(p.skills || []).length && !(p.cards || []).length ? h("li", {class: "small muted"}, S("preview_needs_none")) : null)) : null,
     (p.input_specs || []).length ? h("section", {class: "drawer-sec"}, h("h3", {}, S("inputs")), h("ul", {class: "plain"}, p.input_specs.map((spec) =>
       h("li", {}, h("b", {}, L(spec.label) || spec.id), " ", h("span", {class: "small muted"}, S("input_type_" + spec.type)))))) : null,
     (p.prompts || []).length ? h("section", {class: "drawer-sec"}, h("h3", {}, S("preview_prompts", {count: p.prompts.length})),

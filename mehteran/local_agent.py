@@ -1,7 +1,7 @@
 """A chat turn of a model that has no tools of its own (Ollama, a local server with an OpenAI-compatible API): Mehteran runs its tools.
 
 run() asks the model, does the calls that it asks for, gives it the results and asks again, until it answers with no call.
-The tools are the files of the chat's folder (folder_tools.py), the tasks for other models (asks.py) and the user's connections
+The tools are the files of the chat's folder (folder_tools.py), the tasks for other models (asks.py), pictures (chat_media.py) and the user's connections
 (connections.Calls, in this process: the same checks as for the command-line tools).
 
 A local model has a small context, so everything has a share of it: the tools a quarter, one result a fifth. When the
@@ -14,11 +14,12 @@ from __future__ import annotations
 import json
 import re
 
-from .asks import WAIT
+from . import asks, chat_media
 
 MAX_STEPS = 25   # times that the model may ask for tools in one turn
 MAX_PARTS = 200  # of one tool's fields
 REPEATS = 3      # the same call again and again ends the tools
+WAITS = (asks.WAIT, chat_media.WAIT)
 FIND = {"name": "find_tools", "description": "You have more tools than you see. Finds those that fit some English words, and gives them to you.",
         "inputSchema": {"type": "object", "properties": {"words": {"type": "string", "description": "For example: list issues"}}, "required": ["words"]}}
 LEFT_OUT = "[Left out to fit your context. Call the tool again when you need it.]"
@@ -161,7 +162,7 @@ def run(ask, messages: list[dict], tools: Tools, chars: int, on_tool) -> str:
         messages.append({"role": "assistant", "content": text, "calls": calls, "thinking": thinking})
         for call in calls:
             key = json.dumps([call["name"], call["arguments"]], sort_keys=True)
-            seen[key] = seen.get(key, 0) + (call["name"] != WAIT)  # to wait again is no loop
+            seen[key] = seen.get(key, 0) + (call["name"] not in WAITS)  # to wait again is no loop
             on_tool(call["name"])
             messages.append({"role": "tool", "name": call["name"], "id": call["id"], "content": tools.call(call["name"], call["arguments"])})
         if step >= MAX_STEPS - 1 or max(seen.values()) >= REPEATS:

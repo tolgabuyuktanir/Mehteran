@@ -3,6 +3,7 @@ that Claude Code runs, the command line of Claude Code, the end of a command's o
 project keep (chat.py, projects.py)."""
 
 import json
+import ntpath
 import os
 import shutil
 import subprocess
@@ -424,6 +425,15 @@ class ClaudeAuto(unittest.TestCase):
         for command in (f"ls {root}/work", "ls ..", "cat *", "sed 's/a/b/' x", "npm test 2>/dev/null", "cat **/*.py", "cd src && ls", "wc abcd", "cd src && cat ../a.txt",
                         f"cd {root}/work/app && npm test", "cd -- src && ls", "grep cd a.txt", f"cd '{root}/work/app' && ls"):
             self.assertEqual(self.call(command)[1], [], command)
+
+    def test_a_drive_letter_in_a_change_of_folder(self):
+        """The paths of Windows, on every system."""
+        home, work = "C:\\Users\\me\\Library\\Store Box\\data", "C:\\Users\\me\\work\\app"
+        with mock.patch.object(command_guard.os, "path", ntpath), mock.patch.object(command_guard.os, "sep", "\\"):
+            for command in ("cd C:/Users/me/work/app && npm test", "cd 'C:/Users/me/work/app' && ls", "cd D:/x && ls"):
+                self.assertFalse(command_guard.reaches_home(command, home, work), command)
+            for command in ("cd C:/Users/me && cat Libr*/*/*/k", "cd 'C:/Users/me/Library/Store Box' && cat d*/k", "cd C:/ && cat U*/me/L*/S*/d*/k", "cd C: && ls"):
+                self.assertTrue(command_guard.reaches_home(command, home, work), command)
 
     @unittest.skipIf(os.name == "nt", "links need a right on Windows")
     def test_a_link_to_the_data_folder_is_asked(self):

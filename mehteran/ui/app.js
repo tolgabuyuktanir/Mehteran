@@ -289,7 +289,7 @@ async function route() {
   if (!(tab === "workflows" && parts[1] === "import")) closeDrawer();  // the drawer: the import, the Chat tab's memory
   if (hash !== "workflows/new" && $("#new-dialog").open) $("#new-dialog").close();  // its name is asked only there
   try {
-    if (tab === "setup") { showSetupPart(parts[1]); loadLocal(); loadProviders(); loadBackground(); loadVideoSettings(); loadAddons(); loadConnections(); loadSkills(); loadPlugins(); loadHooks(); }
+    if (tab === "setup") { showSetupPart(parts[1]); loadLocal(); loadProviders(); loadBackground(); loadVideoSettings(); loadCards(); loadAddons(); loadConnections(); loadSkills(); loadPlugins(); loadHooks(); }
     const shown = tab === "setup" ? loadTools() : tab === "runs" ? showRuns(parts.slice(1))
       : tab === "chat" ? showChat(parts.slice(1)) : showWorkflows(parts.slice(1));
     if (place !== undefined) scrollTo(0, place);  // at once, with what it showed last: later the user may have moved
@@ -879,8 +879,8 @@ function yamlEditor(text, id) {
     }}, S("validate")), h("button", {type: "button", class: "btn primary", onclick: save}, S("save"))), result);
 }
 
-// text: the YAML to show again (the preview's "Back"). A file chosen here, or dropped on the library
-// (state.importText), opens the preview first (history.js: showImportPreview); "Import" there adds it.
+// text: the YAML to show again (the preview's "Back"). A file chosen here, a web address fetched here, or a file
+// dropped on the library (state.importText) opens the preview first (history.js: showImportPreview); "Import" adds it.
 function importView(text) {
   const area = h("textarea", {class: "code", spellcheck: "false", rows: 18, "aria-label": S("yaml_source")});
   if (typeof text === "string") area.value = text;
@@ -889,6 +889,40 @@ function importView(text) {
     const file = picker.files[0];
     if (file) { area.value = await file.text(); showImportPreview(area.value); }
   }});
+  const urlResult = h("div", {"aria-live": "polite"});
+  const urlInput = h("input", {type: "url", id: "import-url-input", class: "mono", dir: "ltr", autocomplete: "off",
+    spellcheck: "false", placeholder: "https://github.com/…",
+    oninput: () => { if (urlResult.firstChild) urlResult.replaceChildren(); }});
+  const fetchBtn = h("button", {type: "submit", class: "btn"}, S("import_url_fetch"));
+  const urlForm = h("form", {class: "import-url stack", novalidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    const url = urlInput.value.trim();
+    if (!url) {
+      urlResult.replaceChildren(problemsBox({message: S("import_url_empty_input")}));
+      urlInput.focus();
+      return;
+    }
+    urlResult.replaceChildren();
+    fetchBtn.disabled = true;
+    fetchBtn.textContent = S("import_url_fetching");
+    try {
+      const res = await api("POST", "/api/templates/fetch", {url});
+      if (!$("#drawer").open || state.hash !== "workflows/import") return;
+      area.value = res.yaml;
+      showImportPreview(res.yaml);
+    } catch (err) {
+      if (!$("#drawer").open || state.hash !== "workflows/import") return;
+      urlResult.replaceChildren(problemsBox(err));
+      urlInput.focus();
+    } finally {
+      fetchBtn.disabled = false;
+      fetchBtn.textContent = S("import_url_fetch");
+    }
+  }},
+  h("label", {class: "fld-label", for: "import-url-input"}, S("import_url_label")),
+  h("div", {class: "row import-url-row"}, urlInput, fetchBtn),
+  h("p", {class: "small muted"}, S("import_url_hint")),
+  urlResult);
   if (state.importText) {
     const dropped = state.importText;
     state.importText = null;
@@ -897,7 +931,7 @@ function importView(text) {
   return [h("div", {class: "drawer-head"}, h("h2", {id: "drawer-title"}, S("import_title")),
     h("button", {type: "button", class: "icon-btn line-icon drawer-x", "aria-label": S("close"), title: S("close"), onclick: () => go("workflows")}, icon("close"))),
   h("p", {class: "muted small"}, S("import_lede")),
-  h("div", {class: "uploader"}, filePicker(picker, false)), area,
+  h("div", {class: "import-sources"}, h("div", {class: "uploader"}, filePicker(picker, false)), urlForm), area,
   h("div", {class: "row"},
     h("button", {type: "button", class: "btn", onclick: async () => {
       const res = await api("POST", "/api/validate", {yaml: area.value});
@@ -1419,8 +1453,12 @@ function runForm(tpl, source, id, priorRun) {
     summary.textContent = !est.steps.length ? S("estimate_none")
       : [S("estimate_calls", {calls: est.calls}), tools.join(", "), missing ? S("estimate_not_configured") : ""].filter(Boolean).join(" · ");
   };
-  // history.js: run on a schedule instead of now (no file inputs: a schedule keeps only text values)
-  const schedule = priorRun ? null : scheduleField(tpl, (on) => { fill(submit, on ? [icon("clock"), h("span", {}, S("schedule_save"))] : "▶ " + S("start_run")); });
+  // history.js: run on a schedule instead of now (a schedule keeps only text values; a file comes from a watched folder)
+  const firstFile = fields.find(({spec}) => spec.type === "file" && spec.required !== false);
+  const schedule = priorRun ? null : scheduleField(tpl, (on) => {
+    fill(submit, on ? [icon("clock"), h("span", {}, S("schedule_save"))] : "▶ " + S("start_run"));
+    if (firstFile) for (const input of [firstFile.control, ...firstFile.control.querySelectorAll("input")]) if (input.type === "file") input.required = !on;  // the watched folder gives it
+  });
   const form = h("form", {class: "run-form run-page", "aria-label": S("new_run_title", {name: L(tpl.name) || id}), onsubmit: async (e) => {
     e.preventDefault();
     submit.disabled = true;
@@ -1446,7 +1484,7 @@ function runForm(tpl, source, id, priorRun) {
         if (extra.output_dir) Object.assign(body, {output_dir: extra.output_dir, output_confirmed: true});
         const item = await api("POST", "/api/schedules", body);
         rememberInputs(source, id, fields);
-        toast(S("schedule_saved", {when: fmtTime(item.next_at)}));
+        toast(rule.kind === "folder" ? S("schedule_watching", {folder: item.rule.path, pattern: item.rule.pattern}) : S("schedule_saved", {when: fmtTime(item.next_at)}));
         return go("runs");
       }
       for (const {spec, control} of fields) {
@@ -1528,7 +1566,7 @@ function runForm(tpl, source, id, priorRun) {
 // as the guide (live.js) uses it.
 const isMarkdown = (rel) => /\.md$/i.test(rel || "");
 const isImage = (rel) => /\.(png|jpg|webp|svg)$/i.test(rel || "");  // the picture of an image step
-const isVideo = (rel) => /\.mp4$/i.test(rel || "");  // the video of a video step
+const isVideo = (rel) => /\.(mp4|webm)$/i.test(rel || "");  // the video of a video step
 const isEditable = (rel) => /^nodes\/[a-z][a-z0-9_-]*\/[A-Za-z0-9][A-Za-z0-9_-]*\.md$/.test(rel || "");
 const filePath = (rel) => rel.split("/").map(encodeURIComponent).join("/");
 const reader = {view: recall("mehteran.readerView") === "plain" ? "plain" : "formatted", seq: 0};
@@ -1597,7 +1635,7 @@ function resultImage(runId, path, title) {
 function resultVideo(runId, path, title) {
   return h("figure", {class: "result-image result-video"},
     h("video", {controls: true, preload: "metadata", src: fileUrl(runId, path, false), "aria-label": title},
-      h("track", {kind: "subtitles", label: S("port_subtitles"), srclang: LANG, src: fileUrl(runId, path.replace(/\.mp4$/i, ".vtt"), false)})),
+      h("track", {kind: "subtitles", label: S("port_subtitles"), srclang: LANG, src: fileUrl(runId, path.replace(/\.(mp4|webm)$/i, ".vtt"), false)})),
     h("figcaption", {}, h("div", {class: "row"}, h("span", {class: "small"}, title),
       h("a", {class: "btn small", href: fileUrl(runId, path, true), "aria-label": `${S("download")}: ${title}`}, "↓"))));
 }

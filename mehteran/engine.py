@@ -176,6 +176,7 @@ class Engine:
         privacy = "local" if "local" in (privacy, wf.data.get("privacy")) else ""
         providers, auto = self._resolve_providers(wf, inputs, problems, privacy,
                                                   every_step, unattended)
+        problems += needs.card_problems(wf, self.home, unattended)  # before an earlier step spends a call
         if problems:
             raise RunError(problems)
         input_bytes = sum(Path(item).stat().st_size for value in (files or {}).values() for item in _as_list(value))
@@ -194,7 +195,7 @@ class Engine:
         run_dir = self.run_dir(run_id)
         (run_dir / "inputs").mkdir(parents=True)
         try:
-            self._create(run_id, run_dir, wf, workflow_yaml, template, inputs, providers, files, move_files, auto, privacy)
+            self._create(run_id, run_dir, wf, workflow_yaml, template, inputs, providers, files, move_files, auto, privacy, unattended)
         except BaseException:
             shutil.rmtree(run_dir, ignore_errors=True)  # no run without its database row
             raise
@@ -208,7 +209,7 @@ class Engine:
         self._launch(run_id)
 
     def _create(self, run_id, run_dir, wf, workflow_yaml, template, inputs, providers, files, move_files,
-                auto: dict | None = None, privacy: str = "") -> None:
+                auto: dict | None = None, privacy: str = "", unattended: bool = False) -> None:
         for input_id, source in (files or {}).items():
             target_dir = run_dir / "inputs" / input_id
             target_dir.mkdir()
@@ -229,6 +230,8 @@ class Engine:
         frozen = {"providers": {name: cfg["providers"][name] for name in sorted(used)}, "general": cfg["general"]}
         if privacy:
             frozen["privacy"] = privacy
+        if unattended:  # its steps may use only the cards that were tried (policy.py)
+            frozen["unattended"] = True
         if auto["nodes"]:  # the steps of an `auto` model and the models each kind may move to (frozen with the run)
             frozen["auto"] = auto
         self.store.create_run({"id": run_id, "workflow_id": wf.id, "workflow_name": json.dumps(wf.data["name"], ensure_ascii=False),
@@ -271,15 +274,20 @@ class Engine:
             return t("unattended_subscription", name=adapters.ADAPTERS[adapter].name)
         return None
 
-    def unattended_check(self, workflow_yaml: str, values: dict, privacy: str = "", every_step: str = "") -> None:
+    def unattended_check(self, workflow_yaml: str, values: dict, privacy: str = "", every_step: str = "",
+                         given: str = "") -> None:
         """The models a scheduled run of this workflow would use, checked now (a schedule is refused when it is
-        made, not later at its time). Raises RunError."""
+        made, not later at its time). given: an input that each run gets later (a watched folder's file), not
+        required now. Raises RunError."""
         wf = schema.parse(workflow_yaml)
+        if given in wf.inputs:
+            wf.inputs[given] = {**wf.inputs[given], "required": False}
         inputs, problems = self._inputs(wf, values or {}, {})
         if every_step:
             inputs.update({i: every_step for i, spec in wf.inputs.items() if spec["type"] == "provider"})
         privacy = "local" if "local" in (privacy, wf.data.get("privacy")) else ""
         self._resolve_providers(wf, inputs, problems, privacy, every_step, True)
+        problems += needs.card_problems(wf, self.home, True)
         if problems:
             raise RunError(problems)
 
@@ -968,9 +976,12 @@ class Engine:
             # A loop applies the timeout to each model call itself; the whole node has no deadline.
             deadline = float("inf") if node_type.timeout_per_call else time.time() + timeout
             stopped = ""
-            began = beat = time.time()
+            began = beat = seen = time.time()
             while worker.is_alive():
                 worker.join(0.05)
+                seen, before = time.time(), seen
+                if ctx.waiting.is_set():  # for the memory of this computer, which other work has: no time of this step
+                    deadline += seen - before
                 if time.time() - beat >= self.heartbeat:  # the log shows that a long call is still alive
                     beat = time.time()
                     livelog.append(log, t("log_heartbeat", seconds=int(beat - began)), stamp=True)

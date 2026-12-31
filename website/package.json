@@ -16,6 +16,7 @@
     "@docusaurus/preset-classic": "3.10.2",
     "@easyops-cn/docusaurus-search-local": "0.55.3",
     "@mdx-js/react": "3.1.1",
+    "html-minifier-terser": "file:stubs/html-minifier-terser",
     "prism-react-renderer": "2.4.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -33,6 +34,7 @@
   "overrides": {
     "css-what": "^8.1.0",
     "domutils": "^4.1.2",
+    "html-minifier-terser": "$html-minifier-terser",
     "parse5": "^8.1.1",
     "serialize-javascript": "^7.1.7",
     "tinypool": "^2.2.0",
