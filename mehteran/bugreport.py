@@ -26,12 +26,12 @@ EMAIL = re.compile(rf"(?<![{EMAIL_CHARS}])[{EMAIL_CHARS}]+@[\w.-]+\.[^\W\d_]{{2,
 URL_QUERY = re.compile(r"""(\b[a-z][a-z0-9+.-]*://[^\s<>"'?#]*)\?[^\s<>"']*""", re.I)
 URL_USER = re.compile(r"""(\b[a-z][a-z0-9+.-]*://)[^\s<>"'/@]+@""", re.I)  # a user name and password in an address
 NAMED_SECRET = re.compile(
-    r"""((?<![\w-])(?:[\w-]*[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|"""
+    r"""((?<![\w-])[\w-]*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|"""
     r"""secret(?:[_-]?(?:access[_-]?)?key)?|private[_-]?key|password|passwd|passphrase|pwd)"""
     r"""["']?\s*[:=]\s*)(?:\[hidden\]|"[^"\n]*"|'[^'\n]*'|[^\s,;\]}]+)""", re.I)
 HEADER = re.compile(r"""((?<![\w-])(?:(?:proxy-)?authorization|(?:set-)?cookie)["']?\s*[:=]\s*)[^\n]+""", re.I)  # the whole line
-PEM = re.compile(r"-----BEGIN ([A-Z ]*PRIVATE KEY)-----.*?(?:-----END \1-----|\Z)"
-                 r"|(?:^[A-Za-z0-9+/=]{16,}[ \t\r]*\n)*^-----END [A-Z ]*PRIVATE KEY-----", re.S | re.M)  # also one whose start the log tail cut off
+PEM = re.compile(r"-----BEGIN ([A-Z ]*PRIVATE KEY)-----.*?(?:-----END \1-----|\Z)", re.S)
+PEM_END = re.compile(r"(?:^[ \t]*[A-Za-z0-9+/=]{16,}[ \t\r]*\n)*^[ \t]*-----END [A-Z ]*PRIVATE KEY-----", re.M)  # its start was cut off
 VERSION = re.compile(r"\b\d+\.\d+(?:\.\d+)?(?:[-+][A-Za-z0-9.-]+)?\b")
 
 # The doctor uses a longer timeout in the terminal. Run each check in its own process so the report can stop
@@ -178,13 +178,13 @@ def _failed_run(home: Path, database: Path) -> list[str]:
         if path == expected and path.is_file():
             try:
                 with path.open("rb") as stream:
-                    log = "\n".join(stream.read(livelog.LIMIT).decode("utf-8", "replace").splitlines()[-40:])
+                    log = "\n".join(_redact(stream.read(livelog.LIMIT).decode("utf-8", "replace")).splitlines()[-40:])  # first whole: a key may begin above
             except OSError:
                 pass
     # Indented Markdown blocks keep errors and logs readable even when they contain markup.
     return [f"- {t('bug_report_workflow')}: {workflow}",
             f"- {t('bug_report_step')}: {step or t('bug_report_unknown')}", "",
-            f"### {t('bug_report_error')}", "", textwrap.indent(error or t("bug_report_unknown"), "    "), "",
+            f"### {t('bug_report_error')}", "", textwrap.indent(_redact(error or t("bug_report_unknown")), "    "), "",
             f"### {t('bug_report_log')}", "", textwrap.indent(log, "    ") if log else t("bug_report_no_log")]
 
 
@@ -213,4 +213,4 @@ def report(home: Path, database: Path) -> str:
              "", f"## {t('bug_report_tools')}", "", *rows,
              "", f"## {t('bug_report_doctor')}", "", *(checks or [t("bug_report_no_checks")]),
              "", f"## {t('bug_report_failed_run')}", "", *_failed_run(home, database)]
-    return _redact("\n".join(lines)) + "\n"
+    return PEM_END.sub("    [hidden]", _redact("\n".join(lines))) + "\n"

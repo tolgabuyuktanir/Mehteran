@@ -51,7 +51,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import chat, i18n, paths, schema, templates
-from .engine import RunError
+from .engine import FILES_SIZE_LIMIT, RunError
 from .i18n import t
 
 MAX_SCHEDULES = 50
@@ -201,6 +201,10 @@ class _Changed(Exception):
     """The file is not the one that was looked at."""
 
 
+class _TooLarge(RunError):
+    """No run can take this file: it does not wait, and those after it go on."""
+
+
 def _take(path: str, seen: list[int], into: str) -> str:
     """A copy of a file of a watched folder. Somebody else may write there: between the look and the copy the name may have become a link to
     another file of the user. So what is read is the open file, and only when it is the plain file with the size and time that _look() saw."""
@@ -215,8 +219,21 @@ def _take(path: str, seen: list[int], into: str) -> str:
         now = os.fstat(source.fileno())
         if os.path.islink(path) or not stat.S_ISREG(now.st_mode) or [now.st_size, now.st_mtime_ns] != list(seen):
             raise _Changed()
-        with open(target, "xb") as copy:
-            shutil.copyfileobj(source, copy)
+        if now.st_size > FILES_SIZE_LIMIT:
+            raise _TooLarge([t("input_files_too_large", id=os.path.basename(path), limit=FILES_SIZE_LIMIT // 1024 // 1024)])
+        if now.st_size > shutil.disk_usage(into).free:
+            raise RunError([t("run_disk_full")])
+        left = now.st_size
+        try:
+            with open(target, "xb") as copy:
+                while left and (data := source.read(min(left, 1024 * 1024))):
+                    copy.write(data)
+                    left -= len(data)
+                more = source.read(1)
+        except OSError as e:
+            raise RunError([f"{os.path.basename(path)}: {e.strerror or type(e).__name__}"]) from None
+        if left or more:
+            raise _Changed()
     return target
 
 
@@ -652,6 +669,7 @@ class Scheduler:
             result.update(seen=seen, folder_gone=False)
             if item.get("folder_gone"):
                 result["last_error"] = None
+            skipped = None
             for number, name in enumerate(ready):
                 try:
                     with _language(item.get("lang")):
@@ -668,12 +686,15 @@ class Scheduler:
                     messages = e.messages() if isinstance(e, schema.WorkflowError) else e.messages
                     error = str(messages[0]) if messages else str(e)
                     result["last_error"] = error
-                    for waiting in ready[number:]:
+                    for waiting in ready[number:] if not isinstance(e, _TooLarge) else ():
                         seen[waiting][2] = False
                     if error != item.get("last_error"):
                         self.notify("Mehteran", t("notify_not_started", name=item["name"], error=error))
+                    if isinstance(e, _TooLarge):
+                        skipped = error  # stays to be read when a later file starts
+                        continue
                     break
-                result.update(last_at=now, last_run=run_id, last_error=None)
+                result.update(last_at=now, last_run=run_id, last_error=skipped)
                 started.append(run_id)
 
         def apply(s: dict) -> None:

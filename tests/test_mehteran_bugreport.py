@@ -80,13 +80,26 @@ class BugReportTests(HomeCase):
         for text in ("github_pat_" + "a1B2" * 8, "glpat-" + "a1B2" * 6, "hf_" + "a1B2" * 8, "sk_live_" + "a1B2" * 6, "sk_" + "a1b2" * 8,
                      "eyJhbGciOiJI.eyJzdWIiOiIx.c2lnbmF0dXJl", "aws_secret_access_key = " + "a1B2" * 10, "SECRET_KEY='hunter2x'", "db_passwd: hunter2x",
                      "secret: hunter2x", "PWD=hunter2x", "private_key=hunter2x", "Cookie: a=hunter2x; session=hunter2x", "Authorization: Digest hunter2x, b=hunter2x",
-                     '"cookie": "a=hunter2x"', f"-----BEGIN RSA PRIVATE KEY-----\n{body}\n-----END RSA PRIVATE KEY-----", f"{body}\n-----END PRIVATE KEY-----"):
+                     '"cookie": "a=hunter2x"', f"-----BEGIN RSA PRIVATE KEY-----\n{body}\n-----END RSA PRIVATE KEY-----",
+                     "clientSecret=hunter2x", '"clientSecret": "hunter2x"', "clientsecret: hunter2x", "userPassword=hunter2x"):
             shown = bugreport._redact(f"before\n{text}\nafter")
             for part in ("a1B2", "a1b2", "hunter2x", "QUJD", "c2lnbmF0dXJl"):
                 self.assertNotIn(part, shown, text)
             self.assertTrue(shown.startswith("before\n") and shown.endswith("\nafter"), shown)
         for plain in ("The token limit is 4096.", "It is no secret that this works.", "Read the cookie recipe.", "ask_the_model_for_a_summary_of_it", "sk_learn is installed"):
             self.assertEqual(bugreport._redact(plain), plain)
+
+    def test_a_private_key_that_begins_above_the_tail_or_has_no_beginning(self):
+        body = "\n".join(["QUJD" * 16] * 60)
+        run = "20261231-121200-123456"
+        self.add_run(run, "example-flow", "failed", 12, f"{body}\n-----END PRIVATE KEY-----\nafter the error")
+        log = self.home / "executions" / run / "nodes" / "summarize" / livelog.NAME
+        log.parent.mkdir(parents=True)
+        log.write_text(f"start\n-----BEGIN PRIVATE KEY-----\n{body}\n-----END PRIVATE KEY-----\nafter the log", encoding="utf-8")
+        report = bugreport.report(self.home, self.store.path)
+        self.assertNotIn("QUJD", report)
+        self.assertIn("    after the error", report)
+        self.assertIn("    after the log", report)
 
     def test_route_requires_token_and_returns_localized_text(self):
         app = mock.Mock(home=self.home, engine=mock.Mock(store=self.store), token="test-token")

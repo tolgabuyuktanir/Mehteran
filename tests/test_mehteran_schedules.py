@@ -214,6 +214,33 @@ class FolderRuleTests(HomeCase):
         self.assertEqual(stored.read_text(encoding="utf-8"), "mine")
         self.assertTrue((self.watched / "a.txt").exists(), "the folder is not changed")
 
+    def test_a_file_that_no_run_can_take_is_not_copied_and_does_not_hold_the_others(self):
+        self.make()
+        self.drop("a.txt", "x" * 100)
+        self.drop("b.txt", "small")
+        self.look()
+        with mock.patch.object(schedules, "FILES_SIZE_LIMIT", 50), mock.patch.object(schedules, "open", side_effect=open, create=True) as opened:
+            [run_id] = self.look()
+            self.assertEqual(len(self.sent), 1)
+            self.assertIn("a.txt", self.sent[0])
+            self.assertIn("a.txt", schedules.load(self.home)[0]["last_error"])
+            self.assertIn("b.txt", json.dumps(self.eng.get(run_id)["inputs"]))
+            self.assertEqual([Path(call.args[0]).name for call in opened.call_args_list if call.args[1:] == ("xb",)], ["b.txt"])
+            self.assertEqual(self.look(), [])
+        self.assertEqual(len([text for text in self.sent if "a.txt" in text]), 1)  # told once
+
+    def test_a_copy_that_fails_or_a_full_disk_keeps_the_file_waiting(self):
+        self.make()
+        self.drop("a.txt")
+        self.look()
+        full = mock.patch.object(schedules.shutil, "disk_usage", return_value=mock.Mock(free=0))
+        broken = mock.patch.object(schedules, "open", side_effect=OSError(28, "No space left on device"), create=True)
+        for problem in (full, broken):
+            with problem:
+                self.assertEqual(self.look(), [])
+            self.assertTrue(schedules.load(self.home)[0]["last_error"])
+        self.assertEqual(len(self.look()), 1)
+
     def test_the_pattern_and_the_formats_choose_the_files(self):
         self.make("*.csv")
         self.drop("a.txt")
