@@ -1,0 +1,58 @@
+{
+  "bug_report_description": {
+    "en": "This report includes system details, tool checks and the most recent failed run. Nothing is sent automatically.",
+    "tr": "Bu rapor sistem bilgilerini, araç denetimlerini ve son başarısız çalıştırmayı içerir. Hiçbir bilgi otomatik olarak gönderilmez."
+  },
+  "bug_report_what": {"en": "What happened?", "tr": "Ne oldu?"},
+  "bug_report_text": {"en": "Report text", "tr": "Rapor metni"},
+  "bug_report_open_issue": {"en": "Open a GitHub issue", "tr": "GitHub'da bir sorun kaydı aç"},
+  "bug_report_copied": {"en": "The report was copied.", "tr": "Rapor kopyalandı."},
+  "bug_report_copied_long": {
+    "en": "The GitHub draft is shortened. The full report was copied to the clipboard so you can paste it there.",
+    "tr": "GitHub taslağı kısaltıldı. Tam rapor panoya kopyalandı. GitHub'da yapıştırabilirsiniz."
+  },
+  "bug_report_copy_failed": {
+    "en": "Mehteran could not copy the report. You can select and copy the text here.",
+    "tr": "Mehteran raporu kopyalayamadı. Metni buradan seçip kopyalayabilirsiniz."
+  },
+  "bug_report_ready": {"en": "The report is ready to edit.", "tr": "Rapor düzenlemeye hazır."},
+  "bug_report_load_failed": {"en": "Mehteran could not prepare the report.", "tr": "Mehteran raporu hazırlayamadı."},
+  "bug_report_redaction": {
+    "en": "Mehteran replaced your home folder path with ~ and removed email addresses, recognizable keys and tokens, and URL query strings.",
+    "tr": "Mehteran ev klasörünüzün yolunu ~ ile değiştirdi. E-posta adreslerini, tanıyabildiği anahtarları ve belirteçleri, ayrıca URL sorgularını kaldırdı."
+  },
+  "bug_report_system": {"en": "System", "tr": "Sistem"},
+  "bug_report_installation": {"en": "Installation", "tr": "Kurulum"},
+  "bug_report_install_git": {"en": "Git checkout", "tr": "Git çalışma kopyası"},
+  "bug_report_install_zip": {"en": "Zip download (likely)", "tr": "Zip indirmesi (muhtemelen)"},
+  "bug_report_os": {"en": "Operating system", "tr": "İşletim sistemi"},
+  "bug_report_cpu": {"en": "CPU architecture", "tr": "İşlemci mimarisi"},
+  "bug_report_language": {"en": "Interface language", "tr": "Arayüz dili"},
+  "bug_report_tools": {"en": "AI tools", "tr": "Yapay zekâ araçları"},
+  "bug_report_tool_row": {
+    "en": "{tool} (installed: {installed}, version: {version}, signed in: {signed_in})",
+    "tr": "{tool} (kurulu: {installed}, sürüm: {version}, oturum açık: {signed_in})"
+  },
+  "bug_report_doctor": {"en": "Doctor checks", "tr": "Doctor denetimleri"},
+  "bug_report_usage_cached": {
+    "en": "A previous usage report is available locally.",
+    "tr": "Önceki bir kullanım raporu bu bilgisayarda var."
+  },
+  "bug_report_usage_no_cache": {
+    "en": "No previous usage report is available locally.",
+    "tr": "Bu bilgisayarda önceki bir kullanım raporu yok."
+  },
+  "bug_report_check_unavailable": {"en": "The check did not return a result.", "tr": "Denetim sonuç vermedi."},
+  "bug_report_no_checks": {"en": "There are no installed AI tools to check.", "tr": "Denetlenecek kurulu yapay zekâ aracı yok."},
+  "bug_report_failed_run": {"en": "Most recent failed run", "tr": "Son başarısız çalıştırma"},
+  "bug_report_no_failure": {"en": "There are no failed runs.", "tr": "Başarısız çalıştırma yok."},
+  "bug_report_history_unavailable": {"en": "Mehteran could not read run history.", "tr": "Mehteran çalıştırma geçmişini okuyamadı."},
+  "bug_report_workflow": {"en": "Workflow ID", "tr": "İş akışı kimliği"},
+  "bug_report_step": {"en": "Failed step", "tr": "Başarısız adım"},
+  "bug_report_error": {"en": "Error message", "tr": "Hata mesajı"},
+  "bug_report_log": {"en": "Step log (last 40 lines)", "tr": "Adım günlüğü (son 40 satır)"},
+  "bug_report_no_log": {"en": "No step log is available.", "tr": "Adım günlüğü yok."},
+  "bug_report_yes": {"en": "Yes", "tr": "Evet"},
+  "bug_report_no": {"en": "No", "tr": "Hayır"},
+  "bug_report_unknown": {"en": "Unknown", "tr": "Bilinmiyor"}
+}

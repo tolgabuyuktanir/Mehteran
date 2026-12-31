@@ -1,0 +1,18 @@
+{
+ "chat_sandbox": {
+  "en": "Run commands in a sandbox",
+  "tr": "Komutları korumalı alanda çalıştır"
+ },
+ "chat_sandbox_note": {
+  "en": "Commands get no network and can write only in this folder; Mehteran's data folder is hidden from them. Turn it off for a command that needs the network, for example npm install.",
+  "tr": "Komutlar ağa çıkamaz ve yalnızca bu klasöre yazabilir; Mehteran'ın veri klasörünü göremez. Ağ gereken bir komut için kapatın, örneğin npm install."
+ },
+ "chat_sandbox_project": {
+  "en": "The project's settings keep it on.",
+  "tr": "Projenin ayarları bunu açık tutuyor."
+ },
+ "chat_sandbox_unavailable": {
+  "en": "The sandbox is only on macOS for now. Here commands run without it.",
+  "tr": "Korumalı alan şimdilik yalnızca macOS'ta var. Burada komutlar onsuz çalışır."
+ }
+}

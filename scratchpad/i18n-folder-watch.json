@@ -1,0 +1,15 @@
+{
+  "schedule_bad_folder": {"en": "The folder must be the full path of a folder that exists on this computer.", "tr": "Klasör, bu bilgisayarda bulunan bir klasörün tam yolu olmalı."},
+  "schedule_bad_pattern": {"en": "The file pattern must be a file name with * or ? (for example *.pdf), without a folder path.", "tr": "Dosya deseni, * veya ? içeren bir dosya adı olmalı (örneğin *.pdf); klasör yolu içermemeli."},
+  "schedule_folder_needs_input": {"en": "A folder can start only a workflow that has a file input.", "tr": "Bir klasör yalnızca dosya girdisi olan bir iş akışını başlatabilir."},
+  "schedule_folder_gone": {"en": "The folder {folder} was not found. Watching continues when it is back.", "tr": "{folder} klasörü bulunamadı. Geri geldiğinde izleme sürer."},
+  "schedule_folder_gone_short": {"en": "folder not found", "tr": "klasör bulunamadı"},
+  "schedule_folder_run_now": {"en": "A schedule that watches a folder starts when a new file arrives. It has no \"Run now\".", "tr": "Klasör izleyen bir zamanlama yeni bir dosya gelince başlar. \"Şimdi çalıştır\" yoktur."},
+  "schedule_kind_folder": {"en": "When a file arrives in a folder", "tr": "Bir klasöre dosya geldiğinde"},
+  "schedule_folder_path": {"en": "Folder (full path)", "tr": "Klasör (tam yol)"},
+  "schedule_folder_placeholder": {"en": "/Users/you/Invoices", "tr": "/Users/siz/Faturalar"},
+  "schedule_folder_pattern": {"en": "File pattern", "tr": "Dosya deseni"},
+  "schedule_folder_hint": {"en": "Files that are already in the folder do not run. Each new file goes into the first file input of the workflow.", "tr": "Klasörde şimdiden bulunan dosyalar çalışmaz. Her yeni dosya, iş akışının ilk dosya girdisine girer."},
+  "schedule_folder_missing": {"en": "Enter the folder.", "tr": "Klasörü yazın."},
+  "schedule_watching": {"en": "Watching {folder} ({pattern})", "tr": "{folder} izleniyor ({pattern})"}
+}

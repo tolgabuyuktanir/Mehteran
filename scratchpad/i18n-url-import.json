@@ -1,0 +1,54 @@
+{
+  "import_url_label": {
+    "en": "From a web address",
+    "tr": "Bir web adresinden"
+  },
+  "import_url_fetch": {
+    "en": "Fetch",
+    "tr": "Getir"
+  },
+  "import_url_fetching": {
+    "en": "Fetching…",
+    "tr": "Getiriliyor…"
+  },
+  "import_url_hint": {
+    "en": "An https:// link to a YAML file, a GitHub file page, or a single-file Gist. You see the preview before anything is added.",
+    "tr": "Bir YAML dosyasının https:// bağlantısı, bir GitHub dosya sayfası ya da tek dosyalık bir Gist. Hiçbir şey eklenmeden önce önizlemeyi görürsünüz."
+  },
+  "import_url_empty_input": {
+    "en": "Enter an https:// web address first.",
+    "tr": "Önce https:// ile başlayan bir web adresi girin."
+  },
+  "import_url_missing": {
+    "en": "Enter an https:// web address.",
+    "tr": "https:// ile başlayan bir web adresi girin."
+  },
+  "import_url_https": {
+    "en": "Only https:// addresses are allowed: {url}",
+    "tr": "Yalnızca https:// adresleri kabul edilir: {url}"
+  },
+  "import_url_too_large": {
+    "en": "This file is too large to import from a web address (at most {limit} KB).",
+    "tr": "Bu dosya web adresinden içe aktarmak için çok büyük (en çok {limit} KB)."
+  },
+  "import_url_html": {
+    "en": "This address shows a web page, not a workflow file; use the Raw link.",
+    "tr": "Bu adres bir iş akışı dosyası değil, bir web sayfası gösteriyor; Raw bağlantısını kullanın."
+  },
+  "import_url_type": {
+    "en": "This kind of file cannot be imported as a workflow ({type}). Use a YAML or plain text link.",
+    "tr": "Bu tür bir dosya iş akışı olarak içe aktarılamaz ({type}). Bir YAML ya da düz metin bağlantısı kullanın."
+  },
+  "import_url_binary": {
+    "en": "This address returned binary or unreadable data, not a UTF-8 workflow file.",
+    "tr": "Bu adresten UTF-8 bir iş akışı dosyası değil, ikili ya da okunamayan veri döndü."
+  },
+  "import_url_empty": {
+    "en": "This address returned an empty file.",
+    "tr": "Bu adresten boş bir dosya döndü."
+  },
+  "import_url_gist_file": {
+    "en": "This Gist link points to one file in a multi-file Gist; open its Raw link and paste that address instead.",
+    "tr": "Bu Gist bağlantısı birden çok dosyalı bir Gist içindeki tek bir dosyayı gösteriyor; o dosyanın Raw bağlantısını açıp o adresi yapıştırın."
+  }
+}
