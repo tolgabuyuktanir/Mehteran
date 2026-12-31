@@ -62,6 +62,7 @@ class Adapter:
     concurrency = 2           # calls at once over all runs (the user may change it)
     local = False             # the text stays on this computer
     stream_json = False       # stdout is JSON events (mehteran/toolstream.py shows their text)
+    only_acp = False          # every call goes over acp(), a workflow call too
     cli = True                # False: Mehteran calls an HTTP API itself (Ollama)
     access_tool = ""         # the local tool (Setup) that opens folders to a chat of this tool, when it is not there yet
     slow_forget = False       # forget() starts a program
@@ -300,8 +301,14 @@ def _run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, tim
         cwd = Path(tmp) / "empty"
         cwd.mkdir()
         server = adapter.acp(chat) if chat is not None and chat.get("access", "chat") in adapter.chat_access else None
-        if server:
-            argv, cwd = server["argv"], chat_folder(chat)
+        if chat is None and adapter.only_acp:
+            if agent:
+                raise CallError(t("agent_needs_claude", name=adapter.name))
+            chat_call = {"access": "chat", "cwd": str(cwd), "system": SYSTEM_PROMPT}  # the empty folder of this call, no tools
+            server = adapter.acp(chat_call)
+            argv = server["argv"]
+        elif server:
+            chat_call, argv, cwd = chat, server["argv"], chat_folder(chat)
         elif chat is not None:
             argv = adapter.chat_argv(model or spec.get("model") or "", effort, out_file, chat) \
                 if chat.get("access", "chat") in adapter.chat_access else None
@@ -324,7 +331,7 @@ def _run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, tim
             if server:
                 from . import acp
                 code, stdout = 0, ""
-                answer, error, found = acp.turn({**server, "argv": argv}, {**env, **server.get("env", {})}, cwd, chat,
+                answer, error, found = acp.turn({**server, "argv": argv}, {**env, **server.get("env", {})}, cwd, chat_call,
                                                 model or spec.get("model") or "", effort, prompt, timeout, on_output)
             else:
                 stdin = adapter.stdin(prompt) if chat is None else adapter.chat_stdin(prompt, chat)
@@ -338,7 +345,7 @@ def _run(adapter: Adapter, spec: dict, model: str, effort: str, prompt: str, tim
             raise CallError(t("no_answer_in_time", seconds=int(timeout))) from None
         except FileNotFoundError:
             raise CallError(t("command_not_found", command=argv[0])) from None
-        if chat is None:
+        if chat is None and not server:
             answer, error = adapter.parse(code, stdout, stderr, out_file)
         elif not server:
             answer, error, found = adapter.chat_parse(code, stdout, stderr, out_file, chat)

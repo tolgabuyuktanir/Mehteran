@@ -27,23 +27,24 @@ class Trial:
         self.stop = threading.Event()
         self.thread: threading.Thread | None = None
 
-    def start(self, card_id: str, name: str, allow_paid: bool) -> None:
+    def start(self, card_id: str, name: str, allow_paid: bool, command: list | None = None) -> None:
+        """command: of an agent, the one that the user agreed to."""
         with self.lock:
             if self.running():
                 raise cards.CardError(t("card_trial_running", name=self.state.get("name")))
             self.stop = threading.Event()
             self.state = {"id": card_id, "name": name, "lines": [], "done": False, "error": None, "cancelled": False}
-            self.thread = threading.Thread(target=self._run, args=(card_id, allow_paid, self.state, self.stop, current()), name="card-trial", daemon=True)
+            self.thread = threading.Thread(target=self._run, args=(card_id, allow_paid, command, self.state, self.stop, current()), name="card-trial", daemon=True)
             self.thread.start()
 
-    def _run(self, card_id: str, allow_paid: bool, state: dict, stop: threading.Event, lang: str) -> None:
+    def _run(self, card_id: str, allow_paid: bool, command: list | None, state: dict, stop: threading.Event, lang: str) -> None:
         set_request(lang)
 
         def emit(kind: str, **data) -> None:
             if kind == "progress":
                 state["lines"] = [*state["lines"][-19:], str(data.get("text"))[:300]]
         try:
-            sockets.verify(card_id, self.home, stop, emit, allow_paid)
+            sockets.verify(card_id, self.home, stop, emit, allow_paid, command=command)
         except InterruptedError:
             state["cancelled"] = True
         except (ValueError, RuntimeError, OSError) as err:  # a refusal, a failure of the part, a server that is gone

@@ -1726,7 +1726,25 @@
   "import_url_fetch": "Ambil",
   "import_url_fetching": "Sedang mengambil…",
   "import_url_hint": "Pautan https:// ke fail YAML, halaman fail GitHub, atau Gist satu fail. Anda akan melihat pratonton sebelum apa-apa ditambah.",
-  "import_url_label": "Daripada alamat web"
+  "import_url_label": "Daripada alamat web",
+  "agents_title": "Ejen anda sendiri",
+  "agents_intro": "Mana-mana alat AI yang menyokong Agent Client Protocol (ACP) boleh bekerja dalam Mehteran. Tambahkannya dengan arahan yang memulakannya. Anda tidak menulis kod. Pasang alat itu dahulu dan log masuk di sana.",
+  "agents_unknown_note": "Mehteran tidak tahu ke mana ejen sebegini menghantar teks anda atau berapa kosnya. Ejen hanya bekerja di tempat anda memilihnya dengan nama: “Automatik” tidak pernah mengambilnya, tiada model lain memberinya tugas, dan larian yang hanya menerima komputer ini menolaknya.",
+  "agents_none": "Belum ada ejen ditambah.",
+  "agent_add": "Tambah ejen",
+  "agent_command": "Arahan yang memulakannya",
+  "agent_command_note": "Arahan yang memulakan alat sebagai ejen ACP, contohnya: opencode acp. Dokumentasinya menyatakan arahan ini. Jangan tulis kunci atau kata laluan di sini.",
+  "agent_level_edit": "Boleh bekerja dalam folder: ia bertanya sebelum mengubah fail",
+  "agent_level_run": "Boleh bekerja dalam folder dan menjalankan arahan: ia bertanya sebelum kedua-duanya",
+  "agent_level_chat": "Sembang sahaja: percubaan tidak melihatnya bertanya sebelum mengubah fail",
+  "agent_version": "versi {version}",
+  "agent_try_note": "Percubaan menghantar tiga mesej pendek kepada ejen, dalam folder kosong. Ia menggunakan akaun anda pada alat itu.",
+  "agent_trial_runs": "Mehteran memulakan program ini pada komputer anda, sekarang dan setiap kali anda menggunakan ejen:",
+  "agent_trial_rights": "Program ini bekerja dengan hak anda: ia boleh membaca fail anda dan menggunakan internet. Mehteran menjawab soalannya, tetapi tidak dapat mengurungnya. Teruskan hanya jika anda mempercayainya.",
+  "agent_trial_go": "Mulakan dan cuba",
+  "agent_added": "“{name}” ditambah. Cuba sekali: ia hanya berfungsi selepas itu.",
+  "agent_edit_note": "Selepas perubahan, ejen dikira belum dicuba.",
+  "agent_remove_text": "Aliran kerja atau sembang yang menamakan ejen ini tidak bermula lagi. Program itu sendiri kekal dipasang."
  },
  "messages": {
   "video_settings_invalid": "Semak kunci atau ID suara. Tampal nilai sahaja, tanpa ruang.",
@@ -2338,6 +2356,19 @@
   "import_url_https": "Hanya alamat https:// dibenarkan: {url}",
   "import_url_missing": "Masukkan alamat web https://.",
   "import_url_too_large": "Fail ini terlalu besar untuk diimport daripada alamat web (paling banyak {limit} KB).",
-  "import_url_type": "Jenis fail ini tidak boleh diimport sebagai aliran kerja ({type}). Gunakan pautan ke fail YAML atau teks biasa."
+  "import_url_type": "Jenis fail ini tidak boleh diimport sebagai aliran kerja ({type}). Gunakan pautan ke fail YAML atau teks biasa.",
+  "agent_bad_command": "Arahan tiada atau tidak dapat dibaca. Tulis program dan argumennya, contohnya: opencode acp",
+  "agent_command_secret": "Arahan mengandungi sesuatu yang kelihatan seperti kunci. Mehteran tidak menyimpan kunci dalam kad: log masuk pada alat itu sendiri.",
+  "agent_try_first": "'{name}' hanya berfungsi selepas dicuba. Cuba dahulu dalam Persediaan: di sana Mehteran menunjukkan apa yang dimulakannya.",
+  "agent_changed": "'{name}' mempunyai versi lain daripada yang anda cuba. Cuba semula dalam Persediaan sebelum menggunakannya.",
+  "agent_command_changed": "Arahan '{name}' berubah selepas anda bersetuju. Tiada apa-apa dimulakan. Cuba lagi.",
+  "agent_unattended": "Mehteran tidak tahu akaun mana yang digunakan '{name}', jadi larian berjadual dan kelompok tidak menggunakannya. Anda boleh membenarkan langganan untuk larian ini pada tab \"Persediaan\".",
+  "agent_protocol": "'{name}' tidak menyokong versi 1 Agent Client Protocol (jawapannya: {version}).",
+  "agent_sign_in": "'{name}' meminta anda log masuk. Mulakan alat dalam terminal, log masuk di sana, dan cuba lagi.",
+  "agent_no_answer": "'{name}' tidak menjawab. Semak bahawa arahan memulakan ejen ACP dan anda telah log masuk pada alat itu.",
+  "agent_trial_start": "Memulakan ejen…",
+  "agent_trial_answer": "1 daripada 3: adakah ia menjawab?",
+  "agent_trial_file": "2 daripada 3: adakah ia bertanya sebelum mengubah fail?",
+  "agent_trial_command": "3 daripada 3: adakah ia bertanya sebelum menjalankan arahan?"
  }
 }

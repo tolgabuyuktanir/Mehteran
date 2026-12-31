@@ -37,7 +37,7 @@ from pathlib import Path
 
 from .common import system
 
-from . import failures, i18n, languages, livelog, needs, paths, placeholders, schema, settings
+from . import agents, failures, i18n, languages, livelog, needs, paths, placeholders, schema, settings
 from . import providers as adapters
 from .i18n import t
 from .nodes import REGISTRY, PROVIDER_RE, Aborted, Ctx, NodeError, QuotaWait, wrap_data
@@ -137,10 +137,14 @@ class Engine:
         self.awake = True  # keep the computer awake while runs work (tests switch it off)
 
     _awake_started = False
+    _cards: tuple = ()  # the state of the cards that provider_cfg was read with
 
     @property
     def provider_cfg(self) -> dict:
+        if self._provider_cfg is not None and "source" in self._provider_cfg and self._cards != agents.stamp(self.home):
+            self._provider_cfg = None  # an agent of the user was added, tried, changed or removed
         if self._provider_cfg is None:
+            self._cards = agents.stamp(self.home)
             self._provider_cfg = settings.provider_config()
         return self._provider_cfg
 
@@ -248,6 +252,8 @@ class Engine:
         provider = provider.partition("@")[0]
         effort = name.partition("@")[2]
         spec = self.provider_cfg["providers"].get(provider)
+        if spec and spec.get("card") and (problem := agents.refusal(provider, agents.request_of(provider), self.home)):
+            return problem
         if spec is None:
             return t("provider_not_configured", name=provider, names=", ".join(self.provider_cfg["providers"]) or "-")
         if effort and effort not in (spec.get("efforts") or []):
@@ -263,7 +269,11 @@ class Engine:
         providers' consumer terms do not clearly allow automated use of a subscription (docs: "Subscriptions and
         the providers' terms"). A provider given by its command has no known billing and is not refused."""
         provider = adapters.split(name)[0]
-        adapter = (self.provider_cfg["providers"].get(provider) or {}).get("adapter")
+        spec = self.provider_cfg["providers"].get(provider) or {}
+        adapter = spec.get("adapter")
+        if spec.get("card"):  # what its account is, nobody knows: as a subscription
+            problem = agents.refusal(provider, agents.request_of(provider, origin="schedule"), self.home)
+            return problem or (None if adapters.read_settings(self.home)["unattended_subscriptions"] else t("agent_unattended", name=spec["label"]))
         if adapter not in adapters.ADAPTERS:
             return None
         user = adapters.read_settings(self.home)

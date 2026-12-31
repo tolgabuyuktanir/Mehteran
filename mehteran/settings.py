@@ -2,6 +2,7 @@
 
 - Mehteran's own adapters (mehteran/providers/): claude, codex, antigravity, gemini, ollama, with the user's settings
   of <data>/configurations/providers.toml. The old name "chatgpt" means codex.
+- The agents of the user (agents.py), by the ids of their cards.
 - Providers given by their command: the [providers.*] sections (command = [...]) of a TOML file, which also holds
   [general] (timeout, retries, usage-limit waits). They run through mehteran.common.calls.call_command. The file is
   MEHTERAN_CONFIG, else <data>/configurations/config.toml, else the config.toml in the code folder that an older
@@ -16,7 +17,7 @@ import os
 import tomllib
 from pathlib import Path
 
-from . import paths
+from . import agents, cards, paths
 from . import providers as adapters
 from .providers import SYSTEM_PROMPT  # noqa: F401 - imported from here by older code
 
@@ -49,7 +50,8 @@ def provider_config() -> dict:
         cfg = {}
     general = cfg.get("general") if isinstance(cfg.get("general"), dict) else {}
     user = adapters.read_settings(paths.home())
-    providers = adapters.specs(user)
+    own = adapters.specs(user)
+    providers = {**own, **agents.specs(paths.home()), **own}  # the user's agents after Mehteran's tools, and never in place of one
     explicit = bool(os.environ.get("MEHTERAN_CONFIG"))
     for name, spec in (cfg.get("providers") or {}).items():
         if not (isinstance(spec, dict) and isinstance(spec.get("command"), list) and spec["command"]):
@@ -71,6 +73,8 @@ def provider_choices(cfg: dict) -> list[dict]:
     models (none while it does not run)."""
     out = []
     for name, spec in cfg["providers"].items():
+        if spec.get("card") and (not spec["tried"] or cards.find(name, paths.home()) is None):
+            continue  # an agent of the user works only after its trial, and while it is on
         models = [m for m in spec.get("models") or [] if isinstance(m, str)]
         if spec.get("api") == "ollama":
             models = adapters.ADAPTERS["ollama"].list_models()  # those that can answer

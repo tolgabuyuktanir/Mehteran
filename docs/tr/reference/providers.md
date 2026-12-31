@@ -23,6 +23,14 @@ Claude bayrakları `claude --help` (2.1.316) ile denetlendi. Codex bayrakları C
 - Codex için bir parça daha gerekir: Codex ACP 2.18.0. Kurulum → "Codex klasörlerinizde çalışsın" → Kur ya da bir projenin mesaj kutusunun altındaki "Kur". `npm ci --ignore-scripts`, onu `mehteran/codex_acp_lock/package-lock.json` kilit dosyasından (tam sürümler ve sha512 sağlamaları) `.runtime/codex-acp` içine kurar; yaklaşık 18 MB. Node.js gerekir ve giriş yaptığınız Codex'i kullanır. Codex komutları kendi korumalı alanında çalıştırır: komutlar yalnızca klasöre ve geçici klasörünüze (`$TMPDIR`) yazar, ağa çıkamaz.
 - Bir klasör, program başlatan ayarlar getirebilir (`.codex/config.toml`, `.agents/hooks.json`, `.agents/mcp_config.json`, `.agents/plugins/`). Mehteran araçların bunları yüklemesine izin vermez: Codex'e klasör "untrusted" olarak verilir, Codex'te o klasöre güvenmiş olsanız bile. Antigravity CLI sohbetin boş bir klasörünü açar ve klasörünüzdeki her dosyayı Mehteran'a sorar.
 
+### Kullanıcının eklediği ajan
+
+Kurulum → "Yapay zekâ hesapları" → "Kendi ajanlarınız", ACP'nin 1. sürümünü konuşan her programı ekler (`mehteran/agents.py`, `mehteran/providers/agent_card.py`; bkz. [Kendi ajanlarınız](../use/own-agents.md)). Bütün çağrıları, bir iş akışı adımınınkiler de, ACP üzerinden gider.
+- Deneme (`acp.probe`) komutu boş bir geçici klasörde başlatır, her soruyu reddeder ve şunları saklar: sürüm (`agentInfo.version`), yeni bir oturumun modu, oturumun sürdürülüp sürdürülemediği ve düzeyler. Klasör düzeyleri için ajanın `edit` türünde, yolu yazan, "bir kez izin ver" ve "reddet" seçenekleri olan bir soru sorması ve sormadan dosya oluşturmaması gerekir. Komutlar için aynı soruyu komuttan önce de sorması gerekir. Denemede görülmeyen sayılmaz.
+- Mehteran her oturumdan önce sürümü denenen sürümle karşılaştırır. Sürüm farklıysa çağrıyı reddeder, metin göndermez ve ajan denenmemiş sayılır.
+- Modu olmayan bir ajan için mod ayarlanmaz. Oturumu sürdüremeyen bir ajana Mehteran her mesajda konuşmayı yeniden gönderir.
+- Bir çalıştırmanın ayarları ajanı başlangıçtaki hâliyle tutar. Mehteran ajanın kartını her çağrıdan hemen önce yeniden okur: o zamandan beri kapatılan, kaldırılan ya da değişen ajan reddedilir.
+
 ## Ücretlendirme koruması
 
 İşçi sürecin ortamında `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CODEX_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY` bulunmaz; böylece bir araç yanlışlıkla bir API hesabını ücretlendiremez. Bir araç için "API anahtarına izin ver (ücretli)" (Kurulum → "Sıra ve izinler" → "Araç başına ayarlar") o araca kendi değişkenlerini geri verir. Seçim her çalıştırmayla saklanır. Bir aracın kendisinin sakladığı anahtar (Codex'te API anahtarıyla oturum, `~/.gemini/.env`) bir ortam değişkeni değildir: Kurulum sekmesi o zaman "API anahtarı (ücretli)" gösterir.

@@ -286,7 +286,7 @@ class App:
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         paths.replace(tmp, self.configurations / name)
 
-    # --- the cards of the user (cards.py): models that a ComfyUI on this computer runs ---
+    # --- the cards of the user (cards.py): models that a ComfyUI on this computer runs, and agents (agents.py) ---
     @property
     def trial(self):
         if "_trial" not in self.__dict__:
@@ -347,25 +347,49 @@ class App:
         found = self._card_errors(lambda: comfyui.propose(workflow))
         return {**found, "places": card_trial.places(workflow, found["inputs"]), "look": self._card_look(url, workflow)}
 
-    def card_add(self, m, body) -> dict:
-        """{name, url, workflow, provides, inputs}: the user's answer to card_propose. The id comes from the name."""
+    def _card_id(self, name: str) -> str:
+        """A free id made from the name. An agent is called by its id like any other tool, so no tool may have it either."""
         from . import cards, images
-        name, workflow = " ".join(str(body.get("name") or "").split()), self._card_workflow(body)
-        taken = {entry["id"] for entry in cards.overview(self.home)} | {card.id for card in images.CARDS}
+        taken = {entry["id"] for entry in cards.overview(self.home)} | {card.id for card in images.CARDS} | {*self.engine.provider_cfg["providers"]}
         stem = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:32].strip("-") or "model"
-        card_id = next(one for one in (stem, *(f"{stem}-{n}" for n in range(2, 1000))) if one not in taken and not cards.reserved(one))
+        return next(one for one in (stem, *(f"{stem}-{n}" for n in range(2, 1000))) if one not in taken and not cards.reserved(one) and not adapters.taken(one))
+
+    def card_add(self, m, body) -> dict:
+        """{name, url, workflow, provides, inputs}: the user's answer to card_propose, or {kind: "agent", name, command}. The id comes from the name."""
+        from . import cards
+        name = " ".join(str(body.get("name") or "").split())
+        card_id = self._card_id(name)
+        if body.get("kind") == "agent":
+            data = {"name": name, "kind": "agent", "socket": "acp", "connect": {"command": self._command(body)}}
+            self._card_errors(lambda: cards.add(self.home, card_id, data))
+            return self._card_entry(card_id)
+        workflow = self._card_workflow(body)
         data = {"name": name, "provides": body.get("provides"), "socket": "comfyui", "connect": {"url": body.get("url"), "inputs": body.get("inputs")}}
         self._card_errors(lambda: cards.add(self.home, card_id, data, workflow))
         return self._card_entry(card_id)
 
+    @staticmethod
+    def _command(body) -> list[str]:
+        """The command line that the user wrote, as a program and its arguments. No shell reads it."""
+        import shlex
+        text = str(body.get("command") or "")
+        try:
+            if os.name == "nt":  # a backslash is a part of a path there
+                return [part[1:-1] if len(part) > 1 and part[0] == part[-1] and part[0] in "\"'" else part for part in shlex.split(text, posix=False)]
+            return shlex.split(text)
+        except ValueError:  # a quote that does not end
+            raise HTTPError(400, t("agent_bad_command")) from None
+
     def card_update(self, m, body) -> dict:
-        """{name, url}: the rest of the card stays. A card that changed counts as not tried."""
+        """{name, url}, of an agent {name, command}: the rest of the card stays. A card that changed counts as not tried."""
         from . import cards
         self._card_idle(m[1])
         entry = self._card_entry(m[1])
-        if not entry["provides"]:  # its file cannot be read: only removing helps
+        if entry["broken"]:  # its file cannot be read: only removing helps
             raise HTTPError(400, str(entry["problem"]))
-        data = {"name": " ".join(str(body.get("name") or entry["name"]).split()), "provides": entry["provides"], "socket": entry["socket"],
+        name = " ".join(str(body.get("name") or entry["name"]).split())
+        data = {"name": name, "kind": "agent", "socket": entry["socket"], "connect": {"command": self._command(body)} if body.get("command") else entry["connect"]} \
+            if entry["kind"] == "agent" else {"name": name, "provides": entry["provides"], "socket": entry["socket"],
                 "connect": {**entry["connect"], "url": body.get("url") or entry["connect"].get("url")}}
         self._card_errors(lambda: cards.update(self.home, m[1], data))
         self.trial.forget(m[1])
@@ -388,12 +412,19 @@ class App:
 
     def card_trial(self, m, body) -> dict:
         """Starts the trial of a card. {"started": true}, or {"ask": what the server says about the nodes} when the trial may cost money or
-        send something out: the page asks the user, and sends "allow" with the `runs` that it showed. An answer to another state asks again."""
+        send something out: the page asks the user, and sends "allow" with the `runs` that it showed. An answer to another state asks again.
+        Of an agent it asks each time, and "allow" is the command that the page showed."""
         from . import cards
         entry = self._card_entry(m[1])
         card = cards.find(m[1], self.home)
         if card is None:
             raise HTTPError(400, str(entry["problem"] or t("card_missing", name=m[1])))
+        if card.kind == "agent":
+            command = card.connect["command"]
+            if body.get("allow") != command:
+                return {"started": False, "ask": {"command": command, "line": entry["command"]}}
+            self._card_errors(lambda: self.trial.start(m[1], card.name, True, command))
+            return {"started": True}
         look = self._card_look(card.connect["url"], card.connect["workflow"])
         if look.get("problem"):
             raise HTTPError(400, look["problem"])
@@ -569,11 +600,13 @@ class App:
             except base.CallError as e:
                 raise HTTPError(400, str(e)) from None
             return {"message": t("test_answer", seconds=f"{time.time() - started:.0f}", answer=answer.strip()[:60])}
-        if spec.get("adapter") in adapters.ADAPTERS:  # with the billing guard, as a run calls it
+        if spec.get("card") and (problem := self.engine.provider_problem(name)):
+            raise HTTPError(400, problem)
+        if adapters.adapter_of(spec):  # with the billing guard, as a run calls it
             from .providers import base
             _, model, effort = adapters.split(name)
             try:
-                answer, _ = base.run(adapters.ADAPTERS[spec["adapter"]], spec, model, effort,
+                answer, _ = base.run(adapters.adapter_of(spec), spec, model, effort,
                                      "Reply with exactly this word and nothing else: OK", 180)
             except base.UsageLimit as e:
                 self._update_conf("quota.json", provider, {"until": e.until, "since": time.time(), "message": str(e)})
@@ -1877,7 +1910,7 @@ def make_handler(app: App, port: int):
 # --- stream P: what the page shows of an AI tool -----------------------------------------------------------------
 def _provider_facts(name: str, spec: dict) -> dict:
     """What does not change while Mehteran runs: the tool's name, where the text goes, calls at once."""
-    adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+    adapter = adapters.adapter_of(spec)
     where = adapters.destination(name, spec.get("model") or "", spec)
     return {"label": adapter.name if adapter else name, "adapter": spec.get("adapter"), "vendor": where["vendor"],
             "local": where["local"], "forwards": bool(spec.get("forwards")),

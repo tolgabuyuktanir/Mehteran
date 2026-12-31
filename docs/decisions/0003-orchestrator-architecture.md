@@ -1,6 +1,6 @@
 # Orkestratör mimarisi: istek, tek politika, üç kayıt, çözümleyici, olaylar ve çıktılar
 
-Tarih: 2026-12-31 · Durum: Kabul edildi, 1. aşama ile 2. aşamanın ComfyUI bölümü uygulandı
+Tarih: 2026-12-31 · Durum: Kabul edildi, 1. aşama, 2. aşamanın ComfyUI bölümü ve 3. aşama uygulandı
 
 ## Bağlam
 
@@ -117,13 +117,20 @@ uygulamaya devam eder.
 
 | Yuva | Yetenekler nereden öğrenilir | Deneme |
 |---|---|---|
-| ACP ajanı | `initialize` yanıtı | kısa yanıt, izin sorusu, iptal |
+| ACP ajanı | `initialize` yanıtı | kısa yanıt; dosya değiştirmeden ve komut çalıştırmadan önce sorma |
 | Ollama, OpenAI uyumlu sunucu | model listesi, `/api/show` | kısa yanıt, araç çağrısı |
 | MCP | `tools/list` | bağlantı ve araç listesi |
 | ComfyUI | dışa aktarılan akış dosyası | küçük bir çıktı |
 
-- Yeni parça `unverified` başlar. Doğrulanmamış bir ajan yalnızca `chat` düzeyinde ve gözetim altında kullanılır.
-- Deneme, desteklenmeyen izin düzeylerini karttan çıkarır. Sürüm değişince kart yeniden `unverified` olur.
+- Yeni parça `unverified` başlar. **Denenmemiş bir ajan hiçbir yerde çalışmaz**, sohbette de. (İlk yazımda `chat` düzeyinde çalışabiliyordu; onay tek yerde,
+  denemede kalsın diye daraltıldı.)
+- Ajan denemede dosya değiştirmeden önce sorduysa klasör düzeylerini (`read`, `edit`) birlikte alır, sormadıysa yalnızca `chat` kalır. Komut için ayrıca
+  komuttan önce sorması gerekir. Denemede görülmeyen sayılmaz.
+- 0002'nin korumalı alanı eklenen ajanı kapsamaz. Bu yüzden sohbetin korumalı alanı açıkken ajanın komutları reddedilir; yalnızca kullanıcı onu
+  kapatırsa çalışır.
+- İptal ayrıca denenmez: Mehteran durdurulan ajanın sürecini her zaman kendisi sonlandırır.
+- Sürüm her oturumdan önce karşılaştırılır. Değiştiyse çağrı metin gönderilmeden reddedilir ve kart yeniden `unverified` olur.
+- Kullanıcının ajanı `runs: unknown`, `cost: unknown` kalır; bunu ne kart ne deneme değiştirir. Bu yüzden yalnızca adıyla seçildiği yerde çalışır.
 - Kart güncellenebilir, kapatılabilir ve kaldırılabilir. Kaldırılan karta bağlı bir iş akışı hangi parçanın eksik olduğunu söyler.
 - **Deneme güven kanıtı değildir.** Yerel bir ajan, kullanıcının haklarıyla çalışan bir programdır. İlk başlatmadan önce komutun tamamı gösterilir.
 
@@ -191,7 +198,8 @@ araçların kendi çağrı kodları.
 ## Aşamalar ve kabul kriterleri
 
 Her aşama ayrı bir PR'dır ve tek başına yayımlanabilir. (1. aşama ile 2. aşamanın ComfyUI bölümü, kullanıcının isteğiyle `next-features` ile birlikte
-birleşti.) İşaretli maddeler testle doğrulandı; ComfyUI testleri sahte bir sunucu kullanır, gerçek ComfyUI denenmedi.
+birleşti.) İşaretli maddeler testle doğrulandı; ComfyUI ve ACP testleri sahte bir sunucu ve sahte
+bir ajan kullanır; gerçek ComfyUI ve tanınmayan gerçek bir ajanla sohbet denenmedi.
 
 **0. Önkoşul.**
 - [x] `next-features` birleşir.
@@ -217,10 +225,10 @@ sırada bekledi, durdurulan işten süreç kalmadı. Gerçek bir ajanın aracı 
 - [ ] Konuşma tanıma ve seslendirme kartları.
 
 **3. ACP ajanı ekleme.**
-- [ ] Mehteran'ın bugün tanımadığı bir ACP ajanı kod değişmeden eklenir, denenir ve sohbette yanıt verir.
-- [ ] **Yeni ajan ile yeni bir yetenek aynı iş akışında birlikte çalışır.** Mimarinin asıl ölçütü budur.
-- [ ] Mod desteklemeyen ajan hata vermez; yalnızca desteklediği düzeylerde görünür.
-- [ ] Doğrulanmamış ajan klasör, komut ya da zamanlanmış iş alamaz.
+- [x] Mehteran'ın bugün tanımadığı bir ACP ajanı kod değişmeden eklenir, denenir ve sohbette yanıt verir.
+- [x] **Yeni ajan ile yeni bir yetenek aynı iş akışında birlikte çalışır.** Mimarinin asıl ölçütü budur.
+- [x] Mod desteklemeyen ajan hata vermez; yalnızca desteklediği düzeylerde görünür.
+- [x] Doğrulanmamış ajan klasör, komut ya da zamanlanmış iş alamaz.
 
 **4. Mevcut yolların taşınması.** Ajan ve model seçimi kayıtlara ve çözümleyiciye geçer; yerel döngü Ajan kaydına girer.
 - [ ] Eski iş akışları, sohbetler, zamanlamalar ve `provider/model@effort` yazımı değişmeden çalışır.
@@ -256,7 +264,7 @@ Kural: bir soyutlama ancak ikinci gerçek kullanıcısı ortaya çıkınca genel
 ## Sonuçlar ve riskler
 
 - **Geçiş süresince iki yol yan yana yaşar.** 4. aşama yapılmazsa kurallar iki yerde kalır ve durum bugünkünden kötü olur.
-- **Doğrulanmamış ajan işletim sistemi düzeyinde sınırlanmaz.** 0002'nin korumalı alanı ajanın sürecini değil, komutlarını sarar ve yalnızca
+- **Eklenen ajan, denendikten sonra da işletim sistemi düzeyinde sınırlanmaz.** 0002'nin korumalı alanı ajanın sürecini değil, komutlarını sarar ve yalnızca
   macOS'tadır.
 - **Kart yanlış beyan içerebilir.** Bu yüzden bilinmeyen değerler dar yorumlanır ve kullanıcı kartı onaylar.
 - **ComfyUI'da özel düğümler yabancı kod çalıştırır.** Mehteran özel düğüm kurmaz. Özel düğümü olan akış denemeden sonra da `unknown` kalır: iş akışında
@@ -264,5 +272,5 @@ Kural: bir soyutlama ancak ikinci gerçek kullanıcısı ortaya çıkınca genel
 - **Onay tek yerdedir.** Yerel ve ücretsiz olmayan bir kart, Kurulum'daki denemesinden önce hiçbir yerde çalışmaz; kullanıcı ücreti ve veri çıkışını orada
   onaylar. Düğümler denemeden sonra değişirse iş başlamadan reddedilir.
 - **Başka bilgisayara yönlendirilen bir yerel port yerel görünür.** Mehteran bunu göremez.
-- **Doğrulanmayanlar:** ComfyUI akışlarının karta ne kadar kolay bağlanacağı, ACP `initialize` yanıtının yetenekleri ne kadar tam bildirdiği ve
-  gerçek bir ComfyUI ile deneme. Her biri kendi aşamasının ilk işi olarak denenir.
+- **Doğrulanmayanlar:** ComfyUI akışlarının karta ne kadar kolay bağlanacağı, gerçek bir ComfyUI ile deneme ve tanınmayan gerçek bir ACP ajanıyla
+  deneme ile sohbet. (`initialize` yanıtına Antigravity CLI 1.6.6 ile bakıldı: sürümü, modu ve oturum sürdürmeyi bildiriyor.)

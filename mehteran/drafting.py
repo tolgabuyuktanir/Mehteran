@@ -120,7 +120,7 @@ def ask(engine, job: Job, provider: str, prompt: str, stem: str) -> str:
                     wrapped=lambda ref: "", provider=provider,
                     provider_cfg={"providers": {name: cfg["providers"][name]}, "general": cfg["general"]},
                     abort=job.abort, timeout=cfg["general"].get("timeout", 1200), attempt=1, lang=i18n.current(),
-                    record=_recorder(engine, job), log=job.log)
+                    record=_recorder(engine, job), log=job.log, home=engine.home)
     path = job.folder / f"{stem}.prompt.txt"
     path.write_text(prompt, encoding="utf-8")
     return nodes.ask_model(ctx, path, stem)
@@ -697,7 +697,7 @@ def start_try(jobs: Jobs, engine, model: dict, node_id: str, provider: str, run_
                         abort=job.abort, timeout=node.get("timeout", cfg["general"].get("timeout", 1200)), attempt=1,
                         lang=lang, upstream=lambda: engine._upstream({"lang": lang}, wf, node_id),
                         input_types={i: spec["type"] for i, spec in wf.inputs.items()},
-                        record=_recorder(engine, job), log=job.log)
+                        record=_recorder(engine, job), log=job.log, home=engine.home)
         outputs = nodes.REGISTRY[node["type"]].run(ctx)
         if node["type"] == "condition":  # the branch taken; the model's own words are in the step's answer file
             answer = ctx.node_dir / "answer.md"

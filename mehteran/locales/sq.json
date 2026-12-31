@@ -1726,7 +1726,25 @@
   "import_url_fetch": "Merr",
   "import_url_fetching": "Po merret…",
   "import_url_hint": "Një lidhje https:// me një skedar YAML, një faqe skedari në GitHub ose një Gist me një skedar. Para se të shtohet çdo gjë, do ta shihni paraprakisht.",
-  "import_url_label": "Nga një adresë interneti"
+  "import_url_label": "Nga një adresë interneti",
+  "agents_title": "Agjentët tuaj",
+  "agents_intro": "Çdo mjet IA që flet Agent Client Protocol (ACP) mund të punojë në Mehteran. Shtojeni me komandën që e nis. Nuk shkruani kod. Më parë instaloni mjetin dhe hyni në llogarinë tuaj.",
+  "agents_unknown_note": "Mehteran nuk e di se ku e dërgon tekstin tuaj një agjent i tillë, as sa kushton. Ai punon vetëm aty ku e zgjidhni me emër: «Automatik» nuk e merr kurrë, asnjë model tjetër nuk i jep detyrë dhe ekzekutimet që pranojnë vetëm këtë kompjuter e refuzojnë.",
+  "agents_none": "Ende nuk është shtuar asnjë agjent.",
+  "agent_add": "Shto një agjent",
+  "agent_command": "Komanda që e nis",
+  "agent_command_note": "Komanda që e nis mjetin si agjent ACP, për shembull: opencode acp. E tregon dokumentacioni i tij. Mos shkruani këtu çelës ose fjalëkalim.",
+  "agent_level_edit": "Mund të punojë në një dosje: pyeti para se të ndryshonte një skedar",
+  "agent_level_run": "Mund të punojë në një dosje dhe të ekzekutojë komanda: pyeti para të dyjave",
+  "agent_level_chat": "Vetëm bisedë: në provë nuk u pa që të pyeste para se të ndryshonte një skedar",
+  "agent_version": "versioni {version}",
+  "agent_try_note": "Një provë i dërgon agjentit tre mesazhe të shkurtra, në një dosje bosh. Ajo përdor llogarinë tuaj në atë mjet.",
+  "agent_trial_runs": "Mehteran e nis këtë program në kompjuterin tuaj, tani dhe sa herë që e përdorni agjentin:",
+  "agent_trial_rights": "Programi punon me të drejtat tuaja: mund t’i lexojë skedarët tuaj dhe të përdorë internetin. Mehteran u përgjigjet pyetjeve të tij, por nuk mund ta izolojë. Vazhdoni vetëm nëse i besoni.",
+  "agent_trial_go": "Nise dhe provoje",
+  "agent_added": "«{name}» u shtua. Provojeni një herë: funksionon vetëm pas kësaj.",
+  "agent_edit_note": "Pas një ndryshimi agjenti llogaritet si i paprovuar.",
+  "agent_remove_text": "Një rrjedhë pune ose bisedë që e emërton këtë agjent nuk nis më. Vetë programi mbetet i instaluar."
  },
  "messages": {
   "video_settings_invalid": "Kontrolloni çelësin ose ID-në e zërit. Ngjitni vetëm vlerën, pa hapësira.",
@@ -2338,6 +2356,19 @@
   "import_url_https": "Lejohen vetëm adresat https://: {url}",
   "import_url_missing": "Shkruani një adresë interneti https://.",
   "import_url_too_large": "Ky skedar është shumë i madh për t'u importuar nga një adresë interneti (më së shumti {limit} KB).",
-  "import_url_type": "Ky lloj skedari nuk mund të importohet si rrjedhë pune ({type}). Përdorni një lidhje me një skedar YAML ose tekst të thjeshtë."
+  "import_url_type": "Ky lloj skedari nuk mund të importohet si rrjedhë pune ({type}). Përdorni një lidhje me një skedar YAML ose tekst të thjeshtë.",
+  "agent_bad_command": "Komanda mungon ose nuk lexohet. Shkruani programin dhe argumentet e tij, për shembull: opencode acp",
+  "agent_command_secret": "Komanda përmban diçka që duket si çelës. Mehteran nuk ruan çelësa në një kartë: hyni në vetë mjetin.",
+  "agent_try_first": "'{name}' funksionon vetëm pas provës. Provojeni më parë te Instalimi: atje Mehteran ju tregon se çfarë nis.",
+  "agent_changed": "'{name}' ka version tjetër nga ai që provuat. Provojeni përsëri te Instalimi para se ta përdorni.",
+  "agent_command_changed": "Komanda e '{name}' ndryshoi pasi e pranuat. Asgjë nuk u nis. Provoni përsëri.",
+  "agent_unattended": "Mehteran nuk e di se cilën llogari përdor '{name}', prandaj ekzekutimet e planifikuara dhe në grup nuk e përdorin. Mund t’i lejoni abonimet për këto ekzekutime te skeda \"Instalimi\".",
+  "agent_protocol": "'{name}' nuk flet versionin 1 të Agent Client Protocol (përgjigjja e tij: {version}).",
+  "agent_sign_in": "'{name}' ju kërkon të hyni. Niseni mjetin në një terminal, hyni atje dhe provoni përsëri.",
+  "agent_no_answer": "'{name}' nuk u përgjigj. Kontrolloni që komanda nis një agjent ACP dhe që keni hyrë në mjet.",
+  "agent_trial_start": "Agjenti po niset…",
+  "agent_trial_answer": "1 nga 3: a përgjigjet?",
+  "agent_trial_file": "2 nga 3: a pyet para se të ndryshojë një skedar?",
+  "agent_trial_command": "3 nga 3: a pyet para se të ekzekutojë një komandë?"
  }
 }

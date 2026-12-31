@@ -26,6 +26,7 @@ import tomllib
 from pathlib import Path
 
 from ..ollama import MODEL_NAME as OLLAMA_NAME
+from .agent_card import AgentCard
 from .antigravity import Antigravity
 from .base import BILLED_KEYS, BILLING_KINDS, SYSTEM_PROMPT, Adapter, CallError, UsageLimit, guarded_env  # noqa: F401
 from .claude import Claude
@@ -45,6 +46,17 @@ OPTION_KEYS = {"num_ctx": int, "temperature": float, "top_p": float, "seed": int
 PRIMARY = ("claude", "codex", "antigravity", "ollama")
 ENTRY_RE = re.compile(rf"^[a-z][a-z0-9_-]{{0,39}}(/(?:[A-Za-z0-9._:][A-Za-z0-9._:-]{{0,80}}|{OLLAMA_NAME}))?(@[a-z]{{1,10}})?\Z")
 MAX_CONCURRENCY = 8
+
+
+def adapter_of(spec: dict | None) -> Adapter | None:
+    """The adapter of a provider's settings: one of ADAPTERS, or that of an agent of the user (mehteran/agents.py). None: a command of config.toml."""
+    spec = spec or {}
+    return AgentCard(spec) if spec.get("card") else ADAPTERS.get(spec.get("adapter") or "")
+
+
+def taken(name: str) -> bool:
+    """Is this the name of a tool of Mehteran's own, an old name of one, or `auto`?"""
+    return name in ADAPTERS or name in ALIASES or name in AUTO
 
 
 def settings_path(home: Path) -> Path:
@@ -166,6 +178,8 @@ def specs(user: dict) -> dict:
 def destination(provider: str, model: str, cfg_spec: dict | None = None) -> dict:
     """Where the text of a call goes: {vendor, local}. A provider of config.toml: its command's name."""
     adapter = ADAPTERS.get(provider)
+    if (cfg_spec or {}).get("card"):
+        return {"vendor": cfg_spec["label"], "local": False}  # nobody knows where an agent of the user sends it
     if adapter is None:
         command = (cfg_spec or {}).get("command") or []
         return {"vendor": Path(str(command[0])).name if command else provider, "local": False}

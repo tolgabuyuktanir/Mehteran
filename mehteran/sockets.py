@@ -6,6 +6,7 @@ Such a module has:
 - run(card, prompt, shape, stem, home, abort, timeout, tell, picture, small): does the work and gives the file, <stem>.<ext>. tell(text) shows a
   line; picture is a file to start from; small asks for a small result. A failure is a ValueError or a RuntimeError, a stop an InterruptedError.
 - check(connect, workflow, provides), when a user's card may have the socket: a CardError, or what the part reads.
+An agent has a socket too (AGENTS), but it is not called here: it works as a model does (nodes.ask_model). verify() tries both kinds.
 Work that is not known to run elsewhere needs the memory of this computer: one at a time in this process, over all the sockets.
 """
 
@@ -16,11 +17,12 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import artifacts, cards, comfyui, images, policy
+from . import agents, artifacts, cards, comfyui, images, policy
 from .i18n import t
 from .request import Request
 
 SOCKETS = {"builtin": images, "comfyui": comfyui}
+AGENTS = {"acp": agents}
 _MEMORY = threading.Lock()
 
 
@@ -75,14 +77,22 @@ def make(request: Request, card: cards.Card, prompt: str, shape: str, folder: Pa
     return artifact
 
 
-def verify(card_id: str, home: Path, abort, emit=None, allow_paid: bool = False, timeout: float = 1200.0) -> dict:
+def verify(card_id: str, home: Path, abort, emit=None, allow_paid: bool = False, timeout: float = 1200.0,
+           command: list | None = None) -> dict:
     """The trial of a user's card: one small result, which is thrown away. Then the card is "verified", and where it runs and what it costs are
-    known. allow_paid: the user agreed that the trial may cost money. Gives the card's entry of cards.overview()."""
+    known. allow_paid: the user agreed that the trial may cost money. command: the one of an agent that the user agreed to start. Gives the card's entry of cards.overview()."""
     emit = emit or (lambda kind, **data: None)
     mark = cards.mark(card_id, home)  # first: a file that changes from here on does not count as tried
     card = cards.find(card_id, home)
     if card is None:
         raise cards.CardError(cards.problem(card_id, home))
+    if card.kind == "agent":
+        if refused := policy.check(Request(allow_paid=frozenset({card_id} if allow_paid else ())), card):
+            raise cards.CardError(refused)
+        if command is not None and command != card.connect["command"]:  # it changed after the question
+            raise cards.CardError(t("agent_command_changed", name=card.name))
+        AGENTS[card.socket].verify(card, home, abort, lambda text: emit("progress", text=text), timeout)
+        return next(entry for entry in cards.overview(home) if entry["id"] == card_id)
     part = SOCKETS[card.socket]
     with _turn(card, abort, emit), tempfile.TemporaryDirectory(prefix="mehteran-card-") as tmp:
         now = part.live(card, home, abort)

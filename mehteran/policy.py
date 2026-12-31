@@ -31,6 +31,8 @@ def _refusal(request: Request, card: cards.Card) -> str | None:
         return t("card_runs_unknown" if card.runs != "cloud" else "chat_privacy_refused" if request.origin == "chat" else "privacy_refused", name=card.name)
     if card.cost not in ("free", "subscription") and card.id not in request.allow_paid:
         return t("card_paid_refused" if card.cost == "paid" else "card_cost_unknown", name=card.name)
+    if card.kind == "agent" and request.access not in card.access:
+        return t("chat_access_unsupported", name=card.name)
     if request.unattended and card.trust not in ("builtin", "verified"):
         return t("card_unverified", name=card.name)
     return None

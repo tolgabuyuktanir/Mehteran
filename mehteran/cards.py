@@ -5,7 +5,7 @@ A card only describes; the module of its socket does the work (sockets.py). A va
 
 The user's cards are in <data>/configurations/cards/: <id>.json has {name, provides, socket, connect}, and <id>.workflow.json beside it is what
 the part runs. A new card needs only these two files. They are read strictly: a file with an unknown field or a wrong value gives no card but a
-message, and the other cards still work. A card file cannot say where the part runs, what it costs or that it can be trusted: the trial finds
+message, and the other cards still work. An agent's card is one file, <id>.json with {name, kind: "agent", socket, connect}. A card file cannot say where the part runs, what it costs or that it can be trusted: the trial finds
 that out (sockets.verify), and card-states.json keeps it with a mark of both files. When one of them changes, it no longer counts.
 """
 
@@ -22,7 +22,8 @@ from pathlib import Path
 from .i18n import message_of, t
 
 PROVIDES = {"image.generate": "image", "video.generate": "video"}  # what a user's card may do -> the kind of file that it makes
-FIELDS = ("name", "provides", "socket", "connect")
+FIELDS = {"capability": ("name", "provides", "socket", "connect"), "agent": ("name", "kind", "socket", "connect")}
+ACCESS = ("chat", "read", "edit")
 ID = r"[a-z0-9][a-z0-9-]{0,39}"
 WORKFLOW = ".workflow.json"
 STATES = "card-states.json"
@@ -48,17 +49,27 @@ class Card:
     provides: str = ""          # a capability: image.generate, ...
     makes: str = ""             # the kind of its artifact (artifacts.py)
     reads: tuple = ("text",)    # text, image, audio, video
+    version: str = ""           # of an agent, as its trial found it
+    access: tuple = ("chat",)   # of an agent: the levels of ACCESS that its trial allows
+    agent: dict = field(default_factory=dict)    # what else the trial found out about an agent
 
 
 def capabilities(home: Path) -> list[Card]:
     """The built-in cards and those of the user that are on and can be read."""
     from . import images  # the owners import this module
-    return [*images.CARDS, *(card for card, problem in _users(home).values() if card and not problem)]
+    return [*images.CARDS, *(card for card, problem in _users(home).values() if card and not problem and card.kind == "capability")]
+
+
+def agents(home: Path) -> list[Card]:
+    """The user's agents whose file can be read, also those that are off."""
+    return [card for card, _ in _users(home).values() if card and card.kind == "agent"]
 
 
 def find(card_id: str, home: Path) -> Card | None:
     """The card as it is now."""
-    return next((card for card in capabilities(home) if card.id == card_id), None)
+    from . import images
+    card, why = _users(home).get(card_id, (None, None))
+    return next((one for one in images.CARDS if one.id == card_id), None if why else card)
 
 
 def problem(card_id: str, home: Path) -> str:
@@ -119,22 +130,28 @@ def mark(card_id: str, home: Path) -> str:
 
 def _card(card_id: str, data, workflow) -> Card:
     """The card of a user's files, not tried yet. CardError says what is wrong."""
-    from . import images, sockets
+    from . import images, providers, sockets
     if not re.fullmatch(ID, card_id) or reserved(card_id):
         raise CardError(t("card_bad_value", field="id"))
     if card_id in (card.id for card in images.CARDS):
         raise CardError(t("card_id_taken", name=card_id))
     if not isinstance(data, dict):
         raise CardError(t("card_unreadable"))
-    if unknown := [key for key in data if key not in FIELDS]:
+    kind = "agent" if data.get("kind") == "agent" else "capability"
+    if unknown := [key for key in data if key not in FIELDS[kind]]:
         raise CardError(t("card_unknown_field", field=str(unknown[0])[:80]))
-    name, provides, socket, connect = (data.get(key) for key in FIELDS)
+    if kind == "agent" and providers.taken(card_id):
+        raise CardError(t("card_id_taken", name=card_id))
+    name, provides, socket, connect = (data.get(key) for key in FIELDS["capability"])
+    known = sockets.AGENTS if kind == "agent" else sockets.SOCKETS
     for key, fits in (("name", isinstance(name, str) and re.fullmatch(r"[^\x00-\x1f\x7f]{1,80}", name) and name.strip()),
-                      ("provides", isinstance(provides, str) and provides in PROVIDES),
-                      ("socket", isinstance(socket, str) and socket in sockets.SOCKETS and socket != "builtin"), ("connect", isinstance(connect, dict))):
+                      ("provides", kind == "agent" or isinstance(provides, str) and provides in PROVIDES),
+                      ("socket", isinstance(socket, str) and socket in known and socket != "builtin"), ("connect", isinstance(connect, dict))):
         if not fits:
             raise CardError(t("card_bad_value", field=key))
-    reads = sockets.SOCKETS[socket].check(connect, workflow, provides)
+    reads = known[socket].check(connect, workflow, provides)
+    if kind == "agent":
+        return Card(card_id, kind, name.strip(), socket, connect, reads=reads)
     return Card(card_id, "capability", name.strip(), socket, {**connect, "workflow": workflow}, provides=provides, makes=PROVIDES[provides], reads=reads)
 
 
@@ -153,23 +170,33 @@ def _users(home: Path) -> dict[str, tuple[Card | None, str | None]]:
             continue
         if state.get("mark") == now:
             card = replace(card, runs=str(state.get("runs")), cost=str(state.get("cost")), trust="verified")
+            if card.kind == "agent":
+                found = state.get("agent") if isinstance(state.get("agent"), dict) else {}
+                levels = found.get("access") if isinstance(found.get("access"), list) else []
+                card = replace(card, version=str(state.get("version") or ""), agent=found, access=tuple(level for level in ACCESS if level == "chat" or level in levels))
         out[card_id] = card, t("card_off", name=card.name) if state.get("off") else None
     return out
 
 
 def overview(home: Path) -> list[dict]:
     """The user's cards for the page, with those that cannot be used."""
+    from . import sockets
     states, out = _states(home), []
     for card_id, (card, why) in _users(home).items():
         state = states.get(card_id) or {}
-        card = card or Card(card_id, "capability", card_id)
-        out.append({"id": card_id, "name": card.name, "provides": card.provides, "socket": card.socket if card.provides else "", "runs": card.runs,
+        broken = card is None
+        if broken:
+            data = _files(home, card_id)[0]
+            card = Card(card_id, "agent" if isinstance(data, dict) and data.get("kind") == "agent" else "capability", card_id, "")
+        out.append({"id": card_id, "kind": card.kind, "broken": broken, "name": card.name, "provides": card.provides, "socket": card.socket, "runs": card.runs,
                     "cost": card.cost, "trust": card.trust, "verified": state.get("verified") if card.trust == "verified" else None,
+                    **({"command": "" if broken else sockets.AGENTS[card.socket].line(card.connect), "version": card.version, "access": list(card.access), "commands": card.agent.get("commands") is True} if card.kind == "agent" else {}),
                     "on": not state.get("off"), "problem": why, "connect": {key: value for key, value in card.connect.items() if key != "workflow"}})
     return out
 
 
-def add(home: Path, card_id: str, data: dict, workflow: dict) -> None:
+def add(home: Path, card_id: str, data: dict, workflow: dict | None = None) -> None:
+    """workflow: None for an agent, which has none."""
     with _lock:
         _card(card_id, data, workflow)
         if _file(home, card_id).exists():
@@ -200,11 +227,11 @@ def switch(home: Path, card_id: str, on: bool) -> None:
         _keep(home, card_id, {**(_states(home).get(card_id) or {}), "off": not on})
 
 
-def tried(home: Path, card_id: str, tried_mark: str, runs: str, cost: str) -> None:
-    """A trial made its result: the card counts as verified as long as its files have this mark."""
+def tried(home: Path, card_id: str, tried_mark: str, runs: str, cost: str, **found) -> None:
+    """A trial made its result: the card counts as verified as long as its files have this mark. found: "version" and "agent" of an agent."""
     with _lock:
         _known(home, card_id)
-        _keep(home, card_id, {**(_states(home).get(card_id) or {}), "mark": tried_mark, "runs": runs, "cost": cost,
+        _keep(home, card_id, {**(_states(home).get(card_id) or {}), "mark": tried_mark, "runs": runs, "cost": cost, **found,
                               "verified": time.strftime("%Y-%m-%d")})
 
 
@@ -224,10 +251,11 @@ def _known(home: Path, card_id: str) -> None:
         raise CardError(t("card_missing", name=card_id))
 
 
-def _save(home: Path, card_id: str, data: dict, workflow: dict) -> None:
+def _save(home: Path, card_id: str, data: dict, workflow: dict | None) -> None:
     from .connections import _write
     _file(home, card_id).parent.mkdir(parents=True, exist_ok=True)
-    _write(home, f"cards/{card_id}{WORKFLOW}", workflow)
+    if workflow is not None:
+        _write(home, f"cards/{card_id}{WORKFLOW}", workflow)
     _write(home, f"cards/{card_id}.json", data)  # last: this file makes the card
 
 

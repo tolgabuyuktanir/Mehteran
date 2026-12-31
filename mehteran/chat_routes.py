@@ -59,7 +59,7 @@ def chat_list(app, m, body) -> dict:
     before a provider's tool offers more of them, the providers whose tool may use connections
     and give tasks to other models, the connections and the skills that are on, the local models that cannot use tools (they only chat),
     and whether the commands' sandbox is there on this system (projects.SANDBOXED)."""
-    found = {name: adapters.ADAPTERS.get(spec.get("adapter") or "") for name, spec in app.engine.provider_cfg["providers"].items()}
+    found = {name: adapters.adapter_of(spec) for name, spec in app.engine.provider_cfg["providers"].items()}
     return {"conversations": app.chats.listing(),
             "tools": [name for name in app.engine.provider_cfg["providers"] if app.chats.tools_of(name)],
             "connections": [{"id": c["id"], "name": c["name"], "project": c.get("project") is True} for c in connections.load(app.home) if c.get("enabled") is True],

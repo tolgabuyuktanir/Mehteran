@@ -1735,7 +1735,25 @@
   "schedule_folder_pattern": "Dosya deseni",
   "schedule_folder_placeholder": "/Users/siz/Faturalar",
   "schedule_kind_folder": "Bir klasöre dosya geldiğinde",
-  "schedule_watching": "{folder} izleniyor ({pattern})"
+  "schedule_watching": "{folder} izleniyor ({pattern})",
+  "agents_title": "Kendi ajanlarınız",
+  "agents_intro": "Agent Client Protocol (ACP) konuşan her yapay zekâ aracı Mehteran'da çalışabilir. Aracı, onu başlatan komutla ekleyin. Kod yazmazsınız. Önce aracı kurun ve hesabınızla oturum açın.",
+  "agents_unknown_note": "Mehteran, böyle bir ajanın metninizi nereye gönderdiğini ve ne kadara mal olduğunu bilmez. Ajan yalnızca adıyla seçtiğiniz yerde çalışır: “Otomatik” onu seçmez, başka bir model ona görev vermez ve yalnızca bu bilgisayarı kabul eden çalıştırmalar onu reddeder.",
+  "agents_none": "Henüz ajan eklenmedi.",
+  "agent_add": "Ajan ekle",
+  "agent_command": "Başlatma komutu",
+  "agent_command_note": "Aracı ACP ajanı olarak başlatan komut, örneğin: opencode acp. Aracın belgelerinde yazar. Buraya anahtar ya da parola yazmayın.",
+  "agent_level_edit": "Klasörde çalışabilir: dosya değiştirmeden önce sordu",
+  "agent_level_run": "Klasörde çalışabilir ve komut çalıştırabilir: ikisinden önce de sordu",
+  "agent_level_chat": "Yalnızca sohbet: deneme, dosya değiştirmeden önce sorduğunu görmedi",
+  "agent_version": "sürüm {version}",
+  "agent_try_note": "Deneme, boş bir klasörde ajana üç kısa mesaj gönderir. O araçtaki hesabınızı kullanır.",
+  "agent_trial_runs": "Mehteran bu programı şimdi ve ajanı her kullanışınızda bilgisayarınızda başlatır:",
+  "agent_trial_rights": "Program sizin haklarınızla çalışır: dosyalarınızı okuyabilir ve interneti kullanabilir. Mehteran programın sorularını yanıtlar, ama programı kapalı tutamaz. Yalnızca güveniyorsanız devam edin.",
+  "agent_trial_go": "Başlat ve dene",
+  "agent_added": "“{name}” eklendi. Bir kez deneyin: ancak ondan sonra çalışır.",
+  "agent_edit_note": "Değişiklikten sonra ajan denenmemiş sayılır.",
+  "agent_remove_text": "Bu ajanı adıyla kullanan iş akışları ve sohbetler artık başlamaz. Programın kendisi kurulu kalır."
  },
  "messages": {
   "video_settings_invalid": "Anahtarı veya ses kimliğini kontrol edin. Yalnızca değeri boşluksuz yapıştırın.",
@@ -2352,6 +2370,19 @@
   "schedule_bad_pattern": "Dosya deseni, * veya ? içeren bir dosya adı olmalı (örneğin *.pdf); klasör yolu içermemeli.",
   "schedule_folder_gone": "{folder} klasörü bulunamadı. Geri geldiğinde izleme sürer.",
   "schedule_folder_needs_input": "Bir klasör yalnızca dosya girdisi olan bir iş akışını başlatabilir.",
-  "schedule_folder_run_now": "Klasör izleyen bir zamanlama yeni bir dosya gelince başlar. \"Şimdi çalıştır\" yoktur."
+  "schedule_folder_run_now": "Klasör izleyen bir zamanlama yeni bir dosya gelince başlar. \"Şimdi çalıştır\" yoktur.",
+  "agent_bad_command": "Komut eksik ya da okunamıyor. Programı ve argümanlarını yazın, örneğin: opencode acp",
+  "agent_command_secret": "Komutta anahtara benzeyen bir şey var. Mehteran kartta anahtar saklamaz: aracın kendisiyle oturum açın.",
+  "agent_try_first": "'{name}' ancak denendikten sonra çalışır. Önce onu Kurulum'da deneyin: Mehteran neyi başlatacağını size orada gösterir.",
+  "agent_changed": "'{name}' denediğiniz sürümden farklı. Kullanmadan önce onu Kurulum'da yeniden deneyin.",
+  "agent_command_changed": "'{name}' ajanının komutu siz onayladıktan sonra değişti. Hiçbir şey başlatılmadı. Yeniden deneyin.",
+  "agent_unattended": "Mehteran '{name}' ajanının hangi hesabı kullandığını bilmez; bu yüzden zamanlanmış ve toplu çalıştırmalar onu kullanmaz. Kurulum sekmesinde bu çalıştırmalar için aboneliklere izin verebilirsiniz.",
+  "agent_protocol": "'{name}' Agent Client Protocol'ün 1. sürümünü konuşmuyor (yanıtı: {version}).",
+  "agent_sign_in": "'{name}' oturum açmanızı istiyor. Aracı bir terminalde başlatın, orada oturum açın ve yeniden deneyin.",
+  "agent_no_answer": "'{name}' yanıt vermedi. Komutun bir ACP ajanı başlattığını ve araçta oturum açtığınızı denetleyin.",
+  "agent_trial_start": "Ajan başlatılıyor…",
+  "agent_trial_answer": "1/3: yanıt veriyor mu?",
+  "agent_trial_file": "2/3: dosya değiştirmeden önce soruyor mu?",
+  "agent_trial_command": "3/3: komut çalıştırmadan önce soruyor mu?"
  }
 }

@@ -109,6 +109,7 @@ class Ctx:
     allowed: Callable[[str], bool] | None = None  # a local-only run: whether the model still runs on this computer
     memory: str = ""                            # the user's saved facts as a prompt part (engine.memory_text)
     reviewer: Ctx | None = None                 # ai.refine: the same step with the model that checks the text
+    home: Path | None = None                    # Mehteran's data folder, where it is not the one of run_dir (a job of the editor)
 
 
 @dataclass
@@ -752,18 +753,23 @@ def _note(ctx: Ctx, started: float, outcome: str, label: str, message, until: fl
 
 def _ask_model(ctx: Ctx, prompt: Path, stem: str, label: str, stop: threading.Event | None = None,
                agent: dict | None = None, chat: dict | None = None, shape: dict | str | None = None) -> str:
-    folder = prompt.parent
+    folder, home = prompt.parent, ctx.home or ctx.run_dir.parent.parent
     job, answer, error = folder / f"{stem}.job.json", folder / f"{stem}.answer.txt", folder / f"{stem}.error.txt"
     quota = folder / f"{stem}.quota.json"
     for old in (answer, error, quota):
         old.unlink(missing_ok=True)
-    job.write_text(json.dumps({
-        "root": str(paths.REPO), "cfg": ctx.provider_cfg, "name": ctx.provider, "prompt": str(prompt),
-        "answer": str(answer), "error": str(error), "quota": str(quota), "timeout": int(ctx.timeout), "lang": ctx.lang,
-        "log": str(ctx.log) if ctx.log else "", "label": label, "home": str(ctx.run_dir.parent.parent),
-        **({"agent": agent} if agent else {}), **({"chat": chat} if chat else {}), **({"shape": shape} if shape else {}),
-    }), encoding="utf-8")
-    if (ctx.provider_cfg["providers"].get(ctx.provider.partition("@")[0].partition("/")[0]) or {}).get("api") == "ollama":
+    def write_job(cfg: dict) -> None:
+        job.write_text(json.dumps({
+            "root": str(paths.REPO), "cfg": cfg, "name": ctx.provider, "prompt": str(prompt),
+            "answer": str(answer), "error": str(error), "quota": str(quota), "timeout": int(ctx.timeout), "lang": ctx.lang,
+            "log": str(ctx.log) if ctx.log else "", "label": label, "home": str(home),
+            **({"agent": agent} if agent else {}), **({"chat": chat} if chat else {}), **({"shape": shape} if shape else {}),
+        }), encoding="utf-8")
+
+    provider = ctx.provider.partition("@")[0].partition("/")[0]
+    spec = ctx.provider_cfg["providers"].get(provider) or {}
+    write_job(ctx.provider_cfg)
+    if spec.get("api") == "ollama":
         from . import ollama
         try:
             ollama.ensure_running()  # started by this process, so it is stopped when this process ends
@@ -782,6 +788,13 @@ def _ask_model(ctx: Ctx, prompt: Path, stem: str, label: str, stop: threading.Ev
         held = _provider_slot(ctx, stop)
         if ctx.allowed and not ctx.allowed(ctx.provider):  # at each call: a loop makes many in one attempt
             raise NodeError(t("privacy_refused", name=ctx.provider))
+        if spec.get("card"):  # an agent of the user: its card may have changed since the work was accepted
+            from . import agents
+            try:
+                now = agents.current(provider, home, chat, ctx.provider_cfg)
+            except ValueError as e:
+                raise NodeError(message_of(e)) from None
+            write_job({**ctx.provider_cfg, "providers": {**ctx.provider_cfg["providers"], provider: now}})
         return call_worker(job, answer, error, ctx, quota)
     except QuotaWait:
         if stop is not None:

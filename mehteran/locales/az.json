@@ -1726,7 +1726,25 @@
   "import_url_fetch": "Yüklə",
   "import_url_fetching": "Yüklənir…",
   "import_url_hint": "YAML faylına https:// link, GitHub fayl səhifəsi və ya tək faylı Gist. Heç nə əlavə olunmadan əvvəl önizləmə görürsünüz.",
-  "import_url_label": "Veb ünvandan"
+  "import_url_label": "Veb ünvandan",
+  "agents_title": "Öz agentləriniz",
+  "agents_intro": "Agent Client Protocol (ACP) dilində danışan hər süni intellekt aləti Mehteran-da işləyə bilər. Onu işə salan əmrlə əlavə edin. Kod yazmırsınız. Əvvəlcə aləti quraşdırın və hesabınıza daxil olun.",
+  "agents_unknown_note": "Mehteran belə bir agentin mətninizi hara göndərdiyini və neçəyə başa gəldiyini bilmir. O yalnız adı ilə seçdiyiniz yerdə işləyir: “Avtomatik” onu heç vaxt seçmir, başqa model ona tapşırıq vermir və yalnız bu kompüteri qəbul edən icralar onu rədd edir.",
+  "agents_none": "Hələ agent əlavə edilməyib.",
+  "agent_add": "Agent əlavə et",
+  "agent_command": "Onu işə salan əmr",
+  "agent_command_note": "Aləti ACP agenti kimi işə salan əmr, məsələn: opencode acp. Alətin sənədlərində yazılıb. Buraya açar və ya parol yazmayın.",
+  "agent_level_edit": "Qovluqda işləyə bilər: faylı dəyişməzdən əvvəl soruşdu",
+  "agent_level_run": "Qovluqda işləyə və əmr icra edə bilər: hər ikisindən əvvəl soruşdu",
+  "agent_level_chat": "Yalnız söhbət: sınaqda faylı dəyişməzdən əvvəl soruşduğu görünmədi",
+  "agent_version": "versiya {version}",
+  "agent_try_note": "Sınaq boş qovluqda agentə üç qısa mesaj göndərir. O alətdəki hesabınızdan istifadə edir.",
+  "agent_trial_runs": "Mehteran bu proqramı kompüterinizdə indi və agentdən hər istifadədə işə salır:",
+  "agent_trial_rights": "Proqram sizin hüquqlarınızla işləyir: fayllarınızı oxuya və internetdən istifadə edə bilər. Mehteran onun suallarına cavab verir, amma onu təcrid edə bilmir. Yalnız ona etibar edirsinizsə davam edin.",
+  "agent_trial_go": "İşə sal və sına",
+  "agent_added": "“{name}” əlavə edildi. Bir dəfə sınayın: yalnız bundan sonra işləyir.",
+  "agent_edit_note": "Dəyişiklikdən sonra agent sınanmamış sayılır.",
+  "agent_remove_text": "Bu agentin seçən iş axını və ya söhbət daha başlamır. Proqramın özü quraşdırılmış qalır."
  },
  "messages": {
   "video_settings_invalid": "Açarı və ya səs ID-sini yoxlayın. Yalnız dəyəri, boşluqsuz yapışdırın.",
@@ -2338,6 +2356,19 @@
   "import_url_https": "Yalnız https:// ünvanlarına icazə verilir: {url}",
   "import_url_missing": "https:// ilə başlayan veb ünvan daxil edin.",
   "import_url_too_large": "Bu fayl veb ünvandan idxal etmək üçün çox böyükdür (ən çox {limit} KB).",
-  "import_url_type": "Bu növ fayl iş axını kimi idxal edilə bilməz ({type}). YAML və ya sadə mətn faylına link istifadə edin."
+  "import_url_type": "Bu növ fayl iş axını kimi idxal edilə bilməz ({type}). YAML və ya sadə mətn faylına link istifadə edin.",
+  "agent_bad_command": "Əmr yoxdur və ya oxunmur. Proqramı və arqumentlərini yazın, məsələn: opencode acp",
+  "agent_command_secret": "Əmrdə açara oxşayan bir şey var. Mehteran kartda açar saxlamır: alətin özündə daxil olun.",
+  "agent_try_first": "'{name}' yalnız sınaqdan sonra işləyir. Əvvəlcə onu Quraşdırma bölməsində sınayın: Mehteran nəyi işə saldığını orada göstərir.",
+  "agent_changed": "'{name}' sınadığınızdan fərqli versiyadır. İstifadə etməzdən əvvəl onu Quraşdırma bölməsində yenidən sınayın.",
+  "agent_command_changed": "'{name}' əmri siz razılıq verdikdən sonra dəyişdi. Heç nə işə salınmadı. Yenidən cəhd edin.",
+  "agent_unattended": "Mehteran '{name}' agentinin hansı hesabdan istifadə etdiyini bilmir, ona görə planlı və toplu icralar ondan istifadə etmir. \"Quraşdırma\" tabında bu icralar üçün abunələrə icazə verə bilərsiniz.",
+  "agent_protocol": "'{name}' Agent Client Protocol-un 1-ci versiyasında danışmır (cavabı: {version}).",
+  "agent_sign_in": "'{name}' daxil olmanızı istəyir. Aləti terminalda işə salın, orada daxil olun və yenidən cəhd edin.",
+  "agent_no_answer": "'{name}' cavab vermədi. Əmrin ACP agenti işə saldığını və alətdə daxil olduğunuzu yoxlayın.",
+  "agent_trial_start": "Agent işə salınır…",
+  "agent_trial_answer": "1/3: cavab verirmi?",
+  "agent_trial_file": "2/3: faylı dəyişməzdən əvvəl soruşurmu?",
+  "agent_trial_command": "3/3: əmr icra etməzdən əvvəl soruşurmu?"
  }
 }

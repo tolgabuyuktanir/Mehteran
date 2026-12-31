@@ -1726,7 +1726,25 @@
   "import_url_fetch": "Buscar",
   "import_url_fetching": "Buscando…",
   "import_url_hint": "Um link https:// para um arquivo YAML, uma página de arquivo do GitHub ou um Gist de um único arquivo. Você vê a prévia antes de qualquer coisa ser adicionada.",
-  "import_url_label": "De um endereço da web"
+  "import_url_label": "De um endereço da web",
+  "agents_title": "Os seus próprios agentes",
+  "agents_intro": "Qualquer ferramenta de IA que fale o Agent Client Protocol (ACP) pode trabalhar no Mehteran. Adicione-a com o comando que a inicia. Não escreve código. Primeiro instale a ferramenta e inicie sessão nela.",
+  "agents_unknown_note": "O Mehteran não sabe para onde um agente destes envia o seu texto nem quanto custa. Só trabalha onde o escolher pelo nome: «Automático» nunca o usa, nenhum outro modelo lhe dá uma tarefa e as execuções que só aceitam este computador recusam-no.",
+  "agents_none": "Ainda não foi adicionado nenhum agente.",
+  "agent_add": "Adicionar um agente",
+  "agent_command": "Comando que o inicia",
+  "agent_command_note": "O comando que inicia a ferramenta como agente ACP, por exemplo: opencode acp. Vem na documentação da ferramenta. Não escreva aqui uma chave nem uma palavra-passe.",
+  "agent_level_edit": "Pode trabalhar numa pasta: perguntou antes de alterar um ficheiro",
+  "agent_level_run": "Pode trabalhar numa pasta e executar comandos: perguntou antes de ambas as coisas",
+  "agent_level_chat": "Só conversa: no teste não se viu que perguntasse antes de alterar um ficheiro",
+  "agent_version": "versão {version}",
+  "agent_try_note": "Um teste envia três mensagens curtas ao agente, numa pasta vazia. Usa a sua conta nessa ferramenta.",
+  "agent_trial_runs": "O Mehteran inicia este programa no seu computador, agora e sempre que usar o agente:",
+  "agent_trial_rights": "O programa trabalha com as suas permissões: pode ler os seus ficheiros e usar a Internet. O Mehteran responde às perguntas do programa, mas não o consegue isolar. Continue só se confiar nele.",
+  "agent_trial_go": "Iniciar e experimentar",
+  "agent_added": "«{name}» foi adicionado. Experimente-o uma vez: só funciona depois disso.",
+  "agent_edit_note": "Depois de uma alteração, o agente conta como não experimentado.",
+  "agent_remove_text": "Um fluxo de trabalho ou uma conversa que nomeia este agente deixa de iniciar. O programa em si continua instalado."
  },
  "messages": {
   "video_settings_invalid": "Verifique a chave ou o ID de voz. Cole apenas o valor, sem espaços.",
@@ -2338,6 +2356,19 @@
   "import_url_https": "Só são permitidos endereços https://: {url}",
   "import_url_missing": "Digite um endereço da web https://.",
   "import_url_too_large": "Este arquivo é grande demais para importar de um endereço da web (no máximo {limit} KB).",
-  "import_url_type": "Este tipo de arquivo não pode ser importado como fluxo de trabalho ({type}). Use um link para um arquivo YAML ou de texto."
+  "import_url_type": "Este tipo de arquivo não pode ser importado como fluxo de trabalho ({type}). Use um link para um arquivo YAML ou de texto.",
+  "agent_bad_command": "O comando falta ou não pode ser lido. Escreva o programa e os seus argumentos, por exemplo: opencode acp",
+  "agent_command_secret": "O comando contém algo que parece uma chave. O Mehteran não guarda chaves num cartão: inicie sessão na própria ferramenta.",
+  "agent_try_first": "'{name}' só funciona depois do teste. Experimente-o primeiro em Instalação: o Mehteran mostra-lhe lá o que inicia.",
+  "agent_changed": "'{name}' tem uma versão diferente da que experimentou. Experimente-o de novo em Instalação antes de o usar.",
+  "agent_command_changed": "O comando de '{name}' mudou depois de o aceitar. Nada foi iniciado. Tente de novo.",
+  "agent_unattended": "O Mehteran não sabe que conta '{name}' usa, por isso as execuções agendadas e em lote não o usam. Pode permitir subscrições para estas execuções no separador \"Instalação\".",
+  "agent_protocol": "'{name}' não fala a versão 1 do Agent Client Protocol (a resposta: {version}).",
+  "agent_sign_in": "'{name}' pede que inicie sessão. Abra a ferramenta num terminal, inicie sessão lá e tente de novo.",
+  "agent_no_answer": "'{name}' não respondeu. Verifique se o comando inicia um agente ACP e se tem sessão iniciada na ferramenta.",
+  "agent_trial_start": "A iniciar o agente…",
+  "agent_trial_answer": "1 de 3: responde?",
+  "agent_trial_file": "2 de 3: pergunta antes de alterar um ficheiro?",
+  "agent_trial_command": "3 de 3: pergunta antes de executar um comando?"
  }
 }

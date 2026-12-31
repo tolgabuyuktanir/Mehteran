@@ -1726,7 +1726,25 @@
   "import_url_fetch": "Preuzmi",
   "import_url_fetching": "Preuzimanje…",
   "import_url_hint": "https:// link do YAML datoteke, stranica datoteke na GitHubu ili Gist s jednom datotekom. Pregled vidite prije nego što se bilo šta doda.",
-  "import_url_label": "Sa web adrese"
+  "import_url_label": "Sa web adrese",
+  "agents_title": "Vaši vlastiti agenti",
+  "agents_intro": "Svaki AI alat koji govori Agent Client Protocol (ACP) može raditi u Mehteranu. Dodajte ga naredbom koja ga pokreće. Ne pišete kod. Prvo instalirajte alat i prijavite se u njemu.",
+  "agents_unknown_note": "Mehteran ne zna kamo takav agent šalje vaš tekst niti koliko košta. Radi samo tamo gdje ga odaberete po imenu: „Automatski“ ga nikad ne uzima, nijedan drugi model mu ne daje zadatak, a pokretanja koja prihvataju samo ovaj računar ga odbijaju.",
+  "agents_none": "Još nema dodanih agenata.",
+  "agent_add": "Dodaj agenta",
+  "agent_command": "Naredba koja ga pokreće",
+  "agent_command_note": "Naredba koja pokreće alat kao ACP agenta, na primjer: opencode acp. Navedena je u njegovoj dokumentaciji. Ne upisujte ovdje ključ ni lozinku.",
+  "agent_level_edit": "Može raditi u fascikli: pitao je prije izmjene datoteke",
+  "agent_level_run": "Može raditi u fascikli i pokretati naredbe: pitao je prije oboje",
+  "agent_level_chat": "Samo razgovor: proba nije pokazala da pita prije izmjene datoteke",
+  "agent_version": "verzija {version}",
+  "agent_try_note": "Proba šalje agentu tri kratke poruke u praznoj fascikli. Koristi vaš račun u tom alatu.",
+  "agent_trial_runs": "Mehteran pokreće ovaj program na vašem računaru, sada i svaki put kad koristite agenta:",
+  "agent_trial_rights": "Program radi s vašim pravima: može čitati vaše datoteke i koristiti internet. Mehteran odgovara na njegova pitanja, ali ga ne može zatvoriti. Nastavite samo ako mu vjerujete.",
+  "agent_trial_go": "Pokreni i isprobaj",
+  "agent_added": "„{name}“ je dodan. Isprobajte ga jednom: radi tek nakon toga.",
+  "agent_edit_note": "Nakon izmjene agent se računa kao neisproban.",
+  "agent_remove_text": "Radni tok ili razgovor koji imenuje ovog agenta više se ne pokreće. Sam program ostaje instaliran."
  },
  "messages": {
   "video_settings_invalid": "Provjerite ključ ili ID glasa. Zalijepite samo vrijednost, bez razmaka.",
@@ -2338,6 +2356,19 @@
   "import_url_https": "Dozvoljene su samo adrese sa https://: {url}",
   "import_url_missing": "Unesite web adresu koja počinje sa https://.",
   "import_url_too_large": "Ova datoteka je prevelika za uvoz sa web adrese (najviše {limit} KB).",
-  "import_url_type": "Ova vrsta datoteke ne može se uvesti kao radni tok ({type}). Koristite link do YAML ili tekstualne datoteke."
+  "import_url_type": "Ova vrsta datoteke ne može se uvesti kao radni tok ({type}). Koristite link do YAML ili tekstualne datoteke.",
+  "agent_bad_command": "Naredba nedostaje ili se ne može pročitati. Napišite program i njegove argumente, na primjer: opencode acp",
+  "agent_command_secret": "Naredba sadrži nešto što liči na ključ. Mehteran ne čuva ključeve u kartici: prijavite se u samom alatu.",
+  "agent_try_first": "'{name}' radi tek nakon probe. Prvo ga isprobajte u Postavljanju: Mehteran vam tamo pokazuje šta pokreće.",
+  "agent_changed": "'{name}' ima drugu verziju od one koju ste isprobali. Isprobajte ga ponovo u Postavljanju prije upotrebe.",
+  "agent_command_changed": "Naredba za '{name}' promijenila se nakon vašeg pristanka. Ništa nije pokrenuto. Pokušajte ponovo.",
+  "agent_unattended": "Mehteran ne zna koji račun '{name}' koristi, pa ga zakazana i skupna pokretanja ne koriste. Pretplate za ta pokretanja možete dozvoliti na kartici \"Postavljanje\".",
+  "agent_protocol": "'{name}' ne govori verziju 1 protokola Agent Client Protocol (odgovor: {version}).",
+  "agent_sign_in": "'{name}' traži da se prijavite. Pokrenite alat u terminalu, prijavite se tamo i pokušajte ponovo.",
+  "agent_no_answer": "'{name}' nije odgovorio. Provjerite da li naredba pokreće ACP agenta i da li ste prijavljeni u alatu.",
+  "agent_trial_start": "Agent se pokreće…",
+  "agent_trial_answer": "1 od 3: odgovara li?",
+  "agent_trial_file": "2 od 3: pita li prije izmjene datoteke?",
+  "agent_trial_command": "3 od 3: pita li prije pokretanja naredbe?"
  }
 }

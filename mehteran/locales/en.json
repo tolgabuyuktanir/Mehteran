@@ -1735,7 +1735,25 @@
   "schedule_folder_pattern": "File pattern",
   "schedule_folder_placeholder": "/Users/you/Invoices",
   "schedule_kind_folder": "When a file arrives in a folder",
-  "schedule_watching": "Watching {folder} ({pattern})"
+  "schedule_watching": "Watching {folder} ({pattern})",
+  "agents_title": "Your own agents",
+  "agents_intro": "Any AI tool that speaks the Agent Client Protocol (ACP) can work in Mehteran. Add it with the command that starts it. You write no code. Install the tool and sign in to it first.",
+  "agents_unknown_note": "Mehteran does not know where such an agent sends your text or what it costs. It works only where you choose it by name: “Automatic” never takes it, no other model gives it a task, and runs that accept only this computer refuse it.",
+  "agents_none": "No agent added yet.",
+  "agent_add": "Add an agent",
+  "agent_command": "Command that starts it",
+  "agent_command_note": "The command that starts the tool as an ACP agent, for example: opencode acp. Its documentation names it. Do not write a key or a password here.",
+  "agent_level_edit": "Can work in a folder: it asked before it changed a file",
+  "agent_level_run": "Can work in a folder and run commands: it asked before both",
+  "agent_level_chat": "Chat only: the trial did not see it ask before it changed a file",
+  "agent_version": "version {version}",
+  "agent_try_note": "A trial sends three short messages to the agent, in an empty folder. It uses your account with that tool.",
+  "agent_trial_runs": "Mehteran starts this program on your computer, now and each time you use the agent:",
+  "agent_trial_rights": "The program works with your rights: it can read your files and use the internet. Mehteran answers its questions, but it cannot lock the program in. Go on only if you trust it.",
+  "agent_trial_go": "Start and try it",
+  "agent_added": "“{name}” is added. Try it once: it works only after that.",
+  "agent_edit_note": "After a change the agent counts as not tried.",
+  "agent_remove_text": "A workflow or a chat that names this agent does not start any more. The program itself stays installed."
  },
  "messages": {
   "video_settings_invalid": "Check the key or voice ID. Paste only the value, without spaces.",
@@ -2352,6 +2370,19 @@
   "schedule_bad_pattern": "The file pattern must be a file name with * or ? (for example *.pdf), without a folder path.",
   "schedule_folder_gone": "The folder {folder} was not found. Watching continues when it is back.",
   "schedule_folder_needs_input": "A folder can start only a workflow that has a file input.",
-  "schedule_folder_run_now": "A schedule that watches a folder starts when a new file arrives. It has no \"Run now\"."
+  "schedule_folder_run_now": "A schedule that watches a folder starts when a new file arrives. It has no \"Run now\".",
+  "agent_bad_command": "The command is missing or cannot be read. Write the program and its arguments, for example: opencode acp",
+  "agent_command_secret": "The command contains something that looks like a key. Mehteran does not keep keys in a card: sign in with the tool itself.",
+  "agent_try_first": "'{name}' works only after its trial. Try it in Setup first: Mehteran shows you there what it starts.",
+  "agent_changed": "'{name}' has another version than the one that you tried. Try it again in Setup before you use it.",
+  "agent_command_changed": "The command of '{name}' changed after you agreed to it. Nothing was started. Try it again.",
+  "agent_unattended": "Mehteran does not know which account '{name}' uses, so scheduled and batch runs do not use it. You can allow subscriptions for these runs on the Setup tab.",
+  "agent_protocol": "'{name}' does not speak version 1 of the Agent Client Protocol (its answer: {version}).",
+  "agent_sign_in": "'{name}' asks you to sign in. Start the tool in a terminal, sign in there, and try again.",
+  "agent_no_answer": "'{name}' did not answer. Check that the command starts an ACP agent and that you are signed in to the tool.",
+  "agent_trial_start": "Starting the agent…",
+  "agent_trial_answer": "1 of 3: does it answer?",
+  "agent_trial_file": "2 of 3: does it ask before it changes a file?",
+  "agent_trial_command": "3 of 3: does it ask before it runs a command?"
  }
 }

@@ -23,6 +23,14 @@ In a chat with "Read a folder" or "Edit a folder", and in a project, Mehteran ta
 - Codex needs one more part, Codex ACP 2.18.0: Setup → "Codex in your folders" → Install, or "Install" under the message box of a project. `npm ci --ignore-scripts` installs it from the lock file `mehteran/codex_acp_lock/package-lock.json` (exact versions and sha512 sums) into `.runtime/codex-acp`, about 18 MB. It needs Node.js, and it uses the Codex that you signed in to. Codex runs commands in its own sandbox: they write only in the folder and in your temporary folder (`$TMPDIR`), and have no network.
 - A folder can bring settings that start programs (`.codex/config.toml`, `.agents/hooks.json`, `.agents/mcp_config.json`, `.agents/plugins/`). Mehteran does not let the tools load them: Codex gets the folder as "untrusted", also when you trusted it in Codex. Antigravity CLI opens an empty folder of the conversation, and asks Mehteran for each file of your folder.
 
+### An agent that the user added
+
+Setup → "AI accounts" → "Your own agents" adds any program that speaks ACP version 1 (`mehteran/agents.py`, `mehteran/providers/agent_card.py`; see [Your own agents](../use/own-agents.md)). All its calls go over ACP, also those of a workflow step.
+- The trial (`acp.probe`) starts the command in an empty temporary folder, refuses each question, and keeps the version (`agentInfo.version`), the mode of a new session, whether a session can be resumed, and the levels. The folder levels need a question of kind `edit` with the path, with an "allow once" and a "reject" option, and no file made without it. Commands need such a question for the command too. What the trial did not see does not count.
+- Before each session Mehteran compares the version with the one that was tried. With another version it refuses the call and sends no text, and the agent counts as not tried.
+- An agent without modes gets none set. For an agent that cannot resume a session, Mehteran sends the conversation again with each message.
+- The settings of a run hold the agent as it was at the start. Mehteran reads its card again right before each call: an agent that was switched off, removed or changed since then is refused.
+
 ## Billing guard
 
 The worker's environment has none of `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CODEX_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, so a tool cannot bill an API account by accident. "Allow an API key (billed)" for a tool (Setup → "Order and permissions" → "Settings per tool") gives that tool back its own variables. The choice is frozen with each run. A key that a tool stores itself (a Codex API key login, `~/.gemini/.env`) is not an environment variable: the Setup tab then shows "API key (billed)".

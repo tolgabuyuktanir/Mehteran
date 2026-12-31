@@ -154,6 +154,9 @@ COMMANDS_NOTE = {
                      "user. Say in your reply which commands you ran."),
 }
 # What it is told when the project's settings allow no commands: else it guesses why its shell tool is missing.
+# An agent of the user (agents.py) has no sandbox that Mehteran knows: acp.py refuses its commands while the chat's sandbox is on.
+NO_SANDBOX = ("You cannot run commands in this chat: its sandbox for commands is on, and it does not work with you. When the user asks for "
+              "something that needs a command, say so, and that the user can switch the sandbox off for this chat (in a project, in the project's settings). Do not guess another reason.")
 COMMANDS_OFF = ("You cannot run commands in this chat: the settings of its project do not allow them. When the user asks for something "
                 "that needs a command, say so, and that the user can allow commands in the project's settings, under what the tools "
                 "may do. Do not guess another reason.")
@@ -809,7 +812,7 @@ class Chats:
 
     def _drop_session(self, provider: str, session) -> None:
         """Removes a conversation that the tool keeps on the disk and that nothing continues (Adapter.forget)."""
-        adapter = adapters.ADAPTERS.get((self.engine.provider_cfg["providers"].get(provider) or {}).get("adapter") or "")
+        adapter = adapters.adapter_of(self.engine.provider_cfg["providers"].get(provider))
         if not adapter or not session or not isinstance(session, str):
             return
         if adapter.slow_forget:
@@ -822,35 +825,42 @@ class Chats:
         call of the lead): its session is in the call's result.json."""
         self._drop_session(provider, self._outcome(result).get("session"))
 
+    def _spec(self, provider: str) -> dict:
+        """The settings of a turn's provider. An agent of the user may have been removed since the turn was sent."""
+        spec = self.engine.provider_cfg["providers"].get(provider)
+        if spec is None:
+            raise nodes.NodeError(t("card_missing", name=provider))
+        return spec
+
     # --- the checks of a turn ---
     def access_of(self, provider: str) -> tuple:
         """The access levels a provider's tool offers in a chat (its adapter's chat_access; else only "chat")."""
         spec = self.engine.provider_cfg["providers"].get(provider) or {}
-        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        adapter = adapters.adapter_of(spec)
         return tuple(getattr(adapter, "chat_access", ("chat",))) if adapter else ("chat",)
 
     def commands_of(self, provider: str) -> bool:
         """Can a chat turn of this provider's tool run commands that the user allows (its adapter's chat_commands)?"""
         spec = self.engine.provider_cfg["providers"].get(provider) or {}
-        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        adapter = adapters.adapter_of(spec)
         return bool(adapter) and bool(adapter.chat_commands)
 
     def runs_unasked(self, provider: str) -> bool:
         """Does this provider's tool run commands without a question when it may change files (its adapter's chat_runs_unasked)?"""
         spec = self.engine.provider_cfg["providers"].get(provider) or {}
-        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        adapter = adapters.adapter_of(spec)
         return bool(adapter) and bool(adapter.chat_runs_unasked)
 
     def auto_checked(self, provider: str) -> bool:
         """Does this provider's tool review the commands of "Auto" with a safety check of its own (its adapter's chat_auto_checked)?"""
         spec = self.engine.provider_cfg["providers"].get(provider) or {}
-        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        adapter = adapters.adapter_of(spec)
         return bool(adapter) and bool(adapter.chat_auto_checked)
 
     def manual_of(self, provider: str) -> bool:
         """Can this provider's tool wait for the user before each file change ("Manual"; its adapter's chat_manual)?"""
         spec = self.engine.provider_cfg["providers"].get(provider) or {}
-        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        adapter = adapters.adapter_of(spec)
         return bool(adapter) and bool(adapter.chat_manual)
 
     def can_use_tools(self, name: str) -> bool:
@@ -1012,7 +1022,7 @@ class Chats:
     def tools_of(self, provider: str) -> bool:
         """Can a chat turn of this provider's tool use the user's connections (connections.py)?"""
         spec = self.engine.provider_cfg["providers"].get(provider) or {}
-        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        adapter = adapters.adapter_of(spec)
         return bool(adapter) and adapter.chat_tools
 
     # --- team mode: the checks, start and dismiss of a plan ---
@@ -1329,7 +1339,7 @@ class Chats:
         """True for a tool that shows its text only when it is finished (Codex CLI without a folder, Gemini CLI, a provider
         given by its command): the page says so, or a long answer looks as if nothing happened. where: the turn's folder."""
         spec = self.engine.provider_cfg["providers"].get(adapters.split(name)[0]) or {}
-        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        adapter = adapters.adapter_of(spec)
         return spec.get("api") not in ("ollama", "openai") and not getattr(adapter, "stream_json", False) and not where
 
     @staticmethod
@@ -1517,7 +1527,7 @@ class Chats:
         what hooks said to it; session: the one after them, else that of the conversation."""
         conv = self._load(folder)
         provider, model, _ = adapters.split(turn.model)
-        spec = self.engine.provider_cfg["providers"][provider]
+        spec = self._spec(provider)
         turn.local_only = conv["privacy"] == "local"
         last_user = max(turn.live_messages, default=turn.message_id) if more else turn.message_id
         messages = [m for m in self._read(folder) if m["id"] <= last_user]
@@ -1646,7 +1656,8 @@ class Chats:
                 checked = conv["commands"] == "auto" and not turn.unattended and self.auto_checked(provider)
                 chat.update(commands=str(spec_file), auto=checked, home=str(self.home), edits_asked=conv["commands"] == "manual" and not turn.unattended,
                             sandbox=bool(conv["sandbox"]) and projects.SANDBOXED)  # docs/decisions/0002-command-sandbox.md
-                chat["system"] = f"{chat['system']} {COMMANDS_NOTE['auto_checked' if checked else conv['commands']]}" + (" Commands are off in this project." if no_commands else "")
+                note = NO_SANDBOX if spec.get("card") and chat["sandbox"] else COMMANDS_NOTE["auto_checked" if checked else conv["commands"]]
+                chat["system"] = f"{chat['system']} {note}" + (" Commands are off in this project." if no_commands else "")
             elif access == "edit" and project and not project.get("commands") and self.commands_of(provider):
                 chat["system"] = f"{chat['system']} {COMMANDS_OFF}"
             elif access == "read" and conv["commands"] == "plan":
@@ -1795,7 +1806,7 @@ class Chats:
         it. A fact for local models only goes to a task of a local-only chat: a result goes back to the lead. (the result, what a follow-up needs to go on). before: that of the task that this one continues; its session goes on
         when the access and the place are the same, else the model gets the earlier tasks and results as text."""
         provider, model, _ = adapters.split(name)
-        spec = self.engine.provider_cfg["providers"][provider]
+        spec = self._spec(provider)
         access = "chat" if item["files"] == "none" else item["files"]
         place = str(copy.work) if copy else turn.where
         base = " ".join(part for part in (asks.TASK_SYSTEM.format(files=asks.TASK_FILES[item["files"]]).strip(), asks.TASK_COPY if copy else "") if part)
@@ -1853,7 +1864,7 @@ class Chats:
         cfg = self.engine.provider_cfg
         model, where = model or turn.model, where or turn.folder
         provider = adapters.split(model)[0]
-        spec = {k: v for k, v in cfg["providers"][provider].items() if not (free and k == "concurrency")}
+        spec = {k: v for k, v in self._spec(provider).items() if not (free and k == "concurrency")}
         ctx = nodes.Ctx(run_dir=folder, node_dir=where, node_id="chat", config={}, value=lambda ref: "",
                         wrapped=lambda ref: "", provider=model,
                         provider_cfg={"providers": {provider: spec}, "general": cfg["general"]},
@@ -1873,7 +1884,7 @@ class Chats:
         of the answer (the plan), the answer format of a local model."""
         conv = self._load(folder)
         provider, model, _ = adapters.split(turn.model)
-        spec = self.engine.provider_cfg["providers"][provider]
+        spec = self._spec(provider)
         turn.local_only = conv["privacy"] == "local"
         messages = [m for m in self._read(folder) if m["id"] <= turn.message_id]
         self._extract(folder, messages[-1], turn)
@@ -1958,7 +1969,7 @@ class Chats:
                 where = turn.folder / "tasks" / task["id"]
                 where.mkdir(parents=True, exist_ok=True)
                 provider = adapters.split(task["model"])[0]
-                spec = self.engine.provider_cfg["providers"][provider]
+                spec = self._spec(provider)
                 work = folder / "work" / provider
                 work.mkdir(parents=True, exist_ok=True)
                 prompt = team.task_prompt(request, task, by_id)
@@ -2027,7 +2038,7 @@ class Chats:
         if not message.get("skills"):
             return message
         provider, name, _ = adapters.split(model)
-        chars = memory.limit(model_context(self.engine.provider_cfg["providers"][provider], name))
+        chars = memory.limit(model_context(self._spec(provider), name))
         return {**message, "content": f"{message['content']}\n\n{skills.given(self.home, message['skills'], chars)}"}
 
     @staticmethod

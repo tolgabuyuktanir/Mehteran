@@ -121,7 +121,9 @@ def roster(engine, local_only: bool) -> list[dict]:
     out: list[dict] = []
     for item in settings.provider_choices(cfg):
         name, spec = item["name"], cfg["providers"][item["name"]]
-        adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+        if spec.get("card"):
+            continue  # an agent of the user works only where the user named it (agents.py)
+        adapter = adapters.adapter_of(spec)
         if name in blocked or (name in adapters.ADAPTERS and adapters.problem(name, states.get(name) or {}, user)):
             continue
         listed = loaded.get(name) if isinstance(loaded, dict) and isinstance(loaded.get(name), list) else []

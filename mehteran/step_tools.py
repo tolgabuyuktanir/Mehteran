@@ -96,7 +96,7 @@ def takes_tools(cfg: dict, name: str) -> bool:
     if spec.get("api") == "ollama":
         from . import ollama
         return ollama.can_use_tools(model or spec.get("model") or "")
-    adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+    adapter = adapters.adapter_of(spec)
     return bool(adapter) and adapter.chat_tools
 
 
@@ -182,6 +182,6 @@ def ended(ctx: nodes.Ctx, chat: dict) -> None:
     names = list(dict.fromkeys(connections.shown(ctx.run_dir.parent.parent, str(name)[:80]) for name in (found.get("tools") or [])[:50]))
     if ctx.progress:
         ctx.progress(t("step_tools_used", names=", ".join(names)) if names else t("step_tools_unused"))
-    adapter = adapters.ADAPTERS.get(ctx.provider_cfg["providers"][adapters.split(ctx.provider)[0]].get("adapter") or "")
+    adapter = adapters.adapter_of(ctx.provider_cfg["providers"][adapters.split(ctx.provider)[0]])
     if adapter and found.get("session"):
         adapter.forget(str(found["session"]))

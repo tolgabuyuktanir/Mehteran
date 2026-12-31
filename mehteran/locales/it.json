@@ -1726,7 +1726,25 @@
   "import_url_fetch": "Recupera",
   "import_url_fetching": "Recupero in corso…",
   "import_url_hint": "Un link https:// a un file YAML, a una pagina di file GitHub o a un Gist con un solo file. Vedi l'anteprima prima che venga aggiunto qualcosa.",
-  "import_url_label": "Da un indirizzo web"
+  "import_url_label": "Da un indirizzo web",
+  "agents_title": "I suoi agenti",
+  "agents_intro": "Qualsiasi strumento di IA che parla l’Agent Client Protocol (ACP) può lavorare in Mehteran. Lo aggiunga con il comando che lo avvia. Non si scrive codice. Prima installi lo strumento e acceda con il suo account.",
+  "agents_unknown_note": "Mehteran non sa dove un agente di questo tipo invia il testo né quanto costa. Lavora solo dove lo sceglie per nome: «Automatico» non lo prende mai, nessun altro modello gli dà un compito e le esecuzioni che accettano solo questo computer lo rifiutano.",
+  "agents_none": "Nessun agente aggiunto finora.",
+  "agent_add": "Aggiungi un agente",
+  "agent_command": "Comando che lo avvia",
+  "agent_command_note": "Il comando che avvia lo strumento come agente ACP, per esempio: opencode acp. Lo indica la sua documentazione. Non scriva qui una chiave o una password.",
+  "agent_level_edit": "Può lavorare in una cartella: ha chiesto prima di modificare un file",
+  "agent_level_run": "Può lavorare in una cartella ed eseguire comandi: ha chiesto prima di entrambe le cose",
+  "agent_level_chat": "Solo chat: nella prova non si è visto che chieda prima di modificare un file",
+  "agent_version": "versione {version}",
+  "agent_try_note": "Una prova invia all’agente tre brevi messaggi in una cartella vuota. Usa il suo account di quello strumento.",
+  "agent_trial_runs": "Mehteran avvia questo programma sul suo computer, ora e ogni volta che usa l’agente:",
+  "agent_trial_rights": "Il programma lavora con i suoi permessi: può leggere i suoi file e usare internet. Mehteran risponde alle domande del programma, ma non può rinchiuderlo. Continui solo se si fida.",
+  "agent_trial_go": "Avvia e prova",
+  "agent_added": "«{name}» è stato aggiunto. Lo provi una volta: funziona solo dopo.",
+  "agent_edit_note": "Dopo una modifica l’agente conta come non provato.",
+  "agent_remove_text": "Un flusso di lavoro o una chat che nomina questo agente non si avvia più. Il programma resta installato."
  },
  "messages": {
   "video_settings_invalid": "Controlla la chiave o l’ID voce. Incolla solo il valore, senza spazi.",
@@ -2338,6 +2356,19 @@
   "import_url_https": "Sono consentiti solo indirizzi https://: {url}",
   "import_url_missing": "Inserisci un indirizzo web https://.",
   "import_url_too_large": "Questo file è troppo grande per essere importato da un indirizzo web (massimo {limit} KB).",
-  "import_url_type": "Questo tipo di file non può essere importato come flusso di lavoro ({type}). Usa un link a un file YAML o di testo."
+  "import_url_type": "Questo tipo di file non può essere importato come flusso di lavoro ({type}). Usa un link a un file YAML o di testo.",
+  "agent_bad_command": "Il comando manca o non è leggibile. Scriva il programma e i suoi argomenti, per esempio: opencode acp",
+  "agent_command_secret": "Il comando contiene qualcosa che sembra una chiave. Mehteran non conserva chiavi in una scheda: acceda dallo strumento stesso.",
+  "agent_try_first": "'{name}' funziona solo dopo la prova. Lo provi prima in Installazione: lì Mehteran mostra che cosa avvia.",
+  "agent_changed": "'{name}' ha una versione diversa da quella provata. Lo provi di nuovo in Installazione prima di usarlo.",
+  "agent_command_changed": "Il comando di '{name}' è cambiato dopo il suo consenso. Non è stato avviato nulla. Riprovi.",
+  "agent_unattended": "Mehteran non sa quale account usa '{name}', quindi le esecuzioni pianificate e in batch non lo usano. Può consentire gli abbonamenti per queste esecuzioni nella scheda \"Installazione\".",
+  "agent_protocol": "'{name}' non parla la versione 1 dell’Agent Client Protocol (la sua risposta: {version}).",
+  "agent_sign_in": "'{name}' chiede di accedere. Avvii lo strumento in un terminale, acceda lì e riprovi.",
+  "agent_no_answer": "'{name}' non ha risposto. Controlli che il comando avvii un agente ACP e di aver effettuato l’accesso allo strumento.",
+  "agent_trial_start": "Avvio dell’agente…",
+  "agent_trial_answer": "1 di 3: risponde?",
+  "agent_trial_file": "2 di 3: chiede prima di modificare un file?",
+  "agent_trial_command": "3 di 3: chiede prima di eseguire un comando?"
  }
 }

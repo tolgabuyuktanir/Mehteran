@@ -99,7 +99,7 @@ def main(job_file: str) -> int:
         return 0
     if spec.get("adapter") == "openai-local":  # a local server with an OpenAI-compatible API, on 127.0.0.1
         return _local_server_call(job, spec, prompt, log, prefix, model)
-    if spec.get("adapter") in adapters.ADAPTERS:  # one of Mehteran's own adapters (mehteran/providers/)
+    if adapters.adapter_of(spec):  # one of Mehteran's own adapters (mehteran/providers/), or an agent of the user
         return _adapter_call(job, spec, prompt, log, prefix)
     # A provider given by its command. One attempt and no waiting for a usage limit here: the engine counts attempts,
     # applies the timeout and waits for a usage limit itself (it can be cancelled meanwhile).
@@ -155,7 +155,7 @@ def _chat_call(job: dict, spec: dict, prompt: str, log: Path | None, provider: s
     from mehteran import i18n, ollama, usage
     from mehteran.common import calls
     chat = job["chat"]
-    adapter = adapters.ADAPTERS.get(spec.get("adapter") or "")
+    adapter = adapters.adapter_of(spec)
     is_ollama, is_server = spec.get("api") == "ollama", spec.get("adapter") == "openai-local"
     cli = adapter is not None and not is_ollama and not is_server
     info = {"session": "", "resume_failed": False}
@@ -223,6 +223,7 @@ def _chat_call(job: dict, spec: dict, prompt: str, log: Path | None, provider: s
         if live:
             live.close()
     if error is not None:
+        _outdated(adapter, job)
         result()
         _write(Path(job["error"]), error)
         if until is not None and job.get("quota"):
@@ -278,6 +279,16 @@ def _with_tools(job: dict, spec: dict, prompt: str, model: str, out: toolstream.
     return answer
 
 
+def _outdated(adapter, job: dict) -> None:
+    """The agent of a card has another version than the one that was tried: the card counts as not tried again."""
+    if getattr(adapter, "outdated", False) and job.get("home"):
+        from mehteran import agents
+        try:
+            agents.outdated(adapter.id, Path(job["home"]))
+        except (OSError, ValueError):
+            pass  # the call was refused all the same, and the next one is too
+
+
 def _agent(job: dict, log: Path | None, prefix: str) -> dict | None:
     """An agent step's browser (job["agent"]: mcp_file, tools, hosts): the guard stops the step when it leaves its
     sites, and writes each browser action to the live log; "opened" knows whether any page opened."""
@@ -300,7 +311,7 @@ def _adapter_call(job: dict, spec: dict, prompt: str, log: Path | None, prefix: 
     """One call through an adapter: the tool's output goes to the live log as it arrives (toolstream.py)."""
     from mehteran import usage
     from mehteran.i18n import t
-    adapter = adapters.ADAPTERS[spec["adapter"]]
+    adapter = adapters.adapter_of(spec)
     provider, model, effort = adapters.split(job["name"])
     if log:
         livelog.append(log, f"{prefix}--- {job['name']}: {adapter.program} ---\n")
@@ -318,6 +329,7 @@ def _adapter_call(job: dict, spec: dict, prompt: str, log: Path | None, prefix: 
             _write(Path(job["quota"]), json.dumps({"until": e.until}))
         return 1
     except base.CallError as e:
+        _outdated(adapter, job)
         _write(Path(job["error"]), str(e))
         return 1
     except Exception as e:  # noqa: BLE001 - reported to the engine as the node's error

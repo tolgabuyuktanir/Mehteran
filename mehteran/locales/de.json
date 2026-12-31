@@ -1726,7 +1726,25 @@
   "import_url_fetch": "Abrufen",
   "import_url_fetching": "Wird abgerufen…",
   "import_url_hint": "Ein https://-Link zu einer YAML-Datei, eine GitHub-Dateiseite oder ein Gist mit einer einzigen Datei. Sie sehen die Vorschau, bevor etwas hinzugefügt wird.",
-  "import_url_label": "Aus einer Webadresse"
+  "import_url_label": "Aus einer Webadresse",
+  "agents_title": "Eigene Agenten",
+  "agents_intro": "Jedes KI-Werkzeug, das das Agent Client Protocol (ACP) spricht, kann in Mehteran arbeiten. Fügen Sie es mit dem Befehl hinzu, der es startet. Sie schreiben keinen Code. Installieren Sie das Werkzeug zuerst und melden Sie sich dort an.",
+  "agents_unknown_note": "Mehteran weiß nicht, wohin ein solcher Agent Ihren Text sendet oder was er kostet. Er arbeitet nur dort, wo Sie ihn namentlich wählen: „Automatisch“ nimmt ihn nie, kein anderes Modell gibt ihm eine Aufgabe, und Läufe, die nur diesen Computer zulassen, lehnen ihn ab.",
+  "agents_none": "Noch kein Agent hinzugefügt.",
+  "agent_add": "Agent hinzufügen",
+  "agent_command": "Startbefehl",
+  "agent_command_note": "Der Befehl, der das Werkzeug als ACP-Agent startet, zum Beispiel: opencode acp. Er steht in der Dokumentation des Werkzeugs. Schreiben Sie hier keinen Schlüssel und kein Passwort hinein.",
+  "agent_level_edit": "Kann in einem Ordner arbeiten: Er hat gefragt, bevor er eine Datei änderte",
+  "agent_level_run": "Kann in einem Ordner arbeiten und Befehle ausführen: Er hat vor beidem gefragt",
+  "agent_level_chat": "Nur Chat: Im Test war nicht zu sehen, dass er vor dem Ändern einer Datei fragt",
+  "agent_version": "Version {version}",
+  "agent_try_note": "Ein Test sendet dem Agenten in einem leeren Ordner drei kurze Nachrichten. Er nutzt Ihr Konto bei diesem Werkzeug.",
+  "agent_trial_runs": "Mehteran startet dieses Programm auf Ihrem Computer, jetzt und bei jeder Nutzung des Agenten:",
+  "agent_trial_rights": "Das Programm arbeitet mit Ihren Rechten: Es kann Ihre Dateien lesen und das Internet nutzen. Mehteran beantwortet seine Fragen, kann das Programm aber nicht einsperren. Fahren Sie nur fort, wenn Sie ihm vertrauen.",
+  "agent_trial_go": "Starten und ausprobieren",
+  "agent_added": "„{name}“ wurde hinzugefügt. Probieren Sie ihn einmal aus: Erst danach funktioniert er.",
+  "agent_edit_note": "Nach einer Änderung gilt der Agent als nicht ausprobiert.",
+  "agent_remove_text": "Ein Workflow oder Chat, der diesen Agenten nennt, startet nicht mehr. Das Programm selbst bleibt installiert."
  },
  "messages": {
   "video_settings_invalid": "Prüfen Sie den Schlüssel oder die Stimmen-ID. Fügen Sie nur den Wert ein, ohne Leerzeichen.",
@@ -2338,6 +2356,19 @@
   "import_url_https": "Nur Adressen mit https:// sind erlaubt: {url}",
   "import_url_missing": "Geben Sie eine https://-Webadresse ein.",
   "import_url_too_large": "Diese Datei ist zu groß, um sie über eine Webadresse zu importieren (höchstens {limit} KB).",
-  "import_url_type": "Diese Art Datei kann nicht als Workflow importiert werden ({type}). Verwenden Sie einen Link zu einer YAML- oder Textdatei."
+  "import_url_type": "Diese Art Datei kann nicht als Workflow importiert werden ({type}). Verwenden Sie einen Link zu einer YAML- oder Textdatei.",
+  "agent_bad_command": "Der Befehl fehlt oder ist nicht lesbar. Schreiben Sie das Programm und seine Argumente, zum Beispiel: opencode acp",
+  "agent_command_secret": "Der Befehl enthält etwas, das wie ein Schlüssel aussieht. Mehteran speichert keine Schlüssel in einer Karte: Melden Sie sich im Werkzeug selbst an.",
+  "agent_try_first": "'{name}' funktioniert erst nach dem Test. Probieren Sie ihn zuerst unter Einrichtung aus: Dort zeigt Mehteran, was es startet.",
+  "agent_changed": "'{name}' hat eine andere Version als die ausprobierte. Probieren Sie ihn unter Einrichtung erneut aus, bevor Sie ihn verwenden.",
+  "agent_command_changed": "Der Befehl von '{name}' hat sich nach Ihrer Zustimmung geändert. Es wurde nichts gestartet. Versuchen Sie es erneut.",
+  "agent_unattended": "Mehteran weiß nicht, welches Konto '{name}' nutzt; geplante Läufe und Stapelläufe verwenden ihn deshalb nicht. Im Tab „Einrichtung“ können Sie Abonnements für diese Läufe erlauben.",
+  "agent_protocol": "'{name}' spricht nicht Version 1 des Agent Client Protocol (Antwort: {version}).",
+  "agent_sign_in": "'{name}' verlangt eine Anmeldung. Starten Sie das Werkzeug in einem Terminal, melden Sie sich dort an und versuchen Sie es erneut.",
+  "agent_no_answer": "'{name}' hat nicht geantwortet. Prüfen Sie, ob der Befehl einen ACP-Agenten startet und ob Sie im Werkzeug angemeldet sind.",
+  "agent_trial_start": "Der Agent wird gestartet…",
+  "agent_trial_answer": "1 von 3: Antwortet er?",
+  "agent_trial_file": "2 von 3: Fragt er, bevor er eine Datei ändert?",
+  "agent_trial_command": "3 von 3: Fragt er, bevor er einen Befehl ausführt?"
  }
 }
