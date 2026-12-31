@@ -60,7 +60,7 @@ Adını ya da komutunu değiştirdiğinizde ya da aracın sürümü değiştiği
 
 - Modelini ya da düşünme düzeyini Mehteran'da seçemezsiniz. Ajan, aracın kendisinde ayarlı modeli kullanır.
 - Bağlantılarınızı, eklentilerinizi ve **Bu bilgisayarda resim** gibi Mehteran araçlarını almaz.
-- Ortamınızda, adı bir anahtar, jeton, parola ya da kimlik bilgisi tuttuğunu söyleyen değişkenleri almaz. Aracın kendisiyle oturum açın.
+- Ortamınızda, adı bir anahtar, jeton, parola ya da kimlik bilgisi tuttuğunu söyleyen değişkenleri ve içinde oturum bilgisi olan bir adres tutanları almaz. Aracın kendisiyle oturum açın.
 - Sorusunda Mehteran'ın bilmediği bölümler varsa komut çalıştıramaz. Mehteran size komutun tamamını gösteremeyeceği için böyle bir soruyu reddeder.
 
 ## Liste

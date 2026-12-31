@@ -60,7 +60,7 @@ The agent counts as "not tried" again when you change its name or command, or wh
 
 - You cannot choose its model or its thinking level in Mehteran. The agent uses the model that is set in the tool itself.
 - It does not get your connections, plugins or Mehteran's own tools, such as **Pictures on this computer**.
-- It does not get the variables of your environment whose names say that they hold a key, a token, a password or credentials. Sign in with the tool itself.
+- It does not get the variables of your environment whose names say that they hold a key, a token, a password or credentials, nor those with an address that has a sign-in in it. Sign in with the tool itself.
 - It cannot run a command when its question has parts that Mehteran does not know. Mehteran refuses such a question, because it could not show you the whole command.
 
 ## The list

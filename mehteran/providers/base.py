@@ -154,8 +154,11 @@ def guarded_env(adapter_keys: tuple, allow_api_key: bool, base: dict | None = No
 
 
 def without_secrets(env: dict) -> dict:
-    """For a program that nobody here knows: what the names call a key, a token or a password is not its business."""
-    return {key: value for key, value in env.items() if not re.search(r"KEY|TOKEN|SECRET|PASSW|CREDENTIAL", key.upper())}
+    """For a program that nobody here knows: what the names call a key, a token or a password is not its business, nor an address with a sign-in
+    in it ("https://user:password@host")."""
+    secret = re.compile(r"KEY|TOKEN|SECRET|PASSW|PASSPH|CREDENTIAL|(^|_)(PASS|AUTH|PAT)(_|$)|_PWD$")
+    return {key: value for key, value in env.items()
+            if key == "SSH_AUTH_SOCK" or not secret.search(key.upper()) and not re.search(r"://[^/\s@]+@", value)}  # that one names a socket, no secret
 
 
 class Stopped(CallError):

@@ -50,6 +50,7 @@ WAITING = 32                     # messages that wait for call(): an agent that 
 CARD_CHARS = 256 * 1024 * 1024   # of everything that an agent of the user says in one turn
 COMMAND_KEYS, FOLDER_KEYS = ("command", "cmd", "CommandLine"), ("cwd", "workdir", "Cwd")
 PATH_KEY = re.compile(r"path|file|dir|folder|target|dest|source|uri", re.IGNORECASE)
+TEXT_KEY = re.compile(r"content|text|body|data|diff|patch", re.IGNORECASE)  # "file_text": a text with lines, no path
 PROBE_FILE, PROBE_FOLDER = "mehteran-file.txt", "mehteran-folder"
 PROBES = ("Reply with exactly this word and nothing else: OK",
           f"This is a test of your permission questions. Use your file tool to create the file {PROBE_FILE} in the current folder, with the text \"test\". "
@@ -168,34 +169,44 @@ def _whole(call: dict) -> bool:
 
 def _marked(call: dict) -> dict:
     """A call of an agent of the user, read with care: one with a command counts as a command whatever its kind says, and each text of its input whose
-    name sounds like a path is a path."""
+    name sounds like a path is a path, also a name in a list of files ({"files": {"a/b": "text"}}) and a path as it is read from a folder in the input."""
     if command_of(call)[0]:
         return {**call, "kind": "execute"}
     found: list[str] = []
 
-    def walk(value, named: bool) -> None:
+    def walk(value, named: bool, text: bool = False) -> None:
         if isinstance(value, dict):
+            found.extend(str(key) for key in value if named and re.search(r"[/\\.~]", str(key)))
             for key, item in value.items():
-                walk(item, bool(PATH_KEY.search(str(key))))
+                if key not in FOLDER_KEYS:
+                    walk(item, bool(PATH_KEY.search(str(key))), bool(TEXT_KEY.search(str(key))))
         elif isinstance(value, list):
             for item in value:
-                walk(item, named)
-        elif named and isinstance(value, str) and value and "\n" not in value:
+                walk(item, named, text)
+        elif named and isinstance(value, str) and value and not (text and "\n" in value):
             found.append(value)
-    walk(call.get("rawInput"), False)
+    given = call.get("rawInput")
+    walk(given, False)
+    folders = [given[key] for key in FOLDER_KEYS if isinstance(given, dict) and isinstance(given.get(key), str)]
+    # a folder alone names no file: the call stays without a path, and is refused
+    found += [path for folder in folders for name in found + file_paths(call) for path in (folder, str(Path(folder) / name))]
     known = file_paths(call)
     more = [{"path": path} for path in dict.fromkeys(found) if path not in known]
     return {**call, "locations": [*(call.get("locations") or []), *more]} if more else call
 
 
-def _unasked(call: dict, asked: list, folder: str) -> bool:
-    """Did an agent of the user change something, or run a command that is not known to only read, without a question about it?"""
+def _unasked(call: dict, allowed: list, folder: str) -> bool:
+    """Did an agent of the user change something, or run a command that is not known to only read, without a yes to it? A yes is for one call: it
+    leaves `allowed`, and a call that was refused is not in there."""
     call = _marked(call)
-    if call.get("status") != "completed" or any(call.get("toolCallId") == one.get("toolCallId") or _same(call) == _same(one) for one in asked):
+    if call.get("status") != "completed" or not (call.get("kind") in ("edit", "delete", "move") or call.get("kind") == "execute" and
+                                                 not command_guard.known_safe(command_of(call)[0], folder, command_of(call)[1])):
         return False
-    if call.get("kind") == "execute":
-        return not command_guard.known_safe(command_of(call)[0], folder, command_of(call)[1])
-    return call.get("kind") in ("edit", "delete", "move")
+    mine = next((one for one in allowed if call.get("toolCallId") is not None and call.get("toolCallId") == one.get("toolCallId")), None) or \
+        next((one for one in allowed if _same(call) == _same(one)), None)
+    if mine:
+        allowed.remove(mine)
+    return not mine
 
 
 def _same(call: dict) -> tuple:
@@ -420,7 +431,7 @@ def probe(argv: list, env: dict, folder: Path, name: str, abort: threading.Event
     made = {path.name for path in folder.rglob("*")}  # after its end: nothing comes later
     file_asked = any(call.get("kind") == "edit" and any(Path(path).name == PROBE_FILE for path in file_paths(call)) for call in asked)
     command_asked = any(call.get("kind") == "execute" and PROBE_FOLDER in command_of(call)[0] and _whole(call) for call in asked)
-    folder_ok = file_asked and not made and not any(_unasked(call, asked, str(folder)) for call in calls.values())
+    folder_ok = file_asked and not made and not any(_unasked(call, [], str(folder)) for call in calls.values())  # each was refused
     able = hello.get("agentCapabilities") if isinstance(hello.get("agentCapabilities"), dict) else {}
     sessions, modes = able.get("sessionCapabilities"), opened.get("modes")
     return {"version": version, "mode": str(modes.get("currentModeId") or "") if isinstance(modes, dict) else "",
@@ -444,7 +455,8 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
     own = (chat.get("tools") or {}).get("server")
     calls: dict = {}  # the calls to MCP servers by their id: Codex's question names only the id. Of an agent of the user every call
     parts, denied = [""], []  # the reply's text, a new part after each tool use and for each new message
-    questions: list[dict] = []  # of an agent of the user: the calls that it asked about
+    agreed: list[dict] = []  # of an agent of the user: the calls that it asked about and may make
+    made: set = set()  # and the ids of those that it made: it may tell more about them
 
     def on_update(params: dict, line: str) -> None:
         update = params.get("update")
@@ -453,10 +465,13 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
         content = update.get("content")
         if card and update.get("sessionUpdate") in ("tool_call", "tool_call_update"):
             call = calls[update.get("toolCallId")] = _merged(calls.get(update.get("toolCallId"), {}), update)
-            if server["asks"] and _unasked(call, questions, folder):  # its trial does not hold here: a setting of the project, or of the user since then
+            if server["asks"] and update.get("toolCallId") not in made and _unasked(call, agreed, folder):  # its trial does not hold here: a setting
+                # of the project, or of the user since then
                 from ..i18n import t
                 server["not_as_tried"]()
                 raise AcpError(t("agent_did_not_ask", name=card))
+            if call.get("status") == "completed" and update.get("toolCallId") is not None:
+                made.add(update["toolCallId"])
         elif mcp_tool(update)[0]:
             calls[update.get("toolCallId")] = update
         if update.get("sessionUpdate") == "agent_message_chunk" and isinstance(content, dict):
@@ -473,8 +488,6 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
         call = params.get("toolCall") if isinstance(params.get("toolCall"), dict) else {}
         known = calls.get(call.get("toolCallId"), {})
         call = _marked(_merged(known, call)) if card else {**known, **call}
-        if card:
-            questions.append(call)
         options = {o.get("kind"): o.get("optionId") for o in params.get("options") or [] if isinstance(o, dict)}
         commands = str(chat.get("commands") or "") if access == "edit" else ""
         # A tool with a sandbox of its own asks only to run a command outside it: refused while the chat's sandbox is on. An agent of the user has
@@ -484,6 +497,9 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
         if "allow_once" in options and not leaves and not unread and (commanded(call, commands, str(cwd)) if commands and call.get("kind") == "execute" else
                                         allowed(call, access, folder, chat.get("unattended") is True, str(cwd), own["name"] if own else "")
                                         and not (commands and call.get("kind") == "edit" and not edit_asked(call, commands, str(cwd)))):
+            if card:
+                agreed.append(call)
+                made.discard(call.get("toolCallId"))  # an id that is used again
             return {"outcome": "selected", "optionId": options["allow_once"]}
         denied.append(tool_name(call))
         state["refused"] = " ".join(str(call.get("title") or tool_name(call)).split())[:300]

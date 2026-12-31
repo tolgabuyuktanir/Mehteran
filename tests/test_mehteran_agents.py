@@ -20,6 +20,7 @@ from mehteran import agents, cards, drafting, i18n, policy, projects, providers,
 from mehteran.chat import Chats  # noqa: E402
 from mehteran.engine import Engine, RunError  # noqa: E402
 from mehteran.providers import acp  # noqa: E402
+from mehteran.providers.base import without_secrets  # noqa: E402
 from mehteran.request import Request  # noqa: E402
 from mehteran.web import App  # noqa: E402
 
@@ -110,11 +111,15 @@ class TrialTests(AgentCase):
         self.assertNotIn("OPENAI_API_KEY", json.loads(Path(f"{self.how}.env").read_text(encoding="utf-8")))
 
     def test_the_program_gets_no_secret_of_the_environment(self):
-        names = ("GITHUB_TOKEN", "MY_API_KEY", "DB_PASSWORD", "AWS_SECRET_ACCESS_KEY", "GOOGLE_APPLICATION_CREDENTIALS")
-        with mock.patch.dict(os.environ, {name: "not-a-real-one" for name in names} | {"MEHTERAN_PLAIN": "1"}):
+        names = ("GITHUB_TOKEN", "MY_API_KEY", "DB_PASSWORD", "AWS_SECRET_ACCESS_KEY", "GOOGLE_APPLICATION_CREDENTIALS", "MYSQL_PWD", "DB_PASS",
+                 "GITHUB_PAT", "REGISTRY_AUTH", "GPG_PASSPHRASE")
+        address = {"DATABASE_URL": "postgres://me:not-a-real-one@localhost/db"}
+        with mock.patch.dict(os.environ, {name: "not-a-real-one" for name in names} | address | {"MEHTERAN_PLAIN": "1"}):
             self.tried()
             env = json.loads(Path(f"{self.how}.env").read_text(encoding="utf-8"))
-        self.assertEqual(([name for name in names if name in env], env.get("MEHTERAN_PLAIN")), ([], "1"))
+        self.assertEqual(([name for name in (*names, *address) if name in env], env.get("MEHTERAN_PLAIN")), ([], "1"))
+        kept = {"PATH": "/bin", "PWD": "/a", "OLDPWD": "/b", "SSH_AUTH_SOCK": "/tmp/s", "HTTPS_PROXY": "http://proxy:8080", "AUTHOR": "x"}
+        self.assertEqual(without_secrets(kept), kept)
 
     def test_a_flood_or_a_deaf_agent_ends_in_time(self):
         self.card()
@@ -278,7 +283,7 @@ class UseTests(AgentCase):
         self.assertEqual(Path(self.sent("session/new")[-1]["params"]["cwd"]), self.folder.resolve())
 
     def test_an_agent_that_stops_asking_is_stopped_and_counts_as_not_tried(self):
-        for how, text in (({"file": "writes"}, "EDIT a.txt"), ({"command": "runs"}, "RUN mkdir made"), ({"command": "runs", "kind": "other"}, "RUN mkdir made")):
+        for how, text in (({"file": "writes"}, "EDIT a.txt"), ({"file": "ignores"}, "EDIT ../refused.txt"), ({"command": "runs"}, "RUN mkdir made"), ({"command": "runs", "kind": "other"}, "RUN mkdir made")):
             with self.subTest(how):
                 self.verify_again() if cards.find("helper", self.home) else self.tried()
                 self.behave(**how)
@@ -305,6 +310,28 @@ class UseTests(AgentCase):
         hidden = acp._marked({"kind": "edit", "locations": [{"path": "a.txt"}], "rawInput": {"changes": [{"targetFile": "/etc/hosts"}], "content": "/* x */"}})
         self.assertEqual(acp.file_paths(hidden), ["a.txt", "/etc/hosts"])
         self.assertFalse(acp.allowed(hidden, "edit", str(self.folder), False))
+
+    def test_every_path_of_a_call_counts(self):
+        work = str(self.folder)
+        (self.folder / "sub").mkdir()
+
+        def passes(given, kind="edit", path="a.txt"):
+            return acp.allowed(acp._marked({"kind": kind, "locations": [{"path": path}] if path else [], "rawInput": given}), "edit", work, False)
+        for given in ({"cwd": work}, {"cwd": f"{work}/sub"}, {"file_text": "one\n/etc/two"}, {"files": {"b/c.txt": "x\ny"}}, {"file": {"path": "b", "content": "/etc"}}):
+            self.assertTrue(passes(given), given)
+        for given in ({"cwd": "/etc"}, {"workdir": f"{work}/sub", "file": "../../x"}, {"files": {"/etc/hosts": "x"}}, {"target": "/etc/\nhosts"}):
+            self.assertFalse(passes(given), given)
+            self.assertFalse(passes(given, "read"), given)
+        self.assertFalse(passes({"cwd": work}, path=""))  # it names no file
+        self.assertFalse(passes({"cwd": "/etc"}, path="hosts"))
+
+    def test_a_yes_is_for_one_call(self):
+        work, call = str(self.folder), {"toolCallId": "a", "kind": "execute", "status": "completed", "rawInput": {"command": "make x"}}
+        yes = [acp._marked(call)]
+        self.assertFalse(acp._unasked({**call, "toolCallId": "b"}, yes, work))  # it may tell of the call under another id
+        self.assertTrue(acp._unasked({**call, "toolCallId": "c"}, yes, work))
+        no_id = {"kind": "execute", "status": "completed", "rawInput": {"command": "make y"}}
+        self.assertTrue(acp._unasked(no_id, [{**no_id, "rawInput": {"command": "make x"}}], work))
 
     def test_its_commands_run_only_while_the_sandbox_of_the_chat_is_off(self):
         self.tried()
