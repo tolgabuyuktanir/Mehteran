@@ -319,7 +319,8 @@ class UseTests(AgentCase):
             return acp.allowed(acp._marked({"kind": kind, "locations": [{"path": path}] if path else [], "rawInput": given}), "edit", work, False)
         for given in ({"cwd": work}, {"cwd": f"{work}/sub"}, {"file_text": "one\n/etc/two"}, {"files": {"b/c.txt": "x\ny"}}, {"file": {"path": "b", "content": "/etc"}}):
             self.assertTrue(passes(given), given)
-        for given in ({"cwd": "/etc"}, {"workdir": f"{work}/sub", "file": "../../x"}, {"files": {"/etc/hosts": "x"}}, {"target": "/etc/\nhosts"}):
+        for given in ({"cwd": "/etc"}, {"workdir": f"{work}/sub", "file": "../../x"}, {"files": {"/etc/hosts": "x"}}, {"target": "/etc/\nhosts"},
+                      {"edits": [{"workdir": "/etc", "text": "x"}]}, {"edits": [{"cwd": "/etc", "file": "hosts"}]}, {"cwd": ["/etc"]}, {"cwd": {"path": "/etc"}}):
             self.assertFalse(passes(given), given)
             self.assertFalse(passes(given, "read"), given)
         self.assertFalse(passes({"cwd": work}, path=""))  # it names no file
@@ -330,6 +331,15 @@ class UseTests(AgentCase):
         yes = [acp._marked(call)]
         self.assertFalse(acp._unasked({**call, "toolCallId": "b"}, yes, work))  # it may tell of the call under another id
         self.assertTrue(acp._unasked({**call, "toolCallId": "c"}, yes, work))
+        made, yes = {}, [acp._marked(call)]
+        self.assertFalse(acp._unasked(call, yes, work, made))
+        self.assertFalse(acp._unasked({**call, "content": []}, yes, work, made))  # it tells more about the same call
+        self.assertTrue(acp._unasked({**call, "rawInput": {"command": "make y"}}, yes, work, made))  # the id is the agent's own choice
+        edit = {"toolCallId": "e", "kind": "edit", "status": "completed", "locations": [{"path": "a.txt"}]}
+        self.assertFalse(acp._unasked({**edit, "locations": [{"path": f"{work}/a.txt"}]}, [edit], work))
+        for other in ({"locations": [{"path": "b.txt"}]}, {"locations": [{"path": "a.txt"}, {"path": "b.txt"}]}, {"kind": "delete"}, {"rawInput": {"command": "make x"}}):
+            self.assertTrue(acp._unasked({**edit, **other}, [edit], work), other)
+        self.assertTrue(acp._unasked(edit, [{**edit, "kind": "read"}], work))
         no_id = {"kind": "execute", "status": "completed", "rawInput": {"command": "make y"}}
         self.assertTrue(acp._unasked(no_id, [{**no_id, "rawInput": {"command": "make x"}}], work))
 

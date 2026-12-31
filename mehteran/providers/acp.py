@@ -28,6 +28,7 @@ past, and not those of a subagent's session.
 from __future__ import annotations
 
 import json
+import os
 import queue
 import re
 import subprocess
@@ -173,45 +174,57 @@ def _marked(call: dict) -> dict:
     if command_of(call)[0]:
         return {**call, "kind": "execute"}
     found: list[str] = []
+    folders: list[str] = []  # that the call, or a part of it, works in
 
     def walk(value, named: bool, text: bool = False) -> None:
         if isinstance(value, dict):
             found.extend(str(key) for key in value if named and re.search(r"[/\\.~]", str(key)))
             for key, item in value.items():
-                if key not in FOLDER_KEYS:
+                if key in FOLDER_KEYS:
+                    folders.extend([] if item is None else [item] if isinstance(item, str) else ["~"])  # "~": refused, for it cannot be read
+                else:
                     walk(item, bool(PATH_KEY.search(str(key))), bool(TEXT_KEY.search(str(key))))
         elif isinstance(value, list):
             for item in value:
                 walk(item, named, text)
         elif named and isinstance(value, str) and value and not (text and "\n" in value):
             found.append(value)
-    given = call.get("rawInput")
-    walk(given, False)
-    folders = [given[key] for key in FOLDER_KEYS if isinstance(given, dict) and isinstance(given.get(key), str)]
-    # a folder alone names no file: the call stays without a path, and is refused
+    walk(call.get("rawInput"), False)
+    # each name as it is read from each of the folders; a folder alone names no file: the call stays without a path, and is refused
     found += [path for folder in folders for name in found + file_paths(call) for path in (folder, str(Path(folder) / name))]
     known = file_paths(call)
     more = [{"path": path} for path in dict.fromkeys(found) if path not in known]
     return {**call, "locations": [*(call.get("locations") or []), *more]} if more else call
 
 
-def _unasked(call: dict, allowed: list, folder: str) -> bool:
-    """Did an agent of the user change something, or run a command that is not known to only read, without a yes to it? A yes is for one call: it
-    leaves `allowed`, and a call that was refused is not in there."""
+def _unasked(call: dict, allowed: list, folder: str, made: dict | None = None) -> bool:
+    """Did an agent of the user change something, or run a command that is not known to only read, without a yes to just that? A yes is for one
+    call: it goes from `allowed` to `made` ({id: the call}), for the agent may tell more about a call that it made. A refused call is in neither."""
     call = _marked(call)
     if call.get("status") != "completed" or not (call.get("kind") in ("edit", "delete", "move") or call.get("kind") == "execute" and
                                                  not command_guard.known_safe(command_of(call)[0], folder, command_of(call)[1])):
         return False
-    mine = next((one for one in allowed if call.get("toolCallId") is not None and call.get("toolCallId") == one.get("toolCallId")), None) or \
-        next((one for one in allowed if _same(call) == _same(one)), None)
+    made, name = {} if made is None else made, call.get("toolCallId")
+    if name is not None and name in made and _covers(made[name], call, folder):
+        return False
+    fit = [one for one in allowed if _covers(one, call, folder)]
+    mine = next((one for one in fit if name is not None and one.get("toolCallId") == name), None) or \
+        next((one for one in fit if _targets(one, folder) == _targets(call, folder)), None)  # it may tell of the call under another id
     if mine:
         allowed.remove(mine)
+        if name is not None:
+            made[name] = mine
     return not mine
 
 
-def _same(call: dict) -> tuple:
-    """An agent may ask about a call under another id."""
-    return call.get("kind"), command_of(call), file_paths(call)
+def _targets(call: dict, folder: str) -> set:
+    """The files of a call; those of a command are not known, its text says what it does."""
+    return set() if call.get("kind") == "execute" else {os.path.realpath(os.path.join(folder, path)) for path in file_paths(call)}
+
+
+def _covers(yes: dict, call: dict, folder: str) -> bool:
+    """Is the call what the user, or the rules, said yes to: the same kind and command, and no other file?"""
+    return yes.get("kind") == call.get("kind") and command_of(yes) == command_of(call) and _targets(call, folder) <= _targets(yes, folder)
 
 
 class Agent:
@@ -456,7 +469,7 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
     calls: dict = {}  # the calls to MCP servers by their id: Codex's question names only the id. Of an agent of the user every call
     parts, denied = [""], []  # the reply's text, a new part after each tool use and for each new message
     agreed: list[dict] = []  # of an agent of the user: the calls that it asked about and may make
-    made: set = set()  # and the ids of those that it made: it may tell more about them
+    made: dict = {}  # and those that it made, by their id
 
     def on_update(params: dict, line: str) -> None:
         update = params.get("update")
@@ -464,14 +477,14 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
             return
         content = update.get("content")
         if card and update.get("sessionUpdate") in ("tool_call", "tool_call_update"):
+            if update.get("sessionUpdate") == "tool_call":  # a new call, also with an id that was used before
+                calls.pop(update.get("toolCallId"), None)
+                made.pop(update.get("toolCallId"), None)
             call = calls[update.get("toolCallId")] = _merged(calls.get(update.get("toolCallId"), {}), update)
-            if server["asks"] and update.get("toolCallId") not in made and _unasked(call, agreed, folder):  # its trial does not hold here: a setting
-                # of the project, or of the user since then
+            if server["asks"] and _unasked(call, agreed, folder, made):  # its trial does not hold here: a setting of the project, or of the user since then
                 from ..i18n import t
                 server["not_as_tried"]()
                 raise AcpError(t("agent_did_not_ask", name=card))
-            if call.get("status") == "completed" and update.get("toolCallId") is not None:
-                made.add(update["toolCallId"])
         elif mcp_tool(update)[0]:
             calls[update.get("toolCallId")] = update
         if update.get("sessionUpdate") == "agent_message_chunk" and isinstance(content, dict):
@@ -497,9 +510,8 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
         if "allow_once" in options and not leaves and not unread and (commanded(call, commands, str(cwd)) if commands and call.get("kind") == "execute" else
                                         allowed(call, access, folder, chat.get("unattended") is True, str(cwd), own["name"] if own else "")
                                         and not (commands and call.get("kind") == "edit" and not edit_asked(call, commands, str(cwd)))):
-            if card:
+            if card and call.get("kind") in ("edit", "execute"):  # a yes to reading covers no change
                 agreed.append(call)
-                made.discard(call.get("toolCallId"))  # an id that is used again
             return {"outcome": "selected", "optionId": options["allow_once"]}
         denied.append(tool_name(call))
         state["refused"] = " ".join(str(call.get("title") or tool_name(call)).split())[:300]
