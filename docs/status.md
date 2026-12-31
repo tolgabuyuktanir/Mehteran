@@ -5,7 +5,7 @@ Son güncelleme: 2026-12-31 · Dal: `main`
 ## Bitti
 
 - 0.3.0 yayımlandı (30 Aralık): GitHub `v0.3.0` ve npm.
-- 0.3.0'dan sonra `main`'e girenler:
+- 0.4.0 yayımlandı (31 Aralık): GitHub `v0.4.0`. İçindekiler:
   - Sohbette komut çalıştırma, onay kartı ve modlar. "Otomatik", Claude Code'un kendi otomatik modunu kullanır. Karar: [0001](decisions/0001-shell-access-in-chat.md).
   - Komutlar için korumalı alan (macOS). Gerçek Claude Code ile denendi. Karar: [0002](decisions/0002-command-sandbox.md).
   - Mesaj, klasörü kullanan başka bir sohbet bitene kadar sırada bekler.
@@ -16,7 +16,7 @@ Son güncelleme: 2026-12-31 · Dal: `main`
 
 ## Sırada
 
-- 0.4.0 sürümü: dört GitHub testi geçince.
+- 0.4.0'ı npm'de yayımlamak (kullanıcı kendi hesabıyla yapar).
 - 0003'ün kalanı: konuşma kartları, sohbette video, bellek kapsamları (5. aşama).
 - Gerçek araçlarla denemek: Codex ve Antigravity ile komut onayı ve korumalı alan; gerçek bir ComfyUI ve tanınmayan bir ACP ajanı; aynı klasörde iki gerçek sohbetle mesaj sırası.
 - README'ye bir proje sohbetini gösteren video. Afiş ve videolar hâlâ yalnızca iş akışlarını gösteriyor.
