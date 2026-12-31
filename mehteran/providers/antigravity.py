@@ -23,6 +23,8 @@ file change, and Mehteran answers (acp.py): only a file inside the folder, only 
 tool runs one that it takes for harmless ("ls") without a question.
 With connections and access "chat" the mode stays "default": in the mode "plan" it wrote a plan instead of calling a tool that
 changes things (seen). Its own MCP servers ask before each call, and Mehteran refuses them.
+A command that failed in the tool's sandbox comes again with "BypassSandbox": true in its input: allowed, it runs outside the sandbox (seen with
+1.6.6 on macOS). In the sandbox a command had no network, and could not read a folder in the user's home folder, also not the one of the chat.
 The tool does not open the user's folder ("apart"): on opening one it started, with no question, the programs that the
 folder's .agents/hooks.json, .agents/mcp_config.json and .agents/plugins/ name (a downloaded project could bring them; no
 flag switches it off). It opens the chat's own empty folder, and each file of the user's folder is a question to Mehteran.
@@ -69,6 +71,7 @@ class Antigravity(Adapter):
     chat_access = ("chat", "read", "edit")
     chat_tools = True
     chat_commands = True  # a command is a question to Mehteran (acp.py); it runs in the scratch folder unless it changes to the user's
+    chat_sandbox = True   # with the switch on, acp.py refuses a command that asks to run outside --sandbox ("bypass")
     chat_manual = True    # it asks before each file change (mode "default"), and acp.edit_asked puts the question to the user
 
     def argv(self, model: str, effort: str, out_file: Path) -> list[str]:
@@ -101,7 +104,7 @@ class Antigravity(Adapter):
             return None
         note = "" if only_tools else FOLDER_NOTE.format(folder=chat["folder"])
         system = f"{chat.get('system') or ''}\n\n{note}".strip()
-        return {"argv": [self.program, "acp", "--sandbox"], "mode": "default", "effort": "thought_level", "apart": True,
+        return {"argv": [self.program, "acp", "--sandbox"], "mode": "default", "effort": "thought_level", "apart": True, "bypass": "BypassSandbox",
                 "new": {"_meta": {"antigravity": {"systemPrompt": {"append": system}}}}}
 
     def chat_parse(self, code: int, stdout: str, stderr: str, out_file: Path, chat: dict) -> tuple[str, str, dict]:

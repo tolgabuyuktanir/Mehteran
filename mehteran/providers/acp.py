@@ -10,7 +10,8 @@ refused, a command too. Codex runs commands in its own sandbox and asks only for
 A turn that may run commands (chat["commands"], "edit" only) decides each "execute" question with command_guard.py: a
 command that the rules do not decide waits for the user's answer on the chat page (commanded()). With chat["sandbox"]
 (docs/decisions/0002-command-sandbox.md) and an agent whose commands run in its own sandbox (Adapter.acp's "sandboxed": Codex),
-an "execute" question is a request to leave that sandbox, and it is refused without a card.
+an "execute" question is a request to leave that sandbox, and it is refused without a card. So is one of an agent that asks before each
+command, when the call says that it should run outside the sandbox ("bypass": Antigravity).
 A turn with connections (connections.py) gives the agent one MCP server, "mehteran", and only its tools are allowed: that
 server checks each call itself. A chat with no folder ("chat") has those tools and nothing else.
 A refusal can end the agent's turn before it says anything (Codex "cancelled", Antigravity "end_turn"): it is then told
@@ -27,6 +28,7 @@ past, and not those of a subagent's session.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import queue
@@ -50,6 +52,8 @@ LINE_CHARS = 16 * 1024 * 1024    # of one message
 WAITING = 32                     # messages that wait for call(): an agent that writes faster than they are read has to wait
 CARD_CHARS = 256 * 1024 * 1024   # of everything that an agent of the user says in one turn
 COMMAND_KEYS, FOLDER_KEYS = ("command", "cmd", "CommandLine"), ("cwd", "workdir", "Cwd")
+PLACE_KEYS = (*FOLDER_KEYS, "directory", "dir_path")  # of a command; in the input of a file tool the last two are paths like any other
+FILE_WORDS = ("view", "create", "str_replace", "insert", "undo_edit")  # a file tool may have one of these as its "command", beside a path
 PATH_KEY = re.compile(r"path|file|dir|folder|target|dest|source|uri", re.IGNORECASE)
 TEXT_KEY = re.compile(r"content|text|body|data|diff|patch", re.IGNORECASE)  # "file_text": a text with lines, no path
 PROBE_FILE, PROBE_FOLDER = "mehteran-file.txt", "mehteran-folder"
@@ -105,7 +109,7 @@ def command_of(call: dict) -> tuple[str, str]:
     import shlex
     given = call.get("rawInput") if isinstance(call.get("rawInput"), dict) else {}
     value = next((given[key] for key in COMMAND_KEYS if key in given), None)
-    where = next((str(given[key]) for key in FOLDER_KEYS if isinstance(given.get(key), str)), "")
+    where = next((str(given[key]) for key in PLACE_KEYS if isinstance(given.get(key), str)), "")
     if isinstance(value, list) and value and all(isinstance(part, str) for part in value):
         shell = Path(value[0]).name.lower().removesuffix(".exe") in ("sh", "bash", "zsh", "dash", "fish")
         return (value[2] if shell and len(value) == 3 and value[1] in ("-c", "-lc") else shlex.join(value)), where
@@ -164,14 +168,17 @@ def _whole(call: dict) -> bool:
     """Is the command and its folder everything that the input of an agent of the user says? Another text or list in it, such as "args", could be a
     part of the command that the user would not see."""
     given = {key: value for key, value in (call.get("rawInput") or {}).items() if value is not None and not isinstance(value, (bool, int, float))}
-    return sum(key in given for key in COMMAND_KEYS) == 1 and sum(key in given for key in FOLDER_KEYS) < 2 and \
-        not {*given} - {*COMMAND_KEYS, *FOLDER_KEYS, "description"}
+    return sum(key in given for key in COMMAND_KEYS) == 1 and sum(key in given for key in PLACE_KEYS) < 2 and \
+        not {*given} - {*COMMAND_KEYS, *PLACE_KEYS, "description"}
 
 
 def _marked(call: dict) -> dict:
     """A call of an agent of the user, read with care: one with a command counts as a command whatever its kind says, and each text of its input whose
     name sounds like a path is a path, also a name in a list of files ({"files": {"a/b": "text"}}) and a path as it is read from a folder in the input."""
-    if command_of(call)[0]:
+    given = call.get("rawInput") if isinstance(call.get("rawInput"), dict) else {}
+    works_on_a_file = call.get("kind") in ("read", "edit") and given.get("command") in FILE_WORDS and "path" in given and \
+        not any(key in given for key in COMMAND_KEYS[1:])
+    if command_of(call)[0] and not works_on_a_file:
         return {**call, "kind": "execute"}
     found: list[str] = []
     folders: list[str] = []  # that the call, or a part of it, works in
@@ -254,20 +261,20 @@ class Agent:
         self.kill()
 
     def _put(self, line: str | None) -> None:
-        while True:
+        while line is None or not self.ended.is_set():  # then nobody takes a line any more, and the agent must not wait: it stores its session
             try:
                 return self.lines.put(line, timeout=0.5)
             except queue.Full:
-                if self.ended.is_set():  # nobody takes a line any more; but call() may still wait for the end (None)
-                    if line is not None:
-                        return
-                    self.lines.get_nowait()
+                if self.ended.is_set():  # call() may still wait for the end (None)
+                    with contextlib.suppress(queue.Empty):  # call() took it in between
+                        self.lines.get_nowait()
 
     def _read(self) -> None:
+        longest = LINE_CHARS if self.chars < float("inf") else -1  # a tool that Mehteran knows may send a large file in one message
         with self.proc.stdout as out:
-            while line := out.readline(LINE_CHARS):
+            while line := out.readline(longest):
                 self.chars -= len(line)
-                if len(line) == LINE_CHARS or self.chars < 0:
+                if len(line) == longest or self.chars < 0:
                     self.errors = ["The agent sent more than Mehteran takes."]
                     break
                 self._put(line)
@@ -505,7 +512,10 @@ def turn(server: dict, env: dict, cwd: Path, chat: dict, model: str, effort: str
         commands = str(chat.get("commands") or "") if access == "edit" else ""
         # A tool with a sandbox of its own asks only to run a command outside it: refused while the chat's sandbox is on. An agent of the user has
         # no sandbox that Mehteran knows, so each of its commands would run outside one.
-        leaves = bool(commands) and call.get("kind") == "execute" and bool(chat.get("sandbox")) and bool(server.get("sandboxed") or card)
+        # Another one asks before each command, and says with a field of the call that this one should run outside (Adapter.acp's "bypass").
+        given = {**(call.get("args") if isinstance(call.get("args"), dict) else {}), **(call.get("rawInput") if isinstance(call.get("rawInput"), dict) else {})}
+        bypass = bool(server.get("bypass")) and given.get(server["bypass"], False) is not False
+        leaves = bool(commands) and call.get("kind") == "execute" and bool(chat.get("sandbox")) and bool(server.get("sandboxed") or card or bypass)
         unread = bool(card) and call.get("kind") == "execute" and not _whole(call)
         if "allow_once" in options and not leaves and not unread and (commanded(call, commands, str(cwd)) if commands and call.get("kind") == "execute" else
                                         allowed(call, access, folder, chat.get("unattended") is True, str(cwd), own["name"] if own else "")

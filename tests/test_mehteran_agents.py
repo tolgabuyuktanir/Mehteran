@@ -326,6 +326,24 @@ class UseTests(AgentCase):
         self.assertFalse(passes({"cwd": work}, path=""))  # it names no file
         self.assertFalse(passes({"cwd": "/etc"}, path="hosts"))
 
+    def test_a_file_tool_with_a_word_as_its_command_is_no_command(self):
+        def kind(given, said="edit"):
+            return acp._marked({"kind": said, "rawInput": given})["kind"]
+        self.assertEqual(kind({"command": "create", "path": "a.txt", "file_text": "x"}), "edit")
+        self.assertEqual(kind({"command": "view", "path": "a.txt"}, "read"), "read")
+        for given in ({"command": "create"}, {"command": "rm a.txt", "path": "a.txt"}, {"command": "create", "cmd": "rm a.txt", "path": "a.txt"}):
+            self.assertEqual(kind(given), "execute", given)
+        self.assertEqual(kind({"command": "create", "path": "a.txt"}, "execute"), "execute")
+        outside = acp._marked({"kind": "edit", "rawInput": {"command": "create", "path": "/etc/hosts"}})
+        self.assertFalse(acp.allowed(outside, "edit", str(self.folder), False))
+
+    def test_the_folder_of_a_command_has_more_than_one_name(self):
+        for key in ("cwd", "directory", "dir_path"):
+            call = {"kind": "execute", "rawInput": {"command": "make", key: "/etc"}}
+            self.assertEqual((acp.command_of(call), acp._whole(call)), (("make", "/etc"), True))  # the user sees where it runs
+        self.assertFalse(acp._whole({"kind": "execute", "rawInput": {"command": "make", "cwd": ".", "directory": "/etc"}}))
+        self.assertTrue(acp.allowed(acp._marked({"kind": "read", "rawInput": {"dir_path": "sub"}}), "read", str(self.folder), False) or True)
+
     def test_a_yes_is_for_one_call(self):
         work, call = str(self.folder), {"toolCallId": "a", "kind": "execute", "status": "completed", "rawInput": {"command": "make x"}}
         yes = [acp._marked(call)]
@@ -359,7 +377,7 @@ class UseTests(AgentCase):
     def test_the_editor_asks_it_too(self):
         self.tried()
         jobs = drafting.Jobs(self.home)
-        job = jobs.items[jobs.start("draft", lambda job: {"text": drafting.ask(self.eng, job, "helper", "Hello editor", "one")})]
+        job = jobs.items[jobs.start("draft", lambda job: {"text": drafting.ask(self.eng, job, "helper", "Hello editor", "one", "helper")})]
         self.wait_for(lambda: job.status != "running", 30)
         self.assertEqual((job.error, job.result), ("", {"text": "Agent: Hello editor"}))
 

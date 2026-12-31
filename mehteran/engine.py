@@ -228,7 +228,7 @@ class Engine:
             inputs[input_id] = stored if several else stored[0]
         (run_dir / "workflow.yaml").write_text(workflow_yaml, encoding="utf-8", newline="\n")
         auto = dict(auto or {"nodes": {}, "candidates": {}})
-        named = auto.pop("named", [])
+        named = auto.pop("named", {})
         used = {name.partition("@")[0].partition("/")[0]
                 for name in [*providers.values(), *(c for found in auto["candidates"].values() for c in found)]}
         cfg = self.provider_cfg
@@ -237,7 +237,7 @@ class Engine:
             frozen["privacy"] = privacy
         if unattended:
             frozen["unattended"] = True
-        frozen["named"] = named  # what the workflow, the form or the user chose by name (step_request)
+        frozen["named"] = named  # what the workflow, the form or the user chose by name, for each step (step_request)
         if auto["nodes"]:  # the steps of an `auto` model and the models each kind may move to (frozen with the run)
             frozen["auto"] = auto
         self.store.create_run({"id": run_id, "workflow_id": wf.id, "workflow_name": json.dumps(wf.data["name"], ensure_ascii=False),
@@ -267,15 +267,18 @@ class Engine:
 
     def request(self, privacy: str = "", unattended: bool = False, named=(), origin: str = "run", **limits) -> Request:
         """The request of a work that the user started. named: the models that the user chose by name; an `auto` kind is none."""
+        names = [adapters.canonical(name, self.provider_cfg["providers"]) for name in named if name]
         return Request(origin="schedule" if unattended else origin, privacy=privacy, subscriptions=adapters.read_settings(self.home)["unattended_subscriptions"],
-                       allow_paid=frozenset(adapters.split(name)[0] for name in named if name and name not in adapters.AUTO), **limits)
+                       allow_paid=frozenset(adapters.split(name)[0] for name in names if name not in adapters.AUTO), **limits)
 
     def step_request(self, run: dict, key: str) -> Request:
         """The request of a step's model as it is now. key: as in run["providers"]. When the user gave the step this model by hand (switch), somebody
         watched. A run from before this record has no "named": its models count as named."""
         cfg, name = run["provider_cfg"], run["providers"].get(key, "")
-        by_hand = (cfg.get("by_hand") or {}).get(key) == name
-        return self.request(cfg.get("privacy") or "", cfg.get("unattended") is True and not by_hand, named=cfg.get("named", [name]))
+        hand, named = (cfg.get("by_hand") or {}).get(key), cfg.get("named", [name])
+        if isinstance(named, dict):  # version 0.4.0 wrote one list for the whole run
+            named = [named.get(key), named.get(f"{key.partition(':')[0]}:fallback")]
+        return self.request(cfg.get("privacy") or "", cfg.get("unattended") is True and hand != name, named=[*named, hand])
 
     def refusal(self, request: Request, name: str, frozen: dict | None = None) -> str | None:
         """Why the request may not use this model now (a message of policy.py), or None. frozen: the settings that the work goes on with."""
@@ -319,7 +322,7 @@ class Engine:
     def _resolve_providers(self, wf: schema.Workflow, inputs: dict, problems: list, privacy: str,
                            every_step: str = "", unattended: bool = False) -> tuple[dict, dict]:
         """({node_id: model, "<node>:fallback": model, "<node>:review": the model that checks (ai.refine)},
-        {"nodes": {node_id or "<node>:review": kind}, "candidates": {kind: [model]}, "named": [model]}).
+        {"nodes": {node_id or "<node>:review": kind}, "candidates": {kind: [model]}, "named": {key as in the first: model}}).
 
         An old name becomes the adapter's ("chatgpt" -> "codex"). `auto` kinds take the first model of the user's model order
         that the request may use and whose provider has no known usage limit now; the others stay as candidates for a later
@@ -329,9 +332,9 @@ class Engine:
         from . import step_tools  # connections.py imports this module
         cfg = self.provider_cfg
         local_only = privacy == "local"
-        auto: dict = {"nodes": {}, "candidates": {}, "named": []}
+        auto: dict = {"nodes": {}, "candidates": {}, "named": {}}
 
-        def resolve(template: str, where: str, agent: bool = False, key: str = "") -> str:
+        def resolve(template: str, where: str, key: str, agent: bool = False) -> str:
             name = adapters.canonical(placeholders.render(template.strip(), lambda ref: inputs.get(ref[7:], "")), cfg["providers"])
             if name in adapters.AUTO:
                 kind = "auto:local" if local_only else name
@@ -340,24 +343,24 @@ class Engine:
                 found = auto["candidates"][kind]
                 if agent:  # a browser agent: only Claude Code
                     found = [c for c in found if adapters.split(c)[0] == "claude"]
-                if key and (wf.nodes.get(key, {}).get("config") or {}).get("connections"):
+                if (wf.nodes.get(key, {}).get("config") or {}).get("connections"):
                     found = [c for c in found if step_tools.takes_tools(cfg, c)]
                 if not found:
                     problems.append(f"{where}: {t('auto_none_local' if kind == 'auto:local' else 'auto_none_unattended' if unattended else 'auto_none')}")
                     return name
-                if key:  # a step's own model or its second one (not its fallback)
+                if not key.endswith(":fallback"):  # a step's own model or its second one
                     auto["nodes"][key] = kind
                 return found[0]
             if problem := self.provider_problem(name) or self.refusal(self.request(privacy, unattended, named=[name]), name):
                 problems.append(f"{where}: {problem}")
-            auto["named"] = sorted({*auto["named"], name})
+            auto["named"][key] = name
             return name
 
         providers = {}
         for node_id, node in wf.nodes.items():
             if isinstance(node.get("fallback_provider"), str):  # for a usage limit or a failure
                 providers[f"{node_id}:fallback"] = resolve(every_step or node["fallback_provider"],
-                                                           f"nodes.{node_id}.fallback_provider")
+                                                           f"nodes.{node_id}.fallback_provider", f"{node_id}:fallback")
             if isinstance((node.get("config") or {}).get("provider"), str):  # else no model (a plain condition)
                 agent = node["type"] == "ai.agent"
                 if agent and local_only:  # it reads sites with Claude Code: one clear reason, not two
@@ -368,11 +371,11 @@ class Engine:
                 own = node["config"]["provider"]
                 chosen = every_step if every_step and (not agent or every_step in adapters.AUTO
                                                        or adapters.split(every_step)[0] == "claude") else own
-                providers[node_id] = resolve(chosen, f"nodes.{node_id}", agent, node_id)
+                providers[node_id] = resolve(chosen, f"nodes.{node_id}", node_id, agent)
                 if node["type"] == "ai.refine":
                     review = node["config"].get("review_provider") or ""
                     providers[f"{node_id}:review"] = resolve(every_step or (review if review.strip() else own),
-                                                             f"nodes.{node_id}.config.review_provider", key=f"{node_id}:review")
+                                                             f"nodes.{node_id}.config.review_provider", f"{node_id}:review")
                 if agent and adapters.split(providers[node_id])[0] != "claude":
                     problems.append(f"nodes.{node_id}: {t('agent_needs_claude', name=providers[node_id])}")
         problems += step_tools.problems(self.home, wf, providers, cfg, local_only)
@@ -1108,8 +1111,6 @@ class Engine:
             cfg["providers"][name] = self.provider_cfg["providers"][name]
         if by_hand:
             cfg["by_hand"] = {**(cfg.get("by_hand") or {}), key: provider}
-            if "named" in cfg:
-                cfg["named"] = sorted({*cfg["named"], provider})
         self.store.update_run(run_id, providers=json.dumps({**run["providers"], key: provider}),
                               provider_cfg=json.dumps(cfg, ensure_ascii=False))
         message = t(event, old=old, new=provider)

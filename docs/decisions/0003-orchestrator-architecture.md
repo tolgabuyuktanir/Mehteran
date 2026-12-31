@@ -203,7 +203,7 @@ bir ajan kullanır; gerçek ComfyUI ve tanınmayan gerçek bir ajanla sohbet den
 
 **0. Önkoşul.**
 - [x] `next-features` birleşir.
-- [ ] [0002](0002-command-sandbox.md) içindeki korumalı alan gerçek Claude Code ve Codex ile denenir. *(Claude Code ile denendi, Codex kaldı.)*
+- [ ] [0002](0002-command-sandbox.md) içindeki korumalı alan gerçek Claude Code ve Codex ile denenir. *(Claude Code ve Antigravity CLI ile denendi, Codex kaldı.)*
 
 **1. İlk dikey dilim: sohbette yerel görsel.** `Request`, `check`, yetenek kaydı ve çözümleyici yalnızca bu yolun gerektirdiği kadar yazılır.
 - [x] Sohbetteki bir model yerel görsel üretir; dosya yanıtın altında görünür ve sonraki mesajlarda Python aracı onu adıyla açar.
@@ -249,17 +249,29 @@ Uygulamadaki kararlar:
 - [ ] Mevcut sohbetlerin davranışı, kullanıcı kapsamı değiştirmedikçe aynı kalır.
 
 **Her aşamada geçerli olanlar:**
-- [ ] Alt görev ve yedek, ana isteğin hiçbir sınırını genişletemez (her alan için test).
-- [ ] İş başladıktan sonra `forwards` açılırsa, "yalnızca yerel" istek yürütme öncesinde reddedilir.
-- [ ] Beş ortak modülün hiçbirinde ürün adı geçmez.
-- [ ] Yeni bir zorunlu bağımlılık eklenmez.
+- [x] Alt görev ve yedek, ana isteğin hiçbir sınırını genişletemez (her alan için test: `test_mehteran_request.py`).
+- [x] İş başladıktan sonra `forwards` açılırsa, "yalnızca yerel" istek yürütme öncesinde reddedilir (`test_mehteran_choice.py`).
+- [x] Beş ortak modülün hiçbirinde ürün adı geçmez (31 Aralık 2026'da arandı; bunu koruyan bir test yok).
+- [x] Yeni bir zorunlu bağımlılık eklenmez.
+
+## Kodla karşılaştırma (31 Aralık 2026)
+
+Seçim ve kural yolu karara uyuyor: sohbet, iş akışı, düzenleyici ve ekip listesi `Engine.refusal()` ile `Engine.choose()` üzerinden geçiyor; kural
+`policy.py`'de, seçim `resolver.py`'de. Kapanmamış olanlar:
+
+| Bulgu | Etkisi | Ne zaman |
+|---|---|---|
+| `Request.memory_scopes` tanımlı ve `narrow` onu koruyor, ama hiçbir kod okumuyor. | Kapsamı daraltmak bugün hiçbir şeyi engellemez. | 5. aşama |
+| `Artifact.privacy` yazılıyor, ama hiçbir kod okumuyor. | "Yerel isteğin çıktısı buluta gitmez" kuralını kod değil, buluta geçerken çıkan soru koruyor. O soru yalnızca son yanıt yerel bir modeldense çıkıyor. | 2. aşamanın kalanı |
+| `Card.reads` yalnızca ComfyUI denemesinde kullanılıyor. | Görsel okuyamayan bir modele görsel görevi verilmesi engellenmiyor. | 2. aşamanın kalanı |
+| `chat.py`'de iki, motorda ve tarayıcı adımında birkaç dal hâlâ `claude` adına bakıyor (oturum kimliği, canlı mesaj, tarayıcı ajanı). | Aynı yeteneği olan yeni bir ajan bunları kullanamaz. | O koda bir sonraki dokunuşta `Adapter` alanına çevrilir |
 
 ## Yapılmayacaklar
 
 - Service, Connect, Marketplace; kullanıcı hesabı, uzaktan erişim, kota ve ödeme.
 - Kendi model çalıştırma altyapımız ya da harici araçların zaten sunduğu özellikler.
 - Genel eklenti çatısı, olay veri yolu, sınıf hiyerarşisi ya da yeni veritabanı.
-- Otomatik model puanlama.
+- Mehteran'ın kendisinin model puanlaması. (Dışarıdaki ölçümleri Mehterbaşı'na bilgi olarak vermek ayrı bir öneridir: [0004](0004-benchmarks-for-the-lead.md).)
 - `local_agent.py`'nin silinmesi ya da büyütülmesi.
 
 Kural: bir soyutlama ancak ikinci gerçek kullanıcısı ortaya çıkınca genelleştirilir.

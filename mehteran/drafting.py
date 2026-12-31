@@ -112,15 +112,15 @@ class Jobs:
         return True
 
 
-def ask(engine, job: Job, provider: str, prompt: str, stem: str) -> str:
-    """One model call of a job, the way a run's step makes it (its own process, the live log, the usage count)."""
+def ask(engine, job: Job, provider: str, prompt: str, stem: str, wanted: str) -> str:
+    """One model call of a job, the way a run's step makes it (its own process, the live log, the usage count). wanted: what the user chose, maybe `auto`."""
     cfg = engine.provider_cfg
     name = provider.partition("@")[0].partition("/")[0]
     ctx = nodes.Ctx(run_dir=job.folder, node_dir=job.folder, node_id=job.kind, config={}, value=lambda ref: "",
                     wrapped=lambda ref: "", provider=provider,
                     provider_cfg={"providers": {name: cfg["providers"][name]}, "general": cfg["general"]},
                     abort=job.abort, timeout=cfg["general"].get("timeout", 1200), attempt=1, lang=i18n.current(),
-                    record=_recorder(engine, job), log=job.log, home=engine.home, refusal=_refusal(engine, provider))
+                    record=_recorder(engine, job), log=job.log, home=engine.home, refusal=_refusal(engine, wanted))
     path = job.folder / f"{stem}.prompt.txt"
     path.write_text(prompt, encoding="utf-8")
     return nodes.ask_model(ctx, path, stem)
@@ -132,9 +132,9 @@ def _recorder(engine, job: Job):
         "editor", job.kind, name, started, outcome, until, message)
 
 
-def _refusal(engine, provider: str):
-    """The user is at the editor and chose this model, or `auto` chose it a moment ago (checked_provider)."""
-    return lambda name: engine.refusal(engine.request(named=[provider]), name)
+def _refusal(engine, wanted: str):
+    """The user is at the editor. Only a model that they chose by name may cost money, not one that `auto` took."""
+    return lambda name: engine.refusal(engine.request(named=[str(wanted or "").strip()]), name)
 
 
 def checked_provider(engine, provider) -> str:
@@ -596,7 +596,7 @@ def start_draft(jobs: Jobs, engine, description: str, provider: str, taken: set[
             raise DraftError(t("workflow_revision_too_large"))
         if current.get("privacy") == "local":
             provider = "auto:local"
-    provider = checked_provider(engine, provider)
+    wanted, provider = provider, checked_provider(engine, provider)
     description = str(description or "").strip()
     if not description:
         raise DraftError(t("draft_needs_description"))
@@ -604,7 +604,7 @@ def start_draft(jobs: Jobs, engine, description: str, provider: str, taken: set[
         raise DraftError(t("draft_too_long", limit=DESCRIPTION_LIMIT))
     from . import step_tools  # connections.py imports the engine
     return jobs.start("draft", lambda job: draft(description, provider, taken,
-                                                  lambda prompt, stem: ask(engine, job, provider, prompt, stem),
+                                                  lambda prompt, stem: ask(engine, job, provider, prompt, stem, wanted),
                                                   previous=previous, current=current, own=step_tools.for_draft(engine.home)))
 
 
@@ -658,7 +658,7 @@ def start_try(jobs: Jobs, engine, model: dict, node_id: str, provider: str, run_
     or are all the pasted sample. Nothing of that run changes."""
     wf = schema.check(copy.deepcopy(model))
     node = _try_node(wf, node_id)
-    provider = checked_provider(engine, provider)
+    wanted, provider = provider, checked_provider(engine, provider)
     lang = i18n.current()
     run = nodes_of = run_dir = None
     if sample is None:
@@ -702,7 +702,7 @@ def start_try(jobs: Jobs, engine, model: dict, node_id: str, provider: str, run_
                         abort=job.abort, timeout=node.get("timeout", cfg["general"].get("timeout", 1200)), attempt=1,
                         lang=lang, upstream=lambda: engine._upstream({"lang": lang}, wf, node_id),
                         input_types={i: spec["type"] for i, spec in wf.inputs.items()},
-                        record=_recorder(engine, job), log=job.log, home=engine.home, refusal=_refusal(engine, provider))
+                        record=_recorder(engine, job), log=job.log, home=engine.home, refusal=_refusal(engine, wanted))
         outputs = nodes.REGISTRY[node["type"]].run(ctx)
         if node["type"] == "condition":  # the branch taken; the model's own words are in the step's answer file
             answer = ctx.node_dir / "answer.md"

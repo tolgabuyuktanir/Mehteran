@@ -194,15 +194,26 @@ def destination(provider: str, model: str, cfg_spec: dict | None = None) -> dict
 
 _status: dict[str, tuple[float, dict]] = {}
 _status_lock = threading.Lock()
+_asking: dict[str, threading.Lock] = {}  # one at a time asks a tool: the parts of a loop check it together
 STATUS_TTL = 30.0
 
 
 def status(name: str, fresh: bool = False) -> dict:
     """{installed, signed_in, info, billing, models?}; the answer is kept for STATUS_TTL seconds."""
     with _status_lock:
-        known = _status.get(name)
-    if known and not fresh and time.time() - known[0] < STATUS_TTL:
-        return known[1]
+        asking = _asking.setdefault(name, threading.Lock())
+    with asking:
+        with _status_lock:
+            known = _status.get(name)
+        if known and not fresh and time.time() - known[0] < STATUS_TTL:
+            return known[1]
+        out = _ask_status(name)
+        with _status_lock:
+            _status[name] = (time.time(), out)
+    return out
+
+
+def _ask_status(name: str) -> dict:
     adapter = ADAPTERS[name]
     if name == "ollama":
         from mehteran import ollama
@@ -223,8 +234,6 @@ def status(name: str, fresh: bool = False) -> dict:
                 out.update(adapter.login())
             except Exception as e:  # noqa: BLE001 - shown as "not signed in"
                 out["info"] = f"{type(e).__name__}"
-    with _status_lock:
-        _status[name] = (time.time(), out)
     return out
 
 

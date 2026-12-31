@@ -58,16 +58,17 @@ class ClaudeSettings(unittest.TestCase):
 
 
 class CodexSandbox(AcpCase):
-    def turn_with(self, sandbox: bool) -> tuple:
+    def turn_with(self, sandbox: bool, more: dict | None = None, **given) -> tuple:
         """(what was refused, whether the user was asked, the answers) of a turn whose agent asks to run a command."""
+        (self.tmp / "log").unlink(missing_ok=True)  # of an earlier turn of the same test
         chat = {"access": "edit", "folder": str(self.work), "cwd": str(self.tmp / "own"), "unattended": False,
                 "session": {"id": "", "resume": False}, "commands": str(self.tmp / "commands.json"), "sandbox": sandbox}
-        script = [[("ask", {"kind": "execute", "title": "Run npm install", "rawInput": {"command": "npm install"}}), ("text", ["m", "done"])]]
+        script = [[("ask", {"kind": "execute", "title": "Run npm install", "rawInput": {"command": "npm install", **given}}), ("text", ["m", "done"])]]
         env = {**os.environ, "FAKE_LOG": str(self.tmp / "log"), "FAKE_SCRIPT": json.dumps(script)}
-        server = {"argv": [sys.executable, str(self.tmp / "agent.py")], "mode": "default", "effort": "thought_level", "sandboxed": True}
+        server = {"argv": [sys.executable, str(self.tmp / "agent.py")], "mode": "default", "effort": "thought_level", **(more or {"sandboxed": True})}
         with mock.patch.object(acp, "commanded", return_value=True) as asked:
             _, _, info = acp.turn(server, env, self.work, chat, "", "", "hello", 20.0, self.lines.append)
-        self.assertIs(info.get("blocked", False), sandbox)
+        self.assertIs(info.get("blocked", False), bool(info["denied"]))
         return info["denied"], asked.called, [m["result"]["outcome"].get("optionId") for m in self.sent() if m.get("id") == 900]
 
     def test_a_request_to_leave_its_sandbox_is_refused_while_the_sandbox_is_on(self):
@@ -75,6 +76,16 @@ class CodexSandbox(AcpCase):
 
     def test_with_the_sandbox_off_the_user_decides_as_before(self):
         self.assertEqual(self.turn_with(False), ([], True, ["yes"]))
+
+    def test_a_command_that_asks_to_run_outside_the_sandbox_of_antigravity(self):
+        # seen with Antigravity CLI 1.6.6: a command that failed in the sandbox came again with this field
+        server = {"bypass": providers.ADAPTERS["antigravity"].acp({"access": "edit", "folder": str(self.work), "system": ""})["bypass"]}
+        self.assertEqual(server, {"bypass": "BypassSandbox"})
+        self.assertEqual(self.turn_with(True, server, BypassSandbox=True), (["execute"], False, ["no"]))
+        self.assertEqual(self.turn_with(True, server, BypassSandbox="true"), (["execute"], False, ["no"]))
+        self.assertEqual(self.turn_with(True, server), ([], True, ["yes"]))  # in the sandbox: the user decides
+        self.assertEqual(self.turn_with(True, server, BypassSandbox=False), ([], True, ["yes"]))
+        self.assertEqual(self.turn_with(False, server, BypassSandbox=True), ([], True, ["yes"]))
 
     def test_its_own_sandbox_stays_closed(self):
         server = providers.ADAPTERS["codex"].acp({"access": "edit", "folder": str(self.work), "system": ""})
@@ -115,6 +126,11 @@ class Stopped(TurnCase):
                        "status": "failed", "content": [{"type": "content", "content": {"type": "text", "text": "curl: (6) Could not resolve host: x.org"}}]}):
             events.feed(json.dumps({"method": "session/update", "params": {"update": update}}))
         self.assertTrue(events.off_network)
+        events = toolstream.ChatEvents()  # Antigravity: "completed", and the exit code says that it failed
+        for update in ({"sessionUpdate": "tool_call", "toolCallId": "c1", "title": "curl", "kind": "execute"}, {"sessionUpdate": "tool_call_update", "toolCallId": "c1",
+                       "status": "completed", "rawOutput": {"exit_code": 6}, "content": [{"type": "content", "content": {"type": "text", "text": "Could not resolve host: x.org"}}]}):
+            events.feed(json.dumps({"method": "session/update", "params": {"update": update}}))
+        self.assertTrue(events.off_network)
 
     def test_the_result_says_it_only_while_the_sandbox_is_on(self):
         for on in (True, False):
@@ -123,7 +139,7 @@ class Stopped(TurnCase):
             self.assertIs(self.result(chat).get("blocked", False), on)
 
     def test_it_is_said_only_of_tools_that_follow_the_switch(self):
-        self.assertEqual([name for name in ("claude", "codex", "antigravity") if providers.ADAPTERS[name].chat_sandbox], ["claude", "codex"])
+        self.assertEqual([name for name in ("claude", "codex", "antigravity", "gemini") if providers.ADAPTERS[name].chat_sandbox], ["claude", "codex", "antigravity"])
 
 
 class Kept(HomeCase):

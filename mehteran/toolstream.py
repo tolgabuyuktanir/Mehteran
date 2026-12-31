@@ -243,7 +243,8 @@ class ChatEvents:
                 title = step_detail(update.get("title"))
                 self._tool(name, key, title if title != name else "", command=update.get("kind") == "execute")
             if kind in ("tool_call", "tool_call_update") and update.get("status") in ("completed", "failed"):
-                self._done(key, update.get("content"), update["status"] == "failed")
+                raw = update.get("rawOutput")  # Antigravity: "completed" also for a command that failed, with its exit code
+                self._done(key, update.get("content"), update["status"] == "failed" or isinstance(raw, dict) and raw.get("exit_code") not in (None, 0))
             text = acp_text(update)
             if text and update.get("messageId") != self.message:
                 self.gap, self.message = self.gap or bool(self.end), update.get("messageId")

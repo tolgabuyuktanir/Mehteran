@@ -4,7 +4,9 @@ ask it when they start and again right before each call, and a task or a second 
 import json
 import re
 import sys
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -12,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mehteran_support import HomeCase, adapter_cfg, ai, fake_cfg, ready_tools, workflow  # noqa: E402
 
-from mehteran import agents, nodes, providers, resolver, team  # noqa: E402
+from mehteran import agents, drafting, nodes, providers, resolver, team  # noqa: E402
 from mehteran.chat import LEAD_TIME, Chats  # noqa: E402
 from mehteran.engine import Engine, RunError  # noqa: E402
 
@@ -84,6 +86,30 @@ class CardTests(ChoiceCase):
         self.assertEqual(self.eng.choose(self.eng.request(), "auto")[0][0], "codex")
         self.assertNotIn("claude", [item["name"] for item in team.roster(self.eng, self.eng.request())])
 
+    def test_an_old_name_counts_as_the_name_of_the_tool(self):
+        self.paid("codex")
+        self.assertIsNone(self.eng.refusal(self.eng.request(named=["chatgpt/gpt-5"]), "codex/gpt-5"))
+        self.assertEqual(Chats(self.eng)._model("chatgpt", False, False), "codex")
+
+    def test_a_tool_is_asked_once_for_calls_at_the_same_time(self):
+        asked = []
+
+        def login():
+            asked.append(1)
+            time.sleep(0.2)
+            return {"signed_in": True}
+        self.addCleanup(providers.forget_status)
+        providers.forget_status()
+        with mock.patch.object(providers.ADAPTERS["claude"], "login", login), mock.patch.object(providers.shutil, "which", return_value="claude"), \
+                ThreadPoolExecutor(4) as pool:
+            states = list(pool.map(lambda _: providers.status("claude"), range(4)))
+        self.assertEqual((len(asked), [state["signed_in"] for state in states]), (1, [True] * 4))
+
+    def test_the_editor_pays_only_for_a_model_that_the_user_named(self):
+        self.paid("codex")
+        self.assertEqual(drafting._refusal(self.eng, "auto")("codex").key, "card_paid_refused")
+        self.assertIsNone(drafting._refusal(self.eng, " codex ")("codex"))
+
     def test_the_shared_modules_name_no_product(self):
         for name in ("request", "policy", "cards", "resolver", "artifacts"):
             text = (ROOT / "mehteran" / f"{name}.py").read_text(encoding="utf-8").lower()
@@ -103,6 +129,23 @@ class RunTests(ChoiceCase):
 
     def test_a_tool_that_the_workflow_names_may_cost_money(self):
         run_id = self.waiting(ai("a", STEP, "codex"))
+        self.paid("codex")
+        self.assertEqual(self.goes_on(run_id)[0], "succeeded")
+
+    def test_a_name_counts_for_its_own_step(self):
+        """Step b names the tool; step a got it from `auto`."""
+        self.order("codex")
+        steps = ai("a", STEP, "auto") + ai("b", "Do this TASK:b {{inputs.x}}", "codex")
+        run_id = self.eng.start(workflow(WAIT + steps, [("ok", "a"), ("ok", "b")], inputs="  - {id: x, type: text}\n"), {"x": "The text"})
+        self.eng.wait(run_id, 30)
+        self.assertEqual(self.eng.store.run(run_id)["provider_cfg"]["named"], {"b": "codex"})
+        self.paid("codex")
+        status, error = self.goes_on(run_id)
+        self.assertEqual((status, self.eng.get(run_id)["nodes"]["b"]["status"]), ("failed", "succeeded"))
+        self.assertIn("paid service", error)
+
+    def test_a_fallback_that_the_workflow_names_may_cost_money(self):
+        run_id = self.waiting(ai("a", f"{STEP} FAIL=1:{(self.tmp / 'f').as_posix()}", "fake", fallback_provider="codex", retries=0))
         self.paid("codex")
         self.assertEqual(self.goes_on(run_id)[0], "succeeded")
 
@@ -138,13 +181,16 @@ class RunTests(ChoiceCase):
         self.assertEqual(self.eng.wait(run_id, 30), "succeeded")
 
     def test_a_run_from_before_goes_on(self):
-        """Its record says nothing about the names."""
-        run_id = self.waiting(ai("a", STEP, "codex"))
-        cfg = self.eng.store.run(run_id)["provider_cfg"]
-        self.assertEqual(cfg.pop("named"), ["codex"])
-        self.eng.store.update_run(run_id, provider_cfg=json.dumps(cfg))
-        self.paid("codex")
-        self.assertEqual(self.goes_on(run_id)[0], "succeeded")
+        """Its record says nothing about the names, or it has one list for all steps (version 0.4.0)."""
+        for old in ({}, {"named": ["codex"]}):
+            with self.subTest(old):
+                self.states = ready_tools()
+                run_id = self.waiting(ai("a", STEP, "codex"))
+                cfg = self.eng.store.run(run_id)["provider_cfg"]
+                self.assertEqual(cfg.pop("named"), {"a": "codex"})
+                self.eng.store.update_run(run_id, provider_cfg=json.dumps({**cfg, **old}))
+                self.paid("codex")
+                self.assertEqual(self.goes_on(run_id)[0], "succeeded")
 
 
 class ChatTests(ChoiceCase):

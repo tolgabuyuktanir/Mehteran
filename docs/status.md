@@ -1,6 +1,6 @@
 # Durum
 
-Son güncelleme: 2026-12-31 · Dal: `main`
+Son güncelleme: 2027-01-01 · Dal: `main`
 
 ## Bitti
 
@@ -13,12 +13,19 @@ Son güncelleme: 2026-12-31 · Dal: `main`
   - Klasöre dosya gelince çalışan iş akışı, web adresinden iş akışı ekleme, sorun raporu.
   - Belge sitesi ve README (iki dil): sohbet ve projeler iş akışlarıyla eşit düzeyde.
   - GitHub testleri dal başına bir kez çalışır. Dependabot uyarılarının hepsi kapandı.
+- 0.4.0'dan sonra, `main`'de (yayımlanmadı):
+  - Korumalı alan bir komutu durdurunca sohbette kart ve kapatma düğmesi.
+  - Mesaj kutusu dar ekranda taşmıyor.
+  - Antigravity gerçek araçla denendi. Korumalı alanın dışında çalışma isteği artık reddediliyor; önceden sıradan bir komut gibi soruluyordu.
+  - Mimari sayfası (iki dil) ve 0003'ün kodla karşılaştırılması.
 
 ## Sırada
 
 - 0.4.0'ı npm'de yayımlamak (kullanıcı kendi hesabıyla yapar).
 - 0003'ün kalanı: konuşma kartları, sohbette video, bellek kapsamları (5. aşama).
-- Gerçek araçlarla denemek: Codex ve Antigravity ile komut onayı ve korumalı alan; gerçek bir ComfyUI ve tanınmayan bir ACP ajanı; aynı klasörde iki gerçek sohbetle mesaj sırası.
+- Mehterbaşı'nın görevleri benchmark sonuçlarına bakarak dağıtması. Öneri: [0004](decisions/0004-benchmarks-for-the-lead.md); kabul edildi (1 Ocak 2027), 1. aşama yapılıyor.
+- Mimari denetiminden kalanlar: `memory_scopes`, üretilen dosyanın gizliliği ve `reads` saklanıyor ama denetlenmiyor (0003, "Kodla karşılaştırma").
+- Gerçek araçlarla denemek: Codex ile komut onayı ve korumalı alan (`codex` komutu bu bilgisayarda kurulu değil); gerçek bir ComfyUI ve tanınmayan bir ACP ajanı; aynı klasörde iki gerçek sohbetle mesaj sırası.
 - README'ye bir proje sohbetini gösteren video. Afiş ve videolar hâlâ yalnızca iş akışlarını gösteriyor.
 - Antigravity kalan kullanım göstergesi: `agy usage --json` çıktısının biçimi bekleniyor.
 - Proje belleği iyileştirmeleri (öneri): durum dosyasının yaşını göstermek, oturum yeniden başlayınca kaybolan bilgileri düzeltmek, araç başına kuralların tekrarını önlemek.

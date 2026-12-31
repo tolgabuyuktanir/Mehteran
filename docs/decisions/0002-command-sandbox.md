@@ -25,7 +25,7 @@ klasöre) yazabilir, Mehteran'ın veri klasörünü (`chat["home"]`) okuyamaz.
    Korumalı alan bir komutu durdurduğunda yanıtın altındaki kart da bunu söyler ve kapatma düğmesini verir (`chat.js`,
    `chatSandboxCard`). İşaretler: Claude Code'un çıktıya eklediği `<sandbox_violations>` içindeki `deny network-outbound`; işaretsiz
    durumda (ssh) başarısız komutun "adres bulunamadı" hatası (`toolstream.off_network`); Codex'in ya da kullanıcının ajanının reddedilen
-   isteği (`acp.turn`, `"blocked"`). Kart yalnızca anahtarı izleyen araçlarda çıkar (`Adapter.chat_sandbox`; Antigravity'de çıkmaz).
+   isteği (`acp.turn`, `"blocked"`). Kart yalnızca anahtarı izleyen araçlarda çıkar (`Adapter.chat_sandbox`).
 5. **Her araç kendi korumalı alanını kullanır.** Mehteran aracın sürecini `sandbox-exec` ile sarmaz: araç modelle konuşmak için ağa,
    bağlantılar için Mehteran'ın MCP sunucusu veri klasörüne gerek duyar; Codex ve Claude Code komutlarını zaten `sandbox-exec` ile
    çalıştırır ve iç içe bir korumalı alan denenmedi.
@@ -49,18 +49,23 @@ klasöre) yazabilir, Mehteran'ın veri klasörünü (`chat["home"]`) okuyamaz.
   kapalıyken kart, eskisi gibi, karar verir.
 - **Antigravity:** `agy acp --sandbox` zaten her zaman verilir. Belgelerine göre macOS'ta `sandbox-exec` kullanır: komutlar ağa
   çıkamaz, çalışma alanına, geçici klasörlere ve derleme önbelleklerine yazabilir. Komutları yine Mehteran'a sorulur (`known_safe()`
-  ve kart). Anahtar Antigravity için bir şey değiştirmez.
+  ve kart). Korumalı alanda başarısız olan komutu araç `BypassSandbox: true` ile, yani dışarıda çalışmak üzere yeniden ister. Korumalı alan
+  açıkken bu istek kart gösterilmeden reddedilir (`acp.turn`, `Adapter.acp`'nin `"bypass"` değeri); kapalıyken kart karar verir.
 
 ## Sonuçlar ve riskler
 
 - 31 Aralık 2026'da gerçek Claude Code (2.1.316, macOS) ile denendi. Onaylı bir betik klasörün içine yazdı; ev klasöründeki başka bir klasöre
-  yazması, `curl` ve veri klasörünü okuması engellendi. Korumalı alan kapalıyken ağ ve veri klasörü aynı betiğe açıktı. Codex ve Antigravity denenmedi.
+  yazması, `curl` ve veri klasörünü okuması engellendi. Korumalı alan kapalıyken ağ ve veri klasörü aynı betiğe açıktı. Codex denenmedi.
+- Aynı gün gerçek Antigravity CLI (1.6.6, macOS) ile denendi ve bir açık bulundu: `BypassSandbox` isteği sıradan bir komut gibi soruluyordu. Kart
+  dışarıda çalışacağını söylemiyordu; "hep izin ver" denen bir komut ise sorulmadan dışarıda çalışabilirdi. Düzeltildi ve gerçek araçla yeniden
+  denendi. Korumalı alandaki komut ağa çıkamadı ve ev klasöründeki sohbet klasörünü okuyamadı; sistemin geçici klasörüne yazabildi.
+  Sonuç: Antigravity'nin komutları ev klasöründeki projelerde yalnızca korumalı alan kapalıyken işe yarar.
 - `git push` ve `npm install` ağ ister, bu yüzden korumalı alan açıkken çalışmaz.
 - **Codex veri klasörünü okuyabilir.** Codex'in korumalı alanı okumayı sınırlamaz. Belgelerde bir yolu okunmaz yapan tek yol izin
   profilleridir (`[permissions.<ad>.filesystem]` içinde `"deny"`, Beta). Bunlar `sandbox_mode` / `sandbox_workspace_write` ile birlikte
   kullanılamaz ve codex-acp kipi ayarlar; denenmedi. Üç kuraldan biri Codex için eksik.
 - **Antigravity veri klasöründe çalışır.** Çalışma alanı sohbetin veri klasöründeki kendi klasörüdür (`apart`); korumalı alanı onu
-  ve geçici klasörleri yazılabilir bırakır. Veri klasörünü gizlemez. Kullanıcının klasörüne komutla yazıp yazamadığı da denenmedi.
+  ve geçici klasörleri yazılabilir bırakır. Veri klasörünü gizlemez.
 - Claude Code'un kullanıcı ayarları (`--setting-sources user`) da yüklenir ve listeleri eklenir: kullanıcının izin verdiği bir sunucu
   ya da `excludedCommands` girdisi korumalı alanı genişletir.
 - Claude Code belgelerine göre korumalı alan "bir güvenlik sınırı değildir"; yine de metin denetiminden çok güçlüdür.
