@@ -344,6 +344,12 @@ dialog.drawer {
    calls and the whole estimate under "Details". Instructions: the steps in plain words. */
 .run-page { display: flex; flex-direction: column; gap: 12px; max-width: 720px; }
 .run-fields { display: flex; flex-direction: column; gap: 12px; }
+/* the browser draws a list's arrow on its very edge: our own stands where the text's padding ends */
+.run-form select {
+  appearance: none; padding-inline-end: 30px; background-repeat: no-repeat; background-position: right 10px center; background-size: 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23778193' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+}
+[dir="rtl"] .run-form select { background-position: left 10px center; }
 .run-field input[type=text], .run-field textarea, .run-field select, .run-field input[type=file] { width: 100%; }
 .run-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 @media (min-width: 861px) and (min-height: 640px) {
