@@ -32,7 +32,7 @@ Kurulum → Resim ve video servisleri bölümünde OpenAI ve ElevenLabs API anah
 
 `run`, bir şablon kimliği (`builtin:<id>`, `user:<id>` ya da yalnızca id) veya bir `.yaml` dosyasının yolunu alır. `multiple: true` olan bir girdi, her dosya için bir kez `--input <id>=<dosya>` alır. `--every-step <model>` tüm adımları tek bir modelle çalıştırır (`codex`, `claude/opus@high`, `auto`). Çalıştırma bitene kadar her düğümün durumunu gösterir. Ctrl+C çalıştırmayı iptal eder. Çıkış kodu: 0 bitti, 3 onay bekliyor, aksi hâlde 1.
 
-`update` dışındaki her komut önce kitap çevirisi uygulamasının denetimini yapar ([Kitap çevirisi](book-translation.md) bölümüne bakın); `update` bunu birleştirmeden sonra yapar.
+Çok eski kurulumlarda bir kitap çevirisi uygulaması vardı. Artık Mehteran'ın parçası değildir. Onu kullanmış bir bilgisayarda komutlar, çalışmaya devam etsin diye dosyalarını git geçmişinden bir kez geri koyar (`mehteran/update.py` içinde `keep_translation`).
 
 ## `mehter doctor`
 

@@ -7,7 +7,7 @@
 
 ## Belgeler ve web sitesi
 
-Belgeler `docs/en/` ve `docs/tr/` içindeki Markdown dosyalarıdır; dosya adları iki dilde aynıdır. Grupları ve sayfaların sırasını `docs/sidebar.json` tutar. Aynı dosyaları üç yer gösterir: GitHub, web sitesi ve Mehteran'ın kendi kılavuzu (`GET /api/docs`, `mehteran/ui/guide.js`). Yeni bir sayfa için iki dilde birer dosya ve `docs/sidebar.json` içinde bir satır gerekir; bunu `tests/test_mehteran_web.py` denetler.
+Belgeler `docs/en/` ve `docs/tr/` içindeki Markdown dosyalarıdır; dosya adları iki dilde aynıdır. Grupları, sayfaların sırasını ve her grubun bölümünü (`section`: `guide`, `technical` ya da `reference`) `docs/sidebar.json` tutar. Aynı dosyaları üç yer gösterir: GitHub, web sitesi ve Mehteran'ın kendi kılavuzu (`GET /api/docs`, `mehteran/ui/guide.js`). Yeni bir sayfa için iki dilde birer dosya ve `docs/sidebar.json` içinde bir satır gerekir; bunu `tests/test_mehteran_web.py` denetler.
 
 Web sitesi `website/` klasöründedir ve [Docusaurus](https://docusaurus.io) ile yapılır. Node.js 20 ya da daha yenisi gerekir:
 
@@ -19,6 +19,9 @@ npm start -- --locale tr         # Türkçe
 npm run build                    # iki dil birden website/build içine; bozuk bir bağlantı ya da başlık derlemeyi durdurur
 ```
 
+- Üç bölüm, üst çubuktaki ilk bağlantılardır ve her birinin kendi menüsü vardır (`website/scripts/sidebars.mjs`). GitHub ve Mehteran'ın içindeki kılavuz bütün grupları tek listede gösterir.
+- Belgelerin web sitesindeki ilk sayfası `website/src/components/DocsHome.js` dosyasıdır. GitHub'ın ve Mehteran'ın içindeki kılavuzun gösterdiği `docs/<dil>/README.md` dosyasının yerini alır. Belge sayfalarının biçimi `website/src/css/docs.css` içindedir.
+- **Eski sürümler.** Adları `website/older-versions.json` içindedir. `npm run build`, `here` listesindeki her sürümün sayfalarını git etiketinden alır (`website/scripts/versions.mjs`) ve `/docs/<sürüm>/` altında, en yeni sürüme bağlantı veren bir notla gösterir. Kopyalar depoda durmaz; bu yüzden etiketler bilgisayarda olmalıdır: `git fetch --tags`. `github` listesindeki bir sürüm, GitHub'daki dosyalarına bağlantıdır.
 - Giriş sayfası `website/src/pages/index.js`, alt bilgi `website/src/theme/Footer/`, renkler `website/src/css/custom.css` içindedir.
 - Başvuru sayfalarının çizimlerini `scripts/docs_figures.py` üretir: her çizim bir işlevdir ve metinleri iki dilde oradadır. `python3 scripts/docs_figures.py`, `docs/assets/figures/<ad>-<en|tr>.svg` dosyalarını yazar. Dosyaları değil, betiği değiştirin. Çizim, kendi stilini ve CSS animasyonlarını taşıyan düz bir SVG'dir; bu yüzden aynı dosya GitHub'da, web sitesinde ve Mehteran'ın kılavuzunda çalışır. Açık ya da koyu renklere uyar, daha az hareket isteyen okurda durur. `tests/mehteran_figures_browser.py` (Playwright) dosyaların güncel olduğunu ve hiçbir metnin kutusundan taşmadığını denetler.
 - Sayfada çizim, altındaki satırda iki `*` arasında açıklaması olan bir resimdir. Alternatif metin çizimin ne gösterdiğini söyler. Aynı bilgiler sayfanın metninde de bulunur: arama ve modeller yalnızca metni okur.

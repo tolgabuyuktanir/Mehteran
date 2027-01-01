@@ -32,7 +32,7 @@ Save your OpenAI and ElevenLabs API keys under Setup → Image and video service
 
 `run` takes a template id (`builtin:<id>`, `user:<id>` or a bare id) or a path to a `.yaml` file. An input with `multiple: true` takes `--input <id>=<file>` once per file. `--every-step <model>` runs every step with one model (`codex`, `claude/opus@high`, `auto`). It shows the status of each node until the run ends. Ctrl+C cancels the run. Exit code: 0 finished, 3 waiting for an approval, 1 otherwise.
 
-Every command except `update` first runs the check of the book translation app (see [The book translation](book-translation.md)); `update` runs it after the merge.
+Very old installations had a book translation app. It is no longer part of Mehteran. On a computer that used it, each command puts its files back from the git history once, so that it goes on working (`keep_translation` in `mehteran/update.py`).
 
 ## `mehter doctor`
 

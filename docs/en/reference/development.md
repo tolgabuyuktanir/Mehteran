@@ -7,7 +7,7 @@
 
 ## The documentation and the website
 
-The documentation is Markdown in `docs/en/` and `docs/tr/`: the same file names in both languages. `docs/sidebar.json` holds the groups and the order of the pages. Three places show the same files: GitHub, the website and Mehteran's own guide (`GET /api/docs`, `mehteran/ui/guide.js`). A new page needs a file in both languages and a line in `docs/sidebar.json`; `tests/test_mehteran_web.py` checks this.
+The documentation is Markdown in `docs/en/` and `docs/tr/`: the same file names in both languages. `docs/sidebar.json` holds the groups and the order of the pages, and the `section` of each group: `guide`, `technical` or `reference`. Three places show the same files: GitHub, the website and Mehteran's own guide (`GET /api/docs`, `mehteran/ui/guide.js`). A new page needs a file in both languages and a line in `docs/sidebar.json`; `tests/test_mehteran_web.py` checks this.
 
 The website is in `website/`, made with [Docusaurus](https://docusaurus.io). It needs Node.js 20 or later:
 
@@ -19,6 +19,9 @@ npm start -- --locale tr         # Turkish
 npm run build                    # both languages into website/build; a broken link or heading stops it
 ```
 
+- The three sections are the first links in the bar at the top, and each has its own menu (`website/scripts/sidebars.mjs`). GitHub and the guide inside Mehteran show all groups in one list.
+- The start page of the documentation on the website is `website/src/components/DocsHome.js`. It takes the place of `docs/<language>/README.md`, which GitHub and the guide inside Mehteran show. `website/src/css/docs.css` has the styles of the documentation pages.
+- **Older versions.** `website/older-versions.json` names them. `npm run build` takes the pages of each version in `here` from its git tag (`website/scripts/versions.mjs`) and shows them under `/docs/<version>/`, with a note that links to the newest version. The copies are not in the repository, so the tags must be on the computer: `git fetch --tags`. A version in `github` is a link to its files on GitHub.
 - The start page is `website/src/pages/index.js`, the footer `website/src/theme/Footer/`, the colours `website/src/css/custom.css`.
 - The figures of the reference pages are made by `scripts/docs_figures.py`: one function for each figure, with its texts in both languages. `python3 scripts/docs_figures.py` writes `docs/assets/figures/<name>-<en|tr>.svg`. Change the script, never a file. A figure is a plain SVG with its own style and CSS animations, so the same file works on GitHub, on the website and in Mehteran's guide. It follows the light or dark scheme, and stands still for a reader who asked for less motion. `tests/mehteran_figures_browser.py` (Playwright) checks that the files are up to date and that no text leaves its box.
 - In a page, a figure is a picture with its caption on the next line, between two `*`. The alternative text says what the figure shows, and the text of the page has the same facts: the search and the models read only the text.

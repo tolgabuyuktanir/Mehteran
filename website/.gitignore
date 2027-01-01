@@ -3,3 +3,8 @@
 /.docusaurus/
 # copied from docs/assets by scripts/assets.mjs
 /static/assets/
+# the documentation of older versions, taken from their git tags by scripts/versions.mjs
+/versioned_docs/
+/versioned_sidebars/
+/versions.json
+/i18n/tr/docusaurus-plugin-content-docs/

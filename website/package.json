@@ -4,7 +4,7 @@
   "private": true,
   "description": "The website of Mehteran: the start page and the documentation (docs/en, docs/tr), made with Docusaurus.",
   "scripts": {
-    "assets": "node scripts/domutils.mjs && node scripts/assets.mjs",
+    "assets": "node scripts/domutils.mjs && node scripts/assets.mjs && node scripts/versions.mjs",
     "start": "npm run assets && docusaurus start",
     "build": "npm run assets && docusaurus build",
     "serve": "docusaurus serve",

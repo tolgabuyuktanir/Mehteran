@@ -4,6 +4,8 @@
 
 Everything you need to install Mehteran, connect your AI tools, chat, run your projects, and run and build workflows. The [full reference](reference/web-interface.md) has every detail, the API and the internals.
 
+**New in version 0.5.0:** [handover to the next model](reference/handover.md), [several chats in one folder](reference/parallel-work.md), [a library of skills, plugins and hooks](use/toolbox.md#what-comes-with-mehteran), and [the architecture in animated figures](reference/architecture.md). These pages describe the newest version; the [website](https://tolgabuyuktanir.github.io/Mehteran/docs/) has the older ones in its version menu.
+
 ## Why Mehteran
 
 **All your AI tools in one place, on your computer.**
@@ -84,6 +86,21 @@ The interface has four tabs: **Workflows** (the library and the editor), **Runs*
 - [Privacy and security](help/security.md)
 - [Command line](help/command-line.md)
 
+### Technical: inside Mehteran
+
+- [Architecture](reference/architecture.md)
+- [How a run works](reference/how-a-run-works.md)
+- [Parallel work from the inside](reference/parallel-work.md)
+- [Handover at a usage limit](reference/handover.md)
+- [The memory from the inside](reference/memory.md)
+- [Security design](reference/security.md)
+
+### Technical: the code
+
+- [Development](reference/development.md)
+- [Shared code](reference/shared-code.md)
+- [Chat routes](reference/chat-api.md)
+
 ### Reference: the app
 
 - [Start and update](reference/launch.md)
@@ -103,15 +120,11 @@ The interface has four tabs: **Workflows** (the library and the editor), **Runs*
 - [Plugins](reference/plugins.md)
 - [Hooks](reference/hooks.md)
 - [Adding and finding](reference/adding.md)
-- [Memory](reference/memory.md)
 - [Team](reference/team.md)
 - [Local models with tools](reference/local-models-with-tools.md)
 - [Suggestions](reference/suggestions.md)
 - [Scheduled messages](reference/scheduled-messages.md)
 - [Undo of file changes](reference/undo.md)
-- [Parallel work from the inside](reference/parallel-work.md)
-- [Handover at a usage limit](reference/handover.md)
-- [Chat routes](reference/chat-api.md)
 
 ### Reference: AI tools
 
@@ -123,7 +136,6 @@ The interface has four tabs: **Workflows** (the library and the editor), **Runs*
 ### Reference: workflows
 
 - [Workflow file reference](reference/workflow-file.md)
-- [How a run works](reference/how-a-run-works.md)
 - [Built-in templates](reference/templates.md)
 - [Browser agent steps](reference/browser-agent.md)
 - [Connections and skills in AI steps](reference/step-connections.md)
@@ -134,7 +146,3 @@ The interface has four tabs: **Workflows** (the library and the editor), **Runs*
 
 - [Command line reference](reference/command-line.md)
 - [The data folder](reference/data.md)
-- [Security design](reference/security.md)
-- [Shared code](reference/shared-code.md)
-- [Development](reference/development.md)
-- [The book translation](reference/book-translation.md)

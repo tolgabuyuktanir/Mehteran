@@ -59,7 +59,6 @@ html { scroll-behavior: smooth; }
 .theme-doc-markdown { max-width: 760px; }
 .theme-doc-markdown a:not(.hash-link) { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
 .theme-doc-markdown a:hover { text-decoration-color: currentColor; }
-.theme-doc-markdown h2 { margin-top: 2.4rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
 .theme-doc-markdown img { display: block; border: 1px solid var(--line); border-radius: var(--radius); }
 /* the figures (docs/assets/figures): on a phone they scroll sideways, for smaller texts could not be read; a small file is in the page itself */
 .theme-doc-markdown p:has(> img:is([src*=".svg"], [src^="data:image/svg"])) { overflow-x: auto; }
@@ -72,5 +71,4 @@ html { scroll-behavior: smooth; }
 .theme-doc-markdown :is(th, td) code { overflow-wrap: normal; }
 .theme-doc-markdown th { text-align: start; }
 .menu__link { font-size: .9rem; }
-.menu__list-item-collapsible .menu__link { font-weight: 600; }
 .table-of-contents { font-size: .82rem; }
