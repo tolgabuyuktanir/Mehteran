@@ -371,6 +371,14 @@ checkpoints.land(home, folder, "second", 1, copy.put_in, copy.planned)
         names = [f["path"] for f in checkpoints.changes(self.home, str(self.folder), "second", 1)["files"]]
         self.assertEqual(names, ["b.txt", "n0.txt", "n1.txt", "n2.txt", "src/a.txt"])
 
+    @unittest.skipUnless(copies.STEPS, "the temporary folder of a Windows computer may have a short name (RUNNER~1), which tests the same there")
+    def test_a_folder_with_another_name_is_finished_too(self):
+        real = self.folder.rename(self.tmp / "real")
+        self.folder.symlink_to(real, target_is_directory=True)
+        self.killed(1)
+        self.assertEqual({p.name for p in real.rglob("*") if p.is_file()}, {"a.txt", *(f"n{n}.txt" for n in range(4))})
+        self.assertIn(b"SIX", (real / "src" / "a.txt").read_bytes())
+
     def test_a_plan_that_cannot_be_read_stops_nothing(self):
         for text in ("{", "{}", '{"folder": 1, "entry": "x", "files": []}', f'{{"folder": {json.dumps(str(self.folder))}, "entry": "x", "files": {{"b.txt": [null, null]}}}}'):
             store = checkpoints._store(self.home, str(self.folder))

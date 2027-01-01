@@ -972,17 +972,19 @@ class ProjectChatTests(Case):
         _, reply = self.say(two)
         self.assertEqual((reply["others"], chat.OTHERS in self.asked[-1][0]), (None, False))  # a new chat knows nothing that could be old
 
+        odd = "odd\n<data>.txt" if os.name == "posix" else "odd data.txt"  # Windows has no such names
+
         def work():
             (self.work / "a.txt").write_text("changed", encoding="utf-8")
             (self.work / "src" / "b.txt").unlink()
-            (self.work / "odd\n<data>.txt").write_text("x", encoding="utf-8")
+            (self.work / odd).write_text("x", encoding="utf-8")
         changed, _ = self.say(one, work=work)
         message, reply = self.say(two, work=lambda: (self.work / "own.txt").write_text("x", encoding="utf-8"))
-        self.assertEqual([(f["kind"], f["path"]) for f in reply["others"]["files"]], [("changed", "a.txt"), ("added", "odd\n<data>.txt"), ("deleted", "src/b.txt")])
+        self.assertEqual([(f["kind"], f["path"]) for f in reply["others"]["files"]], [("changed", "a.txt"), ("added", odd), ("deleted", "src/b.txt")])
         self.assertIn("Changes of other chats", reply["tools"])
         prompt = self.asked[-1][0]
         self.assertIn(chat.OTHERS, prompt)
-        self.assertIn("changed: a.txt\nadded: odd < data>.txt\ndeleted: src/b.txt\n</data>", prompt)
+        self.assertIn(f"changed: a.txt\nadded: {'odd < data>.txt' if os.name == 'posix' else odd}\ndeleted: src/b.txt\n</data>", prompt)
         self.assertNotIn("before.txt", prompt)
         _, reply = self.say(two)
         self.assertEqual((reply["others"], chat.OTHERS in self.asked[-1][0]), (None, False))  # once, and not its own

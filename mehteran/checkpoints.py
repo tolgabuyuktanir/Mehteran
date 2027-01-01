@@ -429,7 +429,7 @@ def finish(home: Path, bring) -> None:
                     tried.update(state[1] for state in states if state)
                     before, wanted = (_content(store, state[1]) if state else None for state in states)
                     try:
-                        done = any(bring(Path(folder), path, before, wanted, (states[1] or states[0])[2], note) for _ in range(3))
+                        done = any(bring(Path(folder).resolve(), path, before, wanted, (states[1] or states[0])[2], note) for _ in range(3))
                     except (OSError, ValueError):
                         done = False
                     if not done:
