@@ -109,6 +109,7 @@ The interface has four tabs: **Workflows** (the library and the editor), **Runs*
 - [Suggestions](reference/suggestions.md)
 - [Scheduled messages](reference/scheduled-messages.md)
 - [Undo of file changes](reference/undo.md)
+- [Parallel work from the inside](reference/parallel-work.md)
 - [Chat routes](reference/chat-api.md)
 
 ### Reference: AI tools

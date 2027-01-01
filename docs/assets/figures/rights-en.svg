@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 262" width="760" height="262" role="img" aria-label="The rights of a request only shrink on the way from the user&#x27;s message to a task" lang="en">
+<title>The rights of a request only shrink on the way from the user&#x27;s message to a task</title>
+<style>svg{--bg:#fefdfb;--soft:#f0ece5;--line:#cfcabf;--ink:#161f30;--muted:#5a6475;--a:#2151af;--a-soft:#dbe9ff;--b:#915c08;--b-soft:#fae9ce;--good:#1c6d51;--good-soft:#d3f0e2;--bad:#a3362b;--bad-soft:#f9dfd9;}@media(prefers-color-scheme:dark){svg{--bg:#121824;--soft:#1a2230;--line:#3a4459;--ink:#e4e8ef;--muted:#9aa5b8;--a:#81aaf7;--a-soft:#1d2d4c;--b:#e4ac59;--b-soft:#3a2b16;--good:#6cc29e;--good-soft:#193429;--bad:#ee9a8c;--bad-soft:#44201b;}}text{font:13px ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;fill:var(--ink)}.t{font-weight:600}.s{font-size:11.5px;fill:var(--muted)}.m{font:11.5px ui-monospace,"SF Mono",Menlo,Consolas,monospace;fill:var(--muted)}.halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}.ground{fill:var(--bg);stroke:var(--line)}.box{fill:var(--bg);stroke:var(--line);stroke-width:1.3}.plain{fill:var(--soft);stroke:none}.a{fill:var(--a-soft);stroke:var(--a)}.b{fill:var(--b-soft);stroke:var(--b)}.good{fill:var(--good-soft);stroke:var(--good)}.bad{fill:var(--bad-soft);stroke:var(--bad)}.ghost{fill:none;stroke:var(--muted);stroke-dasharray:5 5}.w{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.w.wa{stroke:var(--a)}.w.wb{stroke:var(--b)}.w.wgood{stroke:var(--good)}.w.wbad{stroke:var(--bad)}.dash{stroke-dasharray:5 5}.ca{fill:var(--a)}.cb{fill:var(--b)}.cgood{fill:var(--good)}.cbad{fill:var(--bad)}.cmuted{fill:var(--muted)}.on{fill:var(--bg);font-weight:600;font-size:11.5px}.under{font-weight:600;font-size:11.5px}.lit{fill:none;stroke-width:2.6;opacity:0}.lit.la{stroke:var(--a)}.lit.lb{stroke:var(--b)}.lit.lgood{stroke:var(--good)}.lit.lbad{stroke:var(--bad)}.tok{opacity:0}@keyframes k1{0%{clip-path:inset(0 100% 0 0)}3.333%{clip-path:inset(0 100% 0 0)}17.78%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k1{animation:k1 9s linear infinite}@keyframes k2{0%{clip-path:inset(0 100% 0 0)}3.333%{clip-path:inset(0 100% 0 0)}17.78%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k2{animation:k2 9s linear infinite}@keyframes k3{0%{clip-path:inset(0 100% 0 0)}3.333%{clip-path:inset(0 100% 0 0)}17.78%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k3{animation:k3 9s linear infinite}@keyframes k4{0%{clip-path:inset(0 100% 0 0)}25.56%{clip-path:inset(0 100% 0 0)}40%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k4{animation:k4 9s linear infinite}@keyframes k5{0%{clip-path:inset(0 100% 0 0)}25.56%{clip-path:inset(0 100% 0 0)}40%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k5{animation:k5 9s linear infinite}@keyframes k6{0%{clip-path:inset(0 100% 0 0)}47.78%{clip-path:inset(0 100% 0 0)}62.22%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k6{animation:k6 9s linear infinite}@keyframes k7{0%{clip-path:inset(0 100% 0 0)}47.78%{clip-path:inset(0 100% 0 0)}62.22%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k7{animation:k7 9s linear infinite}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x=".5" y=".5" width="759" height="261" rx="12" class="ground"/>
+<text x="24" y="117" class="t">Folder</text>
+<text x="24" y="159" class="t">Paid</text>
+<text x="24" y="201" class="t">Privacy</text>
+<rect x="112" y="24" width="196" height="206" rx="9" class="box"/>
+<text x="210" y="50" text-anchor="middle" class="t">Your message</text>
+<text x="210" y="67" text-anchor="middle" class="s">what you chose</text>
+<rect x="135" y="98" width="150" height="28" rx="7" class="plain"/>
+<text x="147" y="116.5" class="under">edit</text>
+<g class="k1" aria-hidden="true"><rect x="135" y="98" width="150" height="28" rx="7" class="ca"/>
+<text x="147" y="116.5" class="on">edit</text>
+</g>
+<rect x="135" y="140" width="150" height="28" rx="7" class="plain"/>
+<text x="147" y="158.5" class="under">named by you</text>
+<g class="k2" aria-hidden="true"><rect x="135" y="140" width="150" height="28" rx="7" class="ca"/>
+<text x="147" y="158.5" class="on">named by you</text>
+</g>
+<rect x="135" y="182" width="150" height="28" rx="7" class="plain"/>
+<text x="147" y="200.5" class="under">as chosen</text>
+<g class="k3" aria-hidden="true"><rect x="135" y="182" width="150" height="28" rx="7" class="ca"/>
+<text x="147" y="200.5" class="on">as chosen</text>
+</g>
+<rect x="328" y="24" width="196" height="206" rx="9" class="box"/>
+<text x="426" y="50" text-anchor="middle" class="t">A task that edits</text>
+<text x="426" y="67" text-anchor="middle" class="m">narrow()</text>
+<rect x="351" y="98" width="150" height="28" rx="7" class="plain"/>
+<text x="363" y="116.5" class="under">edit</text>
+<g class="k4" aria-hidden="true"><rect x="351" y="98" width="150" height="28" rx="7" class="cb"/>
+<text x="363" y="116.5" class="on">edit</text>
+</g>
+<rect x="351" y="140" width="150" height="28" rx="7" class="plain"/>
+<text x="363" y="158.5" class="s">nothing</text>
+<rect x="351" y="182" width="150" height="28" rx="7" class="plain"/>
+<text x="363" y="200.5" class="under">the same</text>
+<g class="k5" aria-hidden="true"><rect x="351" y="182" width="150" height="28" rx="7" class="cb"/>
+<text x="363" y="200.5" class="on">the same</text>
+</g>
+<path d="M310 127L325 127" class="w"/>
+<path d="M326.0 127.0L317.0 131.5L317.0 122.5Z" class="cmuted"/>
+<rect x="544" y="24" width="196" height="206" rx="9" class="box"/>
+<text x="642" y="50" text-anchor="middle" class="t">A task that reads</text>
+<text x="642" y="67" text-anchor="middle" class="m">narrow()</text>
+<rect x="567" y="98" width="150" height="28" rx="7" class="plain"/>
+<text x="579" y="116.5" class="under">read</text>
+<g class="k6" aria-hidden="true"><rect x="567" y="98" width="90" height="28" rx="7" class="cb"/>
+<text x="579" y="116.5" class="on">read</text>
+</g>
+<rect x="567" y="140" width="150" height="28" rx="7" class="plain"/>
+<text x="579" y="158.5" class="s">nothing</text>
+<rect x="567" y="182" width="150" height="28" rx="7" class="plain"/>
+<text x="579" y="200.5" class="under">the same</text>
+<g class="k7" aria-hidden="true"><rect x="567" y="182" width="150" height="28" rx="7" class="cb"/>
+<text x="579" y="200.5" class="on">the same</text>
+</g>
+<path d="M526 127L541 127" class="w"/>
+<path d="M542.0 127.0L533.0 131.5L533.0 122.5Z" class="cmuted"/>
+<text x="380" y="249" text-anchor="middle" class="s">A wider value is an error in the code, not a question to the user.</text>
+</svg>

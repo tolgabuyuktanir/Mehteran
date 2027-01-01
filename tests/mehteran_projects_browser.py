@@ -42,6 +42,11 @@ with TemporaryDirectory() as tmp:
     def call(where, turn, prompt, about, stem, **more):  # the fake tools change no files
         if "Bring docs/status.md" in prompt.rsplit("chapter", 1)[-1]:
             (folder / "docs" / "status.md").write_text("# Status\n\n## Now\n\nThe first chapter is written.\n", encoding="utf-8")
+        elif "BOTH" in prompt.rsplit("chapter", 1)[-1]:  # a second chat, in its copy, and the first one in the folder
+            (folder / "chapter-1.md").write_text("# The drum\n\nIt is very loud.\n", encoding="utf-8")
+            (Path(turn.place) / "chapter-1.md").write_text("# The drum\n\nIt is quiet.\n", encoding="utf-8")
+            (Path(turn.place) / "horn.md").write_text("# The horn\n", encoding="utf-8")
+            time.sleep(2)
         elif "change" in prompt:
             (folder / "chapter-1.md").write_text("# The drum\n\nIt is loud.\n", encoding="utf-8")
             rules = folder / "AGENTS.md"
@@ -260,7 +265,7 @@ with TemporaryDirectory() as tmp:
             first_chat = page.locator(".chat-row.in-project").get_attribute("data-id")
             field, waits = page.locator("#chat-input"), page.locator(".chat-queue li")
             other_turn = Turn("0" * 12, 1, "claude", Path(tmp) / "other", Request())
-            other_turn.where, other_turn.edits = str(folder.resolve()), True
+            other_turn.where, other_turn.edits = str(folder.resolve().parent), True  # one that holds the folder: no copy helps there
             app.chats.turns["0" * 12] = other_turn
             page.goto(f"http://127.0.0.1:{port}/#chat/project/{own}")
             page.reload()
@@ -295,7 +300,68 @@ with TemporaryDirectory() as tmp:
             del app.chats.turns["0" * 12]
             page.locator(".chat-msg.assistant").nth(1).wait_for()
             assert page.locator(".chat-queue").is_hidden()
+            # "Try again" and "Edit" wait too: one of them at a time, before a message that was written later
+            app.chats.turns["0" * 12] = other_turn
+            page.get_by_role("button", name="Try again with").click()
+            page.locator(".chat-retry-pick").get_by_role("button", name="Try again", exact=True).click()
+            waits.filter(has_text="↻ once more").get_by_text("waits for another chat").wait_for()
+            assert "Another chat" not in page.locator("#toast").text_content()
+            field.fill("and then this")
+            field.press("Enter")
+            waits.filter(has_text="and then this").wait_for()
+            page.locator(".chat-msg.user").last.hover()
+            page.locator(".chat-edit:visible").click()
+            page.locator(".chat-edit-text").fill("once more, edited")
+            page.locator(".chat-edit-text").press("Enter")
+            waits.filter(has_text="↻ once more, edited").wait_for()
+            page.locator(".chat-edit-box").wait_for(state="detached")
+            assert ["edited" in text for text in waits.locator(".chat-queued-text").all_inner_texts()] == [True, False]
+            shot("retry-waits")
+            page.wait_for_timeout(3500)  # a new try, refused again
+            assert waits.count() == 2 and len(app.chats.messages(made)) == 4
+            del app.chats.turns["0" * 12]
+            page.locator(".chat-msg.assistant").nth(2).wait_for()
+            end = time.time() + 10
+            while (app.chats.busy(made) or len(app.chats.messages(made)) < 6) and time.time() < end:
+                page.wait_for_timeout(100)
+            assert [m["text"] for m in app.chats.messages(made) if m["role"] == "user"][1:] == ["once more, edited", "and then this"]
+            assert page.locator(".chat-msg.user").count() == 3 and page.locator(".chat-queue").is_hidden()
+            # a retry that waits goes away when the user tries again and that one is taken at once: one answer, not two
+            again = page.locator(".chat-retry-pick").get_by_role("button", name="Try again", exact=True)
+            app.chats.turns["0" * 12] = other_turn
+            page.get_by_role("button", name="Try again with").click()
+            again.click()
+            waits.filter(has_text="↻ and then this").wait_for()
+            page.get_by_role("button", name="Try again with").click()
+            last = app.chats.messages(made)[-1]["id"]
+            del app.chats.turns["0" * 12]
+            again.click()
+            page.wait_for_timeout(4500)
+            assert page.locator(".chat-queue").is_hidden()
+            assert [m["id"] for m in app.chats.messages(made)][-1] == last + 1, app.chats.messages(made)
             app.chats.delete(made)
+            # another chat changes files in this very folder: the message does not wait, it works in a copy
+            other_turn.where = str(folder.resolve())
+            app.chats.turns["0" * 12] = other_turn
+            page.goto(f"http://127.0.0.1:{port}/#chat/project/{own}")
+            page.reload()
+            page.locator(".project-start").wait_for()
+            (folder / "chapter-1.md").write_text("# The drum\n\nIt is loud.\n", encoding="utf-8")
+            field.fill("chapter: BOTH")
+            field.press("Enter")
+            page.locator(".streaming .chat-apart").wait_for()
+            shot("apart-running")
+            reply = page.locator(".chat-msg.assistant:not(.streaming)")
+            reply.wait_for()
+            assert page.locator(".chat-queue").is_hidden() and reply.locator(".chat-apart").count() == 1
+            assert reply.locator(".chat-changes .change-path").all_inner_texts() == ["horn.md"]
+            reply.locator(".chat-task-left summary").click()
+            assert "+It is quiet." in reply.locator(".chat-task-left .change-diff .add").all_inner_texts()
+            assert reply.locator(".chat-made a[download='chapter-1.md']").count() == 1
+            shot("apart-left")
+            assert (folder / "chapter-1.md").read_text(encoding="utf-8").endswith("very loud.\n") and (folder / "horn.md").is_file()
+            del app.chats.turns["0" * 12]
+            app.chats.delete(page.evaluate("chat.id"))
             page.goto(f"http://127.0.0.1:{port}/#chat/{first_chat}")
             page.reload()
 

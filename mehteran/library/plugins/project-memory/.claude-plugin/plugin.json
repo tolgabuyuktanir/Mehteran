@@ -1,0 +1,7 @@
+{
+  "name": "project-memory",
+  "displayName": "Project memory",
+  "version": "1.0.0",
+  "description": "Keeps the state of a project in its folder: docs/status.md, one file for each decision, and a handoff note for the next session.",
+  "author": {"name": "Mehteran"}
+}

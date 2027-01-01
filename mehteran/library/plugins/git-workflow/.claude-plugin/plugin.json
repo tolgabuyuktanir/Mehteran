@@ -1,0 +1,7 @@
+{
+  "name": "git-workflow",
+  "displayName": "Git workflow",
+  "version": "1.0.0",
+  "description": "Commit messages, pull request descriptions and changelogs written from the real changes in Git.",
+  "author": {"name": "Mehteran"}
+}

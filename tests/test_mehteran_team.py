@@ -99,25 +99,25 @@ class TeamCase(HomeCase):
 
 class TeamTests(TeamCase):
     def test_the_plan_waits_and_no_task_runs_before_the_user_starts_it(self):
-        self.write_plan(task("a", "fake/small"), task("b", "claude"), task("c", "fake", needs=["a", "b"]))
+        self.write_plan(task("a", "fake/small"), task("b", "claude"), task("c", "fake/small", needs=["a", "b"]))
         user, reply = self.ask()
         self.assertIs(user["team"], True)
         self.assertEqual((reply["status"], reply["text"], reply["model"]), ("ok", "Split in parts.", "fake/large"))
         plan = reply["team"]
         self.assertEqual((plan["status"], plan["lead"]), ("proposed", "fake/large"))
         self.assertEqual([(t["id"], t["model"], t["needs"], t["status"]) for t in plan["tasks"]],
-                         [("t1", "fake/small", [], "waiting"), ("t2", "claude", [], "waiting"), ("t3", "fake", ["t1", "t2"], "waiting")])
+                         [("t1", "fake/small", [], "waiting"), ("t2", "claude", [], "waiting"), ("t3", "fake/small", ["t1", "t2"], "waiting")])
         self.assertFalse((self.turn() / "tasks").exists(), "nothing is sent before the user starts the plan")
         prompt = (self.turn() / "prompt.txt").read_text(encoding="utf-8")
-        for name in NAMES:
-            self.assertIn(f"- {name} (", prompt)
+        for name in NAMES:  # the lead chooses a model: the name of a tool alone is there only when no model of it is known
+            (self.assertNotIn if name == "fake" else self.assertIn)(f"- {name} (", prompt)
         self.assertEqual(self.tags().count("Compare_the_two_versions_PLAN"), 0)  # only the plan call was made
         self.assertEqual(len(self.calls()), 1)
 
     def test_the_tasks_run_and_the_lead_answers_from_their_results(self):
         self.write_plan(task("a", "fake/small", "List the changes. SLEEP=1", title="Changes"),
                         task("b", "claude", "List the risks. SLEEP=1", title="Risks"),
-                        task("c", "fake", "Check both.", needs=["a", "b"], title="Check"))
+                        task("c", "fake/small", "Check both.", needs=["a", "b"], title="Check"))
         self.ask()
         self.chats.team_start(self.conv)
         seen = self.wait_for(lambda: (lambda st: st if st["team"] and all(t["status"] == "running" for t in st["team"]["tasks"][:2]) else None)(
@@ -145,7 +145,7 @@ class TeamTests(TeamCase):
         self.assertTrue(third.rstrip().endswith("Check both."))
         # the lead's last call: the conversation, then every result as data
         last = (self.turn() / "prompt.txt").read_text(encoding="utf-8")
-        for part in ("Compare the two versions.", "result of the task 'Check' (fake)", "the team has finished"):
+        for part in ("Compare the two versions.", "result of the task 'Check' (fake/small)", "the team has finished"):
             self.assertIn(part, last)
         self.assertNotIn("MEMORY:", last, "a team turn proposes no fact")
 
@@ -193,7 +193,7 @@ class TeamTests(TeamCase):
     def test_a_failed_task_does_not_stop_the_others(self):
         fail = self.tmp / "never"  # a counter that never reaches 9: the task fails on every call
         self.write_plan(task("a", "fake/small", f"FAIL=9:{fail}", title="Broken"), task("b", "claude", title="Fine"),
-                        task("c", "fake", needs=["a"], title="Needs broken"))
+                        task("c", "fake/small", needs=["a"], title="Needs broken"))
         self.ask()
         reply = self.run_plan()[-1]
         tasks = reply["team"]["tasks"]
@@ -213,7 +213,7 @@ class TeamTests(TeamCase):
         self.assertIn("No task of the team gave a result", reply["error"])
 
     def test_stop_ends_every_task(self):
-        self.write_plan(task("a", "fake/small", "SLEEP=30"), task("b", "claude", "SLEEP=30"), task("c", "fake", needs=["a"]))
+        self.write_plan(task("a", "fake/small", "SLEEP=30"), task("b", "claude", "SLEEP=30"), task("c", "fake/small", needs=["a"]))
         self.ask()
         self.chats.team_start(self.conv)
         self.wait_for(lambda: (self.chats.state(self.conv)["team"] or {"tasks": [{"status": ""}]})["tasks"][0]["status"] == "running")
@@ -231,7 +231,7 @@ class TeamTests(TeamCase):
 
     def test_answer_now_ends_the_slow_tasks_and_the_lead_answers_from_the_results(self):
         self.write_plan(task("a", "fake/small", "Quick. SLEEP=1", title="Quick"), task("b", "claude", "SLEEP=30", title="Slow"),
-                        task("c", "fake", needs=["b"], title="After slow"))
+                        task("c", "fake/small", needs=["b"], title="After slow"))
         self.ask()
         self.chats.team_start(self.conv)
         self.refused(lambda: self.chats.team_now(self.conv), "No task has a result")  # nothing to answer from yet
@@ -352,7 +352,7 @@ class SlowTaskTests(TeamCase):
         self.conv = self.chats.create()["id"]
 
     def test_a_running_task_shows_its_text_and_answer_now_keeps_it(self):
-        self.write_plan(task("a", "codex", title="Quick"), task("b", "claude", "STREAM=100:0.3", title="Slow"),
+        self.write_plan(task("a", "codex", title="Quick"), task("b", "claude/haiku", "STREAM=100:0.3", title="Slow"),
                         task("c", "codex", "SLEEP=30", title="Silent"))
         self.ask(model="codex")
         self.chats.team_start(self.conv)
@@ -371,7 +371,7 @@ class SlowTaskTests(TeamCase):
         self.assertIn("gave no result (say so if the answer is weaker for it): Silent", last)
 
     def test_a_task_ends_at_its_time_limit_and_its_text_reaches_the_lead(self):
-        self.write_plan(task("a", "claude", "STREAM=100:0.3", title="Endless"))
+        self.write_plan(task("a", "claude/haiku", "STREAM=100:0.3", title="Endless"))
         self.ask(model="codex")
         started = time.time()
         with mock.patch.object(team, "TASK_SECONDS", 4):

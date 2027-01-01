@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 424" width="760" height="424" role="img" aria-label="Chat A works in the folder; chat B starts later, works in a copy, and its changes are joined into the folder at the end" lang="en">
+<title>Chat A works in the folder; chat B starts later, works in a copy, and its changes are joined into the folder at the end</title>
+<style>svg{--bg:#fefdfb;--soft:#f0ece5;--line:#cfcabf;--ink:#161f30;--muted:#5a6475;--a:#2151af;--a-soft:#dbe9ff;--b:#915c08;--b-soft:#fae9ce;--good:#1c6d51;--good-soft:#d3f0e2;--bad:#a3362b;--bad-soft:#f9dfd9;}@media(prefers-color-scheme:dark){svg{--bg:#121824;--soft:#1a2230;--line:#3a4459;--ink:#e4e8ef;--muted:#9aa5b8;--a:#81aaf7;--a-soft:#1d2d4c;--b:#e4ac59;--b-soft:#3a2b16;--good:#6cc29e;--good-soft:#193429;--bad:#ee9a8c;--bad-soft:#44201b;}}text{font:13px ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;fill:var(--ink)}.t{font-weight:600}.s{font-size:11.5px;fill:var(--muted)}.m{font:11.5px ui-monospace,"SF Mono",Menlo,Consolas,monospace;fill:var(--muted)}.halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}.ground{fill:var(--bg);stroke:var(--line)}.box{fill:var(--bg);stroke:var(--line);stroke-width:1.3}.plain{fill:var(--soft);stroke:none}.a{fill:var(--a-soft);stroke:var(--a)}.b{fill:var(--b-soft);stroke:var(--b)}.good{fill:var(--good-soft);stroke:var(--good)}.bad{fill:var(--bad-soft);stroke:var(--bad)}.ghost{fill:none;stroke:var(--muted);stroke-dasharray:5 5}.w{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.w.wa{stroke:var(--a)}.w.wb{stroke:var(--b)}.w.wgood{stroke:var(--good)}.w.wbad{stroke:var(--bad)}.dash{stroke-dasharray:5 5}.ca{fill:var(--a)}.cb{fill:var(--b)}.cgood{fill:var(--good)}.cbad{fill:var(--bad)}.cmuted{fill:var(--muted)}.on{fill:var(--bg);font-weight:600;font-size:11.5px}.under{font-weight:600;font-size:11.5px}.lit{fill:none;stroke-width:2.6;opacity:0}.lit.la{stroke:var(--a)}.lit.lb{stroke:var(--b)}.lit.lgood{stroke:var(--good)}.lit.lbad{stroke:var(--bad)}.tok{opacity:0}@keyframes k1{0%{clip-path:inset(0 100% 0 0)}1.538%{clip-path:inset(0 100% 0 0)}87.69%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k1{animation:k1 13s linear infinite}@keyframes k2{0%{clip-path:inset(0 100% 0 0)}25.38%{clip-path:inset(0 100% 0 0)}60.77%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k2{animation:k2 13s linear infinite}@keyframes k3{0%{opacity:0;offset-distance:0%}12.31%{opacity:0;offset-distance:0%}12.51%{opacity:1;offset-distance:0%}16.92%{opacity:1;offset-distance:100%}17.72%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k3{animation:k3 13s linear infinite}@keyframes k4{0%{opacity:0;offset-distance:0%}41.54%{opacity:0;offset-distance:0%}41.74%{opacity:1;offset-distance:0%}46.15%{opacity:1;offset-distance:100%}46.95%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k4{animation:k4 13s linear infinite}@keyframes k5{0%{opacity:0;offset-distance:0%}21.54%{opacity:0;offset-distance:0%}21.74%{opacity:1;offset-distance:0%}26.15%{opacity:1;offset-distance:100%}26.95%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k5{animation:k5 13s linear infinite}@keyframes k6{0%{opacity:0;offset-distance:0%}62.31%{opacity:0;offset-distance:0%}62.51%{opacity:1;offset-distance:0%}67.69%{opacity:1;offset-distance:100%}68.49%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k6{animation:k6 13s linear infinite}@keyframes k7{0%{opacity:0;offset-distance:0%}71.54%{opacity:0;offset-distance:0%}71.74%{opacity:1;offset-distance:0%}76.15%{opacity:1;offset-distance:100%}76.95%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k7{animation:k7 13s linear infinite}@keyframes k8{0%{opacity:0}62.31%{opacity:0}64.31%{opacity:1}71.54%{opacity:1}74.54%{opacity:0}100%{opacity:0}}.k8{animation:k8 13s linear infinite}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x=".5" y=".5" width="759" height="423" rx="12" class="ground"/>
+<text x="128" y="32" class="s">time →</text>
+<text x="24" y="80" class="t">Chat A</text>
+<text x="24" y="156" class="t">The folder</text>
+<text x="24" y="232" class="t">The copy</text>
+<text x="24" y="296" class="t">Chat B</text>
+<rect x="128" y="58" width="608" height="32" rx="7" class="plain"/>
+<text x="140" y="78.5" class="under">works in the folder itself</text>
+<g class="k1" aria-hidden="true"><rect x="128" y="58" width="608" height="32" rx="7" class="ca"/>
+<text x="140" y="78.5" class="on">works in the folder itself</text>
+</g>
+<rect x="128" y="134" width="608" height="32" rx="7" class="box"/>
+<text x="142" y="154.5" class="m">app.py</text>
+<rect x="292" y="212" width="250" height="32" rx="7" class="box b"/>
+<text x="306" y="232.5" class="m">app.py</text>
+<rect x="292" y="276" width="250" height="32" rx="7" class="plain"/>
+<text x="304" y="296.5" class="under">works in its copy</text>
+<g class="k2" aria-hidden="true"><rect x="292" y="276" width="250" height="32" rx="7" class="cb"/>
+<text x="304" y="296.5" class="on">works in its copy</text>
+</g>
+<path d="M226 90L226 132" class="w wa"/>
+<path d="M226.0 133.0L221.5 124.0L230.5 124.0Z" class="ca"/>
+<circle r="6" class="tok ca k3" style="offset-path:path('M226 90L226 132')"/>
+<path d="M430 90L430 132" class="w wa"/>
+<path d="M430.0 133.0L425.5 124.0L434.5 124.0Z" class="ca"/>
+<circle r="6" class="tok ca k4" style="offset-path:path('M430 90L430 132')"/>
+<path d="M312 166L312 210" class="w wb"/>
+<path d="M312.0 211.0L307.5 202.0L316.5 202.0Z" class="cb"/>
+<path d="M360 276L360 246" class="w wb"/>
+<path d="M360.0 245.0L364.5 254.0L355.5 254.0Z" class="cb"/>
+<path d="M470 276L470 246" class="w wb"/>
+<path d="M470.0 245.0L474.5 254.0L465.5 254.0Z" class="cb"/>
+<path d="M528 212L528 168" class="w wgood"/>
+<path d="M528.0 167.0L532.5 176.0L523.5 176.0Z" class="cgood"/>
+<path d="M628 134L628 92" class="w wb"/>
+<path d="M628.0 91.0L632.5 100.0L623.5 100.0Z" class="cb"/>
+<circle r="6" class="tok cb k5" style="offset-path:path('M312 166L312 210')"/>
+<circle r="6" class="tok cgood k6" style="offset-path:path('M528 212L528 168')"/>
+<circle r="6" class="tok cb k7" style="offset-path:path('M628 134L628 92')"/>
+<rect x="289" y="131" width="450" height="38" rx="10" class="lit lgood k8"/>
+<circle cx="206" cy="112" r="10" class="ca"/>
+<text x="206" y="116" text-anchor="middle" class="on">1</text>
+<circle cx="292" cy="189" r="10" class="cb"/>
+<text x="292" y="193" text-anchor="middle" class="on">2</text>
+<circle cx="415" cy="262" r="10" class="cb"/>
+<text x="415" y="266" text-anchor="middle" class="on">3</text>
+<circle cx="548" cy="189" r="10" class="cgood"/>
+<text x="548" y="193" text-anchor="middle" class="on">4</text>
+<circle cx="648" cy="112" r="10" class="cb"/>
+<text x="648" y="116" text-anchor="middle" class="on">5</text>
+<circle cx="34" cy="342" r="10" class="ca"/>
+<text x="34" y="346" text-anchor="middle" class="on">1</text>
+<text x="52" y="346" class="s">A saves files while it works</text>
+<circle cx="400" cy="342" r="10" class="cb"/>
+<text x="400" y="346" text-anchor="middle" class="on">2</text>
+<text x="418" y="346" class="s">B&#x27;s message comes: Mehteran copies the folder</text>
+<circle cx="34" cy="369" r="10" class="cb"/>
+<text x="34" y="373" text-anchor="middle" class="on">3</text>
+<text x="52" y="373" class="s">B changes only its copy</text>
+<circle cx="400" cy="369" r="10" class="cgood"/>
+<text x="400" y="373" text-anchor="middle" class="on">4</text>
+<text x="418" y="373" class="s">B ends: joined line by line, under the folder&#x27;s lock</text>
+<circle cx="34" cy="396" r="10" class="cb"/>
+<text x="34" y="400" text-anchor="middle" class="on">5</text>
+<text x="52" y="400" class="s">A hears which files changed</text>
+</svg>

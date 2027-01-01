@@ -1,5 +1,17 @@
 # How a run works
 
+A run carries out the steps of a workflow. The engine (`mehteran/engine.py`) stores the state of each step in the database, so a run can be resumed after its program ended, and an approval waits without any program.
+
+![Steps start when the steps before them have ended; a step at a usage limit goes on with the next model, and an approval waits for a person](../../assets/figures/run-graph-en.svg)
+*An example: two models read the same document at the same time, then a person decides.*
+
+## The states of a step
+
+![The states of a step: pending, running, waiting for a limit or for a person, and the ways it ends](../../assets/figures/step-states-en.svg)
+*The states of a step, with the names that the API uses. “Cancel” is not drawn: a step that runs or waits then becomes `cancelled`.*
+
+## The rules
+
 - A node starts as soon as all nodes it is connected from have finished. Nodes that do not depend on each other run at the same time (at most 4 per run).
 - Each node has a number of retries and a timeout per attempt. A timeout or a cancel stops the model call together with the tool it started.
 - A model gets the prompt on stdin, in an empty temporary folder, through Mehteran's adapter of the tool (`mehteran/providers/base.py`), without the API keys that would bill an account. A provider given by its command (the settings file, see [Where the data is](data.md)) runs through `mehteran.common.calls.call_command`. Mehteran makes one attempt per call; the engine counts the retries.

@@ -109,6 +109,7 @@ Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **�
 - [Öneriler](reference/suggestions.md)
 - [Zamanlanmış mesajlar](reference/scheduled-messages.md)
 - [Dosya değişikliklerini geri alma](reference/undo.md)
+- [Paralel çalışmanın iç yapısı](reference/parallel-work.md)
 - [Sohbet yolları](reference/chat-api.md)
 
 ### Başvuru: yapay zekâ araçları

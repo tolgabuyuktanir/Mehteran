@@ -8,6 +8,7 @@ const siteUrl = (path, lang = document.documentElement.lang) =>
   `https://tolgabuyuktanir.github.io/Mehteran/${lang === "tr" ? "tr/" : ""}${path || ""}`;
 
 const GUIDE_LINK = "https://guide.invalid/";  // a link to another page while markdown.js renders; it keeps only web addresses
+const GUIDE_FIGURE = "guide-figure:";  // the place of a figure while markdown.js renders
 const guide = {lang: "", groups: [], pages: new Map(), page: "", words: []};
 
 const guideFold = (text) => text.toLocaleLowerCase(guide.lang).normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
@@ -59,14 +60,22 @@ function guideContents() {
 function showGuidePage(id, anchor) {
   const p = guide.pages.get(id), box = $("#guide-page");
   guide.page = id;
-  // Links to other pages become guide.invalid addresses; the pictures are on the website only.
-  const text = p.text.replace(/^\[?!\[.*(?:\n\*.*\*$)?/gm, "")
+  // Links to other pages become guide.invalid addresses. The figures are drawn below; the other pictures are on the website only.
+  const figures = [];
+  const text = p.text.replace(/^!\[(.*)\]\([./]+\/assets\/figures\/([a-z-]+\.svg)\)\n\*(.*)\*$/gm,
+    (all, alt, file, caption) => `${GUIDE_FIGURE}${figures.push({alt, file, caption}) - 1}`)
+    .replace(/^\[?!\[.*(?:\n\*.*\*$)?/gm, "")
     .replace(/\]\(([\w./-]+\.md)?(#[^)\s]+)?\)/g, (all, file, hash) => {
       const target = file ? new URL(file, GUIDE_LINK + id).pathname.slice(1).replace(/\.md$/, "") : id;
       return `](${GUIDE_LINK}${target}${hash || ""})`;
     });
   const page = Markdown.render(text);
   page.classList.add("docs-page");
+  page.querySelectorAll("p").forEach((el) => {
+    const figure = el.textContent.startsWith(GUIDE_FIGURE) && figures[Number(el.textContent.slice(GUIDE_FIGURE.length))];
+    if (figure) el.replaceWith(h("figure", {class: "guide-figure"}, h("div", {tabindex: "0", role: "group", "aria-label": figure.caption},
+      h("img", {src: `/figures/${figure.file}`, alt: figure.alt, width: "760"})), h("figcaption", {}, figure.caption)));
+  });
   page.querySelectorAll("td").forEach((cell) => {  // the players on the page of the band
     const [, player] = cell.textContent.match(/^<img src="[./]+\/assets\/band\/(\w+)\.svg"[^>]*>$/) || [];
     if (player in BAND) fill(cell, h("span", {class: "guide-player"}, musician(player)));

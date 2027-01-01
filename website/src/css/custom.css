@@ -61,6 +61,10 @@ html { scroll-behavior: smooth; }
 .theme-doc-markdown a:hover { text-decoration-color: currentColor; }
 .theme-doc-markdown h2 { margin-top: 2.4rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
 .theme-doc-markdown img { display: block; border: 1px solid var(--line); border-radius: var(--radius); }
+/* the figures (docs/assets/figures): on a phone they scroll sideways, for smaller texts could not be read; a small file is in the page itself */
+.theme-doc-markdown p:has(> img:is([src*=".svg"], [src^="data:image/svg"])) { overflow-x: auto; }
+.theme-doc-markdown p > img:is([src*=".svg"], [src^="data:image/svg"]) { width: 100%; min-width: 620px; border: 0; }
+.theme-doc-markdown p:has(> img:is([src*=".svg"], [src^="data:image/svg"])) > em { position: sticky; inset-inline-start: 0; }
 .theme-doc-markdown td img { max-width: none; border: 0; border-radius: 0; }
 .theme-doc-markdown p:has(> img, > a > img) > em { display: block; margin-top: 8px; font-style: normal; font-size: .875rem; color: var(--muted); }
 .theme-doc-markdown code { border: 0; overflow-wrap: anywhere; }

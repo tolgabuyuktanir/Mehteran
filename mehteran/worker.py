@@ -171,7 +171,8 @@ def _chat_call(job: dict, spec: dict, prompt: str, log: Path | None, provider: s
         try:
             _write(Path(chat["result"]), json.dumps({"session": info["session"], "resume_failed": bool(info["resume_failed"]),
                                                     "tools": [name for name, n in uses.items() if n > 0], "steps": out.calls,
-                                                    **({"blocked": True} if blocked else {})}))
+                                                    **({"blocked": True} if blocked else {}),
+                                                    **({"model": info["model"]} if info.get("model") else {})}))
         except OSError:
             pass  # the answer or the error is still written; the next turn then sends the whole context
 
@@ -248,6 +249,7 @@ def _with_tools(job: dict, spec: dict, prompt: str, model: str, out: toolstream.
     that the model may use."""
     from mehteran import connections, i18n, local_agent, ollama
     from mehteran.folder_tools import Files
+    from mehteran.providers import folder_news
     chat, end = job["chat"], time.time() + job["timeout"]
     messages, options = chat["messages"], spec.get("options") or {}
     needed = sum(len(m["content"]) for m in messages) // ollama.CHARS_PER_TOKEN
@@ -273,7 +275,8 @@ def _with_tools(job: dict, spec: dict, prompt: str, model: str, out: toolstream.
             livelog.append(log, f"· tool: {name}\n")
 
     try:
-        answer = local_agent.run(ask, messages, local_agent.Tools(files, calls, asked, chars), chars * 3 // 5, used)
+        answer = local_agent.run(ask, messages, local_agent.Tools(files, calls, asked, chars), chars * 3 // 5, used,
+                                 lambda: folder_news.take(chat["news"]) if chat.get("news") else "")
     finally:
         if calls:
             calls.close()

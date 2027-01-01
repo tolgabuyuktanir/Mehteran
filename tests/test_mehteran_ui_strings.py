@@ -24,8 +24,8 @@ UI_DIR = paths.CODE / "ui"
 def used_keys() -> set[str]:
     """Every text key the page uses: data-i18n* attributes, and S("key") / ternaries / with_* maps in the scripts."""
     keys = set(re.findall(r'data-i18n(?:-placeholder|-label)?="([a-z_0-9]+)"', (UI_DIR / "index.html").read_text(encoding="utf-8")))
-    for name in ("app.js", "editor.js", "canvas.js", "live.js", "langpicker.js", "history.js", "runs.js", "setup.js", "chat.js", "projects.js", "folders.js", "needs.js", "connections.js", "graph.js"):
-        js = (UI_DIR / name).read_text(encoding="utf-8")
+    for script in sorted(UI_DIR.glob("*.js")):  # every script: a new one is checked too
+        js = script.read_text(encoding="utf-8")
         keys |= set(re.findall(r'\bS\(\s*"([a-z_0-9]+)"', js))
         keys |= {k for pair in re.findall(r'\bS\([^()]*?\?\s*"([a-z_0-9]+)"\s*:\s*"([a-z_0-9]+)"', js) for k in pair}
         keys |= set(re.findall(r'"(with_[a-z]+)"', js))
@@ -52,6 +52,8 @@ class UiStringTests(unittest.TestCase):
         family += [f"ocr_lang_{code}" for code in ocr.LANGUAGES]  # the Setup tab's OCR language list
         from mehteran.nodes import REGISTRY
         family += ["node_simple_" + name.replace(".", "_") for name in REGISTRY]  # the simple node panel's sentence
+        from mehteran import addons
+        family += [f"hook_example_{one['name'].replace('-', '_')}{end}" for one in addons.library_hooks() for end in ("", "_about")]  # addons.js addonHookKey
         family += [f"category_{c}" for c in {schema.parse(p.read_text(encoding="utf-8")).data.get("category")
                                              for p in paths.BUILTIN_TEMPLATES.glob("*.yaml")}]
         self.assertEqual([k for k in family if k not in UI or not all(UI[k].values())], [])

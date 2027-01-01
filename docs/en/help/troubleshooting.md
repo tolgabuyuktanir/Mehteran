@@ -38,6 +38,23 @@ Install Tesseract OCR on the Setup tab, with the languages of the document.
 
 Click **Restart** on the message: Mehteran starts again with the new code and the page reloads. It waits while a run is going on. A Mehteran started before this button existed is restarted by hand once: close its terminal window and start it again.
 
+## A command in a chat has no network, or cannot read the folder
+
+On macOS the sandbox stops it: in the sandbox, commands have no network and can write only in the folder. `git push` and `npm install` do not work there. Commands of Antigravity CLI often cannot read your folder there either.
+
+1. Read what the command does. Without the sandbox it can change files outside the folder and use the network.
+2. If you trust it, click **Turn off for this chat** on the card under the reply (in a project that has the sandbox on: **Turn off for the whole project**), then **Go on**.
+
+If there is no card, turn off **Run commands in a sandbox** under the message box, or in the project settings. See [Chat](../use/chat.md#what-the-model-may-do-the-mode).
+
+## A message waits and is not sent
+
+Another chat is changing files in this folder, and a copy is not possible: the other chat works in a folder inside this one or around it, the mode is "Manual", or the folder is very large. The message goes when that chat ends. To send it now, stop the other chat. Messages in a queue also wait while you look at another chat: open their own chat to send them.
+
+## A team task of Antigravity CLI ends without an answer
+
+This can happen in a chat without a folder, when Antigravity tries to run a command there. The other tasks go on, and the lead still answers. If you need that task, send the message again and ask for another model for it.
+
 ## An AI tool fails after the tool was updated
 
 Run `./mehter doctor` (Windows: `mehter doctor`). It names each option of Mehteran's command that the tool no longer knows, and says whether the usage report can still be read.

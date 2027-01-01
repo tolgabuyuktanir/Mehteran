@@ -1,5 +1,17 @@
 # Bir çalıştırma nasıl işler
 
+Bir çalıştırma, iş akışının adımlarını yürütür. Motor (`mehteran/engine.py`) her adımın durumunu veritabanında saklar; bu yüzden programı kapanan bir çalıştırma sürdürülebilir ve onay adımı hiçbir program açık olmadan bekler.
+
+![Adımlar öncekiler bitince başlar; kullanım sınırına gelen adım sıradaki modelle sürer, onay adımı insanı bekler](../../assets/figures/run-graph-tr.svg)
+*Örnek: iki model aynı belgeyi aynı anda okur, sonra bir insan karar verir.*
+
+## Bir adımın durumları
+
+![Bir adımın durumları: bekliyor, çalışıyor, sınırı ya da insanı bekliyor ve bitiş yolları](../../assets/figures/step-states-tr.svg)
+*Bir adımın durumları, API'deki adlarıyla. “İptal” çizimde yoktur: çalışan ya da bekleyen adım o zaman `cancelled` olur.*
+
+## Kurallar
+
 - Bir düğüm, kendisine bağlı bütün düğümler bitince başlar. Birbirine bağlı olmayan düğümler aynı anda çalışır (bir çalıştırmada en çok 4).
 - Her düğümün bir tekrar deneme sayısı ve deneme başına bir süre sınırı vardır. Süre sınırı ya da iptal, model çağrısını başlattığı araçla birlikte durdurur.
 - Model, istemi boş bir geçici klasörde stdin üzerinden, Mehteran'ın o araç için bağdaştırıcısıyla (`mehteran/providers/base.py`) ve bir hesabı ücretlendirecek API anahtarları olmadan alır. Komutuyla verilen bir sağlayıcı (ayar dosyası, [Veriler nerede](data.md) bölümüne bakın) `mehteran.common.calls.call_command` ile çalışır. Mehteran her çağrıyı bir kez dener; tekrar denemeleri motor sayar.

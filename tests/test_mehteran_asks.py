@@ -3,6 +3,7 @@ and the undo. The lead is a script that starts the MCP server of its --mcp-confi
 
 import json
 import os
+import shutil
 import sys
 import threading
 import time
@@ -13,8 +14,9 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mehteran_support import HomeCase  # noqa: E402
 
-from mehteran import asks, connections, local_agent, nodes, projects, team  # noqa: E402
+from mehteran import asks, checkpoints, connections, copies, local_agent, nodes, projects, team  # noqa: E402
 from mehteran.chat import Chats  # noqa: E402
+from mehteran import providers as adapters  # noqa: E402
 from mehteran.engine import RunError  # noqa: E402
 
 MODELS = [{"name": "fake/small", "label": "Fake", "note": "the fastest", "local": False}, {"name": "fake", "label": "Fake", "note": "", "local": False}]
@@ -67,7 +69,7 @@ if server:
     server.stdin.close()
     server.wait(10)
 sid = argv[argv.index("--session-id") + 1] if "--session-id" in argv else argv[argv.index("--resume") + 1] if "--resume" in argv else "s"
-print(json.dumps({"type": "system", "subtype": "init", "session_id": sid}))
+print(json.dumps({"type": "system", "subtype": "init", "session_id": sid, **({"model": "claude-opus-5-6"} if "opus" in argv else {})}))
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": " | ".join(said), "session_id": sid}))
 '''
 
@@ -323,7 +325,65 @@ class TurnTests(HomeCase):
         reply = self.send(self.give(task("GIVE []", "lead/opus"), task("Hello", "lead/opus")))
         self.assertEqual([i["status"] for i in reply["asks"]], ["ok", "ok"])
         self.assertEqual(reply["asks"][0]["text"], "new | chat")
+        self.assertEqual((reply["asks"][0]["model"], reply["asks"][0]["ran"]), ("lead/opus", "claude-opus-5-6"))  # which Opus it was
         self.assertIn("not in the list", self.send(self.give(task("Hello", "lead")))["text"])
+
+    def test_two_leads_that_need_the_tool_of_each_other_do_not_wait_for_each_other(self):
+        pairs = [(self.chats.create()["id"], lead, helper) for lead, helper in (("lead", "other"), ("other", "lead"))]
+        began = time.time()
+        for conv, lead, helper in pairs:  # each tool takes one call at a time, and both leads hold theirs before they give a task
+            self.chats.send(conv, f"SLEEP 1.5\n{self.give(task('Hello', helper))}", lead, ask=True)
+        try:
+            self.wait_for(lambda: not self.chats.busy(), 30)
+        finally:
+            for conv, *_ in pairs:
+                self.chats.cancel(conv)
+        self.assertLess(time.time() - began, 25)
+        for conv, *_ in pairs:
+            reply = self.chats.messages(conv)[-1]
+            self.assertEqual((reply["status"], [i["status"] for i in reply["asks"]]), ("ok", ["ok"]), reply)
+
+    def test_a_task_gets_a_place_beside_only_when_leads_that_wait_for_tasks_hold_all(self):
+        def place(stop_after=0.5):
+            stop = threading.Event()
+            timer = threading.Timer(stop_after, stop.set)
+            timer.start()
+            try:
+                return self.chats._task_place("other", threading.Event(), stop)
+            except nodes.Aborted:
+                return None
+            finally:
+                timer.cancel()
+        held = adapters.slot("other", 1)
+        self.assertTrue(held.acquire(timeout=5))
+        self.addCleanup(held.release)
+        turn = mock.Mock(ask=True, model="other", asks=[])
+        with mock.patch.dict(self.chats.turns, {"x": turn}):
+            self.assertIsNone(place(), "a lead that has given no task may end soon, or has no place itself")
+            turn.asks = [{"status": "ok"}]
+            self.assertIsNone(place())
+            turn.asks = [{"status": "ok"}, {"status": "waiting"}]
+            beside = place()
+            self.assertIsNotNone(beside)
+            self.assertIsNone(place(), "one place beside them")
+            beside.release()
+
+    def test_a_task_for_a_tool_at_its_limit_does_not_wait_for_a_place(self):
+        held = adapters.slot("other", 1)
+        self.assertTrue(held.acquire(timeout=5))
+        self.addCleanup(held.release)
+        with mock.patch.object(self.eng, "known_limits", return_value={"other": time.time() + 3600}), self.assertRaises(nodes.KnownLimit):
+            self.chats._task_place("other", threading.Event(), threading.Event())
+
+    def test_a_task_waits_for_a_call_that_ends(self):
+        held = adapters.slot("other", 1)  # a step of a run, not a lead
+        self.assertTrue(held.acquire(timeout=5))
+        timer = threading.Timer(3, held.release)
+        timer.start()
+        self.addCleanup(timer.join)
+        reply = self.send(self.give(task("Hello", "other")))
+        self.assertEqual(reply["asks"][0]["status"], "ok")
+        self.assertGreater(reply["asks"][0]["seconds"], 1.5)
 
     def test_in_manual_a_task_only_reads(self):
         (self.folder / "a.txt").write_text("start\n")
@@ -379,6 +439,25 @@ class TurnTests(HomeCase):
         user = self.chats.messages(self.conv)[0]["id"]
         self.chats.undo(self.conv, user, self.chats.undo_plan(self.conv, user, False)["mark"], False)
         self.assertEqual([p.name for p in self.folder.iterdir()], ["a.txt"])
+
+    def test_a_lead_in_a_copy_gives_tasks_that_change_files(self):
+        """Another chat works in the folder: the tasks' changes come into the lead's copy, and all of them together into the folder."""
+        self.in_folder("edit")
+        (self.folder / "a.txt").write_text("start\n")
+        where, first = str(self.folder.resolve()), self.chats.create(access="edit", folder=str(self.folder))
+        self.chats._begin(self.chats.root / first["id"], 1, "lead", self.chats._request(first, "lead", False), first)
+        entry = checkpoints.begin(self.home, where, first["id"], 1)
+        (self.folder / "first.txt").write_text("first")
+        reply = self.send(self.give(*[task(f"WRITE {n}.txt {n}\nPWD {where}", "other", files="edit") for n in "xy"]), "WRITE lead.txt lead")
+        self.assertEqual((reply["status"], reply["apart"], reply["left"]), ("ok", True, []), reply["error"])
+        self.assertEqual([[f["path"] for f in i["changed"]] for i in reply["asks"]], [["x.txt"], ["y.txt"]])
+        self.assertEqual([f["path"] for f in reply["changes"]["files"]], ["lead.txt", "x.txt", "y.txt"])
+        checkpoints.end(self.home, where, entry)
+        self.assertEqual([f["path"] for f in checkpoints.changes(self.home, where, first["id"], 1)["files"]], ["first.txt"])
+        self.assertEqual({p.name for p in self.folder.iterdir()}, {"a.txt", "first.txt", "lead.txt", "x.txt", "y.txt"})
+        self.assertNotIn(str(copies._outside(self.home)), json.dumps(reply))  # the user never sees the place of the copy
+        self.assertEqual((list((self.home / "copies").iterdir()), list(copies._outside(self.home).iterdir())), ([], []))
+        shutil.rmtree(copies._outside(self.home))
 
     def test_a_follow_up_goes_on_with_the_session(self):
         self.in_folder("edit")

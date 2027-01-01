@@ -4,9 +4,11 @@ that ends its turn at a refusal."""
 
 import json
 import os
+import queue
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -222,6 +224,36 @@ class CodexTests(AcpCase):
             with self.assertRaises(base.CallError):
                 run([[("sleep", 60)]], 1.5)
             forget.assert_called_once_with(ID)
+
+    def agent(self, code, *args):
+        agent = acp.Agent([sys.executable, "-c", code, *args], dict(os.environ), self.tmp, lambda params: {}, lambda params, line: None, time.monotonic() + 60)
+        self.addCleanup(agent.kill)
+        return agent
+
+    def test_an_agent_that_still_talks_after_its_answer_stores_its_session(self):
+        stored = self.tmp / "stored"
+        agent = self.agent("""import json, sys
+sys.stdin.readline()
+print(json.dumps({"id": 1, "result": {}}), flush=True)
+for i in range(20 * %d):
+    print(json.dumps({"method": "session/update", "params": {"x": "y" * 1000}}), flush=True)
+sys.stdin.read()
+open(sys.argv[1], "w").close()""" % acp.WAITING, str(stored))
+        agent.call("session/prompt", {}, time.monotonic() + 20)
+        agent.close()
+        self.assertEqual((agent.proc.returncode, stored.exists()), (0, True))
+
+    def test_a_long_message_of_a_tool_that_mehteran_knows_is_read(self):
+        with mock.patch.object(acp, "LINE_CHARS", 1000):
+            agent = self.agent("import json; input(); print(json.dumps({'id': 1, 'result': {'file': 'x' * 5000}}), flush=True)")
+            self.assertEqual(len(agent.call("session/prompt", {}, time.monotonic() + 20)["file"]), 5000)
+
+    def test_the_end_is_told_also_when_the_queue_is_emptied_in_between(self):
+        agent = acp.Agent.__new__(acp.Agent)
+        agent.ended, agent.lines = threading.Event(), mock.Mock(put=mock.Mock(side_effect=[queue.Full, None]), get_nowait=mock.Mock(side_effect=queue.Empty))
+        agent.ended.set()
+        agent._put(None)
+        self.assertEqual(agent.lines.put.call_count, 2)
 
     def test_only_an_id_is_deleted(self):
         with mock.patch("mehteran.providers.codex.subprocess.run") as run:

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 322" width="760" height="322" role="img" aria-label="A1 mesajını geri almak, aynı sohbetin sonraki mesajını ve aynı dosyayı sonradan değiştiren başka sohbetin mesajını da geri alır" lang="tr">
+<title>A1 mesajını geri almak, aynı sohbetin sonraki mesajını ve aynı dosyayı sonradan değiştiren başka sohbetin mesajını da geri alır</title>
+<style>svg{--bg:#fefdfb;--soft:#f0ece5;--line:#cfcabf;--ink:#161f30;--muted:#5a6475;--a:#2151af;--a-soft:#dbe9ff;--b:#915c08;--b-soft:#fae9ce;--good:#1c6d51;--good-soft:#d3f0e2;--bad:#a3362b;--bad-soft:#f9dfd9;}@media(prefers-color-scheme:dark){svg{--bg:#121824;--soft:#1a2230;--line:#3a4459;--ink:#e4e8ef;--muted:#9aa5b8;--a:#81aaf7;--a-soft:#1d2d4c;--b:#e4ac59;--b-soft:#3a2b16;--good:#6cc29e;--good-soft:#193429;--bad:#ee9a8c;--bad-soft:#44201b;}}text{font:13px ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;fill:var(--ink)}.t{font-weight:600}.s{font-size:11.5px;fill:var(--muted)}.m{font:11.5px ui-monospace,"SF Mono",Menlo,Consolas,monospace;fill:var(--muted)}.halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}.ground{fill:var(--bg);stroke:var(--line)}.box{fill:var(--bg);stroke:var(--line);stroke-width:1.3}.plain{fill:var(--soft);stroke:none}.a{fill:var(--a-soft);stroke:var(--a)}.b{fill:var(--b-soft);stroke:var(--b)}.good{fill:var(--good-soft);stroke:var(--good)}.bad{fill:var(--bad-soft);stroke:var(--bad)}.ghost{fill:none;stroke:var(--muted);stroke-dasharray:5 5}.w{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.w.wa{stroke:var(--a)}.w.wb{stroke:var(--b)}.w.wgood{stroke:var(--good)}.w.wbad{stroke:var(--bad)}.dash{stroke-dasharray:5 5}.ca{fill:var(--a)}.cb{fill:var(--b)}.cgood{fill:var(--good)}.cbad{fill:var(--bad)}.cmuted{fill:var(--muted)}.on{fill:var(--bg);font-weight:600;font-size:11.5px}.under{font-weight:600;font-size:11.5px}.lit{fill:none;stroke-width:2.6;opacity:0}.lit.la{stroke:var(--a)}.lit.lb{stroke:var(--b)}.lit.lgood{stroke:var(--good)}.lit.lbad{stroke:var(--bad)}.tok{opacity:0}@keyframes k1{0%{opacity:0}5.455%{opacity:0}7.455%{opacity:1}86.36%{opacity:1}89.36%{opacity:0}100%{opacity:0}}.k1{animation:k1 11s linear infinite}@keyframes k2{0%{opacity:0}41.82%{opacity:0}43.82%{opacity:1}86.36%{opacity:1}89.36%{opacity:0}100%{opacity:0}}.k2{animation:k2 11s linear infinite}@keyframes k3{0%{opacity:0}25.45%{opacity:0}27.45%{opacity:1}86.36%{opacity:1}89.36%{opacity:0}100%{opacity:0}}.k3{animation:k3 11s linear infinite}@keyframes k4{0%{opacity:0;offset-distance:0%}12.73%{opacity:0;offset-distance:0%}12.93%{opacity:1;offset-distance:0%}25.45%{opacity:1;offset-distance:100%}26.25%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k4{animation:k4 11s linear infinite}@keyframes k5{0%{opacity:0;offset-distance:0%}29.09%{opacity:0;offset-distance:0%}29.29%{opacity:1;offset-distance:0%}41.82%{opacity:1;offset-distance:100%}42.62%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k5{animation:k5 11s linear infinite}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x=".5" y=".5" width="759" height="321" rx="12" class="ground"/>
+<text x="20" y="34" class="s">Klasörü değiştiren mesajlar, eskiden yeniye</text>
+<rect x="20" y="102" width="132" height="112" rx="9" class="box bad"/>
+<text x="34" y="126" class="t">A1</text>
+<text x="138" y="126" text-anchor="end" class="s">A sohbeti</text>
+<text x="34" y="150" class="m">a.txt</text>
+<text x="34" y="167" class="m">b.txt</text>
+<text x="34" y="200" class="s">geri alınır</text>
+<rect x="17" y="99" width="138" height="118" rx="12" class="lit lbad k1"/>
+<rect x="167" y="102" width="132" height="112" rx="9" class="box"/>
+<text x="181" y="126" class="t">B1</text>
+<text x="285" y="126" text-anchor="end" class="s">B sohbeti</text>
+<text x="181" y="150" class="m">c.txt</text>
+<text x="181" y="200" class="s">kalır</text>
+<rect x="314" y="102" width="132" height="112" rx="9" class="box bad"/>
+<text x="328" y="126" class="t">B2</text>
+<text x="432" y="126" text-anchor="end" class="s">B sohbeti</text>
+<text x="328" y="150" class="m">a.txt</text>
+<text x="328" y="167" class="m">d.txt</text>
+<text x="328" y="200" class="s">geri alınır</text>
+<rect x="311" y="99" width="138" height="118" rx="12" class="lit lbad k2"/>
+<rect x="461" y="102" width="132" height="112" rx="9" class="box bad"/>
+<text x="475" y="126" class="t">A2</text>
+<text x="579" y="126" text-anchor="end" class="s">A sohbeti</text>
+<text x="475" y="150" class="m">e.txt</text>
+<text x="475" y="200" class="s">geri alınır</text>
+<rect x="458" y="99" width="138" height="118" rx="12" class="lit lbad k3"/>
+<rect x="608" y="102" width="132" height="112" rx="9" class="box"/>
+<text x="622" y="126" class="t">C1</text>
+<text x="726" y="126" text-anchor="end" class="s">C sohbeti</text>
+<text x="622" y="150" class="m">f.txt</text>
+<text x="622" y="200" class="s">kalır</text>
+<path d="M86 102L86 71Q86 62 95 62L518 62Q527 62 527 71L527 100" class="w wbad"/>
+<path d="M527.0 101.0L522.5 92.0L531.5 92.0Z" class="cbad"/>
+<text x="306" y="54" text-anchor="middle" class="s halo">aynı sohbet, daha sonra</text>
+<path d="M86 214L86 241Q86 250 95 250L371 250Q380 250 380 241L380 216" class="w wbad"/>
+<path d="M380.0 215.0L384.5 224.0L375.5 224.0Z" class="cbad"/>
+<text x="233" y="266" text-anchor="middle" class="s halo">aynı dosya, sonradan değişmiş: a.txt</text>
+<circle r="6" class="tok cbad k4" style="offset-path:path('M86 102L86 71Q86 62 95 62L518 62Q527 62 527 71L527 100')"/>
+<circle r="6" class="tok cbad k5" style="offset-path:path('M86 214L86 241Q86 250 95 250L371 250Q380 250 380 241L380 216')"/>
+<text x="380" y="302" text-anchor="middle" class="s">B2 bütünüyle geri alınır ve d.txt dosyası da kurala girer. Geri almadan önceki liste dosyaları gösterir.</text>
+</svg>

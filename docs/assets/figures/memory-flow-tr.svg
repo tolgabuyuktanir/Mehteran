@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 372" width="760" height="372" role="img" aria-label="Bir bilgi kullanıcıdan gelir ya da onay bekler; her çağrı, modelinin görebileceği bilgileri alır" lang="tr">
+<title>Bir bilgi kullanıcıdan gelir ya da onay bekler; her çağrı, modelinin görebileceği bilgileri alır</title>
+<style>svg{--bg:#fefdfb;--soft:#f0ece5;--line:#cfcabf;--ink:#161f30;--muted:#5a6475;--a:#2151af;--a-soft:#dbe9ff;--b:#915c08;--b-soft:#fae9ce;--good:#1c6d51;--good-soft:#d3f0e2;--bad:#a3362b;--bad-soft:#f9dfd9;}@media(prefers-color-scheme:dark){svg{--bg:#121824;--soft:#1a2230;--line:#3a4459;--ink:#e4e8ef;--muted:#9aa5b8;--a:#81aaf7;--a-soft:#1d2d4c;--b:#e4ac59;--b-soft:#3a2b16;--good:#6cc29e;--good-soft:#193429;--bad:#ee9a8c;--bad-soft:#44201b;}}text{font:13px ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;fill:var(--ink)}.t{font-weight:600}.s{font-size:11.5px;fill:var(--muted)}.m{font:11.5px ui-monospace,"SF Mono",Menlo,Consolas,monospace;fill:var(--muted)}.halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}.ground{fill:var(--bg);stroke:var(--line)}.box{fill:var(--bg);stroke:var(--line);stroke-width:1.3}.plain{fill:var(--soft);stroke:none}.a{fill:var(--a-soft);stroke:var(--a)}.b{fill:var(--b-soft);stroke:var(--b)}.good{fill:var(--good-soft);stroke:var(--good)}.bad{fill:var(--bad-soft);stroke:var(--bad)}.ghost{fill:none;stroke:var(--muted);stroke-dasharray:5 5}.w{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.w.wa{stroke:var(--a)}.w.wb{stroke:var(--b)}.w.wgood{stroke:var(--good)}.w.wbad{stroke:var(--bad)}.dash{stroke-dasharray:5 5}.ca{fill:var(--a)}.cb{fill:var(--b)}.cgood{fill:var(--good)}.cbad{fill:var(--bad)}.cmuted{fill:var(--muted)}.on{fill:var(--bg);font-weight:600;font-size:11.5px}.under{font-weight:600;font-size:11.5px}.lit{fill:none;stroke-width:2.6;opacity:0}.lit.la{stroke:var(--a)}.lit.lb{stroke:var(--b)}.lit.lgood{stroke:var(--good)}.lit.lbad{stroke:var(--bad)}.tok{opacity:0}@keyframes k1{0%{opacity:0;offset-distance:0%}2.308%{opacity:0;offset-distance:0%}2.508%{opacity:1;offset-distance:0%}11.54%{opacity:1;offset-distance:100%}12.34%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k1{animation:k1 13s linear infinite}@keyframes k2{0%{opacity:0;offset-distance:0%}15.38%{opacity:0;offset-distance:0%}15.58%{opacity:1;offset-distance:0%}21.54%{opacity:1;offset-distance:100%}22.34%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k2{animation:k2 13s linear infinite}@keyframes k3{0%{opacity:0;offset-distance:0%}33.85%{opacity:0;offset-distance:0%}34.05%{opacity:1;offset-distance:0%}43.08%{opacity:1;offset-distance:100%}43.88%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k3{animation:k3 13s linear infinite}@keyframes k4{0%{opacity:0;offset-distance:0%}50.77%{opacity:0;offset-distance:0%}50.97%{opacity:1;offset-distance:0%}60.77%{opacity:1;offset-distance:100%}61.57%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k4{animation:k4 13s linear infinite}@keyframes k5{0%{opacity:0;offset-distance:0%}64.62%{opacity:0;offset-distance:0%}64.82%{opacity:1;offset-distance:0%}72.31%{opacity:1;offset-distance:100%}73.11%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k5{animation:k5 13s linear infinite}@keyframes k6{0%{opacity:0}21.54%{opacity:0}23.54%{opacity:1}33.85%{opacity:1}36.85%{opacity:0}100%{opacity:0}}.k6{animation:k6 13s linear infinite}@keyframes k7{0%{opacity:0}60.77%{opacity:0}62.77%{opacity:1}72.31%{opacity:1}75.31%{opacity:0}100%{opacity:0}}.k7{animation:k7 13s linear infinite}@keyframes k8{0%{opacity:0}72.31%{opacity:0}74.31%{opacity:1}84.62%{opacity:1}87.62%{opacity:0}100%{opacity:0}}.k8{animation:k8 13s linear infinite}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x=".5" y=".5" width="759" height="371" rx="12" class="ground"/>
+<rect x="20" y="40" width="166" height="54" rx="9" class="box a"/>
+<text x="103" y="63.5" text-anchor="middle" class="t">Bir bilgi yazarsınız</text>
+<text x="103" y="79.5" text-anchor="middle" class="s">hemen açılır</text>
+<rect x="20" y="132" width="166" height="54" rx="9" class="box b"/>
+<text x="103" y="155.5" text-anchor="middle" class="t">Bir model önerir</text>
+<text x="103" y="171.5" text-anchor="middle" class="s">“MEMORY: …”</text>
+<rect x="20" y="232" width="166" height="70" rx="9" class="box b"/>
+<text x="103" y="255.5" text-anchor="middle" class="t">Onayınız</text>
+<text x="103" y="271.5" text-anchor="middle" class="s">o zamana kadar hiçbir</text>
+<text x="103" y="287.5" text-anchor="middle" class="s">model onu almaz</text>
+<rect x="262" y="96" width="172" height="150" rx="9" class="plain"/>
+<text x="348" y="122" text-anchor="middle" class="m">memory.json</text>
+<rect x="278" y="136" width="140" height="26" rx="6" class="box a"/>
+<text x="348" y="153.5" text-anchor="middle" class="s">her model için</text>
+<rect x="278" y="170" width="140" height="26" rx="6" class="box a"/>
+<text x="348" y="187.5" text-anchor="middle" class="s">her model için</text>
+<rect x="278" y="204" width="140" height="26" rx="6" class="box good"/>
+<text x="348" y="221.5" text-anchor="middle" class="s">yalnızca yerel</text>
+<path d="M186 67L213 67Q222 67 222 76L222 121Q222 130 231 130L260 130" class="w wa"/>
+<path d="M261.0 130.0L252.0 134.5L252.0 125.5Z" class="ca"/>
+<path d="M103 186L103 230" class="w wb"/>
+<path d="M103.0 231.0L98.5 222.0L107.5 222.0Z" class="cb"/>
+<path d="M186 267L213 267Q222 267 222 258L222 221Q222 212 231 212L260 212" class="w wb"/>
+<path d="M261.0 212.0L252.0 216.5L252.0 207.5Z" class="cb"/>
+<rect x="526" y="32" width="214" height="62" rx="9" class="box a"/>
+<text x="633" y="59.5" text-anchor="middle" class="t">Sağlayıcıdaki bir model</text>
+<text x="633" y="75.5" text-anchor="middle" class="s">iki mavi bilgi</text>
+<rect x="526" y="142" width="214" height="62" rx="9" class="box good"/>
+<text x="633" y="169.5" text-anchor="middle" class="t">Bu bilgisayardaki model</text>
+<text x="633" y="185.5" text-anchor="middle" class="s">üçü de</text>
+<rect x="526" y="252" width="214" height="62" rx="9" class="ghost"/>
+<text x="633" y="279.5" text-anchor="middle" class="t">Ajan adımı, koşul</text>
+<text x="633" y="295.5" text-anchor="middle" class="s">hiçbiri</text>
+<path d="M434 140L471 140Q480 140 480 131L480 72Q480 63 489 63L524 63" class="w wa"/>
+<path d="M525.0 63.0L516.0 67.5L516.0 58.5Z" class="ca"/>
+<path d="M434 173L524 173" class="w wgood"/>
+<path d="M525.0 173.0L516.0 177.5L516.0 168.5Z" class="cgood"/>
+<path d="M434 206L471 206Q480 206 480 215L480 274Q480 283 489 283L502 283" class="w dash"/>
+<path d="M504 276L518 290M518 276L504 290" class="w wbad" style="stroke-width:2.6"/>
+<circle r="6" class="tok ca k1" style="offset-path:path('M186 67L213 67Q222 67 222 76L222 121Q222 130 231 130L260 130')"/>
+<circle r="6" class="tok cb k2" style="offset-path:path('M103 186L103 230')"/>
+<circle r="6" class="tok cb k3" style="offset-path:path('M186 267L213 267Q222 267 222 258L222 221Q222 212 231 212L260 212')"/>
+<circle r="6" class="tok ca k4" style="offset-path:path('M434 140L471 140Q480 140 480 131L480 72Q480 63 489 63L524 63')"/>
+<circle r="6" class="tok cgood k5" style="offset-path:path('M434 173L524 173')"/>
+<rect x="17" y="229" width="172" height="76" rx="12" class="lit lb k6"/>
+<rect x="523" y="29" width="220" height="68" rx="12" class="lit la k7"/>
+<rect x="523" y="139" width="220" height="68" rx="12" class="lit lgood k8"/>
+<text x="380" y="338" text-anchor="middle" class="s">Dış modelli bir takımı yöneten ya da bağlantısı olan yerel model, sağlayıcıdaki model sayılır:</text>
+<text x="380" y="355" text-anchor="middle" class="s">bildiğini dışarı iletebilir.</text>
+</svg>

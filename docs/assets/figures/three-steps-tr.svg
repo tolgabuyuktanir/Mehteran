@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" role="img" aria-label="Değişiklik gelirken her dosyanın en çok üç adımı olur; her adım onu yapan sohbete yazılır" lang="tr">
+<title>Değişiklik gelirken her dosyanın en çok üç adımı olur; her adım onu yapan sohbete yazılır</title>
+<style>svg{--bg:#fefdfb;--soft:#f0ece5;--line:#cfcabf;--ink:#161f30;--muted:#5a6475;--a:#2151af;--a-soft:#dbe9ff;--b:#915c08;--b-soft:#fae9ce;--good:#1c6d51;--good-soft:#d3f0e2;--bad:#a3362b;--bad-soft:#f9dfd9;}@media(prefers-color-scheme:dark){svg{--bg:#121824;--soft:#1a2230;--line:#3a4459;--ink:#e4e8ef;--muted:#9aa5b8;--a:#81aaf7;--a-soft:#1d2d4c;--b:#e4ac59;--b-soft:#3a2b16;--good:#6cc29e;--good-soft:#193429;--bad:#ee9a8c;--bad-soft:#44201b;}}text{font:13px ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;fill:var(--ink)}.t{font-weight:600}.s{font-size:11.5px;fill:var(--muted)}.m{font:11.5px ui-monospace,"SF Mono",Menlo,Consolas,monospace;fill:var(--muted)}.halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}.ground{fill:var(--bg);stroke:var(--line)}.box{fill:var(--bg);stroke:var(--line);stroke-width:1.3}.plain{fill:var(--soft);stroke:none}.a{fill:var(--a-soft);stroke:var(--a)}.b{fill:var(--b-soft);stroke:var(--b)}.good{fill:var(--good-soft);stroke:var(--good)}.bad{fill:var(--bad-soft);stroke:var(--bad)}.ghost{fill:none;stroke:var(--muted);stroke-dasharray:5 5}.w{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.w.wa{stroke:var(--a)}.w.wb{stroke:var(--b)}.w.wgood{stroke:var(--good)}.w.wbad{stroke:var(--bad)}.dash{stroke-dasharray:5 5}.ca{fill:var(--a)}.cb{fill:var(--b)}.cgood{fill:var(--good)}.cbad{fill:var(--bad)}.cmuted{fill:var(--muted)}.on{fill:var(--bg);font-weight:600;font-size:11.5px}.under{font-weight:600;font-size:11.5px}.lit{fill:none;stroke-width:2.6;opacity:0}.lit.la{stroke:var(--a)}.lit.lb{stroke:var(--b)}.lit.lgood{stroke:var(--good)}.lit.lbad{stroke:var(--bad)}.tok{opacity:0}@keyframes k1{0%{opacity:0;offset-distance:0%}4.545%{opacity:0;offset-distance:0%}4.745%{opacity:1;offset-distance:0%}16.36%{opacity:1;offset-distance:100%}17.16%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k1{animation:k1 11s linear infinite}@keyframes k2{0%{opacity:0;offset-distance:0%}22.73%{opacity:0;offset-distance:0%}22.93%{opacity:1;offset-distance:0%}34.55%{opacity:1;offset-distance:100%}35.35%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k2{animation:k2 11s linear infinite}@keyframes k3{0%{opacity:0;offset-distance:0%}40.91%{opacity:0;offset-distance:0%}41.11%{opacity:1;offset-distance:0%}52.73%{opacity:1;offset-distance:100%}53.53%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k3{animation:k3 11s linear infinite}@keyframes k4{0%{opacity:0}16.36%{opacity:0}18.36%{opacity:1}29.09%{opacity:1}32.09%{opacity:0}100%{opacity:0}}.k4{animation:k4 11s linear infinite}@keyframes k5{0%{opacity:0}34.55%{opacity:0}36.55%{opacity:1}47.27%{opacity:1}50.27%{opacity:0}100%{opacity:0}}.k5{animation:k5 11s linear infinite}@keyframes k6{0%{opacity:0}52.73%{opacity:0}54.73%{opacity:1}65.45%{opacity:1}68.45%{opacity:0}100%{opacity:0}}.k6{animation:k6 11s linear infinite}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x=".5" y=".5" width="759" height="329" rx="12" class="ground"/>
+<rect x="20" y="42" width="720" height="116" rx="12" class="ghost"/>
+<text x="36" y="34" class="s">Klasörün kilidi ilk bakıştan son bakışa kadar tutulur</text>
+<circle cx="90" cy="102" r="17" class="box"/>
+<text x="90" y="106" text-anchor="middle" class="m">v1</text>
+<text x="90" y="142" text-anchor="middle" class="s">Son bakış</text>
+<circle cx="284" cy="102" r="17" class="box"/>
+<text x="284" y="106" text-anchor="middle" class="m">v2</text>
+<text x="284" y="142" text-anchor="middle" class="s">Bulunan</text>
+<circle cx="478" cy="102" r="17" class="box"/>
+<text x="478" y="106" text-anchor="middle" class="m">v3</text>
+<text x="478" y="142" text-anchor="middle" class="s">Yazılan</text>
+<circle cx="672" cy="102" r="17" class="box"/>
+<text x="672" y="106" text-anchor="middle" class="m">v4</text>
+<text x="672" y="142" text-anchor="middle" class="s">Sonraki bakış</text>
+<path d="M109 102L264 102" class="w wa"/>
+<path d="M265.0 102.0L256.0 106.5L256.0 97.5Z" class="ca"/>
+<text x="187" y="90" text-anchor="middle" class="s halo">A kaydetti</text>
+<circle r="6" class="tok ca k1" style="offset-path:path('M109 102L264 102')"/>
+<path d="M187 114L187 206" class="w wa dash"/>
+<path d="M187.0 207.0L182.5 198.0L191.5 198.0Z" class="ca"/>
+<path d="M303 102L458 102" class="w wb"/>
+<path d="M459.0 102.0L450.0 106.5L450.0 97.5Z" class="cb"/>
+<text x="381" y="90" text-anchor="middle" class="s halo">B geliyor</text>
+<circle r="6" class="tok cb k2" style="offset-path:path('M303 102L458 102')"/>
+<path d="M381 114L381 206" class="w wb dash"/>
+<path d="M381.0 207.0L376.5 198.0L385.5 198.0Z" class="cb"/>
+<path d="M497 102L652 102" class="w wa"/>
+<path d="M653.0 102.0L644.0 106.5L644.0 97.5Z" class="ca"/>
+<text x="575" y="90" text-anchor="middle" class="s halo">A yine kaydetti</text>
+<circle r="6" class="tok ca k3" style="offset-path:path('M497 102L652 102')"/>
+<path d="M575 114L575 206" class="w wa dash"/>
+<path d="M575.0 207.0L570.5 198.0L579.5 198.0Z" class="ca"/>
+<text x="20" y="192" class="t">Geri alma günlüğü</text>
+<rect x="112" y="208" width="150" height="56" rx="9" class="box a"/>
+<text x="187" y="232.5" text-anchor="middle" class="t">A&#x27;nın parçası</text>
+<text x="187" y="248.5" text-anchor="middle" class="m">v1 → v2</text>
+<rect x="109" y="205" width="156" height="62" rx="12" class="lit la k4"/>
+<rect x="306" y="208" width="150" height="56" rx="9" class="box b"/>
+<text x="381" y="232.5" text-anchor="middle" class="t">B&#x27;nin kaydı</text>
+<text x="381" y="248.5" text-anchor="middle" class="m">v2 → v3</text>
+<rect x="303" y="205" width="156" height="62" rx="12" class="lit lb k5"/>
+<rect x="500" y="208" width="150" height="56" rx="9" class="box a"/>
+<text x="575" y="232.5" text-anchor="middle" class="t">A&#x27;nın parçası</text>
+<text x="575" y="248.5" text-anchor="middle" class="m">v3 → v4</text>
+<rect x="497" y="205" width="156" height="62" rx="12" class="lit la k6"/>
+<text x="380" y="294" text-anchor="middle" class="s">Böylece B&#x27;yi geri almak, A&#x27;nın aynı anda aynı dosyaya kaydettiğini korur;</text>
+<text x="380" y="311" text-anchor="middle" class="s">A sonradan üstüne yazdıysa ikisi birlikte geri alınır.</text>
+</svg>

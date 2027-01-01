@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" width="760" height="400" role="img" aria-label="The states of a step: pending, running, waiting for a limit or for a person, and the ways it ends" lang="en">
+<title>The states of a step: pending, running, waiting for a limit or for a person, and the ways it ends</title>
+<style>svg{--bg:#fefdfb;--soft:#f0ece5;--line:#cfcabf;--ink:#161f30;--muted:#5a6475;--a:#2151af;--a-soft:#dbe9ff;--b:#915c08;--b-soft:#fae9ce;--good:#1c6d51;--good-soft:#d3f0e2;--bad:#a3362b;--bad-soft:#f9dfd9;}@media(prefers-color-scheme:dark){svg{--bg:#121824;--soft:#1a2230;--line:#3a4459;--ink:#e4e8ef;--muted:#9aa5b8;--a:#81aaf7;--a-soft:#1d2d4c;--b:#e4ac59;--b-soft:#3a2b16;--good:#6cc29e;--good-soft:#193429;--bad:#ee9a8c;--bad-soft:#44201b;}}text{font:13px ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;fill:var(--ink)}.t{font-weight:600}.s{font-size:11.5px;fill:var(--muted)}.m{font:11.5px ui-monospace,"SF Mono",Menlo,Consolas,monospace;fill:var(--muted)}.halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}.ground{fill:var(--bg);stroke:var(--line)}.box{fill:var(--bg);stroke:var(--line);stroke-width:1.3}.plain{fill:var(--soft);stroke:none}.a{fill:var(--a-soft);stroke:var(--a)}.b{fill:var(--b-soft);stroke:var(--b)}.good{fill:var(--good-soft);stroke:var(--good)}.bad{fill:var(--bad-soft);stroke:var(--bad)}.ghost{fill:none;stroke:var(--muted);stroke-dasharray:5 5}.w{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.w.wa{stroke:var(--a)}.w.wb{stroke:var(--b)}.w.wgood{stroke:var(--good)}.w.wbad{stroke:var(--bad)}.dash{stroke-dasharray:5 5}.ca{fill:var(--a)}.cb{fill:var(--b)}.cgood{fill:var(--good)}.cbad{fill:var(--bad)}.cmuted{fill:var(--muted)}.on{fill:var(--bg);font-weight:600;font-size:11.5px}.under{font-weight:600;font-size:11.5px}.lit{fill:none;stroke-width:2.6;opacity:0}.lit.la{stroke:var(--a)}.lit.lb{stroke:var(--b)}.lit.lgood{stroke:var(--good)}.lit.lbad{stroke:var(--bad)}.tok{opacity:0}@keyframes k1{0%{opacity:0;offset-distance:0%}2.143%{opacity:0;offset-distance:0%}2.343%{opacity:1;offset-distance:0%}9.286%{opacity:1;offset-distance:100%}10.09%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k1{animation:k1 14s linear infinite}@keyframes k2{0%{opacity:0;offset-distance:0%}12.86%{opacity:0;offset-distance:0%}13.06%{opacity:1;offset-distance:0%}17.86%{opacity:1;offset-distance:100%}18.66%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k2{animation:k2 14s linear infinite}@keyframes k3{0%{opacity:0;offset-distance:0%}28.57%{opacity:0;offset-distance:0%}28.77%{opacity:1;offset-distance:0%}33.57%{opacity:1;offset-distance:100%}34.37%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k3{animation:k3 14s linear infinite}@keyframes k4{0%{opacity:0;offset-distance:0%}37.86%{opacity:0;offset-distance:0%}38.06%{opacity:1;offset-distance:0%}47.14%{opacity:1;offset-distance:100%}47.94%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k4{animation:k4 14s linear infinite}@keyframes k5{0%{opacity:0;offset-distance:0%}51.43%{opacity:0;offset-distance:0%}51.63%{opacity:1;offset-distance:0%}60%{opacity:1;offset-distance:100%}60.8%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k5{animation:k5 14s linear infinite}@keyframes k6{0%{opacity:0;offset-distance:0%}65.71%{opacity:0;offset-distance:0%}65.91%{opacity:1;offset-distance:0%}73.57%{opacity:1;offset-distance:100%}74.37%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k6{animation:k6 14s linear infinite}@keyframes k7{0%{opacity:0;offset-distance:0%}78.57%{opacity:0;offset-distance:0%}78.77%{opacity:1;offset-distance:0%}97.14%{opacity:1;offset-distance:100%}97.94%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k7{animation:k7 14s linear infinite}@keyframes k8{0%{opacity:0}17.86%{opacity:0}19.86%{opacity:1}28.57%{opacity:1}31.57%{opacity:0}100%{opacity:0}}.k8{animation:k8 14s linear infinite}@keyframes k9{0%{opacity:0}60%{opacity:0}62%{opacity:1}65.71%{opacity:1}68.71%{opacity:0}100%{opacity:0}}.k9{animation:k9 14s linear infinite}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x=".5" y=".5" width="759" height="399" rx="12" class="ground"/>
+<rect x="24" y="168" width="140" height="54" rx="9" class="box"/>
+<text x="94" y="191.5" text-anchor="middle" class="t">pending</text>
+<text x="94" y="207.5" text-anchor="middle" class="s">waits for earlier steps</text>
+<rect x="262" y="168" width="150" height="54" rx="9" class="box a"/>
+<text x="337" y="191.5" text-anchor="middle" class="t">running</text>
+<text x="337" y="207.5" text-anchor="middle" class="s">one attempt</text>
+<rect x="262" y="62" width="150" height="54" rx="9" class="box b"/>
+<text x="337" y="85.5" text-anchor="middle" class="t">waiting_quota</text>
+<text x="337" y="101.5" text-anchor="middle" class="s">usage limit</text>
+<rect x="262" y="318" width="150" height="54" rx="9" class="box b"/>
+<text x="337" y="341.5" text-anchor="middle" class="t">waiting_approval</text>
+<text x="337" y="357.5" text-anchor="middle" class="s">a person decides</text>
+<rect x="24" y="318" width="140" height="54" rx="9" class="ghost"/>
+<text x="94" y="341.5" text-anchor="middle" class="t">skipped</text>
+<text x="94" y="357.5" text-anchor="middle" class="s">branch not taken</text>
+<rect x="556" y="62" width="150" height="54" rx="9" class="box bad"/>
+<text x="631" y="85.5" text-anchor="middle" class="t">interrupted</text>
+<text x="631" y="101.5" text-anchor="middle" class="s">the program ended</text>
+<rect x="556" y="142" width="150" height="54" rx="9" class="box bad"/>
+<text x="631" y="165.5" text-anchor="middle" class="t">failed</text>
+<text x="631" y="181.5" text-anchor="middle" class="s">no attempt left</text>
+<rect x="556" y="230" width="150" height="54" rx="9" class="box good"/>
+<text x="631" y="253.5" text-anchor="middle" class="t">succeeded</text>
+<text x="631" y="269.5" text-anchor="middle" class="s">the output is kept</text>
+<rect x="556" y="318" width="150" height="54" rx="9" class="box bad"/>
+<text x="631" y="341.5" text-anchor="middle" class="t">rejected</text>
+<text x="631" y="357.5" text-anchor="middle" class="s">with a comment</text>
+<path d="M164 195L260 195" class="w wa"/>
+<path d="M261.0 195.0L252.0 199.5L252.0 190.5Z" class="ca"/>
+<text x="212" y="187" text-anchor="middle" class="s halo">ready</text>
+<path d="M94 222L94 316" class="w dash"/>
+<path d="M94.0 317.0L89.5 308.0L98.5 308.0Z" class="cmuted"/>
+<path d="M130 222L130 261Q130 270 139 270L328 270Q337 270 337 279L337 316" class="w"/>
+<path d="M337.0 317.0L332.5 308.0L341.5 308.0Z" class="cmuted"/>
+<text x="234" y="262" text-anchor="middle" class="s halo">an approval step</text>
+<path d="M312 168L312 118" class="w wb"/>
+<path d="M312.0 117.0L316.5 126.0L307.5 126.0Z" class="cb"/>
+<text x="304" y="146" text-anchor="end" class="s halo">limit</text>
+<path d="M362 116L362 166" class="w wa"/>
+<path d="M362.0 167.0L357.5 158.0L366.5 158.0Z" class="ca"/>
+<text x="370" y="146" class="s halo">it resets</text>
+<path d="M412 184L477 184Q486 184 486 175L486 98Q486 89 495 89L554 89" class="w wbad"/>
+<path d="M555.0 89.0L546.0 93.5L546.0 84.5Z" class="cbad"/>
+<path d="M412 184L477 184Q486 184 486 176.5L486 176.5Q486 169 495 169L554 169" class="w wbad"/>
+<path d="M555.0 169.0L546.0 173.5L546.0 164.5Z" class="cbad"/>
+<path d="M412 206L477 206Q486 206 486 215L486 241Q486 250 495 250L554 250" class="w wgood"/>
+<path d="M555.0 250.0L546.0 254.5L546.0 245.5Z" class="cgood"/>
+<path d="M412 335L491 335Q500 335 500 326L500 275Q500 266 509 266L554 266" class="w wgood"/>
+<path d="M555.0 266.0L546.0 270.5L546.0 261.5Z" class="cgood"/>
+<text x="456" y="327" text-anchor="middle" class="s halo">yes</text>
+<path d="M412 356L554 356" class="w wbad"/>
+<path d="M555.0 356.0L546.0 360.5L546.0 351.5Z" class="cbad"/>
+<text x="483" y="372" text-anchor="middle" class="s halo">no</text>
+<path d="M706 169L723 169Q732 169 732 160L732 39Q732 30 723 30L103 30Q94 30 94 39L94 166" class="w wa dash"/>
+<path d="M94.0 167.0L89.5 158.0L98.5 158.0Z" class="ca"/>
+<path d="M706 89L732 89" class="w wa dash"/>
+<text x="420" y="34" text-anchor="middle" class="s halo">Resume: finished steps stay, the others run again</text>
+<circle r="6" class="tok ca k1" style="offset-path:path('M164 195L260 195')"/>
+<circle r="6" class="tok cb k2" style="offset-path:path('M312 168L312 118')"/>
+<circle r="6" class="tok ca k3" style="offset-path:path('M362 116L362 166')"/>
+<circle r="6" class="tok cgood k4" style="offset-path:path('M412 206L477 206Q486 206 486 215L486 241Q486 250 495 250L554 250')"/>
+<circle r="6" class="tok cb k5" style="offset-path:path('M130 222L130 261Q130 270 139 270L328 270Q337 270 337 279L337 316')"/>
+<circle r="6" class="tok cgood k6" style="offset-path:path('M412 335L491 335Q500 335 500 326L500 275Q500 266 509 266L554 266')"/>
+<circle r="6" class="tok ca k7" style="offset-path:path('M706 169L723 169Q732 169 732 160L732 39Q732 30 723 30L103 30Q94 30 94 39L94 166')"/>
+<rect x="259" y="59" width="156" height="60" rx="12" class="lit lb k8"/>
+<rect x="259" y="315" width="156" height="60" rx="12" class="lit lb k9"/>
+</svg>

@@ -27,7 +27,9 @@ async function loadSkills() {
     h("div", {class: "rec-grid"}, card("own", S("skill_new"), S("skill_new_about"), S("skill_write"), () => skillWrite(null)),
       card("github", "GitHub", S("skill_github_about"), S("skill_look"), () => skillFrom("github")),
       card("folder", S("skill_folder"), S("skill_folder_about"), S("skill_look"), () => skillFrom("folder")),
-      data.lists.map((l) => card(l.source, S("skill_list", {name: l.title}), l.source.replace("https://", ""), S("skill_look"), () => skillFrom("github", l.source))),
+      card("find", S("addon_find"), S("addon_find_about"), S("addon_search"), () => addonFind("skill")),
+      data.lists.map((l) => card(l.local ? "library" : l.source, S("skill_list", {name: l.title}), l.local ? S("library_about") : l.source.replace("https://", ""), S("skill_look"),
+        () => skillFrom(l.local ? "folder" : "github", l.source))),
       data.places.map((p) => card(p.path, skillPlace(p.path), `${p.path.replace(/^(\/Users|\/home|[A-Za-z]:\\Users)[\/\\][^\/\\]+/, "~")} · ${skillCount(p.count)}`, S("skill_look"), () => skillFrom("folder", p.path)))));
 }
 

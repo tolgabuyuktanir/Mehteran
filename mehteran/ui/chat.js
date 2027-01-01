@@ -816,13 +816,14 @@ function chatReply(m, facts) {
     (m.asks || []).length ? chatAsks(m.asks, true, m.model, m.status === "ok" ? "ok" : m.status === "stopped" ? "stopped" : "failed") : null,
     team && team.status === "alone" ? h("p", {class: "small muted chat-team-alone"}, musician("mehterbasi"), S("chat_team_alone")) : null,
     // a summary ("/compact"): the models get it instead of the turns before it
-    m.compact ? h("p", {class: "small chat-compact-note"}, icon("documents"), h("span", {}, S("chat_compact_done"))) : null, body,
+    m.compact ? h("p", {class: "small chat-compact-note"}, icon("documents"), h("span", {}, S("chat_compact_done"))) : null,
+    m.apart ? chatApart() : null, body,
     m.status === "stopped" ? h("p", {class: "small muted chat-stopped"}, "■ " + S("chat_stopped")) : null,
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
       m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
     !failed && m.error ? h("p", {class: "small warn-text"}, S("hook_model_stopped", {error: m.error})) : null,  // after a check: the reply stands
     m.live_unconfirmed?.length ? h("p", {class: "small warn-text"}, S("chat_live_unconfirmed", {count: m.live_unconfirmed.length})) : null,
-    (m.hooks || []).length ? chatHooks(m.hooks) : null, chatMade(m), chatChanges(m),
+    (m.hooks || []).length ? chatHooks(m.hooks) : null, chatLeft(m.left || []), chatMade(m), chatChanges(m),
     (m.offers || []).map((o) => (o.kind === "packages" ? chatPythonOffer(o.names, m) : o.kind === "tool" && o.id === "python" ? chatPythonOffer(CHAT_PACKAGES, m, true) : o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : o.kind === "addon" ? chatAddonOffer(o) : o.kind === "skill" ? chatSkillOffer(o) : o.kind === "hook" ? chatHookOffer(o) : o.kind === "remove" ? chatRemoveOffer(o) : chatWorkflowOffer(o.id, m.id))),
     m.blocked === true && chat.sandboxSystem ? chatSandboxCard(m) : null,
     memo.length ? h("ul", {class: "chat-chips chat-memory"}, memo.map(chatFactChip)) : null,
@@ -920,6 +921,13 @@ const chatNoLinks = (m) => (m.files || []).reduce((text, f) => ["", "./", "/work
   left.replace(/!\[[^\]\n]*\]\(([^)\n]*)\)/g, (all, to) => (to === at + f.name ? "" : all)), text), m.text);
 // What Python code of a reply made (chat_code.py): its pictures, then the other files.
 const chatFileUrl = (id, name, download) => `/api/chat/${chat.conv.id}/files/${id}/${encodeURIComponent(name)}?token=${encodeURIComponent(TOKEN)}` + (download ? "&download=1" : "");
+// Another chat was changing the folder, so this reply worked in a copy; and its changes that were not put in, each with its lines.
+// This reply's own version of such a file is among its files (chatMade).
+const chatApart = () => h("p", {class: "small chat-compact-note chat-apart"}, icon("documents"), h("span", {}, S("chat_apart")));
+const chatLeft = (left) => left.map((f, i) => h("details", {class: "chat-task-more chat-task-left", "data-part": "left" + i},
+  h("summary", {}, S("chat_task_left"), " ", h("span", {class: "mono", dir: "ltr"}, f.path)),
+  h("div", {class: "change-diff"}, projectDiff(f.path, f.diff ? f.diff.split("\n").slice(2) : []))));
+
 function chatMade(m) {
   const files = m.files || [], pictures = files.filter((f) => /\.(png|jpe?g|webp|svg)$/i.test(f.name));
   const save = (f, ...inside) => h("a", {class: "btn small", href: chatFileUrl(m.id, f.name, true), download: f.name, "aria-label": `${S("download")}: ${f.name}`}, ...inside);
@@ -1115,6 +1123,7 @@ function chatTask(task, titles, {number, results, full} = {}) {
     : typeof task.seconds === "number" && st !== "waiting" ? duration(1, 1 + task.seconds) : null;
   const md = task.text ? chatCodeBars(Markdown.render(task.text)) : null;
   if (md) md.classList.add("chat-md");
+  const model = task.ran ? `${task.model.split("/")[0]}/${task.ran}` : task.model;  // the full name of the one that worked, once it is known
   return h("li", {class: "chat-task s-" + st, "data-task": task.id || null},
     h("span", {class: "chat-task-mark", "aria-hidden": "true"}, number ? String(number) : {ok: "✓", failed: "✕", skipped: "–", stopped: "■"}[st] || ""),
     h("div", {class: "chat-task-main"},
@@ -1122,10 +1131,10 @@ function chatTask(task, titles, {number, results, full} = {}) {
         task.files === "edit" ? h("span", {class: "small chat-task-edits"}, icon("edit"), S("chat_task_edits")) : null,
         label ? h("span", {class: "small chat-task-state"}, label, time ? [" · ", time] : null) : null),
       task.reason ? h("p", {class: "small muted chat-task-why", dir: "auto"}, task.reason) : null,
-      h("div", {class: "chat-task-sub"}, md ? null : chatWho(task.model),
+      h("div", {class: "chat-task-sub"}, md ? null : chatWho(model),
         after.length ? h("span", {class: "small muted chat-task-after", dir: "auto"}, S("chat_team_after", {tasks: after.join(", ")})) : null,
         task.follows ? h("span", {class: "small muted chat-task-after", dir: "auto"}, S("chat_task_follows", {task: task.follows})) : null),
-      md ? h("details", {class: "chat-task-more chat-task-said", "data-part": "said"}, h("summary", {}, chatWho(task.model, null, false, true)), md) : null,
+      md ? h("details", {class: "chat-task-more chat-task-said", "data-part": "said"}, h("summary", {}, chatWho(model, null, false, true)), md) : null,
       st === "running" && typeof task.written === "number" ? h("div", {class: "small muted chat-task-live"}) : null,  // chatTeamLive fills it
       number && task.instruction ? h("details", {class: "chat-task-more"}, h("summary", {}, S("chat_team_instruction")),
         h("p", {class: "small chat-task-text", dir: "auto"}, task.instruction)) : null,
@@ -1135,9 +1144,7 @@ function chatTask(task, titles, {number, results, full} = {}) {
         h("span", {class: "chip", dir: "auto"}, name))) : null,
       (task.changed || []).length ? h("p", {class: "small muted chat-task-changed"}, S("chat_task_changed"), " ", task.changed.map((f) =>
         h("span", {class: "chip mono", dir: "ltr"}, f.path))) : null,
-      (task.left || []).map((f, i) => h("details", {class: "chat-task-more chat-task-left", "data-part": "left" + i},
-        h("summary", {}, S("chat_task_left"), " ", h("span", {class: "mono", dir: "ltr"}, f.path)),
-        h("div", {class: "change-diff"}, projectDiff(f.path, f.diff ? f.diff.split("\n").slice(2) : [])))),
+      chatLeft(task.left || []),
       (results || st === "failed") && task.error ? h("div", {class: "notice bad small chat-error"}, task.error) : null));
 }
 
@@ -1255,11 +1262,41 @@ async function chatRetry(button, model, text) {
   const asked = [...chat.messages].reverse().find((m) => m.role === "user");
   if (!(await chatCloudOk(model, Boolean(asked && (asked.ask || asked.team)))) || epoch !== chat.epoch) return;
   // the composer's access, folder and privacy are saved first: the new reply is made with what the user sees
-  const body = typeof text === "string" ? {model, text} : {model};
-  const sent = await act(button, async () => api("POST", `/api/chat/${await chatEnsure(model, epoch)}/retry`, body));
+  const body = {model, ...(typeof text === "string" ? {text} : {}), last: chat.lastId};  // refused when another message is there by then
+  const sent = await act(button, async () => {
+    const id = await chatEnsure(model, epoch);
+    try {
+      const done = await api("POST", `/api/chat/${id}/retry`, body);
+      chatRetryOut(id);  // one that waited would replace this answer
+      return done;
+    } catch (err) {
+      if (err.status !== 423) throw err;
+      chatRetryWaits(id, body, asked);  // another chat changes files in the folder
+      return {waits: true};
+    }
+  });
   if (!sent || epoch !== chat.epoch) return;
   if (chat.ui) chat.ui.text.focus();  // the button goes with the old thread
   chatReload();
+}
+
+// A retry waits as a message does (chatFolderTry), before all messages that wait: it is about what was said before them. One for a chat.
+function chatRetryWaits(id, body, asked) {
+  chatRetryOut(id);
+  const queue = chat.queues.get(id) || [];  // changed in place: a message of it may be on its way, and is taken out after that
+  const label = body.text || (asked && (asked.text || (asked.files || []).map((file) => file.name).join(", "))) || "";
+  queue.unshift({body, files: [], settings: null, retry: true, label: "↻ " + label, waits: true});
+  chat.queues.set(id, queue);
+  if (chat.id === id && chat.ui) chat.ui.drawQueue();
+  chatFolderSoon();
+}
+
+function chatRetryOut(id) {
+  const queue = chat.queues.get(id) || [], old = queue.findIndex((entry) => entry.retry);
+  if (old < 0) return;
+  queue.splice(old, 1);
+  if (!queue.length) chat.queues.delete(id);
+  if (chat.id === id && chat.ui) chat.ui.drawQueue();
 }
 
 // Earlier turns that stayed on this computer would now go to a cloud model: asked first, as switchBox does. team: the
@@ -1355,6 +1392,7 @@ function chatStreamUpdate(st) {
   if (st.model !== s.model || lead !== s.lead) {  // an `auto` choice is known once the turn started
     Object.assign(s, {model: st.model, lead});
     fill(s.who, chatWho(st.model, typeof st.started === "number" ? h("span", {"data-since": st.started}, duration(st.started, Date.now() / 1000)) : null, lead));
+    if (st.apart) s.who.append(chatApart());
     if (!lead) $("#chat-live").textContent = S("chat_writing", {model: st.model || S("chat_model_unknown")});
   }
   chatTeamUpdate(s, st);
@@ -1950,7 +1988,7 @@ function chatDrawComposer(kept) {
     queueList.hidden = !queue.length;
     fill(queueList, queue.map((entry) => h("li", {},
       h("span", {class: "small muted"}, entry.error || S(entry.waits ? "chat_queue_folder" : "status_queued")),
-      h("span", {class: "chat-queued-text", dir: "auto"}, entry.body.text || entry.files.map((file) => file.name).join(", ")),
+      h("span", {class: "chat-queued-text", dir: "auto"}, entry.label || entry.body.text || entry.files.map((file) => file.name).join(", ")),
       entry.paused ? h("button", {type: "button", class: "btn small", onclick: () => {
         entry.paused = false;
         entry.error = "";
@@ -2020,12 +2058,14 @@ async function chatEnsure(model, epoch, settings = chat.ui.settings()) {
 function chatDrain() {
   const queue = chat.queues.get(chat.id);
   if (!chat.ui || chat.running || chat.sending || !queue?.length || queue[0].paused || queue[0].waits) return;
+  if (queue[0].retry) { queue[0].waits = true; chatFolderTry(); return; }
   chatSend(chatBatch(queue));
 }
 
 // What goes together as the next message of a queue.
 function chatBatch(queue) {
   const [first, ...waiting] = queue;
+  if (first.retry) return {entries: [first], body: first.body, files: [], settings: null};
   const options = ({body, settings}) => JSON.stringify({...body, text: "", settings});
   const firstOptions = options(first);
   const entries = [first];
@@ -2054,7 +2094,7 @@ function chatFolderSoon() {
 }
 async function chatFolderTry() {
   for (const [id, queue] of [...chat.queues]) {
-    if (!queue[0]?.waits || (chat.id === id && (chat.running || chat.sending))) continue;
+    if (!queue[0]?.waits || queue[0].sending || (chat.id === id && (chat.running || chat.sending))) continue;
     const batch = chatBatch(queue);
     for (const entry of batch.entries) entry.sending = true;
     let sent = null;
@@ -2064,20 +2104,22 @@ async function chatFolderTry() {
         if (!chatUploaded.has(file)) chatUploaded.set(file, (await api("PUT", `/api/uploads?file=${encodeURIComponent(file.name)}`, undefined, file)).upload);
         ids.push(chatUploaded.get(file));
       }
-      sent = await api("POST", `/api/chat/${id}/messages`, {...batch.body, files: ids});
+      sent = batch.entries[0].retry ? await api("POST", `/api/chat/${id}/retry`, batch.body)
+        : await api("POST", `/api/chat/${id}/messages`, {...batch.body, files: ids});
       for (const entry of batch.entries) if (queue.includes(entry)) queue.splice(queue.indexOf(entry), 1);  // one may have been removed meanwhile
       if (!queue.length) chat.queues.delete(id);
     } catch (err) {
       if (err.status !== 423 && err.status !== 409) {  // 409: a reply runs there, or too many run
         for (const file of batch.files) chatUploaded.delete(file);
-        Object.assign(queue[0], {waits: false, paused: true, error: err.message});
+        Object.assign(batch.entries[0], {waits: false, paused: true, error: err.message});
       }
     } finally {
       for (const entry of batch.entries) entry.sending = false;
     }
     if (chat.id === id && chat.ui && !queue[0]?.waits) chat.ui.drawQueue();
     if (!sent) continue;
-    if (chat.id === id) {
+    if (chat.id === id && batch.entries[0].retry) chatReload();  // the reply before it is gone
+    else if (chat.id === id) {
       chat.sentId = sent.id;
       chat.follow = true;
       chat.fastUntil = Date.now() + 3000;
@@ -2238,7 +2280,7 @@ async function chatSend(queued) {
     const sent = await api("POST", `/api/chat/${id}/messages`, {...body, files: ids});
     remember("mehteran.chatModel", model);
     if (queued) {
-      queue.splice(0, queued.entries.length);
+      for (const entry of queued.entries) if (queue.includes(entry)) queue.splice(queue.indexOf(entry), 1);  // a retry may stand before them now
       if (!queue.length) chat.queues.delete(id);
     }
     if (epoch !== chat.epoch) return;

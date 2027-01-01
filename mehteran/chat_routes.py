@@ -169,10 +169,10 @@ def chat_approve(app, m, body) -> dict:
 
 
 def chat_retry(app, m, body) -> dict:
-    """{"model"}; with "text", the last user message is answered with this text instead ("Edit")."""
-    if not isinstance(body.get("model", ""), str) or not isinstance(body.get("text", ""), str):
+    """{"model"}; with "text", the last user message is answered with this text instead ("Edit"). "last": the id of the last message that the user saw; refused when it is another one now."""
+    if not isinstance(body.get("model", ""), str) or not isinstance(body.get("text", ""), str) or type(body.get("last", 0)) is not int:
         raise HTTPError(400, t("bad_request"))
-    return _checked(lambda: {"id": app.chats.retry(m[1], body.get("model", ""), body.get("text"))})
+    return _checked(lambda: {"id": app.chats.retry(m[1], body.get("model", ""), body.get("text"), body.get("last"))})
 
 
 def chat_search(app, m, body) -> dict:
@@ -319,7 +319,9 @@ def connection_remove(app, m, body) -> dict:
 
 
 def skill_list(app, m, body) -> dict:
-    return {**skills.listing(app.home), "lists": [{"title": one["title"], "source": one["source"]} for one in addons.LISTS.values() if "raw" not in one]}
+    """lists: those of addons.py with skills; local: it comes with Mehteran (addons.LIBRARY)."""
+    return {**skills.listing(app.home), "lists": [{"title": one["title"], "source": one["source"], "local": one.get("local") is True}
+                                                  for key, one in addons.LISTS.items() if addons._kind(key) == "skill"]}
 
 
 def skill_get(app, m, body) -> dict:
@@ -357,7 +359,8 @@ def skill_add(app, m, body) -> dict:
 
 
 def hook_list(app, m, body) -> dict:
-    return hooks.listing(app.home)
+    """library: the ready hooks that come with Mehteran (addons.LIBRARY)."""
+    return {**hooks.listing(app.home), "library": addons.library_hooks()}
 
 
 def hook_create(app, m, body) -> dict:
@@ -377,7 +380,8 @@ def hook_remove(app, m, body) -> dict:
 
 
 def plugin_list(app, m, body) -> dict:
-    return plugins.listing(app.home)
+    """library: the folder of the plugins that come with Mehteran (addons.LIBRARY)."""
+    return {**plugins.listing(app.home), "library": addons.LISTS["mehteran-plugins"]["source"]}
 
 
 def plugin_find(app, m, body) -> dict:

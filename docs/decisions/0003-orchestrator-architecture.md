@@ -240,7 +240,7 @@ Uygulamadaki kararlar:
   sohbet, iş akışı, düzenleyici ve ekip listesi yalnızca bu ikisini çağırır.
 - `Request`'e bir alan eklendi: `subscriptions`. Kullanıcının "zamanlanmış ve toplu çalıştırmalar aboneliklerimi kullanabilir" yanıtını taşır; `narrow` onu açamaz.
 - `config.toml`'daki bir komutun ücretini Mehteran bilmez, ama komutu kullanıcı yazmıştır: adıyla seçilmiş sayılır (`trust: builtin`, `cost: unknown`).
-- Bir çalıştırma, adıyla seçilen modelleri (`named`) ve kullanıcının sonradan elle verdiği modeli (`by_hand`) kaydeder. `auto` ile gelen bir araç iş başladıktan
+- Bir çalıştırma, her adım için adıyla seçilen modeli (`named`) ve kullanıcının sonradan elle verdiği modeli (`by_hand`) kaydeder. `auto` ile gelen bir araç iş başladıktan
   sonra ücretli olursa çağrıdan önce reddedilir. Eski çalıştırmalarda bu kayıt yoktur; onların modelleri adıyla seçilmiş sayılır.
 - Başka bir modelin verdiği görev ücretli araç kullanamaz; ana yanıt için adıyla seçilmiş olması göreve geçmez.
 

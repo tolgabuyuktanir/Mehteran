@@ -342,7 +342,8 @@ class UseTests(AgentCase):
             call = {"kind": "execute", "rawInput": {"command": "make", key: "/etc"}}
             self.assertEqual((acp.command_of(call), acp._whole(call)), (("make", "/etc"), True))  # the user sees where it runs
         self.assertFalse(acp._whole({"kind": "execute", "rawInput": {"command": "make", "cwd": ".", "directory": "/etc"}}))
-        self.assertTrue(acp.allowed(acp._marked({"kind": "read", "rawInput": {"dir_path": "sub"}}), "read", str(self.folder), False) or True)
+        for path, right in (("sub", True), ("/etc", False)):  # a tool that lists a folder: still a path
+            self.assertIs(acp.allowed(acp._marked({"kind": "read", "rawInput": {"dir_path": path}}), "read", str(self.folder), False), right)
 
     def test_a_yes_is_for_one_call(self):
         work, call = str(self.folder), {"toolCallId": "a", "kind": "execute", "status": "completed", "rawInput": {"command": "make x"}}

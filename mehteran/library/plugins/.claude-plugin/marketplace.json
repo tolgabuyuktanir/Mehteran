@@ -1,0 +1,21 @@
+{
+  "name": "Mehteran",
+  "owner": {"name": "Mehteran"},
+  "metadata": {"description": "Plugins that come with Mehteran. They are read from its own folder; nothing is downloaded."},
+  "plugins": [
+    {
+      "name": "project-memory",
+      "displayName": "Project memory",
+      "source": "./project-memory",
+      "description": "Keeps the state of a project in its folder: docs/status.md, one file for each decision, and a handoff note for the next session.",
+      "category": "productivity"
+    },
+    {
+      "name": "git-workflow",
+      "displayName": "Git workflow",
+      "source": "./git-workflow",
+      "description": "Commit messages, pull request descriptions and changelogs written from the real changes in Git.",
+      "category": "development"
+    }
+  ]
+}

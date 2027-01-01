@@ -9,6 +9,7 @@ async function addonOpen(body, done) {
   if (found.plugin) pluginShow(found.plugin, done);
   else if (found.skills) skillPick(found.skills, done);
   else if (found.server) connectionDialog(null, done, found.server);
+  else if (found.hook) hookWrite(null, found.hook, done);  // hooks.js: saved, then allowed
   else if (found.service) {
     const entry = (await api("GET", "/api/connections")).catalogue.find((e) => e.id === found.service);
     if (entry) connectionDialog(entry, done);
@@ -17,12 +18,18 @@ async function addonOpen(body, done) {
 }
 
 const addonKind = (kind) => ({plugin: S("addon_plugin"), skill: S("addon_skill"), connection: S("addon_connection"), hook: S("addon_hook")})[kind];
+// A ready hook of Mehteran (addons.LIBRARY) has its texts in the language of the page; the others keep those of their list.
+const addonHookKey = (id) => (/^mehteran-hooks\//.test(id) ? "hook_example_" + id.slice(15).replace(/-/g, "_") : "");
+const addonTitle = (id, title) => (addonHookKey(id) ? S(addonHookKey(id)) : title);
+const addonAbout = (id, about) => (addonHookKey(id) ? S(addonHookKey(id) + "_about") : about);
+// Opens "Add" in Setup for one kind: "skill", "plugin" or "hook".
+const addonFind = (kind) => { state.addonAsk = {kind}; state.setupNavUsed = true; go("setup/add"); };
 const addonBy = (by) => (by ? h("p", {class: "small muted plugin-where"}, S("addon_by", {name: by})) : null);
 
 // "Add" in Setup: one list (catalog.py) with a search, by kind and by group, page by page. The search field also takes an address, an install
 // command or the JSON of a server.
 const ADDON_SOURCE = /:\/\/|^\s*\{|^\s*[\w.-]+\/[\w.-]+\s*$|^\s*(?:uvx|docker|node|python3?|deno|bun)\s+\S/;
-const ADDON_KINDS = [["all", "all"], ["connection", "connections_title"], ["plugin", "plugins_title"], ["skill", "skills_title"], ["tool", "local_title"]];
+const ADDON_KINDS = [["all", "all"], ["connection", "connections_title"], ["plugin", "plugins_title"], ["skill", "skills_title"], ["hook", "hooks_title"], ["tool", "local_title"]];
 // The local tools of each group (setup.js TOOL_TEXT); those of the others are chosen in catalog.py GROUPS.
 const ADDON_GROUPS = {code: ["code-map", "codex-acp", "programs", "python"], documents: ["ocr", "typst", "pandoc", "qpdf"], data: ["python"], design: ["image"], communication: ["speech"]};
 
@@ -71,11 +78,11 @@ const addonInput = (id) => h("input", {type: "search", id, autocomplete: "off", 
 function loadAddons() {
   const box = $("#addons");
   if (state.setupPart !== "add") return;  // the lists are downloaded for who looks at them
-  const ask = state.addonAsk;  // from the overview: {words, group}
+  const ask = state.addonAsk;  // from the overview: {words, group}; from the parts of skills, plugins and hooks: {kind}
   if (!ask && box.children.length && box.dataset.lang === LANG) return;  // the page stays while the user looks at another part
   state.addonAsk = null;
   box.dataset.lang = LANG;
-  let kind = "all", {group = "", words = ""} = ask || {}, trail = [""], turn = 0;  // trail: where each page up to this one starts
+  let {kind = "all", group = "", words = ""} = ask || {}, trail = [""], turn = 0;  // trail: where each page up to this one starts
   const input = addonInput("addon-words");
   input.value = words;
   const button = h("button", {type: "submit", class: "btn primary"}, S("addon_search"));
@@ -137,17 +144,17 @@ function addonPager(found, back, turnPage) {
 
 function addonResults(found, again) {
   const card = (e) => {
-    const about = e.id.startsWith("connection/") ? connectionText(e.id.slice(11)) : e.description;
+    const about = e.id.startsWith("connection/") ? connectionText(e.id.slice(11)) : addonAbout(e.id, e.description), title = addonTitle(e.id, e.title);
     const look = async (event) => {
       const button = event.currentTarget;
       button.textContent = S("plugin_looking");
       await act(button, () => addonOpen({id: e.id}, again));
       button.textContent = S("skill_look");
     };
-    return h("article", {class: "rec-card", "data-addon": e.id}, kindTile(e.kind + "s"), h("h3", {dir: "auto"}, e.title, " ", h("span", {class: "chip"}, addonKind(e.kind))),
+    return h("article", {class: "rec-card", "data-addon": e.id}, kindTile(e.kind + "s"), h("h3", {dir: "auto"}, title, " ", h("span", {class: "chip"}, addonKind(e.kind))),
       h("div", {}, addonBy(e.by), e.list ? h("p", {class: "small muted"}, S("plugin_listed", {source: e.list})) : null, h("p", {class: "small muted addon-about", dir: "auto", title: about}, about)),
       e.installed ? h("span", {class: "badge good btn-place"}, S("addon_there"))
-        : h("button", {type: "button", class: "btn small", "aria-label": `${S("skill_look")}: ${e.title}`, onclick: look}, S("skill_look")));
+        : h("button", {type: "button", class: "btn small", "aria-label": `${S("skill_look")}: ${title}`, onclick: look}, S("skill_look")));
   };
   const toolCard = ({tool, title, name, about}) => h("article", {class: "rec-card", "data-addon": "tool/" + tool.id}, toolTile(tool.id),  // setup.js
     h("h3", {dir: "auto"}, title, " ", h("span", {class: "chip"}, S("local_title"))),
@@ -178,8 +185,8 @@ function chatAddonOffer(offer) {
       await act(button, () => addonOpen(body, ready));
       button.textContent = text;
     };
-    fill(main, found.title ? h("p", {class: "chat-offer-title", dir: "auto"}, found.title) : null, h("div", {class: "row"}, h("span", {class: "chip"}, addonKind(found.kind))), addonBy(found.by),
-      found.service ? h("p", {class: "small"}, connectionText(found.service)) : found.description ? h("p", {class: "small", dir: "auto"}, found.description) : null,
+    fill(main, found.title ? h("p", {class: "chat-offer-title", dir: "auto"}, addonTitle(offer.id || "", found.title)) : null, h("div", {class: "row"}, h("span", {class: "chip"}, addonKind(found.kind))), addonBy(found.by),
+      found.service ? h("p", {class: "small"}, connectionText(found.service)) : found.description ? h("p", {class: "small", dir: "auto"}, addonAbout(offer.id || "", found.description)) : null,
       found.where ? h("p", {class: "mono small muted plugin-where", dir: "ltr"}, found.where) : null,
       h("div", {class: "row"}, found.installed ? h("span", {class: "small"}, "✓ " + S("addon_ready"))
         : h("button", {type: "button", class: "btn small primary", onclick: look}, S("skill_look"))));

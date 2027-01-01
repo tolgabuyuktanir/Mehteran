@@ -257,7 +257,7 @@ with TemporaryDirectory() as tmp:
             plan.write_text(json.dumps({"mode": "team", "note": "Two views.", "tasks": [
                 {"id": "a", "title": "First view", "model": "fake/small", "instruction": "Look. ANSWER=four_tries", "needs": []},
                 {"id": "b", "title": "Second view", "model": "claude", "instruction": "Look. SLEEP=3", "needs": []},
-                {"id": "c", "title": "Check", "model": "fake", "instruction": "Check. SLEEP=3", "needs": ["b"]}]}), encoding="utf-8")
+                {"id": "c", "title": "Check", "model": "fake/small", "instruction": "Check. SLEEP=3", "needs": ["b"]}]}), encoding="utf-8")
             team = app.chats.create(title="Team")["id"]
             app.chats.send(team, f"Compare. PLAN={plan}", "fake/large", team_mode=True)
             page.goto(f"http://127.0.0.1:{port}/#chat/{team}")
@@ -283,8 +283,8 @@ with TemporaryDirectory() as tmp:
             # was written stays under a task that "Answer now" ended; the answer's own time runs meanwhile
             app.engine.provider_cfg["providers"].update(adapter_cfg()["providers"])  # "claude" streams, "codex" does not
             plan.write_text(json.dumps({"mode": "team", "note": "Three views.", "tasks": [
-                {"id": "a", "title": "Quick view", "model": "fake", "instruction": "Look. ANSWER=quick", "needs": []},
-                {"id": "b", "title": "Long view", "model": "claude", "instruction": "Look. STREAM=200:0.3", "needs": []},
+                {"id": "a", "title": "Quick view", "model": "fake/small", "instruction": "Look. ANSWER=quick", "needs": []},
+                {"id": "b", "title": "Long view", "model": "claude/haiku", "instruction": "Look. STREAM=200:0.3", "needs": []},
                 {"id": "c", "title": "Silent view", "model": "codex", "instruction": "Look. SLEEP=60", "needs": []}]}), encoding="utf-8")
             slow = app.chats.create(title="Slow team")["id"]
             app.chats.send(slow, f"Compare. PLAN={plan}", "codex", team_mode=True)

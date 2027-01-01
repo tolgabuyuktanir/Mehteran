@@ -150,9 +150,10 @@ def fit(messages: list[dict], chars: int) -> list[dict]:
     return out
 
 
-def run(ask, messages: list[dict], tools: Tools, chars: int, on_tool) -> str:
+def run(ask, messages: list[dict], tools: Tools, chars: int, on_tool, news=lambda: "") -> str:
     """The answer of the turn. ask(messages, definitions) -> (text, calls [{"id", "name", "arguments"}], the model's thinking). on_tool(name)
-    is told each call. messages get two more kinds: an assistant message with "calls" and "thinking", and {"role": "tool", "name", "id", "content"}."""
+    is told each call. messages get two more kinds: an assistant message with "calls" and "thinking", and {"role": "tool", "name", "id", "content"}.
+    news(): what the model should know now besides the result of its call ("" for nothing)."""
     messages, seen, over = list(messages), {}, False
     for step in range(MAX_STEPS + 2):
         text, calls, thinking = ask(fit(messages, chars), [] if over else tools.definitions())
@@ -168,6 +169,8 @@ def run(ask, messages: list[dict], tools: Tools, chars: int, on_tool) -> str:
             seen[key] = seen.get(key, 0) + (call["name"] not in WAITS)  # to wait again is no loop
             on_tool(call["name"])
             messages.append({"role": "tool", "name": call["name"], "id": call["id"], "content": tools.call(call["name"], call["arguments"])})
+            if told := news():
+                messages[-1]["content"] += f"\n\n{told}"
         if step >= MAX_STEPS - 1 or max(seen.values()) >= REPEATS:
             over = True
             messages[-1]["content"] += f"\n{ENOUGH}"

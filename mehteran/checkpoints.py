@@ -3,8 +3,8 @@
 Storage, one per folder: <data>/checkpoints/<hash of the folder's path>/ (only the user may read it)
 - index.json: the folder as it was last seen: every file with its content hash and its times, the links, the folders.
 - log.json: {"folder", "entries"}, oldest first. An entry of the kind "turn" is one chat turn; of the kind "undo", one
-  undo. entry: {id, kind, conversation, message, created, open, files: {path: [before, after]}, dirs: [made, removed],
-  undone, undoes}. A state: ["f", hash, mode] a file, ["l", target] a link, ["x", size, time] a file that is not kept (packages: _package_mark),
+  undo. entry: {id, kind, conversation, message, created, closed?, open, files: {path: [before, after]}, dirs: [made, removed],
+  undone, undoes, of?}. A state: ["f", hash, mode] a file, ["l", target] a link, ["x", size, time] a file that is not kept (packages: _package_mark),
   None absent.
 - blobs/<2>/<hash>: the content of a file, compressed.
 
@@ -13,13 +13,21 @@ is not read again. Not looked into: SKIP, and folders that a program marked as a
 Not kept: files over BIG, files that cannot be read, the hooks and the config of a .git (git runs what they name),
 installed packages (PACKAGES, each folder as a whole), and a new cache folder; a change to one is seen and named, but it cannot be undone. folder_guard.py refuses a file tool there.
 
-begin() before the turn, end() after it; a task of another model that changes files (asks.py) has an entry of its own. A turn whose process ended in between leaves its entry open: the next begin()
-closes it with what changed since. begin() raises RunError when the folder cannot be kept: the turn must not start then.
+begin() before the turn, end() after it; a task of another model that changes files (asks.py) has an entry of its own. Entries may
+be open at the same time: what changes belongs to the one that began last, and at each begin() and end() what it has so far
+becomes a closed entry ("of": the id of the open one), so that the log stays in the order of the changes. So two turns must not
+both work in the folder itself. The second one works in a copy, and land() brings its changes in: it knows what it found in each
+file and what it wrote, so the changes of the other turn, also in the same file, stay with that turn. A folder inside another one
+has a log and a lock of its own: a turn in one and a landing in the other must not meet (chat.Chats sees to it). A turn
+whose process ended in between leaves its entry open: the next begin() closes it with what changed since. begin() raises
+RunError when the folder cannot be kept: the turn must not start then.
 
-Undo of a message: the files that the turns since it changed go back to what they were before it. Files that no turn
-changed are left alone. The undo is an entry of its own, so that it can be taken back ("redo") while it is the last one.
+Undo of a message: its files go back to what they were before it, also what later messages of its conversation changed. A message of
+another conversation goes back with it only when it changed one of these files later (_chosen). Files that no turn changed are left
+alone. The undo is an entry of its own, so that it can be taken back ("redo") while it is the last one.
 
-The caller makes sure that nothing else of Mehteran writes to the folder meanwhile (chat.Chats).
+Each function that writes holds the lock of the folder (_lock), land() also while the changes come in. Nothing may wait for another
+lock in there. The caller makes sure that an undo runs alone (chat.Chats).
 """
 
 from __future__ import annotations
@@ -28,6 +36,7 @@ import difflib
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import stat
@@ -50,17 +59,25 @@ BIG = 50 * 1024 * 1024          # bytes of one file
 MAX_FILES = 50_000
 MAX_BYTES = 2 * 1024 ** 3       # of all kept files
 MIN_FREE = 500 * 1024 * 1024    # disk space that stays free
-KEEP = 50                       # entries of one folder
+KEEP = 50                       # entries of one folder; the parts of one count once, and stay or go together
+LANDING = "landing.json"        # what land() is going to write, while it does
 SETTLED = 2 * 10 ** 9           # ns: a file changed this shortly before the last look is read again
 DIFF_BYTES, DIFF_LINES = 400_000, 5000  # a larger file is not compared line by line
 _log_cache: dict[str, tuple[tuple, dict]] = {}
 _cache_lock = threading.Lock()
+_locks: dict[str, threading.RLock] = {}
+_live: set[str] = set()  # the open entries of this process; any other open one was left by a process that ended
 
 
 # --- files of the store ------------------------------------------------------------------------------------------
 
 def _store(home: Path, folder: str) -> Path:
     return Path(home) / "checkpoints" / hashlib.sha256(os.path.normcase(folder).encode("utf-8", "surrogateescape")).hexdigest()[:24]
+
+
+def _lock(store: Path) -> threading.RLock:
+    with _cache_lock:
+        return _locks.setdefault(str(store), threading.RLock())
 
 
 def _write(path: Path, data: bytes) -> None:
@@ -103,13 +120,15 @@ def _log(store: Path) -> dict:
     return data
 
 
-def _save(store: Path, folder: str, entries: list[dict], index: dict, before: dict) -> None:
-    """The log, then the index, then the contents that nothing names any more are removed. before: the last index."""
+def _save(store: Path, folder: str, entries: list[dict], index: dict, before: dict, tried: set[str] = frozenset()) -> None:
+    """The log, then the index, then the contents that nothing names any more are removed. before: the last index. tried: the hashes of
+    contents that land() kept."""
     old = _log(store)["entries"]
-    kept = entries[-KEEP:]
+    last = list(dict.fromkeys(e.get("of") or e["id"] for e in reversed(entries)))[:KEEP]
+    kept = [e for e in entries if (e.get("of") or e["id"]) in last]
     _write(store / "log.json", json.dumps({"folder": folder, "entries": kept}).encode())
     _write(store / "index.json", json.dumps(index).encode())
-    gone = _hashes(before, [*old, *entries]) - _hashes(index, kept)
+    gone = (_hashes(before, [*old, *entries]) | tried) - _hashes(index, kept)
     for name in gone:
         (store / "blobs" / name[:2] / name).unlink(missing_ok=True)
 
@@ -119,6 +138,16 @@ def _hashes(index: dict, entries: list[dict]) -> set[str]:
     for entry in entries:
         out.update(state[1] for pair in entry["files"].values() for state in pair if state and state[0] == "f")
     return out
+
+
+def _blob(store: Path, data: bytes) -> str:
+    """Keeps the content of a file. Returns its hash."""
+    digest = hashlib.sha256(data).hexdigest()
+    blob = store / "blobs" / digest[:2] / digest
+    if not blob.exists():
+        blob.parent.mkdir(exist_ok=True, mode=0o700)
+        _write(blob, zlib.compress(data, 1))
+    return digest
 
 
 def _content(store: Path, name: str) -> bytes:
@@ -254,11 +283,7 @@ def _scan(store: Path, folder: str, last: dict, keep: bool = True) -> dict:
                 except PermissionError:
                     out["left"][name] = [info.st_size, info.st_mtime_ns]
                     continue
-                digest = hashlib.sha256(data).hexdigest()
-                blob = store / "blobs" / digest[:2] / digest
-                if keep and not blob.exists():
-                    blob.parent.mkdir(exist_ok=True, mode=0o700)
-                    _write(blob, zlib.compress(data, 1))
+                digest = _blob(store, data) if keep else hashlib.sha256(data).hexdigest()
                 out["files"][name] = [digest, stat.S_IMODE(info.st_mode), *times]
     except OSError as e:
         raise RunError([t("checkpoint_failed", error=e.strerror or type(e).__name__)]) from None
@@ -291,35 +316,174 @@ def _entry(kind: str, conversation: str, message: int) -> dict:
             "open": True, "files": {}, "dirs": [[], []], "undone": False, "undoes": []}
 
 
-def _closed(entries: list[dict], before: dict, after: dict) -> list[dict]:
-    """The entries, with an open one closed (a crash left it, or a task of another model begins): not kept when nothing changed."""
-    out = [{**e, "open": False, **_compare(before, after)} if e["open"] else e for e in entries]
-    return [new for old, new in zip(entries, out) if not old["open"] or new["files"] or any(new["dirs"])]
+def _cut(entries: list[dict], found: dict, closing=None) -> list[dict]:
+    """The entries, with what changed since the last look (found) given to the open one that began last. closing: the ids of the open
+    entries that end here (None: all); the others stay open, after the closed ones. An entry that changed nothing is not kept."""
+    opened, out = [e for e in entries if e["open"]], [e for e in entries if not e["open"]]
+    stay = [] if closing is None else [e for e in opened if e["id"] not in closing]
+    if opened and (found["files"] or any(found["dirs"])):
+        top = opened[-1]
+        out.append({**top, "open": False, "closed": time.time(), **found, **({"id": secrets.token_hex(6), "of": top["id"]} if top in stay else {})})
+    return out + stay
 
 
 def begin(home: Path, folder: str, conversation: str, message: int) -> str:
     """Keeps the folder as it is now. Returns the entry's id."""
     store = _store(home, folder)
-    last = _json(store / "index.json")
-    now = _scan(store, folder, last)
     entry = _entry("turn", conversation, message)
-    try:
-        _save(store, folder, [*_closed(_log(store)["entries"], last, now), entry], now, last)
-    except OSError as e:
-        raise RunError([t("checkpoint_failed", error=e.strerror or type(e).__name__)]) from None
+    with _lock(store):
+        last = _json(store / "index.json")
+        now, entries = _scan(store, folder, last), _log(store)["entries"]
+        left = {e["id"] for e in entries if e["id"] not in _live}
+        try:
+            _save(store, folder, [*_cut(entries, _compare(last, now), left), entry], now, last)
+        except OSError as e:
+            raise RunError([t("checkpoint_failed", error=e.strerror or type(e).__name__)]) from None
+        _live.add(entry["id"])
     return entry["id"]
+
+
+def look(home: Path, folder: str) -> None:
+    """What the open turns changed so far is in the log after this, as closed parts of them."""
+    _end(home, folder, "", lambda entries, found, now: _cut(entries, found, ()))
 
 
 def end(home: Path, folder: str, entry_id: str) -> None:
     """What the turn changed. An entry that changed nothing is not kept."""
+    _end(home, folder, entry_id, lambda entries, found, now: _cut(entries, found, {entry_id}))
+
+
+def _end(home: Path, folder: str, entry_id: str, closed, tried: set[str] = frozenset()) -> None:
     store = _store(home, folder)
-    last = _json(store / "index.json")
-    now = _scan(store, folder, last)
-    entries = [{**e, "open": False, **_compare(last, now)} if e["id"] == entry_id else e for e in _log(store)["entries"]]
-    try:
-        _save(store, folder, [e for e in entries if e["id"] != entry_id or e["files"] or any(e["dirs"])], now, last)
-    except OSError as e:
-        raise RunError([t("checkpoint_failed", error=e.strerror or type(e).__name__)]) from None
+    with _lock(store):
+        try:
+            last = _json(store / "index.json")
+            now = _scan(store, folder, last)
+            _save(store, folder, closed(_log(store)["entries"], _compare(last, now), now), now, last, tried)
+        except OSError as e:
+            raise RunError([t("checkpoint_failed", error=e.strerror or type(e).__name__)]) from None
+        finally:
+            _live.discard(entry_id)  # also when this failed: the next begin() closes it then
+
+
+def _noted(store: Path, path: str, found: list, tried: set[str]) -> tuple[str, list]:
+    """(path as the index names it, [the state before, the state after]) from (the bytes found or None, their mode, the bytes written
+    or None, their mode). The contents are kept; tried gets their hashes."""
+    def state(data: bytes | None, mode: int) -> list | None:
+        if data is None:
+            return None
+        tried.add(digest := _blob(store, data))
+        return ["f", digest, mode]
+    return path.encode("utf-8", "replace").decode(), [state(*found[:2]), state(*found[2:])]
+
+
+def land(home: Path, folder: str, conversation: str, message: int, change, planned=None) -> str:
+    """Changes that were made in a copy come into the folder, also while a turn works there: an entry of its own, which has nothing
+    of that turn. change(note) brings them in, and calls note(path, found, its mode, written, its mode) right before it writes a file
+    (the bytes, or None for no file), and note(path) when it did not write it after all. planned(): what change() is going to write, as
+    (path, found, its mode, written, its mode); it is written down first, so that finish() can end what a killed process began.
+    One at a time for a folder. Returns the entry's id."""
+    store, noted, tried = _store(home, folder), {}, set()
+
+    def note(path: str, *wrote) -> None:
+        noted.pop(path.encode("utf-8", "replace").decode(), None)
+        if wrote:
+            noted.update([_noted(store, path, wrote, tried)])
+    with _lock(store):
+        entry = begin(home, folder, conversation, message)
+        try:
+            if planned:
+                files = {path: _noted(store, path, wrote, tried)[1] for path, *wrote in planned()}
+                _write(store / LANDING, json.dumps({"folder": folder, "entry": entry, "files": files}).encode())
+            change(note)
+        finally:  # also when it failed: what it wrote until then is its own
+            try:
+                _end(home, folder, entry, lambda entries, found, now: _landed(entries, entry, noted, found, now), tried)
+            finally:
+                (store / LANDING).unlink(missing_ok=True)
+    return entry
+
+
+def finish(home: Path, bring) -> None:
+    """When the app starts: a landing that a killed process left half done is brought to its end, so that no folder has only some of
+    the files of a change. bring(folder, path, before, wanted, mode, note) puts one file in, or returns False: it was changed since."""
+    for plan in sorted((Path(home) / "checkpoints").glob(f"*/{LANDING}")):
+        store, data, noted, tried = plan.parent, _json(plan), {}, set()
+
+        def note(path: str, *wrote) -> None:
+            noted.pop(path.encode("utf-8", "replace").decode(), None)
+            if wrote:
+                noted.update([_noted(store, path, wrote, tried)])
+        with _lock(store):
+            try:
+                folder, entry, files = data["folder"], data["entry"], data["files"]
+                if not Path(folder).is_dir() or _store(home, folder) != store or \
+                        not any(e["id"] == entry and e["open"] for e in _log(store)["entries"]):  # closed: the stop came after the last step
+                    continue
+                for place in {Path(folder, path).parent for path in files}:  # what the stop left of a file that was being written
+                    if place.resolve().is_relative_to(Path(folder).resolve()):
+                        for left in place.glob(".*.tmp"):
+                            if re.fullmatch(r"\.[0-9a-f]{12}\.tmp", left.name) and not left.is_symlink():
+                                left.unlink(missing_ok=True)
+                for path, states in files.items():
+                    tried.update(state[1] for state in states if state)
+                    before, wanted = (_content(store, state[1]) if state else None for state in states)
+                    try:
+                        done = any(bring(Path(folder).resolve(), path, before, wanted, (states[1] or states[0])[2], note) for _ in range(3))
+                    except (OSError, ValueError):
+                        done = False
+                    if not done:
+                        note(path)
+                        print(f"[mehteran undo] not put in after a stop, because it changed since: {path}", flush=True)
+                    elif path.encode("utf-8", "replace").decode() not in noted:  # it was written before the stop
+                        note(path, before, (states[0] or [0, 0, 0])[2], wanted, (states[1] or [0, 0, 0])[2])
+                _end(home, folder, entry, lambda entries, found, now: _landed(entries, entry, noted, found, now), tried)
+            except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, zlib.error, RunError) as e:
+                print(f"[mehteran undo] {type(e).__name__}: {e}", flush=True)  # the undo still has the state before it
+            finally:
+                plan.unlink(missing_ok=True)
+
+
+def drop(home: Path, folder: str) -> None:
+    """Forgets a folder that is no more: the copy that a chat worked in."""
+    store = _store(home, folder)
+    with _lock(store):
+        for entry in _log(store)["entries"]:
+            _live.discard(entry["id"])
+        shutil.rmtree(store, ignore_errors=True)
+    with _cache_lock:
+        _log_cache.pop(str(store), None)
+        _locks.pop(str(store), None)
+
+
+def drop_in(home: Path, root: Path) -> None:
+    """The same for every folder in `root`."""
+    for log in (Path(home) / "checkpoints").glob("*/log.json"):
+        folder = _json(log).get("folder")
+        if isinstance(folder, str) and Path(folder).is_relative_to(root):
+            shutil.rmtree(log.parent, ignore_errors=True)
+
+
+def _landed(entries: list[dict], entry_id: str, noted: dict[str, list], found: dict, now: dict) -> list[dict]:
+    """The entries after land(). Three steps for each file, in this order: what the turn that works in the folder did to it since the last
+    look, the change that came in, and what the turn did after that."""
+    def same(a: list | None, b: list | None) -> bool:
+        return a == b or bool(a and b) and a[0] == b[0] == "f" and a[1] == b[1] and \
+            (os.name == "nt" or a[2] & 0o777 == b[2] & 0o777)  # Windows has no such rights, and copies.py knows only these bits
+    early, own, late = {}, {}, {path: pair for path, pair in found["files"].items() if path not in noted}
+    for path, (before, after) in noted.items():
+        ended = _state(now, path)
+        began = found["files"][path][0] if path in found["files"] else ended
+        before, after = began if same(began, before) else before, ended if same(ended, after) else after
+        for step, pair in ((early, [began, before]), (own, [before, after]), (late, [after, ended])):
+            if pair[0] != pair[1]:
+                step[path] = pair
+    above = {path[:at] for path in noted for at, letter in enumerate(path) if letter == "/"}
+    dirs = [[[name for name in names if (name in above) is mine] for names in found["dirs"]] for mine in (True, False)]
+    mine = [e for e in entries if e["id"] == entry_id]
+    entries = _cut([e for e in entries if e["id"] != entry_id], {"files": early, "dirs": [[], []]}, ())
+    entries = _cut([*entries, *mine], {"files": own, "dirs": dirs[0]}, {entry_id})
+    return _cut(entries, {"files": late, "dirs": dirs[1]}, ())
 
 
 # --- what a message changed ----------------------------------------------------------------------------------------
@@ -375,9 +539,19 @@ def changes(home: Path, folder: str, conversation: str, message: int, limit: int
 
 
 def of_entry(home: Path, folder: str, entry_id: str, limit: int = 30) -> list[dict]:
-    """What one entry changed: [{path, kind}]."""
-    entry = next((e for e in _log(_store(home, folder))["entries"] if e["id"] == entry_id), {"files": {}})
-    return [{"path": path, "kind": _kind(*pair)} for path, pair in sorted(entry["files"].items(), key=_hidden)[:limit]]
+    """What one entry changed, with the parts of it that were closed before its end: [{path, kind}]."""
+    found = _joined([e for e in _log(_store(home, folder))["entries"] if entry_id in (e["id"], e.get("of"))])
+    return [{"path": path, "kind": _kind(*pair)} for path, pair in sorted(found.items(), key=_hidden)[:limit]]
+
+
+def others(home: Path, folder: str, conversation: str, since: float, named) -> tuple[list[dict], int]:
+    """What other conversations changed in the folder after the time `since`, with their undos: ([{path, kind}], the number of further files
+    that may only be counted). named(conversation, message): may the files of this turn be named?"""
+    late = [e for e in _log(_store(home, folder))["entries"]
+            if not e["open"] and e["conversation"] != conversation and e.get("closed", e["created"]) > since]
+    open_to = {path for e in late if named(e["conversation"], e["message"]) for path in e["files"]}
+    found = _joined(late)
+    return [{"path": path, "kind": _kind(*pair)} for path, pair in sorted(found.items(), key=_hidden) if path in open_to], len(found.keys() - open_to)
 
 
 def _hidden(item: tuple) -> bool:
@@ -422,10 +596,23 @@ def _chosen(store: Path, conversation: str, message: int, redo: bool) -> tuple[l
         if not last or last["kind"] != "undo" or not any(e["id"] in last["undoes"] for e in _of(entries, conversation, message)):
             raise RunError([t("checkpoint_gone")])
         return [last], _joined([last])
-    first = next((n for n, e in enumerate(entries) if e in _of(entries, conversation, message) and not e["undone"] and e["files"]), None)
+    active = [e for e in entries if e["kind"] == "turn" and not e["undone"]]
+    first = next((n for n, e in enumerate(active) if (e["conversation"], e["message"]) == (conversation, message) and e["files"]), None)
     if first is None:
         raise RunError([t("checkpoint_gone")])
-    chosen = [e for e in entries[first:] if e["kind"] == "turn" and not e["undone"]]
+    taken = {(e["conversation"], e["message"]) for e in active[first:] if e["conversation"] == conversation}
+    while True:  # a message that later changed a file which goes back must go back too, as a whole; then its files count as well
+        paths, more = set(), set()
+        for e in active:
+            names = {path for path, pair in e["files"].items() if not any(state and state[0] == "x" for state in pair)}  # "x": not put back
+            if (e["conversation"], e["message"]) in taken:
+                paths |= names
+            elif paths & names:
+                more.add((e["conversation"], e["message"]))
+        if not more:
+            break
+        taken |= more
+    chosen = [e for e in active if (e["conversation"], e["message"]) in taken]
     return chosen, _joined(chosen)
 
 
@@ -458,33 +645,34 @@ def undo(home: Path, folder: str, conversation: str, message: int, mark: str, re
     """Does what plan() said. Returns {"failed": [path]}: files that could not be put back. Raises Changed when the
     folder is no longer as plan() saw it."""
     store = _store(home, folder)
-    chosen, wanted = _chosen(store, conversation, message, redo)
-    last = _json(store / "index.json")
-    before = _scan(store, folder, last)  # what is there now is kept first: the undo can be taken back
-    found = _plan(chosen, wanted, before, conversation)
-    if found["mark"] != mark:
-        raise Changed([t("checkpoint_changed")])
-    entries = _closed(_log(store)["entries"], last, before)
-    entry = _entry("undo", conversation, message)
-    ids = {e["id"] for e in chosen}
-    entry["undoes"] = sorted(ids)
-    try:
-        _save(store, folder, [*entries, entry], before, last)  # an undo that a crash cuts can be taken back too
-        failed = _apply(store, Path(folder), {f["path"]: wanted[f["path"]][0] for f in found["files"] if not f["left"]},
-                        before, [e["dirs"] for e in chosen])
-        after = _scan(store, folder, before)
-        if redo:
-            back = set(chosen[0]["undoes"])
-            entries = [{**e, "undone": False} if e["id"] in back and not failed else e for e in entries]
-            if not failed:
-                entries = [e for e in entries if e["id"] not in ids]  # the undo is taken back: its entry goes
-            _save(store, folder, entries, after, before)
-        else:
-            entries = [{**e, "undone": True} if e["id"] in ids and not failed else e for e in entries]
-            _save(store, folder, [*entries, {**entry, "open": False, **_compare(before, after)}], after, before)
-    except OSError as e:
-        raise RunError([t("checkpoint_failed", error=e.strerror or type(e).__name__)]) from None
-    return {"failed": failed}
+    with _lock(store):
+        chosen, wanted = _chosen(store, conversation, message, redo)
+        last = _json(store / "index.json")
+        before = _scan(store, folder, last)  # what is there now is kept first: the undo can be taken back
+        found = _plan(chosen, wanted, before, conversation)
+        if found["mark"] != mark:
+            raise Changed([t("checkpoint_changed")])
+        entries = _cut(_log(store)["entries"], _compare(last, before))
+        entry = _entry("undo", conversation, message)
+        ids = {e["id"] for e in chosen}
+        entry["undoes"] = sorted(ids)
+        try:
+            _save(store, folder, [*entries, entry], before, last)  # an undo that a crash cuts can be taken back too
+            failed = _apply(store, Path(folder), {f["path"]: wanted[f["path"]][0] for f in found["files"] if not f["left"]},
+                            before, [e["dirs"] for e in chosen])
+            after = _scan(store, folder, before)
+            if redo:
+                back = set(chosen[0]["undoes"])
+                entries = [{**e, "undone": False, "closed": time.time()} if e["id"] in back and not failed else e for e in entries]
+                if not failed:
+                    entries = [e for e in entries if e["id"] not in ids]  # the undo is taken back: its entry goes
+                _save(store, folder, entries, after, before)
+            else:
+                entries = [{**e, "undone": True} if e["id"] in ids and not failed else e for e in entries]
+                _save(store, folder, [*entries, {**entry, "open": False, "closed": time.time(), **_compare(before, after)}], after, before)
+        except OSError as e:
+            raise RunError([t("checkpoint_failed", error=e.strerror or type(e).__name__)]) from None
+        return {"failed": failed}
 
 
 class Changed(RunError):

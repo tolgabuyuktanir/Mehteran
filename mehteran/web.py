@@ -68,6 +68,7 @@ STATIC_TYPES = {"index.html": "text/html", "app.js": "text/javascript", "style.c
                 # the sample document of "Try with a sample document" (the library's first panel)
                 "sample-tr.md": "text/markdown; charset=utf-8", "sample-en.md": "text/markdown; charset=utf-8"}
 FLAG_RE = re.compile(r"/flags/([a-z]{2}(?:-[a-z]{2})?)\.svg\Z")  # the flags of the language picker (ui/flags)
+FIGURE_RE = re.compile(r"/figures/([a-z]+(?:-[a-z]+)*\.svg)\Z")  # the figures of the user guide (docs/assets/figures)
 UPLOAD_RE = re.compile(r"[0-9a-f]{32}\Z")
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; "
        "connect-src 'self'; "
@@ -1697,7 +1698,7 @@ def make_handler(app: App, port: int):
         def log_message(self, fmt, *args):  # request bodies and keys are never logged
             pass
 
-        def send(self, code: int, body: bytes, content_type: str, extra: dict | None = None):
+        def send(self, code: int, body: bytes, content_type: str, extra: dict | None = None, policy: str = CSP):
             self.send_response(code)
             self.send_header("Content-Type", content_type + ("; charset=utf-8" if content_type.startswith("text/")
                                                              or content_type.endswith("json") else ""))
@@ -1706,7 +1707,7 @@ def make_handler(app: App, port: int):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("Content-Security-Policy", CSP)
+            self.send_header("Content-Security-Policy", policy)
             for key, value in (extra or {}).items():
                 self.send_header(key, value)
             try:
@@ -1880,6 +1881,10 @@ def make_handler(app: App, port: int):
             flag = FLAG_RE.match(path)
             if flag and (STATIC / "flags" / f"{flag[1]}.svg").is_file():
                 return self.send(200, (STATIC / "flags" / f"{flag[1]}.svg").read_bytes(), "image/svg+xml")
+            figure = FIGURE_RE.match(path)
+            if figure and (paths.REPO / "docs" / "assets" / "figures" / figure[1]).is_file():  # its own style, and nothing else
+                return self.send(200, (paths.REPO / "docs" / "assets" / "figures" / figure[1]).read_bytes(), "image/svg+xml",
+                                 policy="default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox")
             name = "index.html" if path == "/" else path.lstrip("/")
             if name not in STATIC_TYPES or not (STATIC / name).is_file():
                 raise HTTPError(404, t("not_found"))

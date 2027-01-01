@@ -267,10 +267,23 @@ class WebTests(HomeCase):
                              "docs/sidebar.json names every page once")
             for page in pages:
                 self.assertTrue(page["title"] and page["text"].startswith(f"# {page['title']}\n"), page["id"])
-                for target in re.findall(r"\]\(([\w./-]+\.(?:md|jpg|png))[#)]", page["text"]):
+                for target in re.findall(r"\]\(([\w./-]+\.(?:md|jpg|png|svg))[#)]", page["text"]):
                     self.assertTrue((folder / page["id"]).parent.joinpath(target).is_file(), f"{lang}/{page['id']}: {target}")
         self.assertEqual(ids["en"], ids["tr"])
         self.assertEqual(self.json("GET", "/api/docs", token=False)[0], 403)
+
+    def test_the_figures_of_the_guide(self):
+        import re
+        folder = Path(web.__file__).resolve().parents[1] / "docs"
+        used = {m for page in folder.glob("*/*/*.md") for m in re.findall(r"assets/figures/([\w-]+\.svg)\)\n\*.+\*\n", page.read_text(encoding="utf-8"))}
+        self.assertEqual(used, {f.name for f in (folder / "assets" / "figures").iterdir()}, "a page shows each figure, with a caption")
+        self.assertEqual({name.replace("-tr.", "-en.") for name in used if "-tr." in name}, {name for name in used if "-en." in name})
+        status, body, headers = self.call("GET", "/figures/processes-tr.svg", token=False)
+        self.assertEqual((status, headers["Content-Type"]), (200, "image/svg+xml"))
+        self.assertEqual(headers["Content-Security-Policy"], "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox")
+        self.assertIn(b"<title>", body)
+        for bad in ("/figures/none.svg", "/figures/../band/davul.svg", "/figures/%2e%2e/%2e%2e/sidebar.json", "/figures/"):
+            self.assertEqual(self.call("GET", bad, token=False)[0], 404, bad)
 
 
 if __name__ == "__main__":
