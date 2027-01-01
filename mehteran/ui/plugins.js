@@ -16,7 +16,10 @@ async function loadPlugins() {
   setupStatus("plugins", data.plugins.length ? S("plugins_count", {count: data.plugins.length}) : S("connections_none"), false, data.plugins.length);
   fill(box, h("p", {class: "muted"}, S("plugins_intro")),
     data.plugins.length ? h("div", {class: "stack"}, data.plugins.map(pluginCard)) : null,
-    h("div", {class: "rec-grid"}, card("directory", S("plugin_directory"), S("plugin_directory_about"), (e) => pluginLook(e.currentTarget, data.directory)),
+    h("div", {class: "rec-grid"}, card("library", S("plugin_library"), S("library_about"), (e) => pluginLook(e.currentTarget, data.library)),
+      h("article", {class: "rec-card", "data-plugin-from": "find"}, h("h3", {}, S("addon_find")), h("p", {class: "small muted"}, S("addon_find_about")),
+        h("button", {type: "button", class: "btn small", onclick: () => addonFind("plugin")}, S("addon_search"))),
+      card("directory", S("plugin_directory"), S("plugin_directory_about"), (e) => pluginLook(e.currentTarget, data.directory)),
       card("codex", S("plugin_directory_codex"), S("plugin_directory_codex_about"), (e) => pluginLook(e.currentTarget, data.codex_directory)),
       card("github", "GitHub", S("plugin_github_about"), () => pluginFrom("github")),
       card("folder", S("skill_folder"), S("plugin_folder_about"), () => pluginFrom("folder"))));

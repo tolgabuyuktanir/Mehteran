@@ -291,7 +291,7 @@ On Windows, use `mehter` instead of `./mehter`.
 
 If you got the application with git (`git clone` or `gh repo clone`), `mehter update` brings it up to date. The launcher runs it each time before the interface starts. It fetches from GitHub and applies only a fast-forward merge. Without internet or a GitHub sign-in, or when the code was changed on this computer, it skips the update with a message, and Mehteran starts as it is.
 
-For a new npm release, use `MEHTERAN_DIR` to install it in a new folder. Later runs of `npx mehteran` start the existing copy.
+For a new npm release, install it in a new folder with `MEHTERAN_DIR`; see [Updates](docs/en/start/install.md#updates). Later runs of `npx mehteran` start the existing copy.
 
 If you downloaded a zip file, download the new zip. Mehteran's workflows and runs are kept outside the code folder, so they stay where they are.
 
@@ -392,7 +392,7 @@ The documentation is the same in three places: on the [website](https://tolgabuy
 <details>
 <summary>Detailed updates through December 15, 2026</summary>
 
-For changes after December 15, see the [0.3.0 release notes](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.3.0).
+For changes after December 15, see the [release notes](https://github.com/tolgabuyuktanir/Mehteran/releases) of version 0.3.0 and later.
 
 - **December 15, 2026: JSON from local models.** A model on this computer (Ollama) now gets the JSON Schema as its answer format (Ollama's `format`): in an AI step with the answer format JSON, and when it is the Mehterbaşı that writes a team's plan. It can then write only JSON of that shape. In a test with qwen2.5 (7B) on the team plan, 1 of 7 answers without the format was broken JSON; with it, 7 of 7 were valid. Mehteran still checks every answer.
 - **December 15, 2026: no silent branch.** Four built-in templates (answer key check, AP free-response grading, SAT math solving, request triage) choose a branch from a line that an AI step writes, such as `Disagreements: 2`. When a model left out that line or translated it, the condition took the "no problem" branch and the run ended without a warning. Now such a step has a **The answer must contain** check (`must_match`): without the line the model is asked once more, and then the step fails instead. The "the answer is yes" condition fails on an answer that is neither yes nor no, instead of counting it as no.

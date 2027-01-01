@@ -38,6 +38,23 @@ Kurulum sekmesinde Tesseract OCR'ı belgenin dilleriyle birlikte kurun.
 
 Mesajdaki **Yeniden başlat**'a tıklayın: Mehteran yeni kodla yeniden başlar ve sayfa yenilenir. Bir çalıştırma sürerken bekler. Bu düğmeden önce başlatılmış bir Mehteran bir kez elle yeniden başlatılır: terminal penceresini kapatıp yeniden başlatın.
 
+## Sohbetteki bir komut ağa çıkamıyor ya da klasörü okuyamıyor
+
+macOS'ta komutu korumalı alan durdurur: korumalı alanda komutlar ağa çıkamaz ve yalnızca klasöre yazabilir. `git push` ve `npm install` orada çalışmaz. Antigravity CLI'nin komutları orada çoğu zaman klasörünüzü de okuyamaz.
+
+1. Komutun ne yaptığını okuyun. Korumalı alan kapalıyken komut, klasörün dışındaki dosyaları değiştirebilir ve ağa çıkabilir.
+2. Komuta güveniyorsanız yanıtın altındaki kartta **Bu sohbet için kapat**'a (korumalı alanı açık bir projede: **Projenin tamamı için kapat**), sonra **Devam et**'e tıklayın.
+
+Kart yoksa **Komutları korumalı alanda çalıştır** anahtarını mesaj kutusunun altından ya da proje ayarlarından kapatın. Bkz. [Sohbet](../use/chat.md#modelin-yapabilecekleri-mod).
+
+## Mesaj bekliyor, gönderilmiyor
+
+Başka bir sohbet bu klasördeki dosyaları değiştiriyor ve kopya çıkarılamıyor: öteki sohbet bunun içindeki ya da onu içeren bir klasörde çalışıyor, mod "Manuel" ya da klasör çok büyük. Mesaj, o sohbet bitince gider. Hemen göndermek için öteki sohbeti durdurun. Kuyruktaki mesajlar, siz başka bir sohbete baktığınızda da bekler: göndermek için kendi sohbetlerini açın.
+
+## Antigravity CLI'nin takım görevi yanıtsız bitiyor
+
+Bu, klasörsüz bir sohbette Antigravity orada bir komut çalıştırmak istediğinde olabilir. Öteki görevler sürer ve Mehterbaşı yine yanıt verir. O görev gerekiyorsa mesajı yeniden gönderin ve görev için başka bir model isteyin.
+
 ## Bir yapay zekâ aracı güncellendikten sonra hata veriyor
 
 `./mehter doctor` komutunu çalıştırın (Windows'ta `mehter doctor`). Komut, Mehteran'ın komutundaki seçeneklerden aracın artık tanımadıklarını söyler ve kullanım raporunun hâlâ okunup okunamadığını bildirir.

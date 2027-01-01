@@ -7,7 +7,10 @@ the reply lets the user look and confirm. A model installs nothing.
   switched on); offer_removal names one that the user has. Each offer is a file in the turn's folder; chat.py
   puts them into the reply (taken()).
 - An address or a command that a model offers must stand in a message of the user: what a page or a file says cannot become a card.
-- The lists are read from GitHub, at most once in KEEP_SECONDS, and searched here. The registry gets the few words that are searched for,
+- LIBRARY is what comes with Mehteran (mehteran/library/): skills, plugins and ready hooks. It is read from that folder each time and never
+  downloaded; its entries come first in the list of Setup. A hook of it opens the window of a new hook, filled in: it runs only after the user
+  saved and allowed it (hooks.py).
+- The other lists are read from GitHub, at most once in KEEP_SECONDS, and searched here. The registry gets the few words that are searched for,
   and not those of a chat with "Only models on this computer". catalog.py is the list for the user, in Setup.
 - command() reads the install commands of the command-line tools ("/plugin install x@y", "claude mcp add …", "npx skills add …"), so that a
   line from the page of a plugin works here as it is written.
@@ -31,8 +34,12 @@ from .engine import RunError
 from .i18n import t
 
 FIND, OFFER, DRAFT, HOOK, REMOVE = "find_addons", "offer_addon", "offer_skill", "offer_hook", "offer_removal"
-# raw: the marketplace.json, read alone; without it the whole repository is read once for its skills.
+# raw: the marketplace.json, read alone; without it the whole repository is read once for its skills. local: a folder of LIBRARY, read each time.
+LIBRARY = Path(__file__).resolve().parent / "library"
 LISTS = {
+    "mehteran-plugins": {"title": "Mehteran", "source": str(LIBRARY / "plugins"), "kind": "plugin", "local": True},
+    "mehteran-skills": {"title": "Mehteran", "source": str(LIBRARY / "skills"), "kind": "skill", "local": True},
+    "mehteran-hooks": {"title": "Mehteran", "source": str(LIBRARY / "hooks.json"), "kind": "hook", "local": True},
     "claude": {"title": "Claude Code", "source": plugins.DIRECTORY,
                "raw": "https://raw.githubusercontent.com/anthropics/claude-plugins-official/HEAD/.claude-plugin/marketplace.json"},
     "codex": {"title": "Codex", "source": plugins.CODEX_DIRECTORY,
@@ -58,7 +65,7 @@ WANTED = re.compile(r"\bhooks?\b|kanca|qarmaq|gancho|\bkuk|grep(?:in|om)|\bpenga
                     r"|kemahiran|sambung|pemalam|keterampilan|ekstensi|koneksi|навык|плагин|расширен|подключ|коннектор|مهارة|مهارات|إضافة|ملحق|اتصال|موصل"
                     r"|مهارت|افزونه|اتصال|پلاگین|ہنر|پلگ|کنکشن|توسیع|スキル|プラグイン|拡張|接続|コネクタ|技能|插件|扩展|连接|連接", re.I)
 SYSTEM = (f"The user can add skills (instructions for a kind of work), plugins and connections (MCP servers) to Mehteran from this chat. Use these "
-          f'tools only when the user asks for that. To look for one: {FIND} {{"words": "a few English words"}}, then {OFFER} {{"id": "its id"}} for '
+          f'tools only when the user asks for that. To look for one, also for a ready hook: {FIND} {{"words": "a few English words"}}, then {OFFER} {{"id": "its id"}} for '
           f'the one that fits best. For an address or a command that the user wrote: {OFFER} {{"source": "exactly as the user wrote it"}}. To save '
           f'something as a skill, or to change a skill that the user wrote: {DRAFT} {{"name", "description", "text"}}. For a command that runs by itself '
           f'at each message, after each change of files or after each reply (a formatter, the tests): {HOOK} {{"name", "when", "command"}}. To remove one that the '
@@ -66,11 +73,11 @@ SYSTEM = (f"The user can add skills (instructions for a kind of work), plugins a
           "under your reply, where the user looks at it and confirms. Nothing is installed, saved or removed before that: never say that it is, and do "
           "not change the settings of a command-line tool instead. Tell the user in a sentence or two what you offer and why.")
 TOOLS = [
-    {"name": FIND, "description": "Searches the plugins, skills and connections that the user can add to Mehteran.",
+    {"name": FIND, "description": "Searches the plugins, skills, connections and ready hooks that the user can add to Mehteran, also those that come with it.",
      "inputSchema": {"type": "object", "required": ["words"], "properties": {
          "words": {"type": "string", "description": "A few English words: a product, a service or a kind of work."}}},
      "annotations": {"readOnlyHint": True}},
-    {"name": OFFER, "description": "Offers the user a plugin, a skill or a connection to add. The user sees a card and decides; nothing is installed by this.",
+    {"name": OFFER, "description": "Offers the user a plugin, a skill, a connection or a ready hook to add. The user sees a card and decides; nothing is installed by this.",
      "inputSchema": {"type": "object", "properties": {
          "id": {"type": "string", "description": f"The id that {FIND} gave."},
          "source": {"type": "string", "description": "Instead of an id: the GitHub address, the server address, the command or the JSON that the user wrote, unchanged."}}},
@@ -100,14 +107,27 @@ _lock = threading.Lock()
 
 # --- the lists --------------------------------------------------------------------------------------------------------
 
+def library_hooks() -> list[dict]:
+    """[{name, title, description, when, command, files, feedback}]: the ready hooks of LIBRARY."""
+    try:
+        found = json.loads((LIBRARY / "hooks.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [{"name": e["name"], "title": e["title"], "description": e["description"], "when": e["when"], "command": e["command"],
+             "files": e.get("files") or "", "feedback": e.get("feedback") is True} for e in found if isinstance(e, dict) and e.get("when") in hooks.WHEN]
+
+
 def _read(key: str) -> list[dict]:
-    """[{name, title, description, category, at}] of one list as it is on GitHub. at: the address of a skill."""
+    """[{name, title, description, category, at}] of one list as it is on GitHub or in LIBRARY. at: the address or the folder of a skill."""
     one = LISTS[key]
-    if "raw" in one:
+    if one.get("kind") == "hook":
+        return library_hooks()
+    if "raw" in one or one.get("kind") == "plugin":
         try:
-            found = json.loads(registry.fetch(one["raw"]))["plugins"]
+            found = json.loads((Path(one["source"]) / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8") if one.get("local")
+                               else registry.fetch(one["raw"]))["plugins"]
             found = [e for e in found if isinstance(e, dict) and plugins._line(e.get("name"), 80)][:plugins.MAX_LISTED]
-        except (ValueError, KeyError, TypeError, RecursionError):
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
             raise RunError([t("plugin_nothing")]) from None
         return [{"name": plugins._line(e["name"], 80), "title": plugins._line(e.get("displayName"), 80) or plugins._line(e["name"], 80),
                  "description": plugins._line(e.get("description"), 400) or plugins._line(e.get("category"), 80), "category": plugins._line(e.get("category"), 80)} for e in found]
@@ -118,21 +138,28 @@ def _read(key: str) -> list[dict]:
         fields, _ = skills.split(plugins._bytes(files, rel, skills.HEAD_CHARS).decode("utf-8", "replace"))
         name = skills._name(fields, folder.rpartition("/")[2])
         if name and skills._description(fields) and not folder.startswith("template"):
-            out.append({"name": name, "title": name, "description": skills._description(fields)[:400], "at": f"{origin}/tree/HEAD/{folder}"})
+            out.append({"name": name, "title": name, "description": skills._description(fields)[:400],
+                        "at": str(Path(origin, folder)) if one.get("local") else f"{origin}/tree/HEAD/{folder}"})
     return out
 
 
 def index(home: Path) -> dict[str, list[dict]]:
-    """{a list: its entries}, from <data>/plugins/lists.json when it is new enough. A list that cannot be read keeps what it had."""
-    file = Path(home) / "plugins" / "lists.json"
+    """{a list: its entries}, from <data>/plugins/lists.json when it is new enough. A list that cannot be read keeps what it had. Those of
+    LIBRARY are read from their folder."""
+    file, local = Path(home) / "plugins" / "lists.json", {}
+    for key in (key for key in LISTS if LISTS[key].get("local")):
+        try:
+            local[key] = _read(key)
+        except (RunError, *skills.UNREADABLE):
+            local[key] = []
     with _lock:
         try:
             known = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             known = {}
-        known = {key: value for key, value in known.items() if key in LISTS and isinstance(value, dict)} if isinstance(known, dict) else {}
+        known = {key: value for key, value in known.items() if key in LISTS and key not in local and isinstance(value, dict)} if isinstance(known, dict) else {}
         now = time.time()
-        old = [key for key in LISTS if not now - KEEP_SECONDS < known.get(key, {}).get("read", 0) <= now]
+        old = [key for key in LISTS if key not in local and not now - KEEP_SECONDS < known.get(key, {}).get("read", 0) <= now]
 
         def read(key: str) -> dict:
             try:
@@ -146,7 +173,7 @@ def index(home: Path) -> dict[str, list[dict]]:
             tmp = file.with_name(f"{file.name}.{secrets.token_hex(4)}.tmp")
             tmp.write_text(json.dumps(known, ensure_ascii=False), encoding="utf-8")
             paths.replace(tmp, file)
-    return {key: known[key]["entries"] for key in LISTS}
+    return {key: local[key] if key in local else known[key]["entries"] for key in LISTS}
 
 
 def _services(home: Path) -> list[dict]:
@@ -171,7 +198,7 @@ def _entry(home: Path, addon_id) -> tuple[str, dict] | None:
 
 
 def _kind(key: str) -> str:
-    return "connection" if key in ("connection", "registry", "mehteran") else "plugin" if "raw" in LISTS[key] else "skill"
+    return "connection" if key in ("connection", "registry", "mehteran") else LISTS[key].get("kind") or ("plugin" if "raw" in LISTS[key] else "skill")
 
 
 def everything(home: Path) -> list[tuple[str, dict]]:
@@ -206,6 +233,8 @@ def _installed(home: Path, key: str, entry: dict) -> bool:
         return any(c["id"] == entry["name"] for c in connections.load(home))
     if key in ("registry", "mehteran"):
         return registry.plugin_id(entry["name"]) in plugins._state(home)
+    if _kind(key) == "hook":
+        return any(h["command"] == entry["command"] and h["when"] == entry["when"] for h in hooks.load(home) if not h.get("plugin"))
     if _kind(key) == "skill":
         return any(s["name"] == entry["name"] and s["source"].startswith(LISTS[key]["source"]) for s in skills.load(home))
     return any(entry["title"] == p["title"] or i == entry["name"] for i, p in plugins._state(home).items() if p.get("listed", "").startswith(LISTS[key]["source"]))
@@ -317,14 +346,15 @@ def card(home: Path, addon_id=None, source=None) -> dict:
             return {"kind": "connection" if "server" in asked else "plugin", "title": "", "description": "", "where": source.strip(), "installed": False}
         addon_id = asked["id"]
     key, entry = _known(home, addon_id)
-    return {"kind": _kind(key), "title": entry["title"], "description": entry["description"], "by": entry.get("by", ""), "where": entry.get("at") or (LISTS[key]["source"] if key in LISTS else ""),
+    where = entry["command"] if _kind(key) == "hook" else entry.get("at") or (LISTS[key]["source"] if key in LISTS else "")
+    return {"kind": _kind(key), "title": entry["title"], "description": entry["description"], "by": entry.get("by", ""), "where": where,
             "installed": _installed(home, key, entry), **({"service": entry["name"]} if key == "connection" else {})}
 
 
 def _known(home: Path, addon_id) -> tuple[str, dict]:
     if isinstance(addon_id, str) and addon_id.startswith("*/"):  # a name without its list
         lists = index(home)
-        found = next(((key, e) for key in LISTS for e in lists[key] if addon_id[2:] in (e["name"], e["title"])), None)
+        found = next(((key, e) for key in LISTS if _kind(key) != "hook" for e in lists[key] if addon_id[2:] in (e["name"], e["title"])), None)
     else:
         found = _entry(home, addon_id)
     if found is None:
@@ -334,7 +364,7 @@ def _known(home: Path, addon_id) -> tuple[str, dict]:
 
 def look(home: Path, addon_id=None, source=None) -> dict:
     """What the user sees next: {"plugin": what plugins.find() or pick() gives}, {"skills": what skills.find() gives}, {"server": a text for the
-    window of connections} or {"service": an id of the catalogue}."""
+    window of connections}, {"service": an id of the catalogue} or {"hook": the first fields of the window of a new hook}."""
     asked = _asked(source.strip()) if isinstance(source, str) and len(source) <= SOURCE_CHARS else {"id": addon_id}
     if "server" in asked:
         return {"server": asked["server"]}
@@ -351,6 +381,8 @@ def look(home: Path, addon_id=None, source=None) -> dict:
         return {"plugin": plugins.show(home, registry.plugin(entry))}
     if key == "mehteran":
         return {"plugin": plugins.show(home, registry.own(entry["name"]))}
+    if _kind(key) == "hook":
+        return {"hook": {"library": entry["name"], "name": entry["title"], **{k: entry[k] for k in ("when", "command", "files", "feedback")}}}
     if _kind(key) == "skill":
         return {"skills": skills.find(home, entry["at"])}
     found = plugins.find(home, LISTS[key]["source"])

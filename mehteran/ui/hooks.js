@@ -5,13 +5,6 @@
 
 const HOOK_WHEN = ["start", "changed", "end"];
 const hookWhen = (when) => S("hook_when_" + when);
-// What a click fills into the window of a new hook.
-const HOOK_EXAMPLES = {
-  format: {when: "changed", command: "npx --yes prettier --write --ignore-unknown {files}", files: "*.js *.ts *.jsx *.tsx *.css *.html *.json *.md"},
-  python: {when: "changed", command: "uvx ruff format {files}", files: "*.py *.pyi"},
-  tests: {when: "changed", command: "npm test", feedback: true},
-  git: {when: "start", command: "git -c core.fsmonitor=false status --short --branch"},
-};
 
 async function loadHooks() {
   const box = $("#hooks");
@@ -23,10 +16,17 @@ async function loadHooks() {
     h("button", {type: "button", class: "btn small", "aria-label": `${S("skill_write")}: ${title}`, onclick: run}, S("skill_write")));
   setupStatus("hooks", data.hooks.length ? S("hooks_on", {on: data.hooks.filter((one) => one.enabled).length, count: data.hooks.length}) : S("connections_none"),
     false, data.hooks.length && `${data.hooks.filter((one) => one.enabled).length}/${data.hooks.length}`);
+  // The ready hooks that come with Mehteran (addons.LIBRARY), without those that the user has: a click fills the window of a new hook.
+  const ready = data.library.map((one) => ({one, id: "mehteran-hooks/" + one.name}))
+    .filter(({one}) => !data.hooks.some((mine) => !mine.plugin && mine.command === one.command && mine.when === one.when));
   fill(box, h("p", {class: "muted"}, S("hooks_intro")),
     data.hooks.length ? h("div", {class: "stack"}, data.hooks.map(hookCard)) : null,
     h("div", {class: "rec-grid"}, card("own", S("hook_new"), S("hook_new_about"), () => hookWrite(null)),
-      Object.entries(HOOK_EXAMPLES).map(([id, one]) => card(id, S("hook_example_" + id), S(`hook_example_${id}_about`), () => hookWrite(null, {name: S("hook_example_" + id), ...one})))));
+      h("article", {class: "rec-card", "data-hook-from": "find"}, h("h3", {}, S("addon_find")), h("p", {class: "small muted"}, S("addon_find_about")),
+        h("button", {type: "button", class: "btn small", onclick: () => addonFind("hook")}, S("addon_search")))),
+    ready.length ? [h("h3", {}, S("library_hooks")), h("p", {class: "small muted"}, S("library_about")),
+      h("div", {class: "rec-grid"}, ready.map(({one, id}) => card(one.name, addonTitle(id, one.title), addonAbout(id, one.description),
+        () => hookWrite(null, {...one, name: addonTitle(id, one.title)}))))] : null);
 }
 
 const hookCommand = (command) => h("pre", {class: "skill-text hook-command", dir: "ltr", tabindex: "0", "aria-label": S("hook_command")}, command);

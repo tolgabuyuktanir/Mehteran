@@ -1,6 +1,6 @@
 """The list in Setup > Add: everything that the user can add, by kind and by group, with a search, page by page.
 
-- The lists of addons.py (the plugins and skills of Claude Code, Codex, Anthropic and OpenAI, and the connections that Mehteran names) are
+- The lists of addons.py (what comes with Mehteran, the plugins and skills of Claude Code, Codex, Anthropic and OpenAI, and the connections that Mehteran names) are
   here on this computer: they are searched, sorted and counted here.
 - The public registry of MCP servers has too many entries to keep. A search asks it for the names with the words (registry.search), and what
   it gave stays in the memory for a while, so that turning a page asks nothing. Without words or a group, the page "Connections" goes through the
@@ -18,7 +18,7 @@ from .engine import RunError
 from .i18n import t
 
 PAGE = 20
-KINDS = ("all", "connection", "plugin", "skill")
+KINDS = ("all", "connection", "plugin", "skill", "hook")
 # A group: (the words that put an entry into it, the names that the registry is asked for).
 GROUPS = {name: (re.compile(rf"\b(?:{words})", re.I), asked) for name, words, asked in (
     ("code", r"code|coding|git|github|gitlab|developer|debug|lint|refactor|test|typescript|javascript|python|rust|java|php|swift|compiler|sdk|frontend|backend|devops|deploy|ci/cd|pull request|lsp",
@@ -39,9 +39,11 @@ def _in(group: str, entry: dict) -> bool:
 
 
 def _own(home: Path, kind: str, group: str, words: str) -> list[tuple[str, dict]]:
-    """[(list, entry)] on this computer: the best first, and without words the connections of Mehteran first, then by the alphabet."""
+    """[(list, entry)] on this computer: the best first, and without words what comes with Mehteran first (addons.LIBRARY), then the connections
+    that it names, then by the alphabet."""
     found = [(key, e) for key, e in addons.everything(home) if kind in ("all", addons._kind(key)) and _in(group, e)]
-    return addons.best(found, words) if words else sorted(found, key=lambda one: (one[0] in addons.LISTS, project_chats.plain(one[1]["title"])))
+    first = lambda key: 0 if addons.LISTS.get(key, {}).get("local") else 1 if key not in addons.LISTS else 2  # noqa: E731
+    return addons.best(found, words) if words else sorted(found, key=lambda one: (first(one[0]), project_chats.plain(one[1]["title"])))
 
 
 def page(home: Path, kind="all", group="", words="", at="") -> dict:

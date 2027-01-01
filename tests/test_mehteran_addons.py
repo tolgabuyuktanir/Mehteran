@@ -5,7 +5,7 @@ import urllib.parse
 from pathlib import Path
 from unittest import mock
 
-from mehteran import addons, catalog, connections, plugins, registry, skills
+from mehteran import addons, catalog, connections, hooks, plugins, registry, skills
 from mehteran.chat import Chats
 from mehteran.connections import Calls
 from mehteran.engine import Engine, RunError
@@ -102,6 +102,53 @@ class ListTests(Case):
         self.assertEqual(addons.look(self.home, source="https://x.example/mcp"), {"server": "https://x.example/mcp"})
 
 
+class LibraryTests(Case):
+    """What comes with Mehteran (addons.LIBRARY) is read from its folder, is searched with the other lists and is added like them."""
+
+    def test_it_is_read_from_its_folder_and_searched(self):
+        found = addons.index(self.home)
+        self.assertEqual([e["name"] for e in found["mehteran-plugins"]], ["project-memory", "git-workflow"])
+        self.assertEqual(sorted(e["name"] for e in found["mehteran-skills"]), ["bug-fix", "code-review", "explain-simply", "source-summary"])
+        self.assertEqual(len(found["mehteran-hooks"]), 10)
+        self.assertNotIn(str(addons.LIBRARY), str(self.raw.call_args_list) + str(self.download.call_args_list), "nothing of it is downloaded")
+        self.assertNotIn("mehteran-hooks", json.loads((self.home / "plugins" / "lists.json").read_text(encoding="utf-8")), "it is not kept")
+        self.assertEqual(addons.search(self.home, "pytest")[0]["id"], "mehteran-hooks/pytest")
+        self.assertEqual(addons.search(self.home, "git workflow")[0]["id"], "mehteran-plugins/git-workflow")
+        self.assertEqual(addons.search(self.home, "bug fix")[0]["id"], "mehteran-skills/bug-fix")
+
+    def test_every_ready_hook_can_be_saved_as_it_is(self):
+        for one in addons.library_hooks():
+            with self.subTest(one["name"]):
+                self.assertEqual(hooks.checked(self.home, one)["command"], one["command"])
+
+    def test_a_ready_hook_fills_the_window_of_a_new_hook_and_is_there_once_saved(self):
+        shown = addons.look(self.home, "mehteran-hooks/pytest")["hook"]
+        self.assertEqual(shown, {"library": "pytest", "name": "Run the Python tests", "when": "changed", "command": "pytest -q -x", "files": "*.py", "feedback": True})
+        card = addons.card(self.home, "mehteran-hooks/pytest")
+        self.assertEqual((card["kind"], card["where"], card["installed"]), ("hook", "pytest -q -x", False))
+        hooks.write(self.home, shown)
+        self.assertEqual([h["enabled"] for h in hooks.load(self.home)], [False], "saved is not allowed")
+        self.assertTrue(addons.card(self.home, "mehteran-hooks/pytest")["installed"])
+        self.refused(lambda: addons.look(self.home, "*/pytest"), "none of the lists")  # a hook is found by its id only
+
+    def test_a_skill_and_a_plugin_of_it_are_added_from_its_folder(self):
+        shown = addons.look(self.home, "mehteran-skills/bug-fix")["skills"]
+        self.assertEqual([s["name"] for s in shown["skills"]], ["bug-fix"])
+        skills.add(self.home, shown["token"], ["bug-fix"])
+        self.assertTrue(addons.card(self.home, "mehteran-skills/bug-fix")["installed"])
+        plugin = addons.look(self.home, "mehteran-plugins/git-workflow")["plugin"]
+        keys = sorted(s["key"] for s in plugin["plugin"]["skills"])
+        self.assertEqual(keys, ["changelog", "commit-message", "pr-description"])
+        plugins.add(self.home, plugin["token"], keys)
+        self.assertTrue(addons.card(self.home, "mehteran-plugins/git-workflow")["installed"])
+
+    def test_a_model_finds_and_offers_a_ready_hook(self):
+        client = addons.Client(self.home, str(self.home / "turn"), "")
+        self.assertIn("mehteran-hooks/pytest (hook): Run the Python tests.", client.call(addons.FIND, {"words": "pytest"})[0])
+        self.assertFalse(client.call(addons.OFFER, {"id": "mehteran-hooks/pytest"})[1])
+        self.assertEqual(addons.taken(self.home / "turn"), [{"kind": "addon", "id": "mehteran-hooks/pytest"}])
+
+
 def entry(name, status="active", **server):
     return {"server": {"name": name, "description": f"About {name}", "version": "1.2.0", **server}, "_meta": {"io.modelcontextprotocol.registry/official": {"status": status}}}
 
@@ -184,9 +231,13 @@ class RegistryTests(Case):
 
     def test_the_list_of_the_user(self):
         self.published = [NOTION]
-        self.assertEqual(self.ids()[:6], [f"connection/{name}" for name in ("context7", "deepwiki", "exa", "github", "hugging-face", "microsoft-learn")])
-        self.assertEqual(self.ids(kind="plugin"), ["claude/notes-kit", "claude/reports"])
-        self.assertEqual(set(self.ids(kind="skill")), {f"{key}/{name}" for key in ("anthropic-skills", "openai-skills") for name in ("pdf", "weekly-report")})
+        first, own = self.ids(), len(addons.library_hooks()) + 6  # what comes with Mehteran (2 plugins, 4 skills and the ready hooks), then its connections
+        self.assertEqual({one.partition("/")[0] for one in first[:own]}, {"mehteran-plugins", "mehteran-skills", "mehteran-hooks"})
+        self.assertEqual(first[own:own + 4], [f"connection/{name}" for name in ("context7", "deepwiki", "exa", "github")])
+        self.assertEqual(self.ids(kind="connection")[:6], [f"connection/{name}" for name in ("context7", "deepwiki", "exa", "github", "hugging-face", "microsoft-learn")])
+        self.assertEqual(self.ids(kind="plugin"), ["mehteran-plugins/git-workflow", "mehteran-plugins/project-memory", "claude/notes-kit", "claude/reports"])
+        self.assertEqual(set(self.ids(kind="skill")), {f"{key}/{name}" for key in ("anthropic-skills", "openai-skills") for name in ("pdf", "weekly-report")}
+                         | {f"mehteran-skills/{name}" for name in ("bug-fix", "code-review", "explain-simply", "source-summary")})
         self.assertFalse([url for url, *_ in self.raw.call_args_list if str(url).startswith(registry.URL)], "without words nothing is asked")
         found = catalog.page(self.home, words="notion")
         self.assertEqual((found["items"], found["pages"], found["problem"]), ([{"id": "registry/com.notion/mcp", "kind": "connection", "title": "notion", "list": "",
@@ -211,7 +262,7 @@ class RegistryTests(Case):
         self.assertEqual(len({e["id"] for p in (first, second, third) for e in p["items"]}), 45)
         self.assertEqual(self.raw.call_count, asked, "the next pages ask nothing")
         self.assertEqual(catalog.page(self.home, words="notion", at="9")["items"], [])
-        self.assertEqual(self.ids(kind="skill", group="documents"), ["anthropic-skills/pdf", "openai-skills/pdf"])
+        self.assertEqual(self.ids(kind="skill", group="documents"), ["mehteran-skills/source-summary", "anthropic-skills/pdf", "openai-skills/pdf"])
         self.assertIn("connection/github", self.ids(group="code"))
         self.assertFalse(catalog._in("code", {"name": "x", "title": "x", "description": "Weather for Claude Code"}))
         self.assertFalse(catalog._in("design", {"name": "x", "title": "x", "description": "Designed for banks"}))
@@ -420,7 +471,7 @@ class RouteTests(test_mehteran_chat.RouteTests):
             self.assertEqual(self.call("POST", "/api/addon-card", {"id": "claude/none"})[0], 400)
             self.assertEqual(self.call("POST", "/api/addon-look", {"command": "claude, how are you?"}), (200, {}))
             self.assertIn("mcp.x.example", self.call("POST", "/api/addon-look", {"command": "claude mcp add -t http x https://mcp.x.example/mcp"})[1]["server"])
-        self.assertEqual([one["title"] for one in self.call("GET", "/api/skills")[1]["lists"]], ["Anthropic", "OpenAI"])
+        self.assertEqual([one["title"] for one in self.call("GET", "/api/skills")[1]["lists"]], ["Mehteran", "Anthropic", "OpenAI"])
 
 
 

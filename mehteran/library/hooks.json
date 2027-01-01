@@ -1,0 +1,22 @@
+[
+  {"name": "format", "title": "Format code", "description": "Runs Prettier on the JavaScript, TypeScript, CSS, HTML, JSON and Markdown files that the model changed. Needs Node.js.",
+   "when": "changed", "command": "npx --yes prettier --write --ignore-unknown {files}", "files": "*.js *.ts *.jsx *.tsx *.css *.html *.json *.md"},
+  {"name": "python", "title": "Format Python", "description": "Runs the Ruff formatter on the Python files that the model changed. Needs uv.",
+   "when": "changed", "command": "uvx ruff format {files}", "files": "*.py *.pyi"},
+  {"name": "python-lint", "title": "Check Python", "description": "Runs the Ruff linter on the Python files that the model changed. When it finds a problem, the model corrects its work. Needs uv.",
+   "when": "changed", "command": "uvx ruff check {files}", "files": "*.py *.pyi", "feedback": true},
+  {"name": "tests", "title": "Run the tests", "description": "Runs npm test after the model changed files. When a test fails, the model corrects its work. Needs Node.js.",
+   "when": "changed", "command": "npm test", "feedback": true},
+  {"name": "pytest", "title": "Run the Python tests", "description": "Runs pytest after the model changed Python files and stops at the first failure. When a test fails, the model corrects its work. Needs pytest.",
+   "when": "changed", "command": "pytest -q -x", "files": "*.py", "feedback": true},
+  {"name": "types", "title": "Check TypeScript types", "description": "Runs the TypeScript compiler without output at the end of each reply. When it finds an error, the model corrects its work. Needs Node.js.",
+   "when": "end", "command": "npx --yes --package typescript tsc --noEmit", "feedback": true},
+  {"name": "go", "title": "Format Go", "description": "Runs gofmt on the Go files that the model changed. Needs Go.",
+   "when": "changed", "command": "gofmt -w {files}", "files": "*.go"},
+  {"name": "rust", "title": "Format Rust", "description": "Runs rustfmt on the Rust files that the model changed. Needs Rust.",
+   "when": "changed", "command": "rustfmt {files}", "files": "*.rs"},
+  {"name": "git", "title": "Give the state of Git", "description": "Before each message, the model learns the branch and which files are changed. Needs Git.",
+   "when": "start", "command": "git -c core.fsmonitor=false status --short --branch"},
+  {"name": "git-log", "title": "Give the latest commits", "description": "Before each message, the model learns the last five commits of the branch. Needs Git.",
+   "when": "start", "command": "git -c core.fsmonitor=false log --oneline -5"}
+]

@@ -291,7 +291,7 @@ Windows'ta `./mehter` yerine `mehter` yazın.
 
 Uygulamayı git ile aldıysanız (`git clone` veya `gh repo clone`), `mehter update` onu günceller. Başlatıcı bunu arayüz her açılmadan önce çalıştırır. GitHub'dan çeker ve yalnızca ileri sarma (fast-forward) birleştirmesi uygular. İnternet ya da GitHub girişi yoksa, ya da kod bu bilgisayarda değiştirildiyse güncellemeyi bir mesajla atlar ve Mehteran olduğu gibi açılır.
 
-Yeni npm sürümünü kurmak için `MEHTERAN_DIR` ile yeni bir klasör seçin. Sonraki `npx mehteran` çalıştırmaları mevcut kopyayı başlatır.
+Yeni npm sürümünü kurmak için `MEHTERAN_DIR` ile yeni bir klasör seçin; bkz. [Güncellemeler](docs/tr/start/install.md#güncellemeler). Sonraki `npx mehteran` çalıştırmaları mevcut kopyayı başlatır.
 
 Zip dosyası indirdiyseniz yeni zip'i indirin. Mehteran'ın iş akışları ve çalıştırmaları kod klasörünün dışında saklanır; oldukları yerde kalırlar.
 
@@ -392,7 +392,7 @@ Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolga
 <details>
 <summary>15 Aralık 2026 ve öncesinin ayrıntılı güncellemeleri</summary>
 
-15 Aralık sonrasındaki değişiklikler için [0.3.0 sürüm notlarına](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.3.0) bakın.
+15 Aralık sonrasındaki değişiklikler için 0.3.0 ve sonrasının [sürüm notlarına](https://github.com/tolgabuyuktanir/Mehteran/releases) bakın.
 
 - **15 Aralık 2026: yerel modellerden JSON.** Bu bilgisayardaki bir model (Ollama) artık JSON şemasını cevap biçimi olarak alıyor (Ollama'nın `format` ayarı): cevap biçimi JSON olan bir yapay zekâ adımında ve takım planını yazan Mehterbaşı olduğunda. Böylece yalnızca bu biçimde JSON yazabiliyor. qwen2.5 (7B) ile takım planı denemesinde, bu ayar olmadan 7 cevaptan 1'i bozuk JSON'du; ayarla 7 cevabın 7'si geçerliydi. Mehteran her cevabı yine denetliyor.
 - **15 Aralık 2026: sessiz dal seçimi yok.** Dört hazır şablon (cevap anahtarı denetimi, AP açık uçlu soru notlama, SAT matematik çözümü, talep önceliklendirme) dalı bir yapay zekâ adımının yazdığı bir satırdan seçer, örneğin `Disagreements: 2`. Model bu satırı yazmadığında ya da çevirdiğinde koşul "sorun yok" dalını seçiyor ve çalıştırma uyarı vermeden bitiyordu. Artık böyle bir adımda **Cevapta olması gereken** denetimi (`must_match`) var: satır yoksa model bir kez daha sorulur, sonra adım başarısız olur. "Cevap evet ise" koşulu, ne evet ne hayır olan bir cevabı hayır saymak yerine başarısız olur.

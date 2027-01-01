@@ -4,6 +4,8 @@
 
 Mehteran is for people who do not write code. Every improvement here makes it easier for one of them to get work done with AI on their own computer. Many items need no programming at all.
 
+See [open GitHub issues](https://github.com/tolgabuyuktanir/Mehteran/issues) for current work and [issue drafts](docs/notes/github-issues.md) for planned work.
+
 ## How to take an item
 
 1. Choose an item below. The level and the skills tell you if it fits you.
@@ -94,6 +96,8 @@ A 🎤 button in the "Describe it, I will build it" box (`#describe-box` in `meh
 [English](#roadmap-things-to-do)
 
 Mehteran, kod yazmayan insanlar için. Buradaki her iyileştirme, onlardan birinin yapay zekâyla kendi bilgisayarında iş yapmasını kolaylaştırır. Birçok madde hiç programlama gerektirmez.
+
+Devam eden işler için [GitHub’daki açık kayıtlara](https://github.com/tolgabuyuktanir/Mehteran/issues), planlanan işler için [issue taslaklarına](docs/notes/github-issues.md) bakın.
 
 ## Bir maddeyi nasıl üstlenirsiniz
 

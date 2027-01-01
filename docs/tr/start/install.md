@@ -23,7 +23,17 @@ Bilgisayarda Node.js 18 ya da daha yenisi varsa (Claude Code, Codex ve Gemini CL
 
 ## Güncellemeler
 
-Mehteran'ı `git clone` ile aldıysanız, `mehter update` onu günceller. Başlatıcı bunu arayüz başlamadan önce çalıştırır. GitHub'dan çeker ve yalnızca ileri sarma (fast-forward) birleştirmesi uygular. İnternet ya da GitHub girişi yoksa, ya da kod bu bilgisayarda değiştirildiyse güncellemeyi bir mesajla atlar ve Mehteran olduğu gibi açılır. `npx mehteran` ile kurulan kopya güncellenmez: yeni bir npm sürümünü denemek için onu `MEHTERAN_DIR` ile yeni bir klasöre kurun. Zip dosyası indirdiyseniz yeni zip'i indirin. İş akışlarınız ve çalıştırmalarınız kod klasöründe değildir, oldukları yerde kalırlar (bkz. [Verileriniz nerede](../help/your-data.md)). Arayüz çalışırken kod değişirse sayfada bir uyarı çıkar: uyarıdaki **Yeniden başlat**'a tıklayın (bkz. [Sorun giderme](../help/troubleshooting.md#sayfa-kodun-değiştiğini-söylüyor)).
+Mehteran'ı `git clone` ile aldıysanız, `mehter update` onu günceller. Başlatıcı bunu arayüz başlamadan önce çalıştırır. GitHub'dan çeker ve yalnızca ileri sarma (fast-forward) birleştirmesi uygular. İnternet ya da GitHub girişi yoksa, ya da kod bu bilgisayarda değiştirildiyse güncellemeyi bir mesajla atlar ve Mehteran olduğu gibi açılır.
+
+`npx mehteran` ile kurulan kopya kendiliğinden güncellenmez. Yeni npm sürümünü kurmak için yeni bir klasör seçin:
+
+```sh
+MEHTERAN_DIR=~/Mehteran-yeni npx mehteran@latest
+```
+
+Windows PowerShell'de: `$env:MEHTERAN_DIR = "$HOME\Mehteran-yeni"; npx mehteran@latest`. Her başlatmada `MEHTERAN_DIR` değişkenini bu klasöre ayarlayın: ayarlamazsanız `~/Mehteran` klasöründeki eski kopya başlar. Typst gibi yerel araçlar kod klasöründe durur, bu yüzden Kurulum onları yeniden kurmanızı isteyebilir.
+
+Zip dosyası indirdiyseniz yeni zip'i indirin. İş akışlarınız ve çalıştırmalarınız kod klasöründe değildir, oldukları yerde kalırlar (bkz. [Verileriniz nerede](../help/your-data.md)). Arayüz çalışırken kod değişirse sayfada bir uyarı çıkar: uyarıdaki **Yeniden başlat**'a tıklayın (bkz. [Sorun giderme](../help/troubleshooting.md#sayfa-kodun-değiştiğini-söylüyor)).
 
 ## Araçlar nereye kurulur
 
