@@ -57,6 +57,7 @@ inputs:
   - id: generation_mode
     type: choice
     label: {tr: "Örneklerden farkı", en: "How new ones differ"}
+    required: false
     options:
       - {value: similar, label: {tr: "Benzer (aynı beceri, zorluk ve biçim; yeni sayılar ve bağlam)", en: "Similar (same skill, difficulty and format; new numbers and context)"}}
       - {value: new_scenario, label: {tr: "Yeni senaryo (aynı beceri, tamamen farklı bir gerçek hayat bağlamı)", en: "New scenario (same skill in a different real-world context)"}}

@@ -79,6 +79,7 @@ inputs:
     description:
       tr: "Örnek soru verdiyseniz yeni soruların onlara ne kadar benzeyeceği."
       en: "If you gave example questions: how close the new ones stay to them."
+    required: false
     options:
       - {value: similar, label: {tr: "Benzer (aynı beceri, yeni sayılar ve bağlam)", en: "Similar (same skill, new numbers and context)"}}
       - {value: new_scenario, label: {tr: "Yeni senaryo (aynı beceri, başka bir gerçek hayat bağlamı)", en: "New scenario (same skill, another real-life setting)"}}
