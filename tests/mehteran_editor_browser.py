@@ -38,7 +38,7 @@ with TemporaryDirectory() as tmp:
     file = home / "templates" / "reply.yaml"
     prompts, answers, go_on = [], [], threading.Event()
 
-    def ask(engine, job, provider, prompt, stem):
+    def ask(engine, job, provider, prompt, stem, wanted):
         prompts.append(prompt)
         assert go_on.wait(20)
         current = re.search(r'<data source="current_workflow">\n(.*?)\n</data>', prompt, re.S)[1] + "\n"
