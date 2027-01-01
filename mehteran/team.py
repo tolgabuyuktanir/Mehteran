@@ -4,7 +4,7 @@ tasks, other models do them, and the lead writes the answer from their results (
 The models never call each other. Mehteran carries every message:
 1. Plan: the lead gets the conversation, the request and the roster (the models it may use) and answers with JSON:
    {"mode": "answer", "answer": ...} when it needs no team, or {"mode": "team", "note": ..., "tasks": [...]}.
-   A task: {id, title, model (a name of the roster), instruction, needs (ids of earlier tasks whose results it gets)}.
+   A task: {id, title, model (a name of the roster), reason, instruction, needs (ids of earlier tasks whose results it gets)}.
 2. The plan waits for the user (it shows how many calls it makes). Nothing is sent before the user starts it.
 3. Tasks: each one is one call with no tools; tasks that do not need each other run at the same time. A task gets
    the request, its instruction and the results it needs, all results between data tags: a model's output is data
@@ -18,7 +18,7 @@ check and the prompts.
 
 from __future__ import annotations
 
-from . import nodes, resolver
+from . import benchmarks, nodes, resolver
 from . import providers as adapters
 from .request import Request
 
@@ -27,6 +27,7 @@ MODELS_PER_TOOL = 6    # models of one tool in the roster, after its default
 TITLE_LIMIT = 80
 INSTRUCTION_LIMIT = 4000
 NOTE_LIMIT = 300
+REASON_LIMIT = 200
 TASK_SECONDS = 600     # a task's time limit: the whole team waits for its slowest task
 RESULT_LIMIT = 60_000  # characters of one task's result that the lead and the next tasks get
 
@@ -41,6 +42,7 @@ PLAN_SCHEMA = {
             "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 20},
                            "title": {"type": "string", "minLength": 1},
                            "model": {"type": "string", "minLength": 1},
+                           "reason": {"type": "string"},
                            "instruction": {"type": "string", "minLength": 1},
                            "needs": {"type": "array", "items": {"type": "string"}}}}},
     },
@@ -68,12 +70,13 @@ task, and you read every result again before you answer.
 - "needs" lists the ids of earlier tasks whose results this task builds on. Leave it empty for tasks that can run \
 at the same time.
 - You write the final answer yourself afterwards from all results, so do not plan a task for that.
-- Write "title", "note" and "instruction" in the language of the user's message.
+- "reason" says to the user in one short sentence why this model fits this task.
+- Write "title", "note", "reason" and "instruction" in the language of the user's message.
 
 Reply with your plan as JSON only: one JSON object, no text before or after it and no Markdown code fence.
 Alone: {{"mode": "answer", "answer": "<your full answer to the user, Markdown allowed>"}}
 With the team: {{"mode": "team", "note": "<one sentence: how you split the work>", "tasks": [{{"id": "t1", \
-"title": "<a few words>", "model": "<a name from the list>", "instruction": "<what this model must do>", "needs": []}}]}}"""
+"title": "<a few words>", "model": "<a name from the list>", "reason": "<why this model>", "instruction": "<what this model must do>", "needs": []}}]}}"""
 
 TASK_SYSTEM = ("You are one member of a team of AI models in Mehteran, an app on the user's own computer. The lead of "
                "the team gave you one task. Do that task only, completely and carefully, and answer with the result "
@@ -108,24 +111,20 @@ class PlanError(ValueError):
 def roster(engine, request: Request) -> list[dict]:
     """The models a lead may give a task to: [{name, label, local, note}]. Every configured tool that can be used
     now (installed, signed in, no known usage limit), with its default and its models, of which the request of a task may use
-    (policy.py)."""
+    (policy.py). With the user's setting "benchmarks" the note has the model's levels too, and "measured" is there."""
     from . import settings
     cfg = engine.provider_cfg
     states = (engine.tool_states or adapters.statuses)()
     blocked = engine.known_limits()
-    try:
-        import json
-        loaded = json.loads((engine.home / "configurations" / "models.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        loaded = {}
+    loaded = settings.loaded_models(engine.home)
+    measured = adapters.read_settings(engine.home)["benchmarks"] and bool(benchmarks.table()["models"])
     out: list[dict] = []
     for item in settings.provider_choices(cfg):
         name, spec = item["name"], cfg["providers"][item["name"]]
         adapter = adapters.adapter_of(spec)
         if name in blocked or (name in adapters.ADAPTERS and adapters.absent(states.get(name) or {})):
             continue
-        listed = loaded.get(name) if isinstance(loaded, dict) and isinstance(loaded.get(name), list) else []
-        models = list(dict.fromkeys(m for m in [*listed, *item["models"]] if isinstance(m, str) and m))[:MODELS_PER_TOOL]
+        models = list(dict.fromkeys(m for m in [*loaded.get(name, []), *item["models"]] if m))[:MODELS_PER_TOOL]
         needs_model = name in getattr(adapters, "NEEDS_MODEL", ())
         label = getattr(adapter, "name", "") or name
         for model in ([] if needs_model else [""]) + models:
@@ -138,13 +137,17 @@ def roster(engine, request: Request) -> list[dict]:
                 notes.append("the fastest")
             if not model:
                 notes.append("the tool's default model")
-            out.append({"name": full, "label": label, "local": local, "note": ", ".join(n for n in notes if n)})
+            if measured:
+                notes.append(benchmarks.note(full, local))
+            out.append({"name": full, "label": label, "local": local, "note": ", ".join(n for n in notes if n), **({"measured": True} if measured else {})})
     usable, _ = resolver.models([item["name"] for item in out], lambda name: engine.refusal(request, name))
     return [item for item in out if item["name"] in usable]
 
 
 def roster_text(models: list[dict]) -> str:
-    return "\n".join(f"- {m['name']} ({m['label']}{'; ' + m['note'] if m['note'] else ''})" for m in models)
+    """The list of models for the lead, and what their levels mean."""
+    listed = "\n".join(f"- {m['name']} ({m['label']}{'; ' + m['note'] if m['note'] else ''})" for m in models)
+    return listed + (f"\n{benchmarks.NOTE.format(date=benchmarks.table()['date'])}" if any(m.get("measured") for m in models) else "")
 
 
 def plan_request(models: list[dict]) -> str:
@@ -180,7 +183,8 @@ def read_plan(answer: str, names: list[str]) -> dict:
                 raise PlanError(f'Task "{task["id"]}" needs "{need}", which is not an earlier task. List a task after the tasks it needs.')
             needs.append(ids[need])
         ids[task["id"]] = f"t{n}"
-        out.append({"id": f"t{n}", "title": " ".join(task["title"].split())[:TITLE_LIMIT], "model": model,
+        reason = " ".join((task.get("reason") or "").split())[:REASON_LIMIT]
+        out.append({"id": f"t{n}", "title": " ".join(task["title"].split())[:TITLE_LIMIT], "model": model, **({"reason": reason} if reason else {}),
                     "instruction": task["instruction"].strip()[:INSTRUCTION_LIMIT], "needs": list(dict.fromkeys(needs))})
     return {"note": " ".join((value.get("note") or "").split())[:NOTE_LIMIT], "tasks": out}
 

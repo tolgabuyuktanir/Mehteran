@@ -84,6 +84,11 @@ class ServedTests(HomeCase):
     def client(self):
         return asks.Client(str(self.tmp / "asks"))
 
+    def test_the_user_sees_why_a_model_got_a_task(self):
+        with self.served(lambda *_: "done"):
+            self.client().call(asks.GIVE, {"tasks": [task(reason=" Fast\nand enough. " + "x" * 300), task(reason=None)]})
+        self.assertEqual((self.items[0]["reason"][:16], len(self.items[0]["reason"]), "reason" in self.items[1]), ("Fast and enough.", team.REASON_LIMIT, False))
+
     def test_results_come_back_as_data(self):
         with self.served(lambda item, *_: item["question"].upper()):
             text, failed = self.client().call(asks.GIVE, {"tasks": [task("one"), task("two", "FAKE/small")]})
@@ -261,7 +266,7 @@ class ServedTests(HomeCase):
         self.assertFalse(give["annotations"]["readOnlyHint"])
         self.assertNotIn("files", asks.definitions(MODELS, ("none",))[0]["inputSchema"]["properties"]["tasks"]["items"]["properties"])
         short = local_agent.plain(give["inputSchema"])["properties"]["tasks"]["items"]
-        self.assertEqual((short["required"], short["properties"]["model"]["enum"]), (["model", "title", "task", "files"], ["fake/small", "fake"]))
+        self.assertEqual((short["required"], short["properties"]["model"]["enum"]), (["model", "reason", "title", "task", "files"], ["fake/small", "fake"]))
 
     def test_a_local_lead_has_them_beside_its_own_tools(self):
         with self.served(lambda *_: "seen"):

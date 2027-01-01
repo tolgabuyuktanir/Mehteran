@@ -221,10 +221,10 @@ class App:
     # --- information ---
     def info(self, m, body) -> dict:
         cfg = self.engine.provider_cfg
-        loaded = self._read_conf("models.json")
+        loaded = settings.loaded_models(self.home)
         providers = settings.provider_choices(cfg)
         for item in providers:  # the models read from the tool first, then those of config.toml
-            item["models"] = list(dict.fromkeys([*(loaded.get(item["name"]) or []), *item["models"]]))
+            item["models"] = list(dict.fromkeys([*loaded.get(item["name"], []), *item["models"]]))
             item["tool"] = next((tool for tool, spec in tools.TOOLS.items()
                                  if adapters.canonical(spec["provider"] or "") == item["name"]), None)
             item.update(_provider_facts(item["name"], cfg["providers"][item["name"]]))

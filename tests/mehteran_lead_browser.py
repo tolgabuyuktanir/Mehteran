@@ -40,7 +40,7 @@ with TemporaryDirectory() as tmp:
         if not model:  # the lead
             calls = Calls.of(chat["tools"]["list"])
             first = calls.call(asks.GIVE, {"tasks": [
-                {"model": "codex", "title": "Find the bug in prices.py", "task": "Read prices.py and say what is wrong.", "files": "read",
+                {"model": "codex", "title": "Find the bug in prices.py", "reason": "Good at <b>small</b> bugs.", "task": "Read prices.py and say what is wrong.", "files": "read",
                  "attachments": ["rates.txt"]},
                 {"model": "claude/haiku", "title": "Find the bug in names.py", "task": "Read names.py and say what is wrong.", "files": "read"}]})[0]
             assert "The rate is old." in first, first
@@ -118,6 +118,7 @@ with TemporaryDirectory() as tmp:
             assert "Attached files: rates.txt" in " ".join(running.locator('[data-task="1"]').inner_text().split())
             assert running.locator(".chat-plan").count() == 0  # no plan, nothing to start
             assert "Tasks of other models: 2" in running.inner_text()
+            assert running.locator(".chat-task-why").all_inner_texts() == ["Good at <b>small</b> bugs."]  # only a task that has one; as text
             running.locator(".chat-task-tail").wait_for()
             assert running.locator(".chat-task-tail").inner_text() == "I read names.py now"
             shot("reading")

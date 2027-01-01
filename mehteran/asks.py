@@ -26,7 +26,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import i18n, nodes, paths
+from . import i18n, nodes, paths, team
 from .i18n import t
 
 MAX_TASKS = 8
@@ -88,11 +88,12 @@ def prompt(item: dict, earlier: list[dict], resumed: bool, chars: int, attached:
 def definitions(models: list[dict], files: tuple, apart: bool = True, attachments: tuple = ()) -> list[dict]:
     """The two tools for the lead. files: the kinds of file access that a task may have: ("none",) in a chat with no folder, ("read",), or ("read", "edit").
     apart: a task that changes files works in a copy. attachments: the names of the files that the user attached in the chat."""
-    listed = "\n".join(f"- {m['name']} ({'; '.join(part for part in (m['label'], m['note']) if part)})" for m in models)
+    listed = team.roster_text(models)
     order = " They run at the same time; a task that only reads starts after those of the same call that change files." if "edit" in files and apart else \
         " Tasks that only read run at the same time; one that changes files runs alone, after those before it." if "edit" in files else \
         " They run at the same time." + (" The models can read the user's folder." if "read" in files else "")
     fields = {"model": {"type": "string", "enum": [m["name"] for m in models], "description": "The model that does it."},
+              "reason": {"type": "string", "description": "Why this model fits this task, for the user: one short sentence in the user's language."},
               "title": {"type": "string", "description": "What it is, in a few words, in the user's language."},
               "task": {"type": "string", "description": "All that the model needs: it sees nothing else of the conversation."}}
     if len(files) > 1:
@@ -297,7 +298,8 @@ class Served(Serving):
                 return ("\"attachments\" may name only files of the chat: " + ", ".join(map(_name, self.attachments))) if self.attachments else \
                     "The user attached no file to this chat. Leave \"attachments\" out."
             title = " ".join(str(given.get("title") or text).split())
-            out.append({"model": model, "title": title if len(title) <= TITLE_LIMIT else title[:TITLE_LIMIT - 1] + "…", "question": text.strip(),
+            reason = " ".join(str(given.get("reason") or "").split())[:team.REASON_LIMIT]
+            out.append({"model": model, **({"reason": reason} if reason else {}), "title": title if len(title) <= TITLE_LIMIT else title[:TITLE_LIMIT - 1] + "…", "question": text.strip(),
                         "files": files, "text": "", "error": "", "status": "waiting", "started": None, "seconds": None, **({"continues": int(continues)} if earlier else {}),
                         **({"attachments": list(dict.fromkeys(attached))} if attached else {})})
         return out

@@ -1773,7 +1773,8 @@ pre.json-view { font: var(--t-ui)/1.55 var(--mono); white-space: pre-wrap; overf
 .chat-task .chat-tile { width: 20px; height: 20px; }
 .chat-task .chat-tile svg { width: 14px; height: 14px; }
 .chat-task .chat-who-name { font-size: var(--t-ui); font-weight: 500; }
-.chat-task-after { overflow-wrap: anywhere; }
+.chat-task-after, .chat-task-why { overflow-wrap: anywhere; }
+.chat-task-why { margin: 0; }
 .chat-task-live { display: flex; flex-direction: column; gap: 2px; }
 .chat-task-tail { margin: 0; overflow-wrap: anywhere; max-height: 3lh; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }  /* the end of the text stays in sight */
 .chat-team-quiet { flex-basis: 100%; }

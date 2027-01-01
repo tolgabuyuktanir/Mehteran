@@ -68,6 +68,17 @@ def own_providers() -> dict:
     return {name: adapters.spec(name, user) for name, a in adapters.ADAPTERS.items() if not a.cli}
 
 
+def loaded_models(home) -> dict[str, list[str]]:
+    """{provider: the models that its tool named} (<data>/configurations/models.json; an older file has a tool's old name)."""
+    import json
+    try:
+        data = json.loads((home / "configurations" / "models.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {adapters.canonical(name): [m for m in models if isinstance(m, str) and m]
+            for name, models in (data.items() if isinstance(data, dict) else ()) if isinstance(models, list)}
+
+
 def provider_choices(cfg: dict) -> list[dict]:
     """What the run form offers: each provider with its models and thinking levels. For Ollama: its installed
     models (none while it does not run)."""

@@ -1328,7 +1328,7 @@ class Chats:
                     item.update(written=len(written), tail=written[-TAIL:], quiet=self._quiet(item["model"], turn.where))
             if turn.team:  # the tasks as they stand: a result is shown while the others work
                 with self.lock:
-                    tasks = [{key: task.get(key) for key in ("id", "title", "model", "needs", "status", "started", "seconds", "error")}
+                    tasks = [{key: task.get(key) for key in ("id", "title", "model", "reason", "needs", "status", "started", "seconds", "error")}
                              | ({"text": task["text"]} if task["text"] else {}) for task in turn.team["tasks"]]
                 for task in tasks:
                     if task["status"] == "running":  # what it has written so far, so that a slow task is not a silent one

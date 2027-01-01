@@ -1121,6 +1121,7 @@ function chatTask(task, titles, {number, results, full} = {}) {
       h("div", {class: "chat-task-head"}, h("span", {class: "chat-task-title", dir: "auto"}, task.title),
         task.files === "edit" ? h("span", {class: "small chat-task-edits"}, icon("edit"), S("chat_task_edits")) : null,
         label ? h("span", {class: "small chat-task-state"}, label, time ? [" · ", time] : null) : null),
+      task.reason ? h("p", {class: "small muted chat-task-why", dir: "auto"}, task.reason) : null,
       h("div", {class: "chat-task-sub"}, md ? null : chatWho(task.model),
         after.length ? h("span", {class: "small muted chat-task-after", dir: "auto"}, S("chat_team_after", {tasks: after.join(", ")})) : null,
         task.follows ? h("span", {class: "small muted chat-task-after", dir: "auto"}, S("chat_task_follows", {task: task.follows})) : null),
