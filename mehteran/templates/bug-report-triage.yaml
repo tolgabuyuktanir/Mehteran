@@ -27,7 +27,7 @@ inputs:
   - id: reports_file
     type: file
     required: false
-    label: {tr: "Bildirim dosyası (isteğe bağlı)", en: "Reports file (optional)"}
+    label: {tr: "Bildirim dosyası", en: "Reports file"}
     description:
       tr: "Yapıştırmak yerine bir dosya da yükleyebilirsiniz."
       en: "You can upload a file instead of pasting the text."
@@ -37,7 +37,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: "Ürün hakkında (isteğe bağlı)", en: "About the product (optional)"}
+    label: {tr: "Ürün hakkında", en: "About the product"}
     description:
       tr: "Örnek: 'Sürüm 3.2; ödeme ekranındaki hatalar kritiktir.'"
       en: "For example: 'Version 3.2; bugs on the payment screen are critical.'"

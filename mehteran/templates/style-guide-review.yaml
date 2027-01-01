@@ -33,8 +33,8 @@ inputs:
     default: ""
     label: {tr: Hedef okur, en: Intended readers}
     description:
-      tr: "İsteğe bağlı. Örnek: 'Müşterilere giden bülten', 'Akademik dergi okurları'."
-      en: "Optional. For example: 'Customer newsletter', 'Readers of an academic journal'."
+      tr: "Örnek: 'Müşterilere giden bülten', 'Akademik dergi okurları'."
+      en: "For example: 'Customer newsletter', 'Readers of an academic journal'."
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

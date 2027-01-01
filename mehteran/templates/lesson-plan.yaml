@@ -44,8 +44,8 @@ inputs:
     default: ""
     label: {tr: "Kazanımlar", en: "Objectives"}
     description:
-      tr: "İsteğe bağlı. Boşsa konudan makul kazanımlar önerilir."
-      en: "Optional. Left empty, reasonable objectives are proposed from the topic."
+      tr: "Boşsa konudan makul kazanımlar önerilir."
+      en: "Left empty, reasonable objectives are proposed from the topic."
   - id: context
     type: text
     multiline: true
@@ -53,8 +53,8 @@ inputs:
     default: ""
     label: {tr: "Sınıf ve olanaklar", en: "Class and resources"}
     description:
-      tr: "İsteğe bağlı. Örnek: '28 öğrenci, akıllı tahta var'."
-      en: "Optional. For example: '28 students, there is a smart board'."
+      tr: "Örnek: '28 öğrenci, akıllı tahta var'."
+      en: "For example: '28 students, there is a smart board'."
   - id: language
     type: language
     label: {tr: Plan dili, en: Plan language}

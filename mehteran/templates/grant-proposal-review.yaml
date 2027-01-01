@@ -34,8 +34,8 @@ inputs:
     default: ""
     label: {tr: Başvuran hakkında, en: About the applicant}
     description:
-      tr: "İsteğe bağlı, uygunluk denetimi için. Örnek: 'üniversite, Türkiye, doktora sonrası araştırmacı'."
-      en: "Optional, for the eligibility check. For example: 'university, Turkey, postdoctoral researcher'."
+      tr: "Uygunluk denetimi için. Örnek: 'üniversite, Türkiye, doktora sonrası araştırmacı'."
+      en: "For the eligibility check. For example: 'university, Turkey, postdoctoral researcher'."
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

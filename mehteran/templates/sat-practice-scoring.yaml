@@ -20,8 +20,8 @@ inputs:
     required: false
     label: {tr: "Öğrenci cevapları (dosya)", en: "Student answers (file)"}
     description:
-      tr: "İsteğe bağlı. Soru numaraları ve öğrencinin cevapları; CSV, Excel, PDF, Word, metin ya da fotoğraf."
-      en: "Optional. Question numbers and the student's answers; CSV, Excel, PDF, Word, text or a photo."
+      tr: "Soru numaraları ve öğrencinin cevapları; CSV, Excel, PDF, Word, metin ya da fotoğraf."
+      en: "Question numbers and the student's answers; CSV, Excel, PDF, Word, text or a photo."
     formats: [csv, tsv, xlsx, pdf, docx, md, txt, png, jpg, jpeg]
   - id: answers_text
     type: text
@@ -37,8 +37,8 @@ inputs:
     required: false
     label: {tr: "Cevap anahtarı (dosya)", en: "Answer key (file)"}
     description:
-      tr: "İsteğe bağlı. Soru numaraları ve doğru cevaplar; varsa her sorunun konu alanı da."
-      en: "Optional. Question numbers and correct answers; the topic area of each question too, if you have it."
+      tr: "Soru numaraları ve doğru cevaplar; varsa her sorunun konu alanı da."
+      en: "Question numbers and correct answers; the topic area of each question too, if you have it."
     formats: [csv, tsv, xlsx, pdf, docx, md, txt, png, jpg, jpeg]
   - id: key_text
     type: text
@@ -56,16 +56,16 @@ inputs:
     default: ""
     label: {tr: "Test bilgisi", en: "Test information"}
     description:
-      tr: "İsteğe bağlı. Hangi test olduğu ve hangi soruların hangi alana ait olduğu; örnek: 'Deneme 4, Matematik 1-10 cebir'."
-      en: "Optional. Which test it is and which questions belong to which area; for example: 'Practice test 4, Math 1-10 algebra'."
+      tr: "Hangi test olduğu ve hangi soruların hangi alana ait olduğu; örnek: 'Deneme 4, Matematik 1-10 cebir'."
+      en: "Which test it is and which questions belong to which area; for example: 'Practice test 4, Math 1-10 algebra'."
   - id: goal
     type: text
     required: false
     default: ""
     label: {tr: "Hedef ve süre", en: "Goal and time"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'Matematikte 700, sınava 2 hafta var, günde 1 saat'."
-      en: "Optional. For example: 'Math 700, the test is in 2 weeks, 1 hour a day'."
+      tr: "Örnek: 'Matematikte 700, sınava 2 hafta var, günde 1 saat'."
+      en: "For example: 'Math 700, the test is in 2 weeks, 1 hour a day'."
   - id: language
     type: language
     label: {tr: "Rapor dili", en: "Report language"}

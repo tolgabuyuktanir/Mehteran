@@ -21,8 +21,8 @@ inputs:
     required: false
     label: {tr: "Makale ya da rapor", en: "Article or report"}
     description:
-      tr: "İsteğe bağlı. PDF, Word, EPUB, Markdown veya metin dosyası."
-      en: "Optional. A PDF, Word, EPUB, Markdown or text file."
+      tr: "PDF, Word, EPUB, Markdown veya metin dosyası."
+      en: "A PDF, Word, EPUB, Markdown or text file."
     formats: [pdf, docx, epub, md, txt, odt, rtf]
   - id: source_text
     type: text
@@ -48,8 +48,8 @@ inputs:
     default: ""
     label: {tr: "Amaç ve hedef kitle", en: "Goal and audience"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'yeni raporumuzu duyurmak, sektör yöneticileri'."
-      en: "Optional. For example: 'announce our new report, industry managers'."
+      tr: "Örnek: 'yeni raporumuzu duyurmak, sektör yöneticileri'."
+      en: "For example: 'announce our new report, industry managers'."
   - id: language
     type: language
     label: {tr: "Paylaşım dili", en: "Language of the posts"}

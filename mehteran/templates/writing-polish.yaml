@@ -34,8 +34,8 @@ inputs:
     default: ""
     label: {tr: Yazım tercihleri, en: Spelling conventions}
     description:
-      tr: "İsteğe bağlı, yalnızca düzeltme için. Örnek: 'TDK Yazım Kılavuzu', 'İngiliz İngilizcesi, Oxford virgülü yok', 'Terimler: e-posta, web sitesi'."
-      en: "Optional, for proofreading only. For example: 'British English, no Oxford comma', 'US English', 'Terms: e-mail, website'."
+      tr: "Yalnızca düzeltme için. Örnek: 'TDK Yazım Kılavuzu', 'İngiliz İngilizcesi, Oxford virgülü yok', 'Terimler: e-posta, web sitesi'."
+      en: "For proofreading only. For example: 'British English, no Oxford comma', 'US English', 'Terms: e-mail, website'."
   - id: word_limit
     type: text
     required: false
@@ -49,8 +49,8 @@ inputs:
     default: ""
     label: {tr: Hedef dergi veya konferans, en: Target journal or conference}
     description:
-      tr: "İsteğe bağlı, yalnızca özet için. Örnek: derginin adı ve özet biçimi (Amaç, Yöntem, Bulgular, Sonuç)."
-      en: "Optional, for the abstract only. For example: the journal's name and abstract format (Objective, Methods, Results, Conclusions)."
+      tr: "Yalnızca özet için. Örnek: derginin adı ve özet biçimi (Amaç, Yöntem, Bulgular, Sonuç)."
+      en: "For the abstract only. For example: the journal's name and abstract format (Objective, Methods, Results, Conclusions)."
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

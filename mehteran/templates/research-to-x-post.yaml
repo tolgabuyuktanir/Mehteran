@@ -42,8 +42,8 @@ inputs:
     default: ""
     label: {tr: "Hesap ve üslup", en: "Account and voice"}
     description:
-      tr: "İsteğe bağlı; örnek: 'Yazılımcılara hitap eden kişisel hesap; samimi, abartısız, emoji yok.'"
-      en: "Optional, e.g. 'A personal account for developers; friendly, no hype, no emoji.'"
+      tr: "Örnek: 'Yazılımcılara hitap eden kişisel hesap; samimi, abartısız, emoji yok.'"
+      en: "E.g. 'A personal account for developers; friendly, no hype, no emoji.'"
   - id: language
     type: language
     label: {tr: "Paylaşım dili", en: "Post language"}

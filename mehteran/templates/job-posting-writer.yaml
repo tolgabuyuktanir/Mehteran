@@ -28,8 +28,8 @@ inputs:
     default: ""
     label: {tr: "Şirket hakkında", en: "About the company"}
     description:
-      tr: "İsteğe bağlı. Şirketi birkaç cümleyle tanıtın."
-      en: "Optional. Describe the company in a few sentences."
+      tr: "Şirketi birkaç cümleyle tanıtın."
+      en: "Describe the company in a few sentences."
   - id: offer
     type: text
     multiline: true
@@ -37,8 +37,8 @@ inputs:
     default: ""
     label: {tr: "Sunulanlar", en: "What you offer"}
     description:
-      tr: "İsteğe bağlı. Maaş aralığı ve yan haklar; boşsa ilanda yer almaz."
-      en: "Optional. Salary range and benefits; left empty, the posting does not mention them."
+      tr: "Maaş aralığı ve yan haklar; boşsa ilanda yer almaz."
+      en: "Salary range and benefits; left empty, the posting does not mention them."
   - id: apply
     type: text
     multiline: true
@@ -46,8 +46,8 @@ inputs:
     default: ""
     label: {tr: "Başvuru yolu", en: "How to apply"}
     description:
-      tr: "İsteğe bağlı. Örnek: bir e-posta adresi ya da form bağlantısı."
-      en: "Optional. For example: an email address or a link to a form."
+      tr: "Örnek: bir e-posta adresi ya da form bağlantısı."
+      en: "For example: an email address or a link to a form."
   - id: tone
     type: choice
     label: {tr: "Ton", en: "Tone"}

@@ -29,8 +29,8 @@ inputs:
     multiline: true
     label: {tr: Anket sorusu, en: Survey question}
     description:
-      tr: "İsteğe bağlı. Yanıtların verildiği sorunun tam metni."
-      en: "Optional. The exact text of the question the responses answer."
+      tr: "Yanıtların verildiği sorunun tam metni."
+      en: "The exact text of the question the responses answer."
     required: false
     default:
       tr: "Belirtilmemiş: soruyu yanıtlardan çıkarın"
@@ -42,8 +42,8 @@ inputs:
     default: ""
     label: {tr: Anket hakkında bilgi, en: About the survey}
     description:
-      tr: "İsteğe bağlı. Örnek: katılımcılar kim, anketin amacı, özellikle aradığınız konular."
-      en: "Optional. For example: who answered, the purpose of the survey, topics you look for."
+      tr: "Örnek: katılımcılar kim, anketin amacı, özellikle aradığınız konular."
+      en: "For example: who answered, the purpose of the survey, topics you look for."
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

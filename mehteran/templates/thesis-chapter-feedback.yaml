@@ -27,8 +27,8 @@ inputs:
     default: ""
     label: {tr: Tez hakkında bilgi, en: About the thesis}
     description:
-      tr: "İsteğe bağlı. Örnek: tezin konusu, araştırma sorusu, derece (yüksek lisans, doktora), bu bölümün hangi bölüm olduğu."
-      en: "Optional. For example: the thesis topic, the research question, the degree (master's, PhD), which chapter this is."
+      tr: "Örnek: tezin konusu, araştırma sorusu, derece (yüksek lisans, doktora), bu bölümün hangi bölüm olduğu."
+      en: "For example: the thesis topic, the research question, the degree (master's, PhD), which chapter this is."
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

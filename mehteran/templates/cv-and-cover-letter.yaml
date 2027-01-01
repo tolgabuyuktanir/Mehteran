@@ -41,7 +41,7 @@ inputs:
     type: text
     required: false
     default: ""
-    label: {tr: "Not (isteğe bağlı)", en: "Note (optional)"}
+    label: {tr: "Not", en: "Note"}
     description:
       tr: "Örnek: 'Kısa olsun', 'yönetici pozisyonuna geçmek istiyorum'."
       en: "For example: 'keep it short', 'I want to move into management'."

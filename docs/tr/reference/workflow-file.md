@@ -90,7 +90,7 @@ Her girdi, çalıştırma formunun bir alanıdır.
 | `id` | bir kimlik | gerekli | hepsi | `{{inputs.<id>}}` içindeki ad |
 | `type` | aşağıya bakın | gerekli | hepsi | Alanın türü |
 | `label`, `description` | bir metin ya da `{tr, en}` | yok | hepsi | Alanın metinleri |
-| `required` | `true`, `false` | `true` | hepsi | Çalıştırma onsuz başlayabilir mi? |
+| `required` | `true`, `false` | `true` | hepsi | Çalıştırma onsuz başlayabilir mi? `false` ise çalıştırma formu alanı "İsteğe bağlı" altında gösterir; metinlerinin bunu söylemesi gerekmez |
 | `default` | türe bağlı | yok | `file` dışında hepsi | Başlangıçtaki değer |
 | `formats` | dosya türlerinin listesi | hepsi | `file` | Alanın kabul ettiği dosyalar |
 | `multiple` | `true`, `false` | `false` | `file`, `url` | Birden çok dosya ya da adres |

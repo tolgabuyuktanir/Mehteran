@@ -36,8 +36,8 @@ inputs:
     required: false
     label: {tr: "Şema dosyası", en: "Schema file"}
     description:
-      tr: "İsteğe bağlı. Şema dökümü (.sql dosyasını .txt olarak kaydedin), Markdown, PDF ya da Word."
-      en: "Optional. A schema dump (save a .sql file as .txt), Markdown, PDF or Word."
+      tr: "Şema dökümü (.sql dosyasını .txt olarak kaydedin), Markdown, PDF ya da Word."
+      en: "A schema dump (save a .sql file as .txt), Markdown, PDF or Word."
     formats: [txt, md, pdf, docx]
   - id: dialect
     type: choice

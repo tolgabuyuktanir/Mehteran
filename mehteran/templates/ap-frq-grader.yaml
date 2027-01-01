@@ -35,7 +35,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: "Soru metni (isteğe bağlı)", en: "Question text (optional)"}
+    label: {tr: "Soru metni", en: "Question text"}
     description:
       tr: "Rubrik dosyasında soru yoksa buraya yazın."
       en: "Write the question here if the rubric file does not hold it."

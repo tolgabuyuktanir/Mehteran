@@ -30,8 +30,8 @@ inputs:
     multiple: true
     label: {tr: "Kod dosyaları", en: "Code files"}
     description:
-      tr: "İsteğe bağlı. Bir ya da birkaç dosya: .txt olarak kaydedilmiş kod, Markdown, PDF veya Word."
-      en: "Optional. One or more files: code saved as .txt, Markdown, PDF or Word."
+      tr: "Bir ya da birkaç dosya: .txt olarak kaydedilmiş kod, Markdown, PDF veya Word."
+      en: "One or more files: code saved as .txt, Markdown, PDF or Word."
     formats: [md, txt, pdf, docx]
   - id: context
     type: text
@@ -40,8 +40,8 @@ inputs:
     default: ""
     label: {tr: "Test aracı ve odak", en: "Test framework and focus"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'pytest; para hesapları ve geçersiz girdiler önemli' ya da 'Jest, yalnızca parseDate'."
-      en: "Optional. For example: 'pytest; money calculations and invalid input matter most' or 'Jest, parseDate only'."
+      tr: "Örnek: 'pytest; para hesapları ve geçersiz girdiler önemli' ya da 'Jest, yalnızca parseDate'."
+      en: "For example: 'pytest; money calculations and invalid input matter most' or 'Jest, parseDate only'."
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

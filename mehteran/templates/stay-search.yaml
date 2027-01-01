@@ -46,8 +46,8 @@ inputs:
     default: ""
     label: {tr: "Bütçe", en: "Budget"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'gecelik en fazla 4.000 TL'."
-      en: "Optional. For example: 'at most 4,000 TL a night'."
+      tr: "Örnek: 'gecelik en fazla 4.000 TL'."
+      en: "For example: 'at most 4,000 TL a night'."
   - id: wishes
     type: text
     multiline: true
@@ -55,8 +55,8 @@ inputs:
     default: ""
     label: {tr: "İstekleriniz", en: "Your wishes"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'kahvaltı dahil, denize yürüme mesafesi, puanı 8 ve üstü, ücretsiz iptal'."
-      en: "Optional. For example: 'breakfast included, walking distance to the sea, rated 8 or more, free cancellation'."
+      tr: "Örnek: 'kahvaltı dahil, denize yürüme mesafesi, puanı 8 ve üstü, ücretsiz iptal'."
+      en: "For example: 'breakfast included, walking distance to the sea, rated 8 or more, free cancellation'."
   - id: sites
     type: text
     multiline: true

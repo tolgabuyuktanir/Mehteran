@@ -40,8 +40,8 @@ inputs:
     default: ""
     label: {tr: "Proje hakkında", en: "About the project"}
     description:
-      tr: "İsteğe bağlı: adı, amacı, kimin için olduğu, kurulum ve çalıştırma komutları."
-      en: "Optional: its name, purpose, users, and the install and run commands."
+      tr: "Adı, amacı, kimin için olduğu, kurulum ve çalıştırma komutları."
+      en: "Its name, purpose, users, and the install and run commands."
   - id: language
     type: language
     label: {tr: README dili, en: README language}

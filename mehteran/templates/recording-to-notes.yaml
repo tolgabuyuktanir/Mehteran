@@ -37,8 +37,8 @@ inputs:
     default: ""
     label: {tr: "Katılımcılar ve konu", en: "People and topic"}
     description:
-      tr: "İsteğe bağlı; örnek: 'Bütçe toplantısı; Ayşe Kaya, Mert Demir'. İsimler doğru yazılır."
-      en: "Optional, e.g. 'Budget meeting; Anna Berg, Tom Lee'. It helps to spell names right."
+      tr: "Örnek: 'Bütçe toplantısı; Ayşe Kaya, Mert Demir'. İsimler doğru yazılır."
+      en: "E.g. 'Budget meeting; Anna Berg, Tom Lee'. It helps to spell names right."
   - id: language
     type: language
     label: {tr: "Notların dili", en: "Notes language"}

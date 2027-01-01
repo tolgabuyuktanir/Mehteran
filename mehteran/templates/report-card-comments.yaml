@@ -42,8 +42,8 @@ inputs:
     default: ""
     label: {tr: "Ders ya da alan", en: "Subject"}
     description:
-      tr: "İsteğe bağlı; örnek: 'Matematik' ya da 'Sınıf öğretmenliği'."
-      en: "Optional, e.g. 'Maths' or 'Homeroom'."
+      tr: "Örnek: 'Matematik' ya da 'Sınıf öğretmenliği'."
+      en: "E.g. 'Maths' or 'Homeroom'."
   - id: language
     type: language
     label: {tr: Yorumların dili, en: Comment language}

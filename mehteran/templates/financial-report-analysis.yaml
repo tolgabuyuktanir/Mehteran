@@ -29,8 +29,8 @@ inputs:
     default: ""
     label: {tr: Odak noktası, en: Focus}
     description:
-      tr: "İsteğe bağlı. Örnek: 'Borç yapısı ve nakit üretimi bizim için önemli.'"
-      en: "Optional. For example: 'Debt structure and cash generation matter most to us.'"
+      tr: "Örnek: 'Borç yapısı ve nakit üretimi bizim için önemli.'"
+      en: "For example: 'Debt structure and cash generation matter most to us.'"
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

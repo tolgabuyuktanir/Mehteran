@@ -28,8 +28,8 @@ inputs:
     default: ""
     label: {tr: Toplantı bilgileri, en: Meeting details}
     description:
-      tr: "İsteğe bağlı. Örnek: toplantının adı, tarihi ve katılımcılar."
-      en: "Optional. For example: the name and date of the meeting and the attendees."
+      tr: "Örnek: toplantının adı, tarihi ve katılımcılar."
+      en: "For example: the name and date of the meeting and the attendees."
   - id: language
     type: language
     label: {tr: Tutanak dili, en: Minutes language}

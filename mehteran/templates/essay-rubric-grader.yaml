@@ -46,8 +46,8 @@ inputs:
     default: ""
     label: {tr: "Yazma görevi", en: "Writing task"}
     description:
-      tr: "İsteğe bağlı. Öğrencinin cevapladığı soru ya da konu."
-      en: "Optional. The question or topic the student answered."
+      tr: "Öğrencinin cevapladığı soru ya da konu."
+      en: "The question or topic the student answered."
   - id: exam
     type: choice
     label: {tr: "Sınav türü", en: "Exam type"}
@@ -64,8 +64,8 @@ inputs:
     default: ""
     label: {tr: "Hedef düzey", en: "Target level"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'IELTS 6.5 hedefi' ya da 'lise 10. sınıf'."
-      en: "Optional. For example: 'aiming at IELTS 6.5' or 'grade 10'."
+      tr: "Örnek: 'IELTS 6.5 hedefi' ya da 'lise 10. sınıf'."
+      en: "For example: 'aiming at IELTS 6.5' or 'grade 10'."
   - id: language
     type: language
     label: {tr: "Geri bildirim dili", en: "Feedback language"}

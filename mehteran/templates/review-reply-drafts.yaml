@@ -28,8 +28,8 @@ inputs:
     default: ""
     label: {tr: "İşletme bilgisi", en: "About your business"}
     description:
-      tr: "İsteğe bağlı; örnek: 'Kafe Lale; iade yok, şikâyet için info@ornek.com'."
-      en: "Optional, e.g. 'Cafe Lale; no refunds, complaints to info@example.com'."
+      tr: "Örnek: 'Kafe Lale; iade yok, şikâyet için info@ornek.com'."
+      en: "E.g. 'Cafe Lale; no refunds, complaints to info@example.com'."
   - id: tone
     type: choice
     label: {tr: "Üslup", en: "Tone"}

@@ -42,7 +42,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: Veri hakkında (isteğe bağlı), en: About the data (optional)}
+    label: {tr: Veri hakkında, en: About the data}
     description:
       tr: "Örnek: kaynağı, birimler ve sütunların anlamı."
       en: "For example: the source, the units and what the columns mean."

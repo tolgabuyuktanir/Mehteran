@@ -29,8 +29,8 @@ inputs:
     required: false
     label: {tr: "Ya da dosya olarak", en: "Or as a file"}
     description:
-      tr: "İsteğe bağlı: yapıştırmak yerine diff'i dosya olarak yükleyin."
-      en: "Optional: upload the diff as a file instead of pasting it."
+      tr: "Yapıştırmak yerine diff'i dosya olarak yükleyin."
+      en: "Upload the diff as a file instead of pasting it."
     formats: [md, txt, pdf, docx]
   - id: why
     type: text
@@ -39,8 +39,8 @@ inputs:
     default: ""
     label: {tr: "Değişikliğin nedeni", en: "Reason for the change"}
     description:
-      tr: "İsteğe bağlı; örnek: 'Giriş sayfası mobilde açılmıyordu, #142'."
-      en: "Optional, e.g. 'The login page did not open on mobile, #142'."
+      tr: "Örnek: 'Giriş sayfası mobilde açılmıyordu, #142'."
+      en: "E.g. 'The login page did not open on mobile, #142'."
   - id: language
     type: language
     label: {tr: Açıklamanın dili, en: Description language}

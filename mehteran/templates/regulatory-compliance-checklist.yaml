@@ -34,8 +34,8 @@ inputs:
     default: ""
     label: {tr: Kapsam, en: Scope}
     description:
-      tr: "İsteğe bağlı; örnek: 'Biz veri sorumlusuyuz; yalnızca çalışan verileri; 12. madde kapsam dışı.'"
-      en: "Optional, e.g. 'We are the data controller; employee data only; article 12 is out of scope.'"
+      tr: "Örnek: 'Biz veri sorumlusuyuz; yalnızca çalışan verileri; 12. madde kapsam dışı.'"
+      en: "E.g. 'We are the data controller; employee data only; article 12 is out of scope.'"
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

@@ -38,8 +38,8 @@ inputs:
     default: ""
     label: {tr: Okur ve odak, en: Readers and focus}
     description:
-      tr: "İsteğe bağlı. Örnek: 'yönetim kurulu için, yöntem ve bulgulara odaklan'."
-      en: "Optional. For example: 'for the board, focus on method and findings'."
+      tr: "Örnek: 'yönetim kurulu için, yöntem ve bulgulara odaklan'."
+      en: "For example: 'for the board, focus on method and findings'."
   - id: language
     type: language
     label: {tr: Özet dili, en: Summary language}

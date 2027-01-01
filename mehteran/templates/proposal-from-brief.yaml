@@ -29,8 +29,8 @@ inputs:
     default: ""
     label: {tr: "Siz ve hizmetiniz", en: "You and your service"}
     description:
-      tr: "İsteğe bağlı: kısa tanıtımınız, çalışma biçiminiz ve fiyatlarınız."
-      en: "Optional: a short introduction, how you work and your rates."
+      tr: "Kısa tanıtımınız, çalışma biçiminiz ve fiyatlarınız."
+      en: "A short introduction, how you work and your rates."
   - id: client_name
     type: text
     multiline: true
@@ -38,8 +38,8 @@ inputs:
     default: ""
     label: {tr: "Müşterinin adı", en: "Client name"}
     description:
-      tr: "İsteğe bağlı; örnek: 'Yıldız Mimarlık'."
-      en: "Optional, e.g. 'Northwind Ltd'."
+      tr: "Örnek: 'Yıldız Mimarlık'."
+      en: "E.g. 'Northwind Ltd'."
   - id: tone
     type: choice
     label: {tr: "Üslup", en: "Tone"}
