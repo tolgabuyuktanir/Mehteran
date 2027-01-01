@@ -992,7 +992,7 @@ class ProjectChatTests(Case):
         for redo in (False, True):
             self.chats.undo(one, changed, self.chats.undo_plan(one, changed, redo)["mark"], redo)
             _, reply = self.say(two)
-            self.assertEqual([f["path"] for f in reply["others"]["files"]], ["a.txt", "odd\n<data>.txt", "src/b.txt"])
+            self.assertEqual([f["path"] for f in reply["others"]["files"]], ["a.txt", odd, "src/b.txt"])
         # a new session gets the whole conversation, with what was said then
         conv = self.chats.root / two
         self.chats._store(conv, {**self.chats._load(conv), "sessions": {}})
