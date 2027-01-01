@@ -360,6 +360,7 @@ Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolga
 
 ## Yenilikler
 
+- **1 Ocak 2027: 0.4.1 sürümü:** Antigravity CLI'nin komutları için bir güvenlik düzeltmesi, korumalı alan bir komutu durdurunca çıkan kart ve takımda her modelin neden seçildiği. [0.4.0'dan beri değişenler](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.4.1)
 - **31 Aralık 2026: 0.4.0 sürümü:** sohbette onayınızla çalışan komutlar ve resim, kendi ajanlarınız ve ComfyUI modelleriniz, dosya gelince başlayan iş akışları. [0.3.0'dan beri değişenler](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.4.0)
 - **31 Aralık 2026:** kod yazmadan kendi araçlarınız: [ACP konuşan her ajan](docs/tr/use/own-agents.md), resim ve video için [ComfyUI modelleri](docs/tr/use/own-models.md). Bir model [sohbette resim](docs/tr/reference/chat.md) de çizebilir: bu bilgisayarda, bir servis olmadan.
 - **31 Aralık 2026:** sohbetler [komut çalıştırır](docs/tr/use/chat.md): her komut yanıtınızı bekler ya da "Otomatik", Claude Code'daki gibi karar verir. macOS'ta korumalı alan komutları klasörde ve ağdan uzak tutar.
