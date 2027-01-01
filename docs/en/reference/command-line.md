@@ -32,8 +32,6 @@ Save your OpenAI and ElevenLabs API keys under Setup → Image and video service
 
 `run` takes a template id (`builtin:<id>`, `user:<id>` or a bare id) or a path to a `.yaml` file. An input with `multiple: true` takes `--input <id>=<file>` once per file. `--every-step <model>` runs every step with one model (`codex`, `claude/opus@high`, `auto`). It shows the status of each node until the run ends. Ctrl+C cancels the run. Exit code: 0 finished, 3 waiting for an approval, 1 otherwise.
 
-Very old installations had a book translation app. It is no longer part of Mehteran. On a computer that used it, each command puts its files back from the git history once, so that it goes on working (`keep_translation` in `mehteran/update.py`).
-
 ## `mehter doctor`
 
 `mehteran/doctor.py`. Mehteran calls the tools with fixed options (`mehteran/providers/`) and reads what some of them report about their usage limits (`mehteran/usage.py`). An update of a tool can drop an option or change a report. For each installed command-line tool, without a model call:
