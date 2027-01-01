@@ -1253,17 +1253,58 @@ function localServerForm(data, save) {
 
 // The browser's own file button cannot be translated: a button of the page opens the real file input, which stays
 // in the page (out of sight, not in the tab order) for the form, its "required" check and the file list.
-function filePicker(input, multiple) {
+// With take(files), the button stands in an area where files can be dropped too, and a chosen file can be removed.
+function filePicker(input, multiple, take) {
   input.classList.add("file-native");
   input.tabIndex = -1;
   input.setAttribute("aria-hidden", "true");
-  const chosen = h("span", {class: "small muted file-chosen"}, S("no_file_chosen"));
-  input.addEventListener("change", () => {
-    if (!multiple) chosen.textContent = input.files[0] ? input.files[0].name : S("no_file_chosen");
-  });
   const button = h("button", {type: "button", class: "btn", onclick: () => input.click()}, "📎 " + S(multiple ? "choose_files" : "choose_file"));
   if (input.id) button.id = input.id + "-button";
-  return h("span", {class: "file-pick"}, input, button, multiple ? null : chosen);
+  const chosen = multiple ? null : h("span", {class: "small muted file-chosen", "aria-live": "polite"});
+  const clear = take && !multiple ? h("button", {type: "button", class: "icon-btn danger", title: S("remove"), onclick: () => {
+    input.value = "";
+    input.dispatchEvent(new Event("change"));
+    button.focus();
+  }}, "✕") : null;
+  const pick = h("span", {class: "file-pick"}, input, button, take ? h("span", {class: "small muted file-hint"}, S("drop_here")) : null, chosen, clear);
+  const draw = () => {
+    const file = input.files[0];
+    pick.classList.toggle("has-file", Boolean(file));
+    chosen.textContent = file ? (take ? `${file.name} · ${fileSize(file.size)}` : file.name) : take ? "" : S("no_file_chosen");
+    if (!clear) return;
+    clear.hidden = !file;
+    if (file) clear.setAttribute("aria-label", `${S("remove")}: ${file.name}`);
+  };
+  if (!multiple) {
+    input.addEventListener("change", draw);
+    draw();
+  }
+  if (take) takeDrops(pick, input, multiple, take);
+  return pick;
+}
+
+const dragsFiles = (e) => [...(e.dataTransfer.items || [])].some((i) => i.kind === "file");
+
+// Files dropped on a file field. The file window offers only the field's types (input.accept); a drop is checked here.
+function takeDrops(zone, input, multiple, take) {
+  zone.classList.add("drop-zone");
+  zone.addEventListener("dragover", (e) => {
+    if (!dragsFiles(e)) return;
+    e.preventDefault();
+    zone.classList.add("drop-on");
+  });
+  zone.addEventListener("dragleave", (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove("drop-on"); });
+  zone.addEventListener("drop", (e) => {
+    zone.classList.remove("drop-on");
+    const files = [...(e.dataTransfer.files || [])];
+    if (!files.length) return;
+    e.preventDefault();
+    if (!multiple && files.length > 1) return toast(S("drop_one_file"), true);
+    const types = input.accept.split(",").filter(Boolean);
+    const wrong = types.length && files.find((f) => !types.some((type) => f.name.toLowerCase().endsWith(type)));
+    if (wrong) return toast(S("drop_wrong_type", {name: wrong.name, formats: types.map((type) => type.slice(1)).join(", ")}), true);
+    take(files);
+  });
 }
 
 // The sample document (ui/sample-<lang>.md, Turkish or English) put into a file field as if the user had chosen it.
@@ -1305,7 +1346,7 @@ function multiFileField(spec, accept) {
     note.textContent = S("files_summary", {count: chosen.length, max: INFO.max_files, size: fileSize(total()), limit: INFO.files_limit_mb});
     note.className = "small " + (wrap.check() && chosen.length ? "warn-text" : "muted");
   };
-  const wrap = h("div", {class: "multi-file"}, filePicker(picker, true), list, note);
+  const wrap = h("div", {class: "multi-file"}, filePicker(picker, true, (files) => wrap.add(files)), list, note);
   wrap.read = () => chosen.slice();
   wrap.add = (files) => {
     for (const f of files) if (!chosen.some((c) => c.name === f.name && c.size === f.size)) chosen.push(f);
@@ -1389,7 +1430,7 @@ function runForm(tpl, source, id, priorRun) {
       if (spec.multiple) control = multiFileField(spec, accept);
       else {
         const input = h("input", {type: "file", accept, required: spec.required !== false});
-        control = filePicker(input, false);
+        control = filePicker(input, false, ([file]) => putFile(input, file));
         control.read = () => input.files[0];
         control.add = ([file]) => putFile(input, file);
         if (state.sampleRun) {  // "Try with a sample document": the first file field gets the sample
@@ -1549,6 +1590,12 @@ function runForm(tpl, source, id, priorRun) {
   // "Start" at the end of the form, with one line of what the run calls; the whole estimate under "Details".
   h("div", {class: "run-foot"}, h("div", {class: "run-start"}, submit, summary), status,
     h("details", {class: "run-more"}, h("summary", {class: "small"}, S("details")), estimate)));
+  // A file dropped beside a file field is not opened by the browser in place of the page: the form would be lost.
+  form.addEventListener("dragover", (e) => {
+    if (e.defaultPrevented || !dragsFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "none";
+  });
   // A changed value (another model, typed or chosen) gives a new estimate.
   for (const {spec, control} of fields) {
     if (!["provider", "choice"].includes(spec.type)) continue;

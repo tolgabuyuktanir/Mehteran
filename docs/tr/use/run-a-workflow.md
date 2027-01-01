@@ -5,7 +5,7 @@
 ## Çalıştırma başlatmak
 
 1. **İş akışları** sekmesini açın, bir iş akışı bulun ve **Aç**'a tıklayın.
-2. Girdileri doldurun: dosyayı yükleyin, metni yazın, çıktı dilini seçin. **Geçen seferki gibi**, son çalıştırmanızın değerlerini doldurur; dosyaları ve parolaya benzeyen hiçbir şeyi doldurmaz.
+2. Girdileri doldurun: dosyayı seçin ya da alanının üzerine sürükleyin, metni yazın, çıktı dilini seçin. **Geçen seferki gibi**, son çalıştırmanızın değerlerini doldurur; dosyaları ve parolaya benzeyen hiçbir şeyi doldurmaz.
 3. Modelleri değiştirmek için **Seçenekler**'i açın. Açmazsanız modeller sıranıza göre kendiliğinden seçilir.
 4. **Çalıştırmayı başlat**'ın yanındaki satırı okuyun: model çağrısı sayısı ve araçlar.
 5. **Çalıştırmayı başlat**'a tıklayın. Çalıştırma **Çalıştırmalar** sekmesinde açılır; her adımı canlı görürsünüz.

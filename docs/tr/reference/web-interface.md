@@ -82,7 +82,7 @@ Form tek sütundur. **Geçen seferki gibi**, son çalıştırmanızın değerler
 
 | Parça | Ne yapar? |
 |---|---|
-| Girdiler | İş akışının her girdisi için bir alan. Dosya girdisi bir yükleme alır. |
+| Girdiler | İş akışının her girdisi için bir alan. Dosya girdisi bir yükleme ya da üzerine bıraktığınız bir dosyayı alır. Başka türde bir dosyayı ve tek dosyalık bir alana bırakılan ikinci dosyayı reddeder. |
 | **Seçenekler** (katlı) | **Tüm adımlar için model**, model girdileri, **Yalnızca bu bilgisayardaki modeller** ve **Sonuçları şu klasöre de kaydet** |
 | **Şimdi değil, zamanlayarak çalıştır** | Bir saat ya da **Bir klasöre dosya geldiğinde** ([Zamanlama ve arka plan](schedules.md)). Dosya isteyen bir iş akışı yalnızca klasörü kullanabilir. |
 | **Çalıştırmayı başlat** | Çalıştırmayı başlatır ve Çalıştırmalar sekmesinde açar. Yanındaki satır neyi çağıracağını söyler: "Çağrı sayısı: 4 · Claude Code". |

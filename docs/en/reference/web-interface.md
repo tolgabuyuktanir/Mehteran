@@ -82,7 +82,7 @@ The form is one column. **Same as last time** fills in the values of your last r
 
 | Part | What it does |
 |---|---|
-| Inputs | One field for each input of the workflow. A file input takes an upload. |
+| Inputs | One field for each input of the workflow. A file input takes an upload, or a file that you drop on it. It refuses a dropped file of another type, and a second file where only one fits. |
 | **Options** (folded) | **Model for every step**, the model inputs, **Only models on this computer** and **Also save the results to this folder** |
 | **Run on a schedule instead of now** | A time, or **When a file arrives in a folder** ([Schedules](schedules.md)). A workflow that needs a file can only use the folder. |
 | **Start the run** | Starts the run and opens it on the Runs tab. One line beside it says what it will call: "Calls: 4 · Claude Code". |
