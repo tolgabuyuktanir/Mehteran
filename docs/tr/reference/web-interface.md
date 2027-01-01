@@ -78,15 +78,18 @@ Talimatların altında **Değişikliği anlatın**, görsel düzenleyici ve katl
 
 ### Çalıştırma formu
 
-Form tek sütundur. **Geçen seferki gibi**, son çalıştırmanızın değerlerini doldurur; bunları tarayıcı saklar, dosyaları ve parolaya ya da anahtara benzeyen değerleri saklamaz.
+Form tek sütundur; bir seçim ve bir dil gibi art arda gelen kısa girdiler yan yana durur. **Geçen seferki gibi**, son çalıştırmanızın değerlerini doldurur; bunları tarayıcı saklar, dosyaları ve parolaya ya da anahtara benzeyen değerleri saklamaz.
 
 | Parça | Ne yapar? |
 |---|---|
-| Girdiler | İş akışının her girdisi için bir alan. Dosya girdisi bir yükleme ya da üzerine bıraktığınız bir dosyayı alır. Başka türde bir dosyayı ve tek dosyalık bir alana bırakılan ikinci dosyayı reddeder. |
+| Girdiler | Çalıştırmanın ihtiyaç duyduğu her girdi için bir alan. Dosya girdisi bir yükleme ya da üzerine bıraktığınız bir dosyayı alır. Başka türde bir dosyayı ve tek dosyalık bir alana bırakılan ikinci dosyayı reddeder. |
+| **İsteğe bağlı** | `required: false` olan girdiler. Olduğu gibi bırakabilirsiniz. |
 | **Seçenekler** (katlı) | **Tüm adımlar için model**, model girdileri, **Yalnızca bu bilgisayardaki modeller** ve **Sonuçları şu klasöre de kaydet** |
 | **Şimdi değil, zamanlayarak çalıştır** | Bir saat ya da **Bir klasöre dosya geldiğinde** ([Zamanlama ve arka plan](schedules.md)). Dosya isteyen bir iş akışı yalnızca klasörü kullanabilir. |
 | **Çalıştırmayı başlat** | Çalıştırmayı başlatır ve Çalıştırmalar sekmesinde açar. Yanındaki satır neyi çağıracağını söyler: "Çağrı sayısı: 4 · Claude Code". |
 | **Ayrıntılar** | Tahminin tamamı |
+
+İki bölüm de iş akışındaki sırayı korur (`mehteran/ui/app.js` içinde `runFormParts`). Bazı iş akışları hiçbir dosyayı, metni ya da adresi zorunlu tutmaz, çünkü metni yapıştırır ya da yüklersiniz. O zaman bu ikili ilk bölümde durur, iki alanın arasında "ya da" yazar. Böyle bir ikili yoksa baştaki uzun metinler ve dosyalar "isteğe bağlı" işaretiyle orada durur.
 
 Siz seçenekleri açıp seçene kadar modeller kendiliğinden seçilir. **Yalnızca bu bilgisayardaki modeller**, `privacy: local` olan bir iş akışında hep açıktır. Tarayıcı ajanı olan bir iş akışında reddedilir, çünkü o adım Claude Code kullanır. Bir şey eksikse, çalıştırma başlamadan önce bir pencere neyin eksik olduğunu söyler ([Eksik araçlar](run-history.md)).
 

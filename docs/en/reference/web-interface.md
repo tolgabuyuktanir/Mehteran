@@ -78,15 +78,18 @@ Under the instructions stand **Describe a change**, the visual editor and, folde
 
 ### The run form
 
-The form is one column. **Same as last time** fills in the values of your last run; the browser keeps them, without files and without anything that looks like a secret.
+The form is one column; short inputs that follow each other, such as a choice and a language, stand side by side. **Same as last time** fills in the values of your last run; the browser keeps them, without files and without anything that looks like a secret.
 
 | Part | What it does |
 |---|---|
-| Inputs | One field for each input of the workflow. A file input takes an upload, or a file that you drop on it. It refuses a dropped file of another type, and a second file where only one fits. |
+| Inputs | One field for each input that the run needs. A file input takes an upload, or a file that you drop on it. It refuses a dropped file of another type, and a second file where only one fits. |
+| **Optional** | The inputs with `required: false`. You can leave them as they are. |
 | **Options** (folded) | **Model for every step**, the model inputs, **Only models on this computer** and **Also save the results to this folder** |
 | **Run on a schedule instead of now** | A time, or **When a file arrives in a folder** ([Schedules](schedules.md)). A workflow that needs a file can only use the folder. |
 | **Start the run** | Starts the run and opens it on the Runs tab. One line beside it says what it will call: "Calls: 4 · Claude Code". |
 | **Details** | The whole estimate |
+
+Both parts keep the workflow's order (`runFormParts` in `mehteran/ui/app.js`). Some workflows require no file, text or address, because you paste the text or upload it. Then that pair stands in the first part, with "or" between the two fields. Without such a pair, the long texts and files at the start stand there, marked "optional".
 
 Models are chosen for you until you open the options and choose yourself. **Only models on this computer** is fixed on for a workflow with `privacy: local`. It is refused for a workflow with a browser agent, because that step uses Claude Code. When something is missing, a window says what it is before the run starts ([Missing tools](run-history.md)).
 
