@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 560" width="760" height="560" role="img" aria-label="Bir komuta karar veren sorular, sırasıyla; ve çalışan komutun çevresindeki korumalı alan" lang="tr">
+<title>Bir komuta karar veren sorular, sırasıyla; ve çalışan komutun çevresindeki korumalı alan</title>
+<style>svg{--bg:#fefdfb;--soft:#f0ece5;--line:#cfcabf;--ink:#161f30;--muted:#5a6475;--a:#2151af;--a-soft:#dbe9ff;--b:#915c08;--b-soft:#fae9ce;--good:#1c6d51;--good-soft:#d3f0e2;--bad:#a3362b;--bad-soft:#f9dfd9;}@media(prefers-color-scheme:dark){svg{--bg:#121824;--soft:#1a2230;--line:#3a4459;--ink:#e4e8ef;--muted:#9aa5b8;--a:#81aaf7;--a-soft:#1d2d4c;--b:#e4ac59;--b-soft:#3a2b16;--good:#6cc29e;--good-soft:#193429;--bad:#ee9a8c;--bad-soft:#44201b;}}text{font:13px ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;fill:var(--ink)}.t{font-weight:600}.s{font-size:11.5px;fill:var(--muted)}.m{font:11.5px ui-monospace,"SF Mono",Menlo,Consolas,monospace;fill:var(--muted)}.halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}.ground{fill:var(--bg);stroke:var(--line)}.box{fill:var(--bg);stroke:var(--line);stroke-width:1.3}.plain{fill:var(--soft);stroke:none}.a{fill:var(--a-soft);stroke:var(--a)}.b{fill:var(--b-soft);stroke:var(--b)}.good{fill:var(--good-soft);stroke:var(--good)}.bad{fill:var(--bad-soft);stroke:var(--bad)}.ghost{fill:none;stroke:var(--muted);stroke-dasharray:5 5}.w{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.w.wa{stroke:var(--a)}.w.wb{stroke:var(--b)}.w.wgood{stroke:var(--good)}.w.wbad{stroke:var(--bad)}.dash{stroke-dasharray:5 5}.ca{fill:var(--a)}.cb{fill:var(--b)}.cgood{fill:var(--good)}.cbad{fill:var(--bad)}.cmuted{fill:var(--muted)}.on{fill:var(--bg);font-weight:600;font-size:11.5px}.under{font-weight:600;font-size:11.5px}.lit{fill:none;stroke-width:2.6;opacity:0}.lit.la{stroke:var(--a)}.lit.lb{stroke:var(--b)}.lit.lgood{stroke:var(--good)}.lit.lbad{stroke:var(--bad)}.tok{opacity:0}@keyframes k1{0%{opacity:0}2.667%{opacity:0}4.667%{opacity:1}10.67%{opacity:1}13.67%{opacity:0}100%{opacity:0}}.k1{animation:k1 15s linear infinite}@keyframes k2{0%{opacity:0;offset-distance:0%}10%{opacity:0;offset-distance:0%}10.2%{opacity:1;offset-distance:0%}12.67%{opacity:1;offset-distance:100%}13.47%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k2{animation:k2 15s linear infinite}@keyframes k3{0%{opacity:0}12%{opacity:0}14%{opacity:1}20%{opacity:1}23%{opacity:0}100%{opacity:0}}.k3{animation:k3 15s linear infinite}@keyframes k4{0%{opacity:0;offset-distance:0%}19.33%{opacity:0;offset-distance:0%}19.53%{opacity:1;offset-distance:0%}22%{opacity:1;offset-distance:100%}22.8%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k4{animation:k4 15s linear infinite}@keyframes k5{0%{opacity:0}21.33%{opacity:0}23.33%{opacity:1}29.33%{opacity:1}32.33%{opacity:0}100%{opacity:0}}.k5{animation:k5 15s linear infinite}@keyframes k6{0%{opacity:0;offset-distance:0%}28.67%{opacity:0;offset-distance:0%}28.87%{opacity:1;offset-distance:0%}31.33%{opacity:1;offset-distance:100%}32.13%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k6{animation:k6 15s linear infinite}@keyframes k7{0%{opacity:0}30.67%{opacity:0}32.67%{opacity:1}38.67%{opacity:1}41.67%{opacity:0}100%{opacity:0}}.k7{animation:k7 15s linear infinite}@keyframes k8{0%{opacity:0;offset-distance:0%}38%{opacity:0;offset-distance:0%}38.2%{opacity:1;offset-distance:0%}40.67%{opacity:1;offset-distance:100%}41.47%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k8{animation:k8 15s linear infinite}@keyframes k9{0%{opacity:0}40%{opacity:0}42%{opacity:1}48%{opacity:1}51%{opacity:0}100%{opacity:0}}.k9{animation:k9 15s linear infinite}@keyframes k10{0%{opacity:0;offset-distance:0%}47.33%{opacity:0;offset-distance:0%}47.53%{opacity:1;offset-distance:0%}50%{opacity:1;offset-distance:100%}50.8%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k10{animation:k10 15s linear infinite}@keyframes k11{0%{opacity:0}49.33%{opacity:0}51.33%{opacity:1}57.33%{opacity:1}60.33%{opacity:0}100%{opacity:0}}.k11{animation:k11 15s linear infinite}@keyframes k12{0%{opacity:0;offset-distance:0%}57.33%{opacity:0;offset-distance:0%}57.53%{opacity:1;offset-distance:0%}60%{opacity:1;offset-distance:100%}60.8%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k12{animation:k12 15s linear infinite}@keyframes k13{0%{opacity:0}60%{opacity:0}62%{opacity:1}73.33%{opacity:1}76.33%{opacity:0}100%{opacity:0}}.k13{animation:k13 15s linear infinite}@keyframes k14{0%{opacity:0;offset-distance:0%}73.33%{opacity:0;offset-distance:0%}73.53%{opacity:1;offset-distance:0%}78.67%{opacity:1;offset-distance:100%}79.47%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k14{animation:k14 15s linear infinite}@keyframes k15{0%{opacity:0}78.67%{opacity:0}80.67%{opacity:1}93.33%{opacity:1}96.33%{opacity:0}100%{opacity:0}}.k15{animation:k15 15s linear infinite}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x=".5" y=".5" width="759" height="559" rx="12" class="ground"/>
+<rect x="30" y="20" width="330" height="32" rx="16" class="plain"/>
+<text x="195" y="40.5" text-anchor="middle" class="t">Bir model komut çalıştırmak istiyor</text>
+<path d="M195 52L195 74" class="w"/>
+<path d="M195.0 75.0L190.5 66.0L199.5 66.0Z" class="cmuted"/>
+<rect x="30" y="76" width="330" height="36" rx="9" class="box"/>
+<text x="195" y="98.5" text-anchor="middle">Komutlar kapalı ya da 4.000 karakterden uzun mu?</text>
+<rect x="440" y="76" width="296" height="36" rx="9" class="box bad"/>
+<text x="588" y="98.5" text-anchor="middle" class="t">Reddedilir</text>
+<path d="M360 94L438 94" class="w wbad"/>
+<path d="M439.0 94.0L430.0 98.5L430.0 89.5Z" class="cbad"/>
+<text x="398" y="87" text-anchor="middle" class="s halo">evet</text>
+<path d="M195 112L195 130" class="w"/>
+<path d="M195.0 131.0L190.5 122.0L199.5 122.0Z" class="cmuted"/>
+<rect x="27" y="73" width="336" height="42" rx="12" class="lit la k1"/>
+<circle r="6" class="tok ca k2" style="offset-path:path('M195 112L195 132')"/>
+<rect x="30" y="132" width="330" height="36" rx="9" class="box"/>
+<text x="195" y="154.5" text-anchor="middle">Mehteran&#x27;ın veri klasörünü mü anıyor?</text>
+<rect x="440" y="132" width="296" height="36" rx="9" class="box bad"/>
+<text x="588" y="154.5" text-anchor="middle" class="t">Reddedilir: anahtarlarınız orada</text>
+<path d="M360 150L438 150" class="w wbad"/>
+<path d="M439.0 150.0L430.0 154.5L430.0 145.5Z" class="cbad"/>
+<text x="398" y="143" text-anchor="middle" class="s halo">evet</text>
+<path d="M195 168L195 186" class="w"/>
+<path d="M195.0 187.0L190.5 178.0L199.5 178.0Z" class="cmuted"/>
+<rect x="27" y="129" width="336" height="42" rx="12" class="lit la k3"/>
+<circle r="6" class="tok ca k4" style="offset-path:path('M195 168L195 188')"/>
+<rect x="30" y="188" width="330" height="36" rx="9" class="box"/>
+<text x="195" y="210.5" text-anchor="middle">Kullanıcı hep izin verdi mi?</text>
+<rect x="440" y="188" width="296" height="36" rx="9" class="box good"/>
+<text x="588" y="210.5" text-anchor="middle" class="t">Çalışır</text>
+<path d="M360 206L438 206" class="w wgood"/>
+<path d="M439.0 206.0L430.0 210.5L430.0 201.5Z" class="cgood"/>
+<text x="398" y="199" text-anchor="middle" class="s halo">evet</text>
+<path d="M195 224L195 242" class="w"/>
+<path d="M195.0 243.0L190.5 234.0L199.5 234.0Z" class="cmuted"/>
+<rect x="27" y="185" width="336" height="42" rx="12" class="lit la k5"/>
+<circle r="6" class="tok ca k6" style="offset-path:path('M195 224L195 244')"/>
+<rect x="30" y="244" width="330" height="36" rx="9" class="box"/>
+<text x="195" y="266.5" text-anchor="middle">İzleyen yok mu (zamanlanmış)?</text>
+<rect x="440" y="244" width="296" height="36" rx="9" class="box bad"/>
+<text x="588" y="266.5" text-anchor="middle" class="t">Reddedilir</text>
+<path d="M360 262L438 262" class="w wbad"/>
+<path d="M439.0 262.0L430.0 266.5L430.0 257.5Z" class="cbad"/>
+<text x="398" y="255" text-anchor="middle" class="s halo">evet</text>
+<path d="M195 280L195 298" class="w"/>
+<path d="M195.0 299.0L190.5 290.0L199.5 290.0Z" class="cmuted"/>
+<rect x="27" y="241" width="336" height="42" rx="12" class="lit la k7"/>
+<circle r="6" class="tok ca k8" style="offset-path:path('M195 280L195 300')"/>
+<rect x="30" y="300" width="330" height="36" rx="9" class="box"/>
+<text x="195" y="322.5" text-anchor="middle">“Otomatik” ve zararsız olduğu biliniyor mu?</text>
+<rect x="440" y="300" width="296" height="36" rx="9" class="box good"/>
+<text x="588" y="322.5" text-anchor="middle" class="t">Çalışır</text>
+<path d="M360 318L438 318" class="w wgood"/>
+<path d="M439.0 318.0L430.0 322.5L430.0 313.5Z" class="cgood"/>
+<text x="398" y="311" text-anchor="middle" class="s halo">evet</text>
+<path d="M195 336L195 354" class="w"/>
+<path d="M195.0 355.0L190.5 346.0L199.5 346.0Z" class="cmuted"/>
+<rect x="27" y="297" width="336" height="42" rx="12" class="lit la k9"/>
+<circle r="6" class="tok ca k10" style="offset-path:path('M195 336L195 356')"/>
+<rect x="30" y="356" width="330" height="36" rx="9" class="box"/>
+<text x="195" y="378.5" text-anchor="middle">Claude Code&#x27;da “Otomatik” mi?</text>
+<rect x="440" y="356" width="296" height="36" rx="9" class="box a"/>
+<text x="588" y="378.5" text-anchor="middle" class="t">Kendi güvenlik denetimi karar verir</text>
+<path d="M360 374L438 374" class="w wa"/>
+<path d="M439.0 374.0L430.0 378.5L430.0 369.5Z" class="ca"/>
+<text x="398" y="367" text-anchor="middle" class="s halo">evet</text>
+<path d="M195 392L195 410" class="w"/>
+<path d="M195.0 411.0L190.5 402.0L199.5 402.0Z" class="cmuted"/>
+<rect x="27" y="353" width="336" height="42" rx="12" class="lit la k11"/>
+<circle r="6" class="tok ca k12" style="offset-path:path('M195 392L195 412')"/>
+<text x="206" y="123" class="s halo">hayır</text>
+<rect x="30" y="412" width="330" height="54" rx="9" class="box b"/>
+<text x="195" y="435.5" text-anchor="middle" class="t">Kart: siz karar verirsiniz</text>
+<text x="195" y="451.5" text-anchor="middle" class="s">10 dakikada yanıt yoksa reddedilir</text>
+<rect x="27" y="409" width="336" height="60" rx="12" class="lit lb k13"/>
+<path d="M360 439L438 439" class="w wgood"/>
+<path d="M439.0 439.0L430.0 443.5L430.0 434.5Z" class="cgood"/>
+<text x="398" y="431" text-anchor="middle" class="s halo">izin</text>
+<circle r="6" class="tok cgood k14" style="offset-path:path('M360 439L438 439')"/>
+<rect x="440" y="412" width="296" height="84" rx="9" class="box good"/>
+<text x="588" y="433" text-anchor="middle" class="t">Korumalı alanda (macOS)</text>
+<text x="588" y="451" text-anchor="middle" class="s">ağ yok, yalnızca klasöre yazar</text>
+<text x="588" y="467" text-anchor="middle" class="s">ve aracın geçici klasörüne</text>
+<text x="588" y="483" text-anchor="middle" class="s">açıksa çalışan her komut için</text>
+<rect x="437" y="409" width="302" height="90" rx="12" class="lit lgood k15"/>
+<text x="380" y="524" text-anchor="middle" class="s">Sorular komutun metnini okur: bir betiğin içinde ne yaptığını göremez.</text>
+<text x="380" y="541" text-anchor="middle" class="s">Korumalı alan komutun kendisini sınırlar. Bu denetim hata verirse komut reddedilir.</text>
+</svg>

@@ -1,7 +1,11 @@
 """A task's copy of the folder (mehteran/copies.py): what is copied, how changes come back, and what is not put in."""
 
+import json
 import os
+import shutil
+import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -270,6 +274,128 @@ class CopyTests(HomeCase):
         with mock.patch.object(copies, "MAX_BYTES", 5):
             self.assertFalse(copies.fits(self.home, str(self.folder)))
         self.assertFalse(copies.fits(self.home, str(self.tmp / "gone")))
+
+    @unittest.skipUnless(copies.STEPS, "Windows has no such rights")
+    def test_new_rights_of_a_file_come_in(self):
+        for path in (self.folder / "b.txt", self.folder / "src" / "a.txt"):
+            path.chmod(0o644)
+        (self.folder / "c.txt").write_bytes(b"c\n")
+        copy = self.copy()
+        (copy.work / "b.txt").chmod(0o755)
+        (copy.work / "src" / "a.txt").write_bytes(b"new\n")
+        (self.folder / "src" / "a.txt").chmod(0o600)  # of somebody else meanwhile: the task did not touch it
+        checkpoints.land(self.home, str(self.folder), "c", 1, copy.put_in, copy.planned)
+        self.assertEqual([(self.folder / n).stat().st_mode & 0o777 for n in ("b.txt", "src/a.txt")], [0o755, 0o600])
+        self.assertEqual((self.folder / "b.txt").read_bytes(), b"b\n")
+        self.assertEqual([f["path"] for f in checkpoints.changes(self.home, str(self.folder), "c", 1)["files"]], ["b.txt", "src/a.txt"])
+
+    @unittest.skipUnless(copies.STEPS, "Windows does not tell when a file changed")
+    def test_a_change_that_keeps_size_and_time_is_seen(self):
+        copy = self.copy()
+        path = copy.work / "b.txt"
+        times = path.stat()
+        time.sleep(0.02)
+        path.write_bytes(b"B\n")
+        os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+        self.assertEqual(copy.put_in(), [])
+        self.assertEqual((self.folder / "b.txt").read_bytes(), b"B\n")
+
+    def killed(self, at: int, after: str = "") -> None:
+        """A process that brings five files in and ends, without any cleaning up, before its write number `at`. Then the app starts."""
+        code = f"""
+import os, sys
+from pathlib import Path
+from mehteran import checkpoints, copies
+home, folder = Path(sys.argv[1]), sys.argv[2]
+copy = copies.Copy(home, folder)
+checkpoints.begin(home, folder, "first", 1)
+for n in range(4):
+    (copy.work / f"n{{n}}.txt").write_text("new")
+(copy.work / "src" / "a.txt").write_bytes({TEXT.replace(b"six", b"SIX")!r})
+(copy.work / "b.txt").unlink()
+put, count = copies._put, [0]
+def stops(*args):
+    if count[0] == {at}:
+        Path(folder, ".0123456789ab.tmp").write_text("half")
+        os._exit(9)
+    count[0] += 1
+    return put(*args)
+copies._put = stops
+checkpoints.land(home, folder, "second", 1, copy.put_in, copy.planned)
+"""
+        done = subprocess.run([sys.executable, "-c", code, str(self.home), str(self.folder)], cwd=Path(copies.__file__).parents[1])
+        self.assertEqual(done.returncode, 9)
+        exec(after, {"folder": self.folder})
+        copies.finish(self.home)
+        copies.sweep(self.home)
+
+    def test_a_process_that_is_killed_while_changes_come_in_leaves_no_half_change(self):
+        before = {p.name: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()}
+        for at in range(5):
+            with self.subTest(at=at):
+                self.killed(at)
+                self.assertEqual({p.name for p in self.folder.rglob("*") if p.is_file()}, {"a.txt", *(f"n{n}.txt" for n in range(4))})
+                self.assertIn(b"SIX", (self.folder / "src" / "a.txt").read_bytes())
+                self.assertEqual(checkpoints.changes(self.home, str(self.folder), "second", 1)["total"], 6)
+                self.assertIsNone(checkpoints.changes(self.home, str(self.folder), "first", 1))
+                plan = checkpoints.plan(self.home, str(self.folder), "second", 1)
+                checkpoints.undo(self.home, str(self.folder), "second", 1, plan["mark"])
+                self.assertEqual({p.name: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()}, before)
+                self.assertEqual(list((self.home / "checkpoints").glob("*/landing.json")), [])
+                shutil.rmtree(self.home / "checkpoints")
+
+    def test_a_plan_of_work_that_was_done_is_not_done_again(self):
+        """The process ended after the last step and before the plan was removed: what the user did since then stays."""
+        copy, plans = self.copy(), []
+        (copy.work / "b.txt").write_bytes(b"new\n")
+
+        def put_in(note):
+            left = copy.put_in(note)
+            plans.extend((p, p.read_bytes()) for p in (self.home / "checkpoints").glob("*/landing.json"))
+            return left
+        checkpoints.land(self.home, str(self.folder), "c", 1, put_in, copy.planned)
+        (path, plan), = plans
+        self.assertFalse(path.exists())
+        path.write_bytes(plan)
+        (self.folder / "b.txt").write_bytes(b"b\n")  # back to what it was
+        copies.finish(self.home)
+        self.assertEqual((self.folder / "b.txt").read_bytes(), b"b\n")
+        self.assertFalse(path.exists())
+
+    def test_what_the_user_changed_after_the_stop_is_kept(self):
+        other = TEXT.replace(b"two", b"TWO")
+        self.killed(1, f"(folder / 'src' / 'a.txt').write_bytes({other!r}); (folder / 'n3.txt').write_text('of the user')")
+        self.assertEqual((self.folder / "src" / "a.txt").read_bytes(), other.replace(b"six", b"SIX"))  # both
+        self.assertEqual((self.folder / "n3.txt").read_text(), "of the user")
+        self.assertEqual((self.folder / "n2.txt").read_text(), "new")
+        names = [f["path"] for f in checkpoints.changes(self.home, str(self.folder), "second", 1)["files"]]
+        self.assertEqual(names, ["b.txt", "n0.txt", "n1.txt", "n2.txt", "src/a.txt"])
+
+    def test_a_plan_that_cannot_be_read_stops_nothing(self):
+        for text in ("{", "{}", '{"folder": 1, "entry": "x", "files": []}', f'{{"folder": {json.dumps(str(self.folder))}, "entry": "x", "files": {{"b.txt": [null, null]}}}}'):
+            store = checkpoints._store(self.home, str(self.folder))
+            store.mkdir(parents=True, exist_ok=True)
+            (store / "landing.json").write_text(text)
+            copies.finish(self.home)
+            copies.sweep(self.home)
+            self.assertFalse((store / "landing.json").exists())
+        self.assertEqual((self.folder / "b.txt").read_bytes(), b"b\n")
+
+    @unittest.skipUnless(copies.STEPS, "Windows has no such rights")
+    def test_a_place_that_others_can_use_is_not_taken(self):
+        place = copies.outside(self.home)
+        self.addCleanup(shutil.rmtree, place, True)
+        self.assertEqual(place.stat().st_mode & 0o777, 0o700)
+        self.assertFalse(place.is_relative_to(self.home.resolve()))
+        place.chmod(0o755)
+        self.assertIsNone(copies.outside(self.home))
+        place.rmdir()
+        place.symlink_to(self.folder)
+        self.assertIsNone(copies.outside(self.home))
+        copies.finish(self.home)
+        copies.sweep(self.home)
+        self.assertTrue((self.folder / "b.txt").is_file())
+        place.unlink()
 
     def test_a_crash_leaves_no_copy(self):
         from mehteran.chat import Chats

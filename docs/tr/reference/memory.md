@@ -6,6 +6,9 @@ Bu sayfa [ortak belleği](../use/memory.md) içeriden anlatır: ne saklanır, bi
 
 Bir model iki çağrı arasında hiçbir şey hatırlamaz. Mehteran bilgileri kendisi, tek bir dosyada saklar ve her çağrının istemine koyar. Bu yüzden bellek hiçbir sağlayıcıya ait değildir: Claude ile çalışırken kaydettiğiniz bir bilgi Codex'te de yerel modelde de vardır. Hiçbir model eğitilmez ve arama yapılmaz: her çağrı, sığdığı kadarıyla listenin tamamını alır.
 
+![Bir bilgi kullanıcıdan gelir ya da onay bekler; her çağrı, modelinin görebileceği bilgileri alır](../../assets/figures/memory-flow-tr.svg)
+*Bir bilgi nasıl girer ve onu hangi çağrılar alır?*
+
 ## Ne saklanır
 
 [Veri klasöründeki](data.md) `configurations/memory.json`, düz metin olarak:

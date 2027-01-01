@@ -75,7 +75,7 @@ class RosterTests(HomeCase):
         found = self.roster()
         self.assertEqual([*found], [*before])  # the same models: the levels choose none
         self.assertIn("code: ", found["claude/opus"]["note"])
-        self.assertIn("not measured", found["claude"]["note"])
+        self.assertIn("not measured", found["codex"]["note"])  # no model of it is known here
         for text in (asks.definitions([*found.values()], ("none",))[0]["description"], team.plan_request([*found.values()])):
             self.assertIn(f"Arena, {benchmarks.table()['date']}", text)
         with mock.patch.object(benchmarks, "FILE", self.tmp / "none.json"):
@@ -84,6 +84,16 @@ class RosterTests(HomeCase):
     def test_the_models_that_a_tool_named_are_there_under_its_old_name_too(self):
         (self.home / "configurations" / "models.json").write_text('{"chatgpt": ["gpt-x", 1], "claude": "no list"}', encoding="utf-8")
         self.assertIn("codex/gpt-x", self.roster())
+
+    def test_the_lead_chooses_a_model_and_a_tool_alone_only_while_its_models_are_unknown(self):
+        found = self.roster()
+        self.assertEqual([name for name in found if name.startswith("claude")], ["claude/fable", "claude/opus", "claude/sonnet", "claude/haiku"])
+        self.assertIn("default model", found["codex"]["note"])
+        names = [f"gpt-{n}" for n in range(9)]
+        (self.home / "configurations" / "models.json").write_text(json.dumps({"codex": names}), encoding="utf-8")
+        self.assertEqual([name for name in self.roster() if name.startswith("codex")], [f"codex/{name}" for name in names[:team.MODELS_PER_TOOL]])
+        self.eng.provider_cfg["providers"]["codex"]["model"] = "gpt-8"  # the user's own default is never cut off
+        self.assertEqual([name for name in self.roster() if name.startswith("codex")][:2], ["codex/gpt-8", "codex/gpt-0"])
 
 
 if __name__ == "__main__":

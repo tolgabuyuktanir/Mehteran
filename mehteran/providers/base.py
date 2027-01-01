@@ -109,7 +109,7 @@ class Adapter:
 
     def chat_parse(self, code: int, stdout: str, stderr: str, out_file: Path, chat: dict) -> tuple[str, str, dict]:
         """(answer, error text, info) of a chat turn. info: "session" (the id of the tool's stored conversation, "" when
-        it keeps none), "resume_failed" (the tool does not know the session it was asked to continue), and
+        it keeps none), "model" (the full name of the model that ran, where the tool says it), "resume_failed" (the tool does not know the session it was asked to continue), and
         optionally "denied" (names of tools that were refused) and "blocked" (a command was refused because of the chat's sandbox)."""
         answer, error = self.parse(code, stdout, stderr, out_file)
         return answer, error, {"session": "", "resume_failed": False}

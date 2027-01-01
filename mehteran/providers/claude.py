@@ -114,13 +114,13 @@ def sandbox_settings(home: str) -> dict:
             "network": {"allowedDomains": [], "strictAllowlist": True}, "filesystem": {"denyRead": hidden}}
 
 
-def guard_settings(folder: str, commands: str = "", edits: bool = False, auto_home: str = "", sandbox_home: str = "") -> str:
+def guard_settings(folder: str, commands: str = "", edits: bool = False, auto_home: str = "", sandbox_home: str = "", news: str = "") -> str:
     """The --settings of an "edit" turn: folder_guard.py as a PreToolUse hook of the file tools, and with commands (the
     spec file of command_guard.py) that guard as a hook of the shell tools. The shell hook waits for the user's answer
     (timeout), and its failure refuses the command (onFailure "block", Claude Code 2.1.295 and later; from the hooks
     documentation, not tried). auto_home: Mehteran's data folder, for a turn in Claude Code's auto mode: that mode may not use
     it, and what it would ask comes to the user (PermissionRequest). sandbox_home: Mehteran's data folder, for a turn whose
-    commands run in the sandbox (sandbox_settings). The command is quoted for a POSIX shell (on Windows the hook command was not tried)."""
+    commands run in the sandbox (sandbox_settings). news: where notes about the changes of other chats wait (folder_news.py). The command is quoted for a POSIX shell (on Windows the hook command was not tried)."""
     def line(script: str, arg: str) -> str:
         return " ".join(shlex.quote(part) for part in (sys.executable, "-I", str(Path(__file__).with_name(script)), arg))
     hooks = [{"matcher": "Write|Edit|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": line("folder_guard.py", folder)}]}]
@@ -131,6 +131,8 @@ def guard_settings(folder: str, commands: str = "", edits: bool = False, auto_ho
         if edits:  # "Manual": each file change waits for the user too
             hooks[0]["hooks"].append(asked)
     settings = {"disableAllHooks": False, "hooks": {"PreToolUse": hooks}}
+    if news:
+        settings["hooks"]["PostToolUse"] = [{"hooks": [{"type": "command", "command": line("folder_news.py", news), "timeout": 10}]}]
     if commands and auto_home:
         settings["hooks"]["PermissionRequest"] = [{"matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit", "hooks": [asked]}]
         settings["permissions"] = {"deny": [f"Read({_inside(auto_home)})"]}
@@ -218,7 +220,7 @@ class Claude(Adapter):
             argv += ["--disallowedTools", *denied] if denied else []
             argv += ["--mcp-config", *files] if files else []
             sandbox_home = str(chat.get("home") or "") if commands and chat.get("sandbox") else ""
-            argv += ["--settings", guard_settings(folder, commands, bool(chat.get("edits_asked")), auto_home, sandbox_home)] if access == "edit" else []
+            argv += ["--settings", guard_settings(folder, commands, bool(chat.get("edits_asked")), auto_home, sandbox_home, str(chat.get("news") or ""))] if access == "edit" else []
             argv += ["--append-system-prompt", system] if system else []
         else:
             return None
@@ -252,7 +254,8 @@ class Claude(Adapter):
         errors = " ".join(str(e) for e in result.get("errors") or []) if isinstance(result.get("errors"), list) else ""
         if errors and not answer and errors not in error:
             error = (error + "\n" + errors).strip()
-        started = any(e.get("type") == "system" and e.get("subtype") == "init" for e in seen)
+        first = next((e for e in seen if e.get("type") == "system" and e.get("subtype") == "init"), None)
+        started = first is not None
         resume = bool((chat.get("session") or {}).get("resume"))
         # The session was not found: by the message, or because the call ended before a session started.
         lost = resume and not answer and (_NO_SESSION in error or (bool(result) and not started))
@@ -260,7 +263,7 @@ class Claude(Adapter):
         checked = results if chat.get("live_input") else [result]
         denied = [str(d.get("tool_name")) for e in checked for d in e.get("permission_denials") or [] if isinstance(d, dict)]
         return answer, error, {"session": session if isinstance(session, str) else "", "resume_failed": lost,
-                               "denied": denied}
+                               "denied": denied, "model": str((first or {}).get("model") or "")}
 
     def parse(self, code: int, stdout: str, stderr: str, out_file: Path) -> tuple[str, str]:
         result = next((e for e in reversed(list(events(stdout))) if e.get("type") == "result"), None)

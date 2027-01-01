@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 322" width="760" height="322" role="img" aria-label="Steps start when the steps before them have ended; a step at a usage limit goes on with the next model, and an approval waits for a person" lang="en">
+<title>Steps start when the steps before them have ended; a step at a usage limit goes on with the next model, and an approval waits for a person</title>
+<style>svg{--bg:#fefdfb;--soft:#f0ece5;--line:#cfcabf;--ink:#161f30;--muted:#5a6475;--a:#2151af;--a-soft:#dbe9ff;--b:#915c08;--b-soft:#fae9ce;--good:#1c6d51;--good-soft:#d3f0e2;--bad:#a3362b;--bad-soft:#f9dfd9;}@media(prefers-color-scheme:dark){svg{--bg:#121824;--soft:#1a2230;--line:#3a4459;--ink:#e4e8ef;--muted:#9aa5b8;--a:#81aaf7;--a-soft:#1d2d4c;--b:#e4ac59;--b-soft:#3a2b16;--good:#6cc29e;--good-soft:#193429;--bad:#ee9a8c;--bad-soft:#44201b;}}text{font:13px ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;fill:var(--ink)}.t{font-weight:600}.s{font-size:11.5px;fill:var(--muted)}.m{font:11.5px ui-monospace,"SF Mono",Menlo,Consolas,monospace;fill:var(--muted)}.halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}.ground{fill:var(--bg);stroke:var(--line)}.box{fill:var(--bg);stroke:var(--line);stroke-width:1.3}.plain{fill:var(--soft);stroke:none}.a{fill:var(--a-soft);stroke:var(--a)}.b{fill:var(--b-soft);stroke:var(--b)}.good{fill:var(--good-soft);stroke:var(--good)}.bad{fill:var(--bad-soft);stroke:var(--bad)}.ghost{fill:none;stroke:var(--muted);stroke-dasharray:5 5}.w{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.w.wa{stroke:var(--a)}.w.wb{stroke:var(--b)}.w.wgood{stroke:var(--good)}.w.wbad{stroke:var(--bad)}.dash{stroke-dasharray:5 5}.ca{fill:var(--a)}.cb{fill:var(--b)}.cgood{fill:var(--good)}.cbad{fill:var(--bad)}.cmuted{fill:var(--muted)}.on{fill:var(--bg);font-weight:600;font-size:11.5px}.under{font-weight:600;font-size:11.5px}.lit{fill:none;stroke-width:2.6;opacity:0}.lit.la{stroke:var(--a)}.lit.lb{stroke:var(--b)}.lit.lgood{stroke:var(--good)}.lit.lbad{stroke:var(--bad)}.tok{opacity:0}@keyframes k1{0%{transform:scaleX(0)}2%{transform:scaleX(0)}12%{transform:scaleX(1)}100%{transform:scaleX(1)}}.k1{animation:k1 15s linear infinite}@keyframes k2{0%{opacity:0}2%{opacity:0}4%{opacity:1}12%{opacity:1}15%{opacity:0}100%{opacity:0}}.k2{animation:k2 15s linear infinite}@keyframes k3{0%{transform:scaleX(0)}14.67%{transform:scaleX(0)}34.67%{transform:scaleX(1)}100%{transform:scaleX(1)}}.k3{animation:k3 15s linear infinite}@keyframes k4{0%{opacity:0}14.67%{opacity:0}16.67%{opacity:1}34.67%{opacity:1}37.67%{opacity:0}100%{opacity:0}}.k4{animation:k4 15s linear infinite}@keyframes k5{0%{transform:scaleX(0)}14.67%{transform:scaleX(0)}49.33%{transform:scaleX(1)}100%{transform:scaleX(1)}}.k5{animation:k5 15s linear infinite}@keyframes k6{0%{opacity:0}14.67%{opacity:0}16.67%{opacity:1}49.33%{opacity:1}52.33%{opacity:0}100%{opacity:0}}.k6{animation:k6 15s linear infinite}@keyframes k7{0%{transform:scaleX(0)}52%{transform:scaleX(0)}57.33%{transform:scaleX(1)}100%{transform:scaleX(1)}}.k7{animation:k7 15s linear infinite}@keyframes k8{0%{opacity:0}52%{opacity:0}54%{opacity:1}57.33%{opacity:1}60.33%{opacity:0}100%{opacity:0}}.k8{animation:k8 15s linear infinite}@keyframes k9{0%{transform:scaleX(0)}60%{transform:scaleX(0)}76%{transform:scaleX(1)}100%{transform:scaleX(1)}}.k9{animation:k9 15s linear infinite}@keyframes k10{0%{opacity:0}60%{opacity:0}62%{opacity:1}76%{opacity:1}79%{opacity:0}100%{opacity:0}}.k10{animation:k10 15s linear infinite}@keyframes k11{0%{transform:scaleX(0)}78.67%{transform:scaleX(0)}86.67%{transform:scaleX(1)}100%{transform:scaleX(1)}}.k11{animation:k11 15s linear infinite}@keyframes k12{0%{opacity:0}78.67%{opacity:0}80.67%{opacity:1}86.67%{opacity:1}89.67%{opacity:0}100%{opacity:0}}.k12{animation:k12 15s linear infinite}@keyframes k13{0%{opacity:0;offset-distance:0%}12%{opacity:0;offset-distance:0%}12.2%{opacity:1;offset-distance:0%}14.67%{opacity:1;offset-distance:100%}15.47%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k13{animation:k13 15s linear infinite}@keyframes k14{0%{opacity:0;offset-distance:0%}12%{opacity:0;offset-distance:0%}12.2%{opacity:1;offset-distance:0%}14.67%{opacity:1;offset-distance:100%}15.47%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k14{animation:k14 15s linear infinite}@keyframes k15{0%{opacity:0;offset-distance:0%}34.67%{opacity:0;offset-distance:0%}34.87%{opacity:1;offset-distance:0%}38%{opacity:1;offset-distance:100%}38.8%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k15{animation:k15 15s linear infinite}@keyframes k16{0%{opacity:0;offset-distance:0%}49.33%{opacity:0;offset-distance:0%}49.53%{opacity:1;offset-distance:0%}52%{opacity:1;offset-distance:100%}52.8%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k16{animation:k16 15s linear infinite}@keyframes k17{0%{opacity:0;offset-distance:0%}57.33%{opacity:0;offset-distance:0%}57.53%{opacity:1;offset-distance:0%}60%{opacity:1;offset-distance:100%}60.8%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k17{animation:k17 15s linear infinite}@keyframes k18{0%{opacity:0;offset-distance:0%}76%{opacity:0;offset-distance:0%}76.2%{opacity:1;offset-distance:0%}78.67%{opacity:1;offset-distance:100%}79.47%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k18{animation:k18 15s linear infinite}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x=".5" y=".5" width="759" height="321" rx="12" class="ground"/>
+<rect x="20" y="122" width="120" height="66" rx="9" class="box"/>
+<text x="80" y="145" text-anchor="middle" class="t">Read the PDF</text>
+<text x="80" y="162" text-anchor="middle" class="s">no model</text>
+<rect x="32" y="172" width="96" height="6" rx="3" class="plain"/>
+<rect x="32" y="172" width="96" height="6" rx="3" class="ca k1" style="transform-origin:32px 172px"/>
+<rect x="17" y="119" width="126" height="72" rx="12" class="lit la k2"/>
+<rect x="176" y="52" width="120" height="66" rx="9" class="box"/>
+<text x="236" y="75" text-anchor="middle" class="t">Summary</text>
+<text x="236" y="92" text-anchor="middle" class="s">Claude Code</text>
+<rect x="188" y="102" width="96" height="6" rx="3" class="plain"/>
+<rect x="188" y="102" width="96" height="6" rx="3" class="ca k3" style="transform-origin:188px 102px"/>
+<rect x="173" y="49" width="126" height="72" rx="12" class="lit la k4"/>
+<rect x="176" y="192" width="120" height="66" rx="9" class="box"/>
+<text x="236" y="215" text-anchor="middle" class="t">Objections</text>
+<text x="236" y="232" text-anchor="middle" class="s">auto</text>
+<rect x="188" y="242" width="96" height="6" rx="3" class="plain"/>
+<rect x="188" y="242" width="96" height="6" rx="3" class="cb k5" style="transform-origin:188px 242px"/>
+<rect x="173" y="189" width="126" height="72" rx="12" class="lit lb k6"/>
+<rect x="332" y="122" width="120" height="66" rx="9" class="box"/>
+<text x="392" y="145" text-anchor="middle" class="t">Merge</text>
+<text x="392" y="162" text-anchor="middle" class="s">a join</text>
+<rect x="344" y="172" width="96" height="6" rx="3" class="plain"/>
+<rect x="344" y="172" width="96" height="6" rx="3" class="ca k7" style="transform-origin:344px 172px"/>
+<rect x="329" y="119" width="126" height="72" rx="12" class="lit la k8"/>
+<rect x="486" y="122" width="112" height="66" rx="9" class="box"/>
+<text x="542" y="145" text-anchor="middle" class="t">Approval</text>
+<text x="542" y="162" text-anchor="middle" class="s">a person</text>
+<rect x="498" y="172" width="88" height="6" rx="3" class="plain"/>
+<rect x="498" y="172" width="88" height="6" rx="3" class="cb k9" style="transform-origin:498px 172px"/>
+<rect x="483" y="119" width="118" height="72" rx="12" class="lit lb k10"/>
+<rect x="630" y="122" width="112" height="66" rx="9" class="box"/>
+<text x="686" y="145" text-anchor="middle" class="t">Save</text>
+<text x="686" y="162" text-anchor="middle" class="s">Word, PDF</text>
+<rect x="642" y="172" width="88" height="6" rx="3" class="plain"/>
+<rect x="642" y="172" width="88" height="6" rx="3" class="cgood k11" style="transform-origin:642px 172px"/>
+<rect x="627" y="119" width="118" height="72" rx="12" class="lit lgood k12"/>
+<path d="M140 146L149 146Q158 146 158 137L158 94Q158 85 166 85L174 85" class="w"/>
+<path d="M175.0 85.0L166.0 89.5L166.0 80.5Z" class="cmuted"/>
+<path d="M140 164L149 164Q158 164 158 173L158 216Q158 225 166 225L174 225" class="w"/>
+<path d="M175.0 225.0L166.0 229.5L166.0 220.5Z" class="cmuted"/>
+<path d="M296 85L305 85Q314 85 314 94L314 137Q314 146 322 146L330 146" class="w"/>
+<path d="M331.0 146.0L322.0 150.5L322.0 141.5Z" class="cmuted"/>
+<path d="M296 225L305 225Q314 225 314 216L314 173Q314 164 322 164L330 164" class="w"/>
+<path d="M331.0 164.0L322.0 168.5L322.0 159.5Z" class="cmuted"/>
+<path d="M452 155L484 155" class="w"/>
+<path d="M485.0 155.0L476.0 159.5L476.0 150.5Z" class="cmuted"/>
+<path d="M598 155L628 155" class="w"/>
+<path d="M629.0 155.0L620.0 159.5L620.0 150.5Z" class="cmuted"/>
+<circle r="5" class="tok ca k13" style="offset-path:path('M140 146L149 146Q158 146 158 137L158 94Q158 85 166 85L174 85')"/>
+<circle r="5" class="tok ca k14" style="offset-path:path('M140 164L149 164Q158 164 158 173L158 216Q158 225 166 225L174 225')"/>
+<circle r="5" class="tok ca k15" style="offset-path:path('M296 85L305 85Q314 85 314 94L314 137Q314 146 322 146L330 146')"/>
+<circle r="5" class="tok ca k16" style="offset-path:path('M296 225L305 225Q314 225 314 216L314 173Q314 164 322 164L330 164')"/>
+<circle r="5" class="tok ca k17" style="offset-path:path('M452 155L484 155')"/>
+<circle r="5" class="tok ca k18" style="offset-path:path('M598 155L628 155')"/>
+<text x="236" y="40" text-anchor="middle" class="s">at the same time</text>
+<text x="176" y="277" class="s">Codex: usage limit → the next model</text>
+<text x="176" y="294" class="s">of your order goes on, without waiting</text>
+<text x="542" y="208" text-anchor="middle" class="s">no program has to</text>
+<text x="542" y="224" text-anchor="middle" class="s">stay open meanwhile</text>
+</svg>

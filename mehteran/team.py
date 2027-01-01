@@ -23,7 +23,7 @@ from . import providers as adapters
 from .request import Request
 
 MAX_TASKS = 4
-MODELS_PER_TOOL = 6    # models of one tool in the roster, after its default
+MODELS_PER_TOOL = 6    # models of one tool in the roster
 TITLE_LIMIT = 80
 INSTRUCTION_LIMIT = 4000
 NOTE_LIMIT = 300
@@ -58,11 +58,12 @@ The models you may give a task to (use the name exactly as written):
 {roster}
 
 Rules for a team plan:
-- At most {limit} tasks. Give each task to the model that fits it.
-- Spread the tasks over different tools (the tool is the part of a name before "/") when their models fit: each tool \
-has its own strengths and its own usage limit. When two tasks should give independent views (two opinions, or a review \
-of another task's result), give them to models of different tools. If only one tool fits, use different models of it.
-- Never add a task, or use the team at all, only to involve another tool.
+- At most {limit} tasks. Choose the model of each task by what the task needs: a strong model for the hard parts, a fast one \
+for simple or bulk work. When the user names a model, take that one; when the user names only a tool, take the model of it that fits.
+- The tool (the part of a name before "/") comes second. Between models that fit equally well take one of another tool, \
+because each tool has its own usage limit. When two tasks should give independent views (two opinions, or a review of \
+another task's result), give them to different models, of different makers when you can.
+- Never add a task, or use the team at all, only to involve another model or tool.
 - A task's instruction must stand on its own: the model that gets it sees the user's message and the results of the \
 tasks named in "needs", and nothing else of this conversation.
 - Say in each instruction how long the result should be, as short as the task allows: the user waits for the slowest \
@@ -110,8 +111,9 @@ class PlanError(ValueError):
 
 def roster(engine, request: Request) -> list[dict]:
     """The models a lead may give a task to: [{name, label, local, note}]. Every configured tool that can be used
-    now (installed, signed in, no known usage limit), with its default and its models, of which the request of a task may use
-    (policy.py). With the user's setting "benchmarks" the note has the model's levels too, and "measured" is there."""
+    now (installed, signed in, no known usage limit), with its models, of which the request of a task may use
+    (policy.py). The lead chooses a model, not a tool: a tool stands there by its name alone only while no model of it is known.
+    With the user's setting "benchmarks" the note has the model's levels too, and "measured" is there."""
     from . import settings
     cfg = engine.provider_cfg
     states = (engine.tool_states or adapters.statuses)()
@@ -124,10 +126,11 @@ def roster(engine, request: Request) -> list[dict]:
         adapter = adapters.adapter_of(spec)
         if name in blocked or (name in adapters.ADAPTERS and adapters.absent(states.get(name) or {})):
             continue
-        models = list(dict.fromkeys(m for m in [*loaded.get(name, []), *item["models"]] if m))[:MODELS_PER_TOOL]
         needs_model = name in getattr(adapters, "NEEDS_MODEL", ())
+        chosen = "" if needs_model else spec.get("model")  # the user's own default of the tool: it is never cut off
+        models = list(dict.fromkeys(m for m in [chosen, *loaded.get(name, []), *item["models"]] if m))[:MODELS_PER_TOOL]
         label = getattr(adapter, "name", "") or name
-        for model in ([] if needs_model else [""]) + models:
+        for model in models or ([] if needs_model else [""]):
             full = f"{name}/{model}" if model else name
             local = engine.is_local(full)
             notes = ["on this computer" if local else ""]

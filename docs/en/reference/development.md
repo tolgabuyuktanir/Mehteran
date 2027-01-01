@@ -20,6 +20,8 @@ npm run build                    # both languages into website/build; a broken l
 ```
 
 - The start page is `website/src/pages/index.js`, the footer `website/src/theme/Footer/`, the colours `website/src/css/custom.css`.
+- The figures of the reference pages are made by `scripts/docs_figures.py`: one function for each figure, with its texts in both languages. `python3 scripts/docs_figures.py` writes `docs/assets/figures/<name>-<en|tr>.svg`. Change the script, never a file. A figure is a plain SVG with its own style and CSS animations, so the same file works on GitHub, on the website and in Mehteran's guide. It follows the light or dark scheme, and stands still for a reader who asked for less motion. `tests/mehteran_figures_browser.py` (Playwright) checks that the files are up to date and that no text leaves its box.
+- In a page, a figure is a picture with its caption on the next line, between two `*`. The alternative text says what the figure shows, and the text of the page has the same facts: the search and the models read only the text.
 - Pictures and videos stay in `docs/assets/`; `website/scripts/assets.mjs` copies them before a build. The site loads nothing from other servers.
 - `.github/workflows/website.yml` builds the site for each pull request that changes it, and publishes it from `main`.
 - `website/static/docs.html` sends the addresses of the old one-page documentation to the new pages.

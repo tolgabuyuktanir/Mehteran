@@ -2237,6 +2237,10 @@ pre.json-view { font: var(--t-ui)/1.55 var(--mono); white-space: pre-wrap; overf
 .guide-page .docs-page :is(h1, h2, h3) { scroll-margin-top: 12px; }
 .guide-page .linkish { display: inline; padding: 0; min-height: 0; font: inherit; color: var(--link); text-decoration: underline; text-align: start; }
 .guide-page td strong { overflow-wrap: break-word; }  /* a name keeps its column wide enough */
+.guide-figure { margin: 22px 0; }
+.guide-figure > div { overflow-x: auto; border-radius: 12px; }
+.guide-figure img { display: block; width: 100%; min-width: 620px; height: auto; }  /* on a phone it scrolls sideways: smaller, its texts could not be read */
+.guide-figure figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); }
 .guide-player { display: block; width: 48px; height: 48px; color: var(--link); }
 .guide-player svg { width: 100%; height: 100%; }
 .guide-steps { display: flex; justify-content: space-between; gap: 12px; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); }

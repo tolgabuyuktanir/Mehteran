@@ -99,7 +99,7 @@ class ClaudeTurnTests(TurnCase):
         self.assertNotIn("bypassPermissions", argv)
         self.assertEqual(Path(self.cwd_file.read_text(encoding="utf-8").strip()).resolve(),
                          (self.conversation / "work" / "claude").resolve())
-        self.assertEqual(self.result(chat), {"session": session, "tools": [], "steps": [], "resume_failed": False})
+        self.assertEqual(self.result(chat), {"session": session, "tools": [], "steps": [], "resume_failed": False, "model": "fake"})
 
     def test_the_reply_arrives_in_pieces_and_clean(self):
         chat = self.chat(session=str(uuid.uuid4()))
@@ -118,7 +118,7 @@ class ClaudeTurnTests(TurnCase):
         argv = self.argv()
         self.assertEqual(argv[argv.index("--resume") + 1], session)
         self.assertNotIn("--session-id", argv)
-        self.assertEqual(self.result(chat), {"session": session, "tools": [], "steps": [], "resume_failed": False})
+        self.assertEqual(self.result(chat), {"session": session, "tools": [], "steps": [], "resume_failed": False, "model": "fake"})
 
     def test_a_session_that_the_tool_does_not_know_is_reported(self):
         chat = self.chat(session=str(uuid.uuid4()), resume=True)
@@ -183,6 +183,26 @@ class ClaudeTurnTests(TurnCase):
         command = hook["hooks"][0]["command"]
         self.assertIn("folder_guard.py", command)
         self.assertEqual(shlex.split(command)[-1], str(self.folder))  # quoted for a POSIX shell (Windows: "C:\\...")
+
+    def test_the_hook_for_the_changes_of_other_chats(self):
+        from mehteran.providers import folder_news
+        place = self.tmp / "no'tes"
+        argv = providers.ADAPTERS["claude"].chat_argv("", "", Path("out"), {**self.chat("edit"), "news": str(place)})
+        command = json.loads(argv[argv.index("--settings") + 1])["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
+
+        def call(**given):
+            return subprocess.Popen(shlex.split(command), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True), json.dumps(given)
+
+        def said(process, given):
+            out, err = process.communicate(given)
+            self.assertEqual((process.returncode, err), (0, ""))
+            return json.loads(out)["hookSpecificOutput"] if out else None
+        self.assertIsNone(said(*call(tool_name="Read")))  # no note, not even a folder
+        folder_news.put(place, "ğ changed")
+        self.assertIsNone(said(*call(tool_name="Read", agent_id="helper")))
+        self.assertIsNone(said(*(call()[0], "no json")))
+        found = [said(*one) for one in [call(tool_name="Read") for _ in range(8)]]  # tool calls that end together
+        self.assertEqual([x for x in found if x], [{"hookEventName": "PostToolUse", "additionalContext": "ğ changed"}])
 
     def test_only_edit_has_the_folder_guard(self):
         for access in ("chat", "read"):

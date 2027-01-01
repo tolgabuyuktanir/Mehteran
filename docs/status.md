@@ -20,7 +20,14 @@ Son güncelleme: 2027-01-01 · Dal: `main`
   - Mimari sayfası (iki dil) ve 0003'ün kodla karşılaştırılması.
   - Takım: her görevde modelin neden seçildiği yazar. Codex'in modelleri Mehterbaşı'nın listesine artık giriyor; eski adla (`chatgpt`) saklandıkları için girmiyordu.
 
+## Yazıldı, yayımlanmadı
+
+- Paralel çalışma, 0-4. aşamalar ([0006](decisions/0006-parallel-changes.md)): "Yeniden dene" ve "Düzenle" de sırada bekler; Mehterbaşı araç değil, model seçer; geri alma aynı anda çalışan sohbet ve görevleri ayırır; iki Mehterbaşı birbirini artık kilitlemez; aynı klasördeki ikinci sohbet beklemez, kopyada çalışır ve değişiklikleri yanıt bitince gelir; zorla kapatma klasörü yarım bırakmaz ve kopyadaki işi kaybettirmez; sohbetler birbirinin değiştirdiği dosyaları öğrenir. İç yapısı: [Paralel çalışmanın iç yapısı](tr/reference/parallel-work.md).
+- Başvuru sayfalarında iki dilde 15 hareketli çizim (`scripts/docs_figures.py`); uygulamadaki kılavuz da gösterir. Mimari sayfası genişledi: bir mesajın yolu, süreçler, durumun yeri, erken bitişler, haklar. Güvenlik sayfasında komut kararının sırası.
+
 ## Sırada
+
+- Paralel çalışma Codex ve Antigravity ile, Windows ve Linux'ta da denenmeli.
 
 - 0003'ün kalanı: konuşma kartları, sohbette video, bellek kapsamları (5. aşama).
 - Mehterbaşı'nın görevleri benchmark sonuçlarına bakarak dağıtması ([0004](decisions/0004-benchmarks-for-the-lead.md)): çekirdeği yazıldı, ölçümde belirgin bir kazanç çıkmadı, kapalı duruyor. `codex` kurulunca yeniden ölçülebilir.

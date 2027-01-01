@@ -6,6 +6,9 @@ This page describes the shared memory of [Chat](../use/memory.md) from the insid
 
 A model remembers nothing between two calls. Mehteran keeps the facts itself, in one file, and puts them into the prompt of each call. So the memory belongs to no vendor: a fact that you saved while you worked with Claude is there for Codex and for a local model. No model is trained, and there is no search: a call gets the whole list, as far as it fits.
 
+![A fact comes from the user or waits for a yes; each call gets the facts that its model may see](../../assets/figures/memory-flow-en.svg)
+*How a fact comes in, and which calls get it.*
+
 ## What is stored
 
 `configurations/memory.json` in the [data folder](data.md), as plain text:

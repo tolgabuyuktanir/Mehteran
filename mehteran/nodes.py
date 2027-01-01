@@ -813,7 +813,10 @@ class KnownLimit(QuotaWait):
 
 def _known_limit(ctx: Ctx) -> None:
     provider = ctx.provider.partition("@")[0].partition("/")[0]
-    until = ctx.blocked(provider) if ctx.blocked else 0
+    refuse_known_limit(provider, ctx.blocked(provider) if ctx.blocked else 0)
+
+
+def refuse_known_limit(provider: str, until: float) -> None:
     if until and until > time.time():
         raise KnownLimit(t("quota_known", name=provider, time=time.strftime("%H:%M", time.localtime(until))), until)
 

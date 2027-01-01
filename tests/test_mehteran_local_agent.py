@@ -167,6 +167,16 @@ class LoopTests(unittest.TestCase):
         self.assertEqual((sent[1][0][2]["thinking"], sent[1][0][3]["id"]), ("notes", "1"))
         self.assertLess(len(sent[1][0][3]["content"]), 10_000)
 
+    def test_news_come_with_the_result_of_a_call(self):
+        sent, news = [], ["b.txt changed", ""]
+        steps = [("", [{"id": str(n), "name": "hub__list_issues", "arguments": {"n": n}}], "") for n in range(2)] + [("end", [], "")]
+
+        def ask(messages, given):
+            sent.append(list(messages))
+            return steps[len(sent) - 1]
+        local_agent.run(ask, [{"role": "user", "content": "q"}], local_agent.Tools(None, FakeCalls(0), "q", 48_000), 30_000, lambda name: None, lambda: news.pop(0))
+        self.assertEqual([m["content"].endswith("\n\nb.txt changed") for m in sent[2] if m["role"] == "tool"], [True, False])
+
     def test_an_empty_answer_is_asked_for_once(self):
         self.assertEqual(self.run_with([("", [], ""), ("Here.", [], "")])[0], "Here.")
         answer, sent, _ = self.run_with([("", [], "")])

@@ -20,6 +20,8 @@ npm run build                    # iki dil birden website/build içine; bozuk bi
 ```
 
 - Giriş sayfası `website/src/pages/index.js`, alt bilgi `website/src/theme/Footer/`, renkler `website/src/css/custom.css` içindedir.
+- Başvuru sayfalarının çizimlerini `scripts/docs_figures.py` üretir: her çizim bir işlevdir ve metinleri iki dilde oradadır. `python3 scripts/docs_figures.py`, `docs/assets/figures/<ad>-<en|tr>.svg` dosyalarını yazar. Dosyaları değil, betiği değiştirin. Çizim, kendi stilini ve CSS animasyonlarını taşıyan düz bir SVG'dir; bu yüzden aynı dosya GitHub'da, web sitesinde ve Mehteran'ın kılavuzunda çalışır. Açık ya da koyu renklere uyar, daha az hareket isteyen okurda durur. `tests/mehteran_figures_browser.py` (Playwright) dosyaların güncel olduğunu ve hiçbir metnin kutusundan taşmadığını denetler.
+- Sayfada çizim, altındaki satırda iki `*` arasında açıklaması olan bir resimdir. Alternatif metin çizimin ne gösterdiğini söyler. Aynı bilgiler sayfanın metninde de bulunur: arama ve modeller yalnızca metni okur.
 - Resimler ve videolar `docs/assets/` içinde durur; `website/scripts/assets.mjs` onları derlemeden önce kopyalar. Site başka sunuculardan hiçbir şey yüklemez.
 - `.github/workflows/website.yml`, siteyi değiştiren her pull request için derler ve `main` dalından yayımlar.
 - `website/static/docs.html`, eski tek sayfalık belgelerin adreslerini yeni sayfalara yönlendirir.

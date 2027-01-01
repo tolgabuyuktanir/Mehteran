@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 376" width="760" height="376" role="img" aria-label="Mehterbaşı kendi bölümünü yaparken görevler kopyalarda dosya değiştirir; okuyan görev onlardan sonra başlar ve değişiklikleri görür" lang="tr">
+<title>Mehterbaşı kendi bölümünü yaparken görevler kopyalarda dosya değiştirir; okuyan görev onlardan sonra başlar ve değişiklikleri görür</title>
+<style>svg{--bg:#fefdfb;--soft:#f0ece5;--line:#cfcabf;--ink:#161f30;--muted:#5a6475;--a:#2151af;--a-soft:#dbe9ff;--b:#915c08;--b-soft:#fae9ce;--good:#1c6d51;--good-soft:#d3f0e2;--bad:#a3362b;--bad-soft:#f9dfd9;}@media(prefers-color-scheme:dark){svg{--bg:#121824;--soft:#1a2230;--line:#3a4459;--ink:#e4e8ef;--muted:#9aa5b8;--a:#81aaf7;--a-soft:#1d2d4c;--b:#e4ac59;--b-soft:#3a2b16;--good:#6cc29e;--good-soft:#193429;--bad:#ee9a8c;--bad-soft:#44201b;}}text{font:13px ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;fill:var(--ink)}.t{font-weight:600}.s{font-size:11.5px;fill:var(--muted)}.m{font:11.5px ui-monospace,"SF Mono",Menlo,Consolas,monospace;fill:var(--muted)}.halo{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}.ground{fill:var(--bg);stroke:var(--line)}.box{fill:var(--bg);stroke:var(--line);stroke-width:1.3}.plain{fill:var(--soft);stroke:none}.a{fill:var(--a-soft);stroke:var(--a)}.b{fill:var(--b-soft);stroke:var(--b)}.good{fill:var(--good-soft);stroke:var(--good)}.bad{fill:var(--bad-soft);stroke:var(--bad)}.ghost{fill:none;stroke:var(--muted);stroke-dasharray:5 5}.w{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.w.wa{stroke:var(--a)}.w.wb{stroke:var(--b)}.w.wgood{stroke:var(--good)}.w.wbad{stroke:var(--bad)}.dash{stroke-dasharray:5 5}.ca{fill:var(--a)}.cb{fill:var(--b)}.cgood{fill:var(--good)}.cbad{fill:var(--bad)}.cmuted{fill:var(--muted)}.on{fill:var(--bg);font-weight:600;font-size:11.5px}.under{font-weight:600;font-size:11.5px}.lit{fill:none;stroke-width:2.6;opacity:0}.lit.la{stroke:var(--a)}.lit.lb{stroke:var(--b)}.lit.lgood{stroke:var(--good)}.lit.lbad{stroke:var(--bad)}.tok{opacity:0}@keyframes k1{0%{clip-path:inset(0 100% 0 0)}0.7143%{clip-path:inset(0 100% 0 0)}37.14%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k1{animation:k1 14s linear infinite}@keyframes k2{0%{clip-path:inset(0 100% 0 0)}68.57%{clip-path:inset(0 100% 0 0)}95.71%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k2{animation:k2 14s linear infinite}@keyframes k3{0%{clip-path:inset(0 100% 0 0)}8.571%{clip-path:inset(0 100% 0 0)}35.71%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k3{animation:k3 14s linear infinite}@keyframes k4{0%{clip-path:inset(0 100% 0 0)}8.571%{clip-path:inset(0 100% 0 0)}45.71%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k4{animation:k4 14s linear infinite}@keyframes k5{0%{clip-path:inset(0 100% 0 0)}48.57%{clip-path:inset(0 100% 0 0)}67.14%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 0)}}.k5{animation:k5 14s linear infinite}@keyframes k6{0%{opacity:0;offset-distance:0%}3.571%{opacity:0;offset-distance:0%}3.771%{opacity:1;offset-distance:0%}8.571%{opacity:1;offset-distance:100%}9.371%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k6{animation:k6 14s linear infinite}@keyframes k7{0%{opacity:0;offset-distance:0%}35.71%{opacity:0;offset-distance:0%}35.91%{opacity:1;offset-distance:0%}39.29%{opacity:1;offset-distance:100%}40.09%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k7{animation:k7 14s linear infinite}@keyframes k8{0%{opacity:0;offset-distance:0%}45.71%{opacity:0;offset-distance:0%}45.91%{opacity:1;offset-distance:0%}49.29%{opacity:1;offset-distance:100%}50.09%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k8{animation:k8 14s linear infinite}@keyframes k9{0%{opacity:0;offset-distance:0%}50%{opacity:0;offset-distance:0%}50.2%{opacity:1;offset-distance:0%}53.57%{opacity:1;offset-distance:100%}54.37%{opacity:0;offset-distance:100%}100%{opacity:0;offset-distance:100%}}.k9{animation:k9 14s linear infinite}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x=".5" y=".5" width="759" height="375" rx="12" class="ground"/>
+<text x="20" y="58" class="t">Mehterbaşı</text>
+<text x="20" y="74" class="s">Claude Code</text>
+<text x="20" y="122" class="t">Görev 1, değiştirir</text>
+<text x="20" y="138" class="s">Codex</text>
+<text x="20" y="176" class="t">Görev 2, değiştirir</text>
+<text x="20" y="192" class="s">Antigravity</text>
+<text x="20" y="230" class="t">Görev 3, okur</text>
+<text x="20" y="246" class="s">yerel model</text>
+<text x="20" y="304" class="t">Klasör</text>
+<path d="M359.5 138L359.5 282" class="w wgood"/>
+<path d="M359.5 283.0L355.0 274.0L364.0 274.0Z" class="cgood"/>
+<path d="M417.6 192L417.6 282" class="w wgood"/>
+<path d="M417.6 283.0L413.1 274.0L422.1 274.0Z" class="cgood"/>
+<rect x="160" y="44" width="215.8" height="30" rx="7" class="plain"/>
+<text x="172" y="63.5" class="under">kendi bölümü</text>
+<g class="k1" aria-hidden="true"><rect x="160" y="44" width="215.8" height="30" rx="7" class="ca"/>
+<text x="172" y="63.5" class="on">kendi bölümü</text>
+</g>
+<rect x="379.8" y="44" width="174.6" height="30" rx="7" class="ghost"/>
+<text x="467.1" y="63.5" text-anchor="middle" class="s">görevleri bekler</text>
+<rect x="558.4" y="44" width="181.6" height="30" rx="7" class="plain"/>
+<text x="570.4" y="63.5" class="under">denetler, yanıtlar</text>
+<g class="k2" aria-hidden="true"><rect x="558.4" y="44" width="181.6" height="30" rx="7" class="ca"/>
+<text x="570.4" y="63.5" class="on">denetler, yanıtlar</text>
+</g>
+<rect x="209.8" y="108" width="157.7" height="30" rx="7" class="plain"/>
+<text x="221.8" y="127.5" class="under">kopyada</text>
+<g class="k3" aria-hidden="true"><rect x="209.8" y="108" width="157.7" height="30" rx="7" class="cb"/>
+<text x="221.8" y="127.5" class="on">kopyada</text>
+</g>
+<rect x="209.8" y="162" width="215.8" height="30" rx="7" class="plain"/>
+<text x="221.8" y="181.5" class="under">başka bir kopyada</text>
+<g class="k4" aria-hidden="true"><rect x="209.8" y="162" width="215.8" height="30" rx="7" class="cb"/>
+<text x="221.8" y="181.5" class="on">başka bir kopyada</text>
+</g>
+<rect x="442.2" y="216" width="107.9" height="30" rx="7" class="plain"/>
+<text x="454.2" y="235.5" class="under">okur</text>
+<g class="k5" aria-hidden="true"><rect x="442.2" y="216" width="107.9" height="30" rx="7" class="cgood"/>
+<text x="454.2" y="235.5" class="on">okur</text>
+</g>
+<rect x="160" y="284" width="580" height="32" rx="7" class="box"/>
+<text x="172" y="304.5" class="s">hepsi için tek geri alma</text>
+<path d="M197.35 74L197.35 168Q197.35 177 202.575 177L207.8 177" class="w wa"/>
+<path d="M208.8 177.0L199.8 181.5L199.8 172.5Z" class="ca"/>
+<path d="M197.35 123L207.8 123" class="w wa"/>
+<path d="M208.8 123.0L199.8 127.5L199.8 118.5Z" class="ca"/>
+<circle r="6" class="tok ca k6" style="offset-path:path('M197.35 74L197.35 168Q197.35 177 202.575 177L207.8 177')"/>
+<text x="206.35" y="96" class="m halo">give_tasks</text>
+<circle r="6" class="tok cgood k7" style="offset-path:path('M359.5 138L359.5 282')"/>
+<circle r="6" class="tok cgood k8" style="offset-path:path('M417.6 192L417.6 282')"/>
+<path d="M500.3 284L500.3 248" class="w wa"/>
+<path d="M500.3 247.0L504.8 256.0L495.8 256.0Z" class="ca"/>
+<circle r="6" class="tok ca k9" style="offset-path:path('M500.3 284L500.3 248')"/>
+<text x="508.3" y="270" class="s halo">iki değişikliği görür</text>
+<text x="380" y="343" text-anchor="middle" class="s">Bir mesajda en çok 8 görev; aynı anda 4; her biri en çok 15 dakika.</text>
+<text x="380" y="360" text-anchor="middle" class="s">Hata veren ya da durdurulan görev klasöre hiçbir şey eklemez.</text>
+</svg>

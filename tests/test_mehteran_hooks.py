@@ -4,6 +4,7 @@ The commands are real ones: small programs of this Python."""
 
 import json
 import os
+import shutil
 import sys
 import threading
 import time
@@ -18,7 +19,7 @@ import test_mehteran_chat  # noqa: E402
 import test_mehteran_plugins  # noqa: E402
 from mehteran_support import HomeCase, adapter_cfg, ready_tools  # noqa: E402
 
-from mehteran import addons, chat, hooks, nodes, plugins, projects, providers  # noqa: E402
+from mehteran import addons, chat, copies, hooks, nodes, plugins, projects, providers  # noqa: E402
 from mehteran.chat import Chats  # noqa: E402
 from mehteran.engine import Engine, RunError  # noqa: E402
 
@@ -395,6 +396,20 @@ class TurnTests(Case):
         self.chats.undo(conv, reply["changes"]["message"], plan["mark"], False)
         self.assertEqual((self.folder / "a.txt").read_text(encoding="utf-8"), "old", "one undo takes back the model and the hook")
         self.assertEqual(self.say(conv)["hooks"], [], "nothing changed")
+
+    def test_a_formatter_works_in_the_copy_of_a_second_chat(self):
+        """Another chat changes the folder: the hook gets the files of the copy, and its work comes in with the model's."""
+        self.hook("changed", self.program("import sys\nfor name in sys.argv[1:]:\n    text = open(name).read()\n    open(name, 'w').write(text.upper())") + " {files}", files="*.txt")
+        first = self.chats.get(self.chat())
+        turn = self.chats._begin(self.chats.root / first["id"], 1, "claude", self.chats._request(first, "claude", False), first)
+        conv = self.chat()
+        self.answers = [lambda: (Path(self.chats.turns[conv].place) / "a.txt").write_text("new", encoding="utf-8") and "done"]
+        reply = self.say(conv)
+        self.assertEqual(reply["status"], "ok", reply["error"])
+        self.assertEqual((reply["apart"], reply["left"], [f["path"] for f in reply["changes"]["files"]]), (True, [], ["a.txt"]))
+        self.assertEqual((self.folder / "a.txt").read_text(encoding="utf-8"), "NEW")
+        del self.chats.turns[turn.conv_id]
+        shutil.rmtree(copies._outside(self.home))
 
     def test_a_failed_check_sends_the_model_back(self):
         self.hook("changed", self.program("import sys\ntext = open('a.txt').read()\nprint('found', text)\nsys.exit(text != 'good')"), feedback=True, name="Tests")
