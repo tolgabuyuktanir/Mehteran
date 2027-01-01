@@ -318,15 +318,6 @@ Bakım arayüz açıldığında ve açık kaldığı sürece günde bir çalış
 
 </details>
 
-## Kitap çevirisi
-
-<details>
-<summary><b>Eski kitap çevirisi uygulamasını kullanmış bilgisayarlar için</b></summary>
-
-Kitap çevirisi uygulaması artık Mehteran'ın bir parçası değildir. Onu kullanmış bir bilgisayar (`books/` içinde bir kitap ya da kod klasöründe bir `config.toml` varsa) onu korur: kodu eksikse Mehteran onu git geçmişinden aynı yere bir kez geri koyar. `./translate ui` (Windows'ta `translate ui`), kitaplar, ayarlar ve talimatlar çalışmayı sürdürür. Çeviri uygulaması artık güncelleme almaz. npm'den ya da zip dosyasından kurulan bir kopya değiştirilmez. Yeni kurulumlara çeviri uygulaması gelmez.
-
-</details>
-
 ## Belgeler
 
 Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolgabuyuktanir.github.io/Mehteran/tr/docs/), GitHub'da [docs/tr](docs/tr/README.md) klasöründe ve Mehteran'ın kendisinde. Sayfanın altındaki **Kullanım kılavuzu** onları internet olmadan açar.

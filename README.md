@@ -318,15 +318,6 @@ Maintenance runs when the interface starts and once a day while it stays open. `
 
 </details>
 
-## The book translation
-
-<details>
-<summary><b>For computers that used the old book translation app</b></summary>
-
-The book translation app is no longer part of Mehteran. A computer that used it (a book in `books/`, or a `config.toml` in the code folder) keeps it: when its code is missing, Mehteran puts it back once from the git history, in the same place. `./translate ui` (Windows: `translate ui`), the books, the settings and the instructions keep working. The translation app gets no more updates. A copy installed from npm or a zip file is not changed. New installations do not get the translation app.
-
-</details>
-
 ## Documentation
 
 The documentation is the same in three places: on the [website](https://tolgabuyuktanir.github.io/Mehteran/docs/) (with a search), in [docs/en](docs/en/README.md) on GitHub, and in Mehteran itself, where **User guide** at the bottom of the side panel opens it without the internet.
