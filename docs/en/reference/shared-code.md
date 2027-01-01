@@ -1,6 +1,6 @@
 # Shared code
 
-Mehteran's own code does not depend on the book translation app. The code that its parts share is in `mehteran/common/` (Python standard library only):
+The code that the parts of Mehteran share is in `mehteran/common/` (Python standard library only):
 
 | Module | Used for |
 |---|---|

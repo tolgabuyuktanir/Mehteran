@@ -1,6 +1,6 @@
 # Durum
 
-Son güncelleme: 2027-01-01 · Dal: `main`
+Son güncelleme: 2027-01-02 · Dal: `main`
 
 ## Bitti
 
@@ -19,12 +19,12 @@ Son güncelleme: 2027-01-01 · Dal: `main`
   - Antigravity gerçek araçla denendi. Korumalı alanın dışında çalışma isteği artık reddediliyor; önceden sıradan bir komut gibi soruluyordu.
   - Mimari sayfası (iki dil) ve 0003'ün kodla karşılaştırılması.
   - Takım: her görevde modelin neden seçildiği yazar. Codex'in modelleri Mehterbaşı'nın listesine artık giriyor; eski adla (`chatgpt`) saklandıkları için girmiyordu.
-
-## Yazıldı, yayımlanmadı
-
-- Paralel çalışma, 0-4. aşamalar ([0006](decisions/0006-parallel-changes.md)): "Yeniden dene" ve "Düzenle" de sırada bekler; Mehterbaşı araç değil, model seçer; geri alma aynı anda çalışan sohbet ve görevleri ayırır; iki Mehterbaşı birbirini artık kilitlemez; aynı klasördeki ikinci sohbet beklemez, kopyada çalışır ve değişiklikleri yanıt bitince gelir; zorla kapatma klasörü yarım bırakmaz ve kopyadaki işi kaybettirmez; sohbetler birbirinin değiştirdiği dosyaları öğrenir. İç yapısı: [Paralel çalışmanın iç yapısı](tr/reference/parallel-work.md).
-- Kullanım sınırında devir ([0007](decisions/0007-handover-at-a-usage-limit.md)): bir araç sınırına ulaşınca yanıtı, takım görevini ya da Mehterbaşı'nın işini sıradaki sonraki model sürdürür. Adıyla seçilen model için Kurulum'da ayrı bir ayar vardır. Kuralları ve iç yapısı: [Kullanım sınırında devir](tr/reference/handover.md). Gerçek bir kullanım sınırıyla denenmedi.
-- Başvuru sayfalarında iki dilde 16 hareketli çizim (`scripts/docs_figures.py`); uygulamadaki kılavuz da gösterir. Mimari sayfası genişledi: bir mesajın yolu, süreçler, durumun yeri, erken bitişler, haklar. Güvenlik sayfasında komut kararının sırası.
+- 0.5.0 yayımlandı (2 Ocak): GitHub `v0.5.0`. İçindekiler:
+  - Paralel çalışma, 0-4. aşamalar ([0006](decisions/0006-parallel-changes.md)): "Yeniden dene" ve "Düzenle" de sırada bekler; Mehterbaşı araç değil, model seçer; geri alma aynı anda çalışan sohbet ve görevleri ayırır; iki Mehterbaşı birbirini artık kilitlemez; aynı klasördeki ikinci sohbet beklemez, kopyada çalışır ve değişiklikleri yanıt bitince gelir; zorla kapatma klasörü yarım bırakmaz ve kopyadaki işi kaybettirmez; sohbetler birbirinin değiştirdiği dosyaları öğrenir. İç yapısı: [Paralel çalışmanın iç yapısı](tr/reference/parallel-work.md).
+  - Kullanım sınırında devir ([0007](decisions/0007-handover-at-a-usage-limit.md)): bir araç sınırına ulaşınca yanıtı, takım görevini ya da Mehterbaşı'nın işini sıradaki sonraki model sürdürür. Adıyla seçilen model için Kurulum'da ayrı bir ayar vardır. Kuralları ve iç yapısı: [Kullanım sınırında devir](tr/reference/handover.md). Gerçek bir kullanım sınırıyla denenmedi.
+  - Başvuru sayfalarında iki dilde 16 hareketli çizim (`scripts/docs_figures.py`); uygulamadaki kılavuz da gösterir. Mimari sayfası genişledi: bir mesajın yolu, süreçler, durumun yeri, erken bitişler, haklar. Güvenlik sayfasında komut kararının sırası.
+  - Mehteran'la gelen 4 beceri, 2 eklenti ve 10 hazır kanca.
+  - Belge sitesi yeniden düzenlendi: üst çubukta üç bölüm (Kılavuz, Nasıl çalışır?, Başvuru), çizimli bir ilk sayfa ve sürüm menüsü; 0.4.1 belgeleri sitenin içinde. Kaldırılan kitap çevirisi uygulamasını anlatan metinler belgelerden çıktı.
 
 ## Sırada
 

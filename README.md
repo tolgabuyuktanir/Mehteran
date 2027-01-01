@@ -318,15 +318,6 @@ Maintenance runs when the interface starts and once a day while it stays open. `
 
 </details>
 
-## The book translation
-
-<details>
-<summary><b>For computers that used the old book translation app</b></summary>
-
-The book translation app is no longer part of Mehteran. A computer that used it (a book in `books/`, or a `config.toml` in the code folder) keeps it: when its code is missing, Mehteran puts it back once from the git history, in the same place. `./translate ui` (Windows: `translate ui`), the books, the settings and the instructions keep working. The translation app gets no more updates. A copy installed from npm or a zip file is not changed. New installations do not get the translation app.
-
-</details>
-
 ## Documentation
 
 The documentation is the same in three places: on the [website](https://tolgabuyuktanir.github.io/Mehteran/docs/) (with a search), in [docs/en](docs/en/README.md) on GitHub, and in Mehteran itself, where **User guide** at the bottom of the side panel opens it without the internet.
@@ -350,7 +341,7 @@ The documentation is the same in three places: on the [website](https://tolgabuy
 - The evaluation set (`evals/`, `mehter eval`) makes real model calls. CI does not run it.
 - The npm package (`npx mehteran`) is in `npm/`. Its launcher installs the bundled source and starts Mehteran.
 - To publish a release, use the following steps.
-  1. Set the same new version in `npm/package.json` (`version`) and `mehteran/__init__.py` (`__version__`). The app displays the Python version. Commit both changes and merge them into `main`.
+  1. Set the same new version in `npm/package.json` (`version`) and `mehteran/__init__.py` (`__version__`). The app displays the Python version. Put the version before it in `here` in `website/older-versions.json` and move the older one to `github` (the version menu of the website). Write what is new in `website/src/components/DocsHome.js` and at the top of `docs/en/README.md` and `docs/tr/README.md`. Commit the changes and merge them into `main`.
   2. Tag the release commit as `vX.Y.Z` and push the tag. Publish a GitHub release for that tag with release notes.
   3. With the tagged commit checked out, run `npm pack` in `npm/`. The package includes an archive of `HEAD`. Inspect the tarball, then publish that same file with `npm publish ./mehteran-X.Y.Z.tgz`.
   4. Run `npm view mehteran@X.Y.Z version` to confirm the package is available. npm can take a few minutes to show a newly published version.
@@ -360,6 +351,7 @@ The documentation is the same in three places: on the [website](https://tolgabuy
 
 ## What's new
 
+- **January 2, 2027: version 0.5.0:** the next model takes over at a usage limit, two chats and a team work in one folder at the same time, and skills, plugins and hooks come with Mehteran. [What changed since 0.4.1](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.5.0)
 - **January 1, 2027: version 0.4.1:** a safety fix for commands of Antigravity CLI, a card when the sandbox stops a command, and the reason for each model in a team. [What changed since 0.4.0](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.4.1)
 - **December 31, 2026: version 0.4.0:** commands in a chat, with your approval; pictures in a chat; your own agents and ComfyUI models; workflows that start when a file arrives. [What changed since 0.3.0](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.4.0)
 - **December 31, 2026:** your own tools without code: [any agent that speaks ACP](docs/en/use/own-agents.md) and [ComfyUI models](docs/en/use/own-models.md) for pictures and videos. A model can also draw a [picture in a chat](docs/en/reference/chat.md) on this computer, without a service.

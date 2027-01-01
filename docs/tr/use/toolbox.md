@@ -11,6 +11,19 @@ Bir aracı bir kez ekleyin, her model kullansın: Claude Code, Codex, Antigravit
 
 **Kurulum** → **Ekle**; bağlantıların (MCP sunucuları), eklentilerin, becerilerin ve yerel araçların tek listesidir. Bir tür ya da “Veritabanı” gibi bir grup seçin, arayın ve sayfalarda gezin. Bağlantılar herkese açık MCP kayıt defterinden de gelir.
 
+### Mehteran'la gelenler
+
+Bunlar listede **Mehteran** adıyla en önde durur. Zaten bilgisayarınızdadır, bu yüzden hiçbir şey indirilmez. Hangisini ekleyeceğinizi siz seçersiniz.
+
+| Tür | Ne sağlar? |
+|---|---|
+| **Beceriler** | Bir değişikliği incelemek, hatayı önce testle gösterip düzeltmek, bir şeyi sade anlatmak, kaynakları her bilginin yerini vererek özetlemek |
+| **“Git workflow” eklentisi** | Üç beceri: commit mesajı, pull request açıklaması, sürüm notları |
+| **“Project memory” eklentisi** | Üç beceri: durum dosyası, her karar için bir dosya, sonraki oturum için devir notu |
+| **Hazır kancalar** | On komut: kodu biçimlendirmek (Prettier, Ruff, gofmt, rustfmt), denetlemek (Ruff, TypeScript), testleri çalıştırmak (npm, pytest) ve modele Git'in durumunu ya da son commit'leri vermek |
+
+Hazır bir kanca; Node.js, uv ya da Git gibi bir araç için yazılmış bir komuttur, hangisi gerektiği kartında yazar. Siz komutu görüp izin verene kadar kapalı kalır.
+
 Sohbette de isteyebilirsiniz: “Bana Notion için bir eklenti bul” ya da “Bunu beceri olarak kaydet”. Model yanıtının altına bir kart koyar; siz içine bakar ve onaylarsınız. `/plugin install …`, `claude mcp add …` ya da `npx skills add …` gibi bir kurulum komutu da mesaj kutusunda çalışır. Siz onaylamadan hiçbir şey kurulmaz.
 
 Ayrıntılar başvuru belgelerinde: [Bağlantılar](../reference/connections.md) · [Beceriler](../reference/skills.md) · [Eklentiler](../reference/plugins.md) · [Kancalar](../reference/hooks.md) · [Ekleme ve arama](../reference/adding.md).

@@ -5,9 +5,9 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "website/**", ".github/workflows/website.yml"]
+    paths: ["docs/**", "website/**", "mehteran/__init__.py", ".github/workflows/website.yml"]
   pull_request:
-    paths: ["docs/**", "website/**", ".github/workflows/website.yml"]
+    paths: ["docs/**", "website/**", "mehteran/__init__.py", ".github/workflows/website.yml"]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the tags: the site has the documentation of older versions too; the history: the date of each page
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"

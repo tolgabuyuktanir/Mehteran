@@ -11,6 +11,19 @@ Add a tool once, and every model uses it: Claude Code, Codex, Antigravity CLI an
 
 **Setup** → **Add** is one list of connections (MCP servers), plugins, skills and local tools. Choose a kind or a group such as “Databases”, search, and go through the pages. Connections also come from the public registry of MCP servers.
 
+### What comes with Mehteran
+
+These are first in the list under the name **Mehteran**. They are already on your computer, so nothing is downloaded. You choose what you add.
+
+| Kind | What you get |
+|---|---|
+| **Skills** | Review a change, fix a bug with a test first, explain something simply, summarize sources with the place of each statement |
+| **Plugin “Git workflow”** | Three skills: commit messages, pull request descriptions, release notes |
+| **Plugin “Project memory”** | Three skills: the status file, a file for each decision, a handoff note for the next session |
+| **Ready hooks** | Ten commands: format code (Prettier, Ruff, gofmt, rustfmt), check it (Ruff, TypeScript), run the tests (npm, pytest), and give the model the state or the latest commits of Git |
+
+A ready hook is a command for a tool such as Node.js, uv or Git; its card says which one. It stays off until you have seen the command and allowed it.
+
 You can also ask in a chat: “Find me a plugin for Notion” or “Save this as a skill”. The model puts a card under its reply; you look inside and confirm. An install command such as `/plugin install …`, `claude mcp add …` or `npx skills add …` works in the message field too. Nothing is installed before you confirm.
 
 The details are in the reference: [Connections](../reference/connections.md) · [Skills](../reference/skills.md) · [Plugins](../reference/plugins.md) · [Hooks](../reference/hooks.md) · [Adding and searching](../reference/adding.md).

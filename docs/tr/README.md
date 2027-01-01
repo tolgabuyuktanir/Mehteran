@@ -4,6 +4,8 @@
 
 Mehteran'ı kurmak, yapay zekâ araçlarınızı bağlamak, sohbet etmek, projelerinizi yürütmek, iş akışlarını çalıştırmak ve oluşturmak için gereken her şey. Bütün ayrıntılar, API ve iç yapı [ayrıntılı başvuru belgesinde](reference/web-interface.md).
 
+**0.5.0 sürümünde yeni:** [işin sonraki modele devri](reference/handover.md), [aynı klasörde birkaç sohbet](reference/parallel-work.md), [hazır beceri, eklenti ve kanca kitaplığı](use/toolbox.md#mehteranla-gelenler) ve [hareketli çizimlerle mimari](reference/architecture.md). Bu sayfalar en yeni sürümü anlatır; eskileri [web sitesinin](https://tolgabuyuktanir.github.io/Mehteran/tr/docs/) sürüm menüsündedir.
+
 ## Neden Mehteran?
 
 **Bütün yapay zekâ araçlarınız tek bir yerde, kendi bilgisayarınızda.**
@@ -84,6 +86,21 @@ Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **�
 - [Gizlilik ve güvenlik](help/security.md)
 - [Komut satırı](help/command-line.md)
 
+### Teknik: iç yapı
+
+- [Mimari](reference/architecture.md)
+- [Bir çalıştırma nasıl işler](reference/how-a-run-works.md)
+- [Paralel çalışmanın iç yapısı](reference/parallel-work.md)
+- [Kullanım sınırında devir](reference/handover.md)
+- [Belleğin iç yapısı](reference/memory.md)
+- [Güvenlik tasarımı](reference/security.md)
+
+### Teknik: kod
+
+- [Geliştirme](reference/development.md)
+- [Ortak kod](reference/shared-code.md)
+- [Sohbet yolları](reference/chat-api.md)
+
 ### Başvuru: uygulama
 
 - [Başlatma ve güncelleme](reference/launch.md)
@@ -103,15 +120,11 @@ Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **�
 - [Eklentiler](reference/plugins.md)
 - [Kancalar](reference/hooks.md)
 - [Ekleme ve arama](reference/adding.md)
-- [Bellek](reference/memory.md)
 - [Takım](reference/team.md)
 - [Araç kullanan yerel modeller](reference/local-models-with-tools.md)
 - [Öneriler](reference/suggestions.md)
 - [Zamanlanmış mesajlar](reference/scheduled-messages.md)
 - [Dosya değişikliklerini geri alma](reference/undo.md)
-- [Paralel çalışmanın iç yapısı](reference/parallel-work.md)
-- [Kullanım sınırında devir](reference/handover.md)
-- [Sohbet yolları](reference/chat-api.md)
 
 ### Başvuru: yapay zekâ araçları
 
@@ -123,7 +136,6 @@ Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **�
 ### Başvuru: iş akışları
 
 - [İş akışı dosyası başvurusu](reference/workflow-file.md)
-- [Bir çalıştırma nasıl işler](reference/how-a-run-works.md)
 - [Hazır şablonlar](reference/templates.md)
 - [Tarayıcı ajanı adımları](reference/browser-agent.md)
 - [Yapay zekâ adımlarında bağlantılar ve beceriler](reference/step-connections.md)
@@ -134,7 +146,3 @@ Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **�
 
 - [Komut satırı başvurusu](reference/command-line.md)
 - [Veri klasörü](reference/data.md)
-- [Güvenlik tasarımı](reference/security.md)
-- [Ortak kod](reference/shared-code.md)
-- [Geliştirme](reference/development.md)
-- [Kitap çevirisi](reference/book-translation.md)

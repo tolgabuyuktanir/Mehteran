@@ -1,6 +1,6 @@
 # Ortak kod
 
-Mehteran'ın kendi kodu kitap çevirisi uygulamasına bağlı değildir. Parçalarının paylaştığı kod `mehteran/common/` içindedir (yalnızca Python standart kitaplığı):
+Mehteran'ın parçalarının paylaştığı kod `mehteran/common/` içindedir (yalnızca Python standart kitaplığı):
 
 | Modül | Ne için kullanılır |
 |---|---|

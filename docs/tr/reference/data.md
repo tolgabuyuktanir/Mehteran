@@ -28,6 +28,6 @@ Mehteran verilerini kod klasörünün dışında tutar:
 
 1. ayarlanmışsa `MEHTERAN_CONFIG`;
 2. yoksa `<veri>/configurations/config.toml`;
-3. o da yoksa kod klasöründeki, kitap çevirili eski bir Mehteran'ın okuduğu `config.toml` (eski kurulumlar için yalnızca okunur; `<veri>/configurations/config.toml` varsa o önceliklidir).
+3. o da yoksa kod klasöründeki, eski bir Mehteran'ın okuduğu `config.toml` (eski kurulumlar için yalnızca okunur; `<veri>/configurations/config.toml` varsa o önceliklidir).
 
 Mehteran bu dosyalara hiçbir zaman yazmaz. Bir bağdaştırıcıyla aynı adı taşıyan bölüm (`claude`, `chatgpt`, `antigravity`, `gemini`) atlanır; yalnızca `MEHTERAN_CONFIG` içinde bir sağlayıcı aynı adlı bağdaştırıcıdan önceliklidir (testler sahte bir araç için kullanır). Eksik ya da bozuk bir dosya yalnızca bağdaştırıcıları ve varsayılanları verir (`timeout` 1200, `retries` 1, `quota_wait_minutes` 30, `quota_max_hours` 24). Oturumları araçlar kendi klasörlerinde tutar.

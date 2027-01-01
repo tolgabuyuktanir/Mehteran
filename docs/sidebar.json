@@ -1,5 +1,6 @@
 [
   {
+    "section": "guide",
     "label": {
       "en": "Get started",
       "tr": "Başlangıç"
@@ -12,6 +13,7 @@
     ]
   },
   {
+    "section": "guide",
     "label": {
       "en": "Chat and projects",
       "tr": "Sohbet ve projeler"
@@ -25,6 +27,7 @@
     ]
   },
   {
+    "section": "guide",
     "label": {
       "en": "Run workflows",
       "tr": "İş akışı çalıştırma"
@@ -36,6 +39,7 @@
     ]
   },
   {
+    "section": "guide",
     "label": {
       "en": "Build workflows",
       "tr": "İş akışı oluşturma"
@@ -47,6 +51,7 @@
     ]
   },
   {
+    "section": "guide",
     "label": {
       "en": "Models and languages",
       "tr": "Modeller ve diller"
@@ -60,6 +65,7 @@
     ]
   },
   {
+    "section": "guide",
     "label": {
       "en": "Help",
       "tr": "Yardım"
@@ -72,6 +78,34 @@
     ]
   },
   {
+    "section": "technical",
+    "label": {
+      "en": "Technical: inside Mehteran",
+      "tr": "Teknik: iç yapı"
+    },
+    "pages": [
+      "reference/architecture",
+      "reference/how-a-run-works",
+      "reference/parallel-work",
+      "reference/handover",
+      "reference/memory",
+      "reference/security"
+    ]
+  },
+  {
+    "section": "technical",
+    "label": {
+      "en": "Technical: the code",
+      "tr": "Teknik: kod"
+    },
+    "pages": [
+      "reference/development",
+      "reference/shared-code",
+      "reference/chat-api"
+    ]
+  },
+  {
+    "section": "reference",
     "label": {
       "en": "Reference: the app",
       "tr": "Başvuru: uygulama"
@@ -87,6 +121,7 @@
     ]
   },
   {
+    "section": "reference",
     "label": {
       "en": "Reference: chat",
       "tr": "Başvuru: sohbet"
@@ -99,18 +134,15 @@
       "reference/plugins",
       "reference/hooks",
       "reference/adding",
-      "reference/memory",
       "reference/team",
       "reference/local-models-with-tools",
       "reference/suggestions",
       "reference/scheduled-messages",
-      "reference/undo",
-      "reference/parallel-work",
-      "reference/handover",
-      "reference/chat-api"
+      "reference/undo"
     ]
   },
   {
+    "section": "reference",
     "label": {
       "en": "Reference: AI tools",
       "tr": "Başvuru: yapay zekâ araçları"
@@ -123,13 +155,13 @@
     ]
   },
   {
+    "section": "reference",
     "label": {
       "en": "Reference: workflows",
       "tr": "Başvuru: iş akışları"
     },
     "pages": [
       "reference/workflow-file",
-      "reference/how-a-run-works",
       "reference/templates",
       "reference/browser-agent",
       "reference/step-connections",
@@ -138,18 +170,14 @@
     ]
   },
   {
+    "section": "reference",
     "label": {
       "en": "Reference: system",
       "tr": "Başvuru: sistem"
     },
     "pages": [
       "reference/command-line",
-      "reference/data",
-      "reference/security",
-      "reference/architecture",
-      "reference/shared-code",
-      "reference/development",
-      "reference/book-translation"
+      "reference/data"
     ]
   }
 ]

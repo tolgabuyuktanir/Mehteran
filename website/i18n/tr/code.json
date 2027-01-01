@@ -28,5 +28,20 @@
   },
   "theme.SearchPage.noResultsText": {
     "message": "Belge bulunamadı"
+  },
+  "theme.docs.versions.unmaintainedVersionLabel": {
+    "message": "Bu sayfa eski bir sürümü anlatır: {siteTitle} {versionLabel}."
+  },
+  "theme.docs.versions.latestVersionSuggestionLabel": {
+    "message": "Güncel belgeler: {latestVersionLink} ({versionLabel})."
+  },
+  "theme.docs.versions.latestVersionLinkLabel": {
+    "message": "en yeni sürüm"
+  },
+  "theme.lastUpdated.lastUpdatedAtBy": {
+    "message": "Son güncelleme:{atDate}{byUser}"
+  },
+  "theme.lastUpdated.atDate": {
+    "message": " {date}"
   }
 }

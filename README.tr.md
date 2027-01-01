@@ -318,15 +318,6 @@ Bakım arayüz açıldığında ve açık kaldığı sürece günde bir çalış
 
 </details>
 
-## Kitap çevirisi
-
-<details>
-<summary><b>Eski kitap çevirisi uygulamasını kullanmış bilgisayarlar için</b></summary>
-
-Kitap çevirisi uygulaması artık Mehteran'ın bir parçası değildir. Onu kullanmış bir bilgisayar (`books/` içinde bir kitap ya da kod klasöründe bir `config.toml` varsa) onu korur: kodu eksikse Mehteran onu git geçmişinden aynı yere bir kez geri koyar. `./translate ui` (Windows'ta `translate ui`), kitaplar, ayarlar ve talimatlar çalışmayı sürdürür. Çeviri uygulaması artık güncelleme almaz. npm'den ya da zip dosyasından kurulan bir kopya değiştirilmez. Yeni kurulumlara çeviri uygulaması gelmez.
-
-</details>
-
 ## Belgeler
 
 Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolgabuyuktanir.github.io/Mehteran/tr/docs/), GitHub'da [docs/tr](docs/tr/README.md) klasöründe ve Mehteran'ın kendisinde. Sayfanın altındaki **Kullanım kılavuzu** onları internet olmadan açar.
@@ -350,7 +341,7 @@ Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolga
 - Değerlendirme seti (`evals/`, `mehter eval`) gerçek model çağrıları yapar. CI onu çalıştırmaz.
 - npm paketi (`npx mehteran`) `npm/` klasöründedir. Başlatıcı paketteki kaynak kodu kurar ve Mehteran'ı açar.
 - Sürüm yayımlamak için şu adımları izleyin.
-  1. `npm/package.json` içindeki `version` ve `mehteran/__init__.py` içindeki `__version__` alanlarına aynı yeni sürüm numarasını yazın. Uygulama Python dosyasındaki numarayı gösterir. İki değişikliği commit edin ve `main` dalına birleştirin.
+  1. `npm/package.json` içindeki `version` ve `mehteran/__init__.py` içindeki `__version__` alanlarına aynı yeni sürüm numarasını yazın. Uygulama Python dosyasındaki numarayı gösterir. Bir önceki sürümü `website/older-versions.json` içindeki `here` listesine yazın, daha eskisini `github` listesine taşıyın (web sitesinin sürüm menüsü). Yenilikleri `website/src/components/DocsHome.js` dosyasına ve `docs/en/README.md` ile `docs/tr/README.md` dosyalarının başına yazın. Değişiklikleri commit edin ve `main` dalına birleştirin.
   2. Sürüm commit'ini `vX.Y.Z` ile etiketleyin ve etiketi GitHub'a gönderin. GitHub'da bu etiket için sürüm notlarıyla birlikte bir sürüm yayımlayın.
   3. Etiketli commit açıkken `npm/` klasöründe `npm pack` komutunu çalıştırın. Paket, `HEAD` commit'inin arşivini içerir. Paketi kontrol edin ve aynı dosyayı `npm publish ./mehteran-X.Y.Z.tgz` komutuyla yayımlayın.
   4. Paketin erişilebilir olduğunu `npm view mehteran@X.Y.Z version` komutuyla doğrulayın. npm'in yeni sürümü göstermesi birkaç dakika sürebilir.
@@ -360,6 +351,7 @@ Aynı belgeler üç yerdedir: aramasıyla birlikte [web sitesinde](https://tolga
 
 ## Yenilikler
 
+- **2 Ocak 2027: 0.5.0 sürümü:** kullanım sınırında işi sonraki model devralır, iki sohbet ve bir takım aynı klasörde aynı anda çalışır; beceriler, eklentiler ve kancalar Mehteran'la birlikte gelir. [0.4.1'den beri değişenler](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.5.0)
 - **1 Ocak 2027: 0.4.1 sürümü:** Antigravity CLI'nin komutları için bir güvenlik düzeltmesi, korumalı alan bir komutu durdurunca çıkan kart ve takımda her modelin neden seçildiği. [0.4.0'dan beri değişenler](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.4.1)
 - **31 Aralık 2026: 0.4.0 sürümü:** sohbette onayınızla çalışan komutlar ve resim, kendi ajanlarınız ve ComfyUI modelleriniz, dosya gelince başlayan iş akışları. [0.3.0'dan beri değişenler](https://github.com/tolgabuyuktanir/Mehteran/releases/tag/v0.4.0)
 - **31 Aralık 2026:** kod yazmadan kendi araçlarınız: [ACP konuşan her ajan](docs/tr/use/own-agents.md), resim ve video için [ComfyUI modelleri](docs/tr/use/own-models.md). Bir model [sohbette resim](docs/tr/reference/chat.md) de çizebilir: bu bilgisayarda, bir servis olmadan.

@@ -32,8 +32,6 @@ Kurulum → Resim ve video servisleri bölümünde OpenAI ve ElevenLabs API anah
 
 `run`, bir şablon kimliği (`builtin:<id>`, `user:<id>` ya da yalnızca id) veya bir `.yaml` dosyasının yolunu alır. `multiple: true` olan bir girdi, her dosya için bir kez `--input <id>=<dosya>` alır. `--every-step <model>` tüm adımları tek bir modelle çalıştırır (`codex`, `claude/opus@high`, `auto`). Çalıştırma bitene kadar her düğümün durumunu gösterir. Ctrl+C çalıştırmayı iptal eder. Çıkış kodu: 0 bitti, 3 onay bekliyor, aksi hâlde 1.
 
-`update` dışındaki her komut önce kitap çevirisi uygulamasının denetimini yapar ([Kitap çevirisi](book-translation.md) bölümüne bakın); `update` bunu birleştirmeden sonra yapar.
-
 ## `mehter doctor`
 
 `mehteran/doctor.py`. Mehteran araçları sabit seçeneklerle çağırır (`mehteran/providers/`) ve bazılarının kullanım sınırları hakkında bildirdiklerini okur (`mehteran/usage.py`). Bir aracın güncellemesi bir seçeneği kaldırabilir ya da bir raporu değiştirebilir. Kurulu her komut satırı aracı için, model çağrısı yapmadan:

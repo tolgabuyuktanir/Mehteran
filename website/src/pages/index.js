@@ -40,8 +40,8 @@ export default function Home() {
               </div>
               <En><p className="hero-note">macOS, Windows and Linux · 78 ready-made templates · 18 interface languages</p></En>
               <Tr><p className="hero-note">macOS, Windows ve Linux · 78 hazır şablon · 18 arayüz dili</p></Tr>
-              <En><p className="hero-note">📁 <b>New:</b> projects keep their rules, status and decisions in the folder, and every model reads them.</p></En>
-              <Tr><p className="hero-note">📁 <b>Yeni:</b> projeler kurallarını, durumlarını ve kararlarını klasörde tutar; her model onları okur.</p></Tr>
+              <En><p className="hero-note"><b>New in 0.5.0:</b> when a usage limit is reached, <Link to="/docs/reference/handover/">the next model takes over</Link>, and <Link to="/docs/reference/parallel-work/">several chats work in one folder</Link>.</p></En>
+              <Tr><p className="hero-note"><b>0.5.0 sürümünde yeni:</b> kullanım sınırına ulaşılınca <Link to="/docs/reference/handover/">işi sonraki model devralır</Link> ve <Link to="/docs/reference/parallel-work/">birkaç sohbet aynı klasörde çalışır</Link>.</p></Tr>
             </div>
             <figure className="shot" style={{margin: 0}}>
               <div className="bar">
