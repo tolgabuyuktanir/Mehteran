@@ -13,7 +13,7 @@ Son güncelleme: 2027-01-01 · Dal: `main`
   - Klasöre dosya gelince çalışan iş akışı, web adresinden iş akışı ekleme, sorun raporu.
   - Belge sitesi ve README (iki dil): sohbet ve projeler iş akışlarıyla eşit düzeyde.
   - GitHub testleri dal başına bir kez çalışır. Dependabot uyarılarının hepsi kapandı.
-- 0.4.0'dan sonra, `main`'de (yayımlanmadı):
+- 0.4.1 yayımlandı (1 Ocak): GitHub `v0.4.1` ve npm (0.4.0 npm'e çıkmadı). İçindekiler:
   - Korumalı alan bir komutu durdurunca sohbette kart ve kapatma düğmesi.
   - Mesaj kutusu dar ekranda taşmıyor.
   - Antigravity gerçek araçla denendi. Korumalı alanın dışında çalışma isteği artık reddediliyor; önceden sıradan bir komut gibi soruluyordu.
@@ -22,7 +22,6 @@ Son güncelleme: 2027-01-01 · Dal: `main`
 
 ## Sırada
 
-- 0.4.0'ı npm'de yayımlamak (kullanıcı kendi hesabıyla yapar).
 - 0003'ün kalanı: konuşma kartları, sohbette video, bellek kapsamları (5. aşama).
 - Mehterbaşı'nın görevleri benchmark sonuçlarına bakarak dağıtması ([0004](decisions/0004-benchmarks-for-the-lead.md)): çekirdeği yazıldı, ölçümde belirgin bir kazanç çıkmadı, kapalı duruyor. `codex` kurulunca yeniden ölçülebilir.
 - Klasörsüz bir takım görevinde Antigravity bir komut çalıştırmak isterse görev yanıt vermeden biter (ölçümün 34 çalıştırmasında iki kez).
