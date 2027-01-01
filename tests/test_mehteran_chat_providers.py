@@ -506,10 +506,10 @@ class StreamTests(unittest.TestCase):
         acp_events.feed(update(sessionUpdate="tool_call_update", toolCallId="c1", status="completed"))
         self.assertEqual([(c["detail"], c["seconds"] is not None) for c in acp_events.calls], [("Read docs/status.md", True)])
         # only the last steps are kept
-        for n in range(toolstream.STEPS_KEPT + 3):
+        for n in range(toolstream.STEPS_NOTED + 3):
             acp_events.feed(update(sessionUpdate="tool_call", toolCallId=f"x{n}", title=f"step {n}"))
-        self.assertEqual(len(acp_events.calls), toolstream.STEPS_KEPT)
-        self.assertEqual(acp_events.calls[-1]["detail"], f"step {toolstream.STEPS_KEPT + 2}")
+        self.assertEqual(len(acp_events.calls), toolstream.STEPS_NOTED)
+        self.assertEqual(acp_events.calls[-1]["detail"], f"step {toolstream.STEPS_NOTED + 2}")
 
     def test_whole_messages_when_there_are_no_deltas(self):
         events = toolstream.ChatEvents()

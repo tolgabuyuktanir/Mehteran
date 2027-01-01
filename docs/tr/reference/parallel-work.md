@@ -160,7 +160,7 @@ Her aracın, bütün sohbetler ve çalıştırmalar için ortak bir eşzamanlı 
 
 Görev başka görev veremez; bu yüzden yer tutarken başka bir görevi beklemez ve her yer yeniden boşalır. Bunun bedeli, bir aracın sınırından çok çağrısının açık olabilmesidir; ama aralarındaki Mehterbaşılar yalnızca bekler. Görevi olmayan Mehterbaşı sayılmaz: ya bitecektir ya da görev verecektir.
 
-Kullanım sınırına ulaşmış bir araç, görev yer beklemeden hemen reddedilir. Süresi içinde yer bulamayan görev "… başka çağrılarla meşgul" hatasıyla biter ve Mehterbaşı onsuz devam eder.
+Kullanım sınırına ulaşmış bir araç, görev yer beklemeden hemen reddedilir. Görev izin varsa başka bir modele geçer ve o model kendi aracının yerini bekler ([Devir](handover.md#takımda)). Süresi içinde yer bulamayan görev "… başka çağrılarla meşgul" hatasıyla biter ve Mehterbaşı onsuz devam eder.
 
 ## Mehterbaşı hangi modelleri seçebilir?
 

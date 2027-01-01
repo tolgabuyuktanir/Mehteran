@@ -17,7 +17,7 @@ Sohbet, iş akışı, takım ve yedek model yollarında aynı kuralları uygula.
 - [ ] `Request.memory_scopes` kişisel belleği kapsam dışında bırakırsa modele kişisel bilgi gitmez. Bir proje diğerinin belleğini okuyamaz.
 - [ ] `Artifact.privacy` yerel bir çıktının sonraki adımda buluta gitmesini engeller. `Card.reads` girdi türünü desteklemeyen modeli eler.
 - [ ] Gerçek Codex ile komut onayını ve macOS korumalı alanını, ComfyUI ile üretimi ve yeni bir ACP ajanıyla yetki sınırlarını doğrula.
-- [ ] Aynı klasörü kullanan iki gerçek sohbette ikinci düzenleme sırasını bekler. Klasörsüz Antigravity görevinde reddedilen komut yanıtsız kalmaz.
+- [ ] Aynı klasörü kullanan iki gerçek sohbette ikinci düzenleme beklemez, kopyada çalışır ([0006](../decisions/0006-parallel-changes.md)); iki değişiklik de kaybolmaz. Klasörsüz Antigravity görevinde reddedilen komut yanıtsız kalmaz.
 
 ## Faz 1 · Doğrulama, bütçe ve güvenli görev devri · P0
 
@@ -25,9 +25,9 @@ Faz 0'ın denetimlerini her denemede çalıştır. İş akışındaki denetle ve
 Sohbet ve takım görevlerinde de başarı ölçütlerini başlamadan belirle. [Ölçüm kayıtlarını](mehteran-bench.md) burada başlat.
 
 - [ ] Her ölçüt için doğrulandı, başarısız veya doğrulanamadı sonucu ve dayanağı görünür. Son denetimde sorun kaldığında teknik tamamlanma bunu gizlemez.
-- [ ] İlk atama, her deneme, işi tamamlayan model ve kullanıcı kabulü ayrı kaydedilir. Kota nedeniyle devirde tek görev ve iki deneme görünür.
+- [ ] İlk atama, her deneme, işi tamamlayan model ve kullanıcı kabulü ayrı kaydedilir. Kota nedeniyle devirde tek görev ve iki deneme görünür. (Kota bölümü yazıldı: [0007](../decisions/0007-handover-at-a-usage-limit.md).)
 - [ ] Yeniden denemeler aynı süre, çağrı ve maliyet bütçesini tüketir. Sınır dolunca yeni çağrı başlamaz. Maliyeti bilinmeyen çağrı ücretsiz sayılmaz.
-- [ ] Dosya yazan, komut çalıştıran, dış sistemi değiştiren veya ücret doğuran işlem otomatik tekrarlanmaz. Sonucu belirsiz işlem kullanıcıya gösterilir.
+- [ ] Dosya yazan, komut çalıştıran, dış sistemi değiştiren veya ücret doğuran işlem otomatik tekrarlanmaz. Sonucu belirsiz işlem kullanıcıya gösterilir. (Kullanım sınırındaki devir için yazıldı.)
 - [ ] Bağlantı kesilince yalnızca izin verilen ve işi yapabilen yerel yedek kullanılabilir. Adıyla seçilen kaynak sessizce değişmez.
 
 ## Faz 2 · Sohbetten iş akışı oluşturma · P0

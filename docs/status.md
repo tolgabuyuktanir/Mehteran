@@ -23,7 +23,8 @@ Son güncelleme: 2027-01-01 · Dal: `main`
 ## Yazıldı, yayımlanmadı
 
 - Paralel çalışma, 0-4. aşamalar ([0006](decisions/0006-parallel-changes.md)): "Yeniden dene" ve "Düzenle" de sırada bekler; Mehterbaşı araç değil, model seçer; geri alma aynı anda çalışan sohbet ve görevleri ayırır; iki Mehterbaşı birbirini artık kilitlemez; aynı klasördeki ikinci sohbet beklemez, kopyada çalışır ve değişiklikleri yanıt bitince gelir; zorla kapatma klasörü yarım bırakmaz ve kopyadaki işi kaybettirmez; sohbetler birbirinin değiştirdiği dosyaları öğrenir. İç yapısı: [Paralel çalışmanın iç yapısı](tr/reference/parallel-work.md).
-- Başvuru sayfalarında iki dilde 15 hareketli çizim (`scripts/docs_figures.py`); uygulamadaki kılavuz da gösterir. Mimari sayfası genişledi: bir mesajın yolu, süreçler, durumun yeri, erken bitişler, haklar. Güvenlik sayfasında komut kararının sırası.
+- Kullanım sınırında devir ([0007](decisions/0007-handover-at-a-usage-limit.md)): bir araç sınırına ulaşınca yanıtı, takım görevini ya da Mehterbaşı'nın işini sıradaki sonraki model sürdürür. Adıyla seçilen model için Kurulum'da ayrı bir ayar vardır. Kuralları ve iç yapısı: [Kullanım sınırında devir](tr/reference/handover.md). Gerçek bir kullanım sınırıyla denenmedi.
+- Başvuru sayfalarında iki dilde 16 hareketli çizim (`scripts/docs_figures.py`); uygulamadaki kılavuz da gösterir. Mimari sayfası genişledi: bir mesajın yolu, süreçler, durumun yeri, erken bitişler, haklar. Güvenlik sayfasında komut kararının sırası.
 
 ## Sırada
 

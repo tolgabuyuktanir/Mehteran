@@ -108,7 +108,7 @@ flowchart LR
 - 🔒 **Dosyalarınız sizde kalır.** Arayüz yalnızca `127.0.0.1` üzerinde çalışır. Çalıştırmalar, sonuçlar ve ayarlar diskinizdeki klasörlerdir. "Yalnızca yerel" işaretli bir iş akışı bilgisayardan hiçbir metin göndermez.
 - ✓ **Denetlenmiş cevaplar.** Birçok iş akışı kendi işini ayrı bir adımda, çoğu zaman başka bir şirketin modeliyle denetler; önemli adımlar onayınızı bekler.
 - 📄 **Gerçek belgeler girer, çıkar.** Sonuçlar biçimli açılır; tablolarla ve Mehteran'ın kendi çizdiği grafiklerle. Bir sonucu düzenleyin, iki çalıştırmayı karşılaştırın ve ihtiyacınız olan biçimde indirin.
-- ⏳ **Kullanım sınırları çalıştırmayı bozmaz.** Adım sınırın sıfırlanmasını bekler ya da model sıranızdaki bir sonraki modelle devam eder.
+- ⏳ **Kullanım sınırları işi durdurmaz.** Adım sınırın sıfırlanmasını bekler ya da model sıranızdaki bir sonraki modelle devam eder. Sohbette ve takımda [işi sonraki model devralır](docs/tr/use/usage-limits.md).
 - 🔎 **Sizin için sitelerde arar.** Ev ya da araba ilanı, tarihlerinize uygun otel; bağlantılarıyla tek bir tabloda karşılaştırılır. Bunu yalnızca okuyan bir tarayıcı yapar; rezervasyon yapmaz, kimseyle iletişime geçmez.
 - 💬 **Modellerinizin hepsiyle sohbet.** Sohbet sekmesi sohbetlerinizi bu bilgisayarda saklar. Modeli her mesajda değiştirin: yeni model önceki mesajları da alır. Ortak bellek, orada tuttuğunuz sizinle ilgili bilgileri her modele verir; bir mesaj zamanlanarak da gönderilebilir. "Takım" açıkken seçtiğiniz model Mehterbaşı olur: işe hemen başlar ve çalışırken diğer modellerinize görev verir, proje klasöründe de. Modeller aynı anda okur ve yazar; yazanların her biri klasörün kendi kopyasında çalışır, değişiklikleri Mehteran birleştirir ve tek bir "Geri al" her şeyi geri alır.
 - 📁 **Kendi klasörlerinizde projeler.** Proje, diskinizdeki bir klasör ve onun sohbetleridir. Modeller klasörün dosyalarını okuyup düzenleyebilir, belgelerinde arayabilir ve projenin öteki sohbetlerini okuyabilir. Her yanıt değişen dosyaları listeler; "Geri al" onları eski hâline getirir. [Projeler](docs/tr/reference/projects.md)
@@ -199,7 +199,7 @@ Mehteran zaten sahip olduğunuz bir yapay zekâ aracını kullanır; oluşturman
 | LM Studio, llama.cpp ya da vLLM | **Yerel sunucu (OpenAI uyumlu)** | Bu bilgisayarda kalır |
 | Bir Gemini API anahtarı | **Gemini CLI** (anahtar üzerinden ücretli) | Google |
 
-Kurulum sekmesindeki her araç kartı, o aracın kullanım sınırından ne kadar kaldığını gösterir; üst çubuk aynısını her sekmede gösterir. Bir adımın modeli `auto` ise Mehteran, model sıranızda kurulu, oturumu açık ve API anahtarıyla ücretlendirilmeyen ilk aracı seçer. Bir adım diğerlerinden farklı bir model de kullanabilir: örneğin Claude yazar, Codex denetler.
+Kurulum sekmesindeki her araç kartı, o aracın kullanım sınırından ne kadar kaldığını gösterir; yan panelin altı aynısını her sekmede gösterir. Bir adımın modeli `auto` ise Mehteran, model sıranızda kurulu, oturumu açık ve API anahtarıyla ücretlendirilmeyen ilk aracı seçer. Bir adım diğerlerinden farklı bir model de kullanabilir: örneğin Claude yazar, Codex denetler.
 
 İsteğe bağlı yerel araçlar (Ollama, Tesseract OCR, PDF için Typst, Pandoc, konuşmayı yazıya çevirmek için whisper.cpp, qpdf) yalnızca siz isteyince kurulur; sabitlenmiş sürümlerdir ve SHA-256 özetleriyle doğrulanır.
 

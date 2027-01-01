@@ -33,6 +33,7 @@ def acp_text(update: dict) -> str:
 FLUSH_AT = 200  # characters without a line end that are written before the line ends
 _SPACE = re.compile(r"\s+")
 STEPS_KEPT = 12      # the last tool steps of a turn that the chat page shows while it waits
+STEPS_NOTED = 60     # those that result.json has: the model that takes over at a usage limit gets them (handover.py)
 DETAIL_CHARS = 120
 # The input of a tool call that says best what it does, in this order ("description": Claude Code's own words for a command).
 DETAIL_KEYS = ("description", "file_path", "notebook_path", "pattern", "query", "url", "command", "path", "skill", "prompt")
@@ -308,7 +309,7 @@ class ChatEvents:
             entry = {"name": name, "detail": detail, "at": time.time(), "seconds": None}
             if (command or name in COMMAND_TOOLS) and key is not None:
                 self.commands.add(key)
-            self.calls = [*self.calls, entry][-STEPS_KEPT:]
+            self.calls = [*self.calls, entry][-STEPS_NOTED:]
             if key is not None:
                 self.keys[key] = entry
             self.changes += 1
@@ -391,11 +392,15 @@ class ChatOutput:
         if self.on_tool and self.events.changes != before:
             self.on_tool()
 
-    def text(self, piece: str) -> None:
-        if "own" in self.own.keys:  # the model writes again: its last tool has given its result
+    def tool_ended(self) -> None:
+        """The last tool that Mehteran ran for the model has given its result."""
+        if "own" in self.own.keys:
             self.own._done("own")
             if self.on_tool:
                 self.on_tool()
+
+    def text(self, piece: str) -> None:
+        self.tool_ended()
         self._write(self.own._text(self.thoughts.feed(piece)))
 
     def tool(self, name: str) -> None:

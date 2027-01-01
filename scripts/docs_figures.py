@@ -539,6 +539,45 @@ def team_time(f: Figure) -> None:
     f.text(W / 2, 360, ("A task that fails or is stopped puts nothing into the folder.", "Hata veren ya da durdurulan görev klasöre hiçbir şey eklemez."), "s", "middle")
 
 
+@figure(440, ("Claude Code meets its usage limit; Mehteran asks four questions, and Codex goes on with the text, the steps and the files that are there",
+              "Claude Code kullanım sınırına gelir; Mehteran dört soru sorar ve Codex eldeki metin, adımlar ve dosyalarla sürdürür"), 15)
+def handover(f: Figure) -> None:
+    for y, name, tool in ((58, ("1st attempt", "1. deneme"), "Claude Code"), (306, ("2nd attempt", "2. deneme"), "Codex")):
+        f.text(20, y, name, "t")
+        f.text(20, y + 16, tool, "s")
+    f.text(20, 375, ("The folder", "Klasör"), "t")
+    f.bar(130, 44, 300, 30, ("reads, edits, runs the tests", "okur, değiştirir, testleri çalıştırır"), .2, 4, "a")
+    f.box(438, 44, 144, 30, ("usage limit", "kullanım sınırı"), kind="bad")
+    f.lit(438, 44, 144, 30, 4, 6, "bad")
+    f.rect(164, 104, 292, 152, "plain")
+    f.text(178, 127, ("Mehteran asks", "Mehteran sorar"), "t")
+    questions = (("Is the model “auto”, or did you allow it?", "Model “auto” mu ya da izin verdiniz mi?"), ("Is no command left without a result?", "Her komutun sonucu belli mi?"),
+                 ("Is there a tool that was not tried yet?", "Henüz denenmemiş bir araç var mı?"), ("May it do this, at no cost and as private?", "Hakkı var mı; ücretsiz ve aynı gizlilikte mi?"))
+    for n, question in enumerate(questions):
+        f.badge(188, 148 + n * 27, n + 1)
+        f.text(206, 152 + n * 27, question, "s")
+        f.lit(174, 137 + n * 27, 274, 22, 5.4 + n * .5, 6 + n * .5, "a", 6)
+    f.box(492, 104, 248, 92, ("What goes along, as data", "Birlikte giden, veri olarak"), (("the text so far", "o ana kadarki metin"), ("the steps and the results of tasks", "adımlar ve görev sonuçları"),
+          ("the names of the changed files", "değişen dosyaların adları")), "b")
+    f.text(616, 218, ("The conversation goes too,", "Sohbet de gider;"), "s", "middle")
+    f.text(616, 234, ("as for any model that is new to it.", "sohbete yeni katılan her modelde olduğu gibi."), "s", "middle")
+    down = f.wire([(510, 74), (510, 89), (310, 89), (310, 102)], "bad")
+    over = f.wire([(456, 150), (490, 150)], "a")
+    f.label(473, 142, ("yes", "evet"))
+    stop = f.wire([(200, 256), (200, 278)], "bad")
+    f.label(208, 273, ("a no: the reply stops and says when the limit resets", "bir hayır: yanıt durur, sınırın ne zaman açılacağını söyler"), "start")
+    begin = f.wire([(740, 170), (752, 170), (752, 274), (620, 274), (620, 290)], "a")
+    f.bar(430, 292, 310, 30, ("looks at the files, goes on, answers", "dosyalara bakar, sürdürür, yanıtlar"), 8.6, 13.4, "b")
+    f.rect(130, 354, 610, 32, "box", 7)
+    f.text(142, 374.5, ("the same folder or the same copy · one undo for both", "aynı klasör ya da aynı kopya · ikisi için tek geri alma"), "s")
+    f.wire([(146, 74), (146, 352)], "good", dash=True)
+    f.wire([(585, 322), (585, 352)], "good")
+    for path, start, end, kind in ((down, 4.4, 5.3, "bad"), (over, 7.4, 7.8, "a"), (begin, 7.9, 8.6, "a")):
+        f.token(path, start, end, kind)
+    f.text(W / 2, 410, ("Each tool is tried once for a message. The reply names both, and keeps what the first one did.",
+                        "Her araç bir mesajda bir kez denenir. Yanıt ikisini de söyler ve ilkinin yaptığını saklar."), "s", "middle")
+
+
 # --- safety ---------------------------------------------------------------------------------------------------------
 
 @figure(560, ("The questions that decide on a command, in their order, and the sandbox around a command that runs",

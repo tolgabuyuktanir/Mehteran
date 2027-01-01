@@ -1197,7 +1197,10 @@ function drawProviders(data, save) {
       rows.length ? h("ol", {class: "plain order-list"}, rows) : h("p", {class: "small warn-text"}, S("order_empty")), add,
       h("ul", {class: "plain auto-list small"}, autoLine(AUTO_KINDS[0])),
       h("details", {class: "small"}, h("summary", {}, S("auto_more")),
-        h("ul", {class: "plain auto-list"}, AUTO_KINDS.slice(1).map(autoLine)), h("p", {class: "muted"}, S("auto_explain"))))],
+        h("ul", {class: "plain auto-list"}, AUTO_KINDS.slice(1).map(autoLine)), h("p", {class: "muted"}, S("auto_explain"))),
+      h("label", {class: "check handover"}, h("input", {type: "checkbox", checked: Boolean(data.handover),
+        onchange: (e) => save(e.currentTarget, {handover: e.currentTarget.checked})}), h("span", {}, S("handover_label"))),
+      h("p", {class: "small muted"}, S("handover_note")))],
     // 2. Per tool: calls at once and "API key (billed)".
     ["tools", S("tool_settings_title"), h("section", {class: "providers-block"},
       h("p", {class: "small muted"}, S("tool_settings_intro")),

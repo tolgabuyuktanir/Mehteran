@@ -8,6 +8,7 @@ With **Team** on, several models work on one message. The model that you chose b
 - **What a task gets**: your memory and the attached files that the lead chooses for it.
 - **What you see**: over the reply, each task's model, result and changed files. One **Undo** takes back everything that the message changed.
 - **Cost**: each task is a model call and counts against your usage limits. A message has at most 8 tasks.
+- **A usage limit in a task**: with an automatic choice, another model goes on with the task, or with the work of the lead. [Details](usage-limits.md#in-a-chat-and-in-a-team).
 - **A model that cannot use tools** leads with a plan instead: at most 4 tasks, only with **Chat only**, and nothing is sent until you choose **Start the plan**.
 - A team needs at least two models that you can use. A scheduled message has no team.
 

@@ -82,9 +82,10 @@ def split(name: str) -> tuple[str, str, str]:
 # --- the user's settings ------------------------------------------------------------------
 
 def read_settings(home: Path) -> dict:
-    """{"order": [entry], "unattended_subscriptions": bool, "benchmarks": bool, "primary": str, "providers": {id: {...}}}:
+    """{"order": [entry], "unattended_subscriptions": bool, "handover": bool, "benchmarks": bool, "primary": str, "providers": {id: {...}}}:
     only known keys and values. unattended_subscriptions: scheduled and batch runs may use a tool signed in with a
-    consumer subscription or a free account (off: only local models and API keys; see policy.py). "benchmarks": the lead of a
+    consumer subscription or a free account (off: only local models and API keys; see policy.py). "handover": at a usage limit in a
+    chat the model order goes on also when the user chose the model by name (Chats._successor). "benchmarks": the lead of a
     team sees measured results of the models (benchmarks.py)."""
     try:
         with settings_path(home).open("rb") as f:
@@ -94,7 +95,8 @@ def read_settings(home: Path) -> dict:
     order = [canonical(e) for e in data.get("order") or [] if isinstance(e, str) and ENTRY_RE.match(e)] \
         if isinstance(data.get("order"), list) else []
     out = {"order": list(dict.fromkeys(e for e in order if split(e)[0] in ADAPTERS)),
-           "unattended_subscriptions": data.get("unattended_subscriptions") is True, "benchmarks": data.get("benchmarks") is True,
+           "unattended_subscriptions": data.get("unattended_subscriptions") is True,
+           "handover": data.get("handover") is True, "benchmarks": data.get("benchmarks") is True,
            "primary": data.get("primary") if data.get("primary") in PRIMARY else "", "providers": {}}
     raw = data.get("providers") if isinstance(data.get("providers"), dict) else {}
     for name, spec in raw.items():
@@ -140,6 +142,8 @@ def write_settings(home: Path, data: dict) -> dict:
     text += f"order = {_toml([e for e in data.get('order') or [] if isinstance(e, str) and ENTRY_RE.match(e)])}\n"
     if data.get("unattended_subscriptions") is True:
         text += "unattended_subscriptions = true\n"
+    if data.get("handover") is True:
+        text += "handover = true\n"
     if data.get("benchmarks") is True:
         text += "benchmarks = true\n"
     if data.get("primary") in PRIMARY:

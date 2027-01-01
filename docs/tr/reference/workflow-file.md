@@ -43,7 +43,7 @@ layout:                        # isteğe bağlı: düzenleyicinin her düğümü
   save: {x: 648, y: 0}
 ```
 
-Üst düzey alanlar: `schema_version: 1`, `id`, `name`, `description`, `version`, `category`, `tier` (isteğe bağlı; `core`: "Buradan başlayın" grubu), `based_on`, `author`, `inputs`, `nodes`, `connections`, `outputs`, `layout`.
+Üst düzey alanlar: `schema_version: 1`, `id`, `name`, `description`, `version`, `category`, `tier` (isteğe bağlı; `core`: "Buradan başlayın" grubu), `privacy` (isteğe bağlı; `local`: çalıştırmanın bütün model çağrıları bu bilgisayarda kalır), `based_on`, `author`, `inputs`, `nodes`, `connections`, `outputs`, `layout`.
 
 Bir düğümün `description` alanı (isteğe bağlı; metin ya da `{tr, en}`): adımın ne yaptığı, tek cümleyle. Talimatlar bölümü ve düzenleyici onu talimatın üstünde gösterir. Motor bu alanı kullanmaz. Talimatı yerinde, düzenleyicideki alanda ya da "Değişikliği anlatın" ile değiştirmek onu siler; "Değişikliği anlatın" yeni bir cümle de yazdıysa o kalır.
 
