@@ -429,6 +429,7 @@ class Turn:
         self.place = ""              # where the tool works: `where`, or the copy
         self.edits = False           # it may change that folder
         self.others: dict | None = None  # what other chats changed in it since the last reply: {"files": [{path, kind}], "total", "private"}
+        self.keeps = False  # its model is on this computer and can send nothing on: no connection, no task for an outside model. Known once it is asked (_answer)
         self.news = folder / "news"  # notes about what they change while it works (folder_news.py)
         self.entry = ""              # the checkpoint before it (checkpoints.py)
         self.hooks: hooks.Turn | None = None
@@ -925,12 +926,12 @@ class Chats:
         checkpoints.drop(self.home, turn.place)
         return left or []
 
-    def _may_name(self, conv_id: str, model: str, private: bool, local: bool) -> bool:
+    def _may_name(self, conv_id: str, model: str, private: bool, keeps: bool) -> bool:
         """May a model hear the names of the files that a turn of this chat changed with `model`? As with the chats of a project that it may read
-        (project_chats.py), a model outside this computer hears nothing of what stays here. private, local: the turn that hears it has only
-        local models; its model is local."""
+        (project_chats.py), a model outside this computer hears nothing of what stays here. private, keeps: the turn that hears it has only
+        local models; its model is local and sends nothing on (Turn.keeps)."""
         try:
-            return private or self._load(self._dir(conv_id))["privacy"] != "local" and (local or not self.engine.is_local(model))
+            return private or self._load(self._dir(conv_id))["privacy"] != "local" and (keeps or not self.engine.is_local(model))
         except NotFound:  # deleted: nobody knows what it was
             return False
 
@@ -947,7 +948,7 @@ class Chats:
             return None
         if any(other.where == turn.where and other.edits and not other.apart for other in list(self.turns.values()) if other is not turn):
             checkpoints.look(self.home, turn.where)  # a chat works in the folder now: what it changed so far counts too
-        local, known, private = self.engine.is_local(turn.model), {}, []
+        known, private = {}, []
 
         def named(conv_id: str, message_id: int) -> bool:
             if (conv_id, message_id) not in known:
@@ -955,7 +956,7 @@ class Chats:
                     model = next((m["model"] for m in self._read(self._dir(conv_id)) if m["id"] == message_id), "")
                 except NotFound:
                     model = ""
-                known[conv_id, message_id] = bool(model) and self._may_name(conv_id, model, turn.local_only, local)
+                known[conv_id, message_id] = bool(model) and self._may_name(conv_id, model, turn.local_only, turn.keeps)
                 if known[conv_id, message_id] and not self._may_name(conv_id, model, False, False):
                     private.append(conv_id)
             return known[conv_id, message_id]
@@ -967,7 +968,7 @@ class Chats:
         with self.lock:
             there = [other for other in self.turns.values() if other is not turn and other.where == turn.where and other.edits and not other.apart]
         for other in there:
-            files = changes["files"] if self._may_name(turn.conv_id, turn.model, other.local_only, self.engine.is_local(other.model)) else []
+            files = changes["files"] if self._may_name(turn.conv_id, turn.model, other.local_only, other.keeps) else []
             if changes["total"]:
                 try:
                     folder_news.put(other.news, of_others({"files": files, "total": changes["total"]}, OTHERS_NOW))
@@ -1801,26 +1802,6 @@ class Chats:
         messages = [m for m in self._read(folder) if m["id"] <= last_user]
         new = messages[-1]
         self._extract(folder, new, turn)
-        if not more:
-            turn.others = self._others(turn, messages)
-        notes, asked = {}, 0  # {id of a message: what other chats had changed before its answer}
-        for m in messages:
-            if m["role"] == "user":
-                asked = m["id"]
-            elif m.get("others"):
-                notes[asked] = m["others"]
-                if m["others"].get("private") and not (turn.local_only or self.engine.is_local(turn.model)):  # a local model heard these names
-                    notes[asked] = {**m["others"], "files": []}
-        if turn.others:
-            notes[turn.message_id] = turn.others
-        messages = [{**m, "content": compact_prompt(m) if m.get("compact") and m["role"] == "user" else
-                     self._text(folder, m) + (f"\n\n{UNDONE}" if self._undo_state(folder.name, m).get("undone") else "") + not_put_in(m)
-                     + (f"\n\n{of_others(notes[m['id']])}" if m["id"] in notes else "")}
-                    for m in messages]
-        cut = compact_cut(messages, new["id"] + 1)
-        messages[-1] = self._with_skills(messages[-1], turn.model)
-        rounds = [*messages, *more]
-        new = rounds[-1]
         project = projects.find(self.home, conv["project"]) if conv["project"] else None
         style = "messages" if spec.get("api") == "ollama" or spec.get("adapter") == "openai-local" else "text"
         access = conv["access"]
@@ -1845,6 +1826,27 @@ class Chats:
         tools_mark = connections.mark(tools, turn.unattended, access)
         # A local model with connections, or with tasks for other models, may send on what it knows: it gets only what a model outside this computer gets.
         local_model = self.engine.is_local(turn.model) and not tools and not (turn.ask and not turn.local_only)
+        turn.keeps = local_model
+        if not more:
+            turn.others = self._others(turn, messages)
+        notes, asked = {}, 0  # {id of a message: what other chats had changed before its answer}
+        for m in messages:
+            if m["role"] == "user":
+                asked = m["id"]
+            elif m.get("others"):
+                notes[asked] = m["others"]
+                if m["others"].get("private") and not (turn.local_only or turn.keeps):  # a local model heard these names
+                    notes[asked] = {**m["others"], "files": []}
+        if turn.others:
+            notes[turn.message_id] = turn.others
+        messages = [{**m, "content": compact_prompt(m) if m.get("compact") and m["role"] == "user" else
+                     self._text(folder, m) + (f"\n\n{UNDONE}" if self._undo_state(folder.name, m).get("undone") else "") + not_put_in(m)
+                     + (f"\n\n{of_others(notes[m['id']])}" if m["id"] in notes else "")}
+                    for m in messages]
+        cut = compact_cut(messages, new["id"] + 1)
+        messages[-1] = self._with_skills(messages[-1], turn.model)
+        rounds = [*messages, *more]
+        new = rounds[-1]
         chats = project_chats.readable(self.home, project["id"], conv["id"], turn.local_only, local_model, self.engine.is_local) \
             if project and able and self.tools_of(provider) and not turn.unattended else []
         if chats:

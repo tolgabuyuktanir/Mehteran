@@ -1028,6 +1028,37 @@ class ProjectChatTests(Case):
         with mock.patch.object(self.chats.engine, "is_local", return_value=True):  # its model worked on this computer
             self.assertEqual([self.chats._may_name(two, "x", *who) for who in ((False, False), (False, True), (True, True))], [False, True, True])
 
+    def test_a_local_model_that_can_send_things_on_hears_no_name_of_what_stays_here(self):
+        one, two = (self.chats.create(project=self.project["id"])["id"] for _ in range(2))
+        active = mock.patch.object(chat.connections, "active", side_effect=lambda *a: list(tools))
+        tools = []
+        with mock.patch.object(self.chats.engine, "is_local", return_value=True), mock.patch.object(self.chats, "can_use_tools", return_value=True), active:
+            self.say(two)
+            self.say(one, work=lambda: (self.work / "secret.txt").write_text("x", encoding="utf-8"))
+            _, reply = self.say(two)
+            self.assertEqual(([f["path"] for f in reply["others"]["files"]], reply["others"]["private"]), (["secret.txt"], True))
+            # with a connection it hears the number only, also of what it was told before
+            tools.append({"id": "notes", "name": "Notes", "url": "https://notes.example/mcp", "tools": [], "enabled": True})
+            self.say(one, work=lambda: (self.work / "hidden.txt").write_text("x", encoding="utf-8"))
+            _, reply = self.say(two)
+            self.assertEqual((reply["others"]["files"], reply["others"]["total"]), ([], 1))
+            self.assertNotRegex(self.asked[-1][0], "secret.txt|hidden.txt")
+            # and while it works
+            heard = []
+
+            def work():
+                turn = self.chats.turns[two]
+                self.chats._tell(mock.Mock(conv_id=one, model="claude", where=turn.where), {"files": [{"kind": "added", "path": "now.txt"}], "total": 1})
+                heard.append((turn.keeps, folder_news.take(turn.news)))
+            self.say(two, work=work)
+            self.assertEqual(heard[0][0], False)
+            self.assertNotIn("now.txt", heard[0][1])
+            self.assertIn(chat.OTHERS_NOW, heard[0][1])
+            tools.clear()
+            self.say(two, work=work)
+            self.assertEqual(heard[1][0], True)
+            self.assertIn("now.txt", heard[1][1])
+
     def test_the_chat_in_the_folder_hears_of_changes_that_come_in_while_it_works(self):
         one, two, _, reply = self.both(lambda place: (place / "a.txt").write_text("changed", encoding="utf-8"))
         about = {about["folder"] == self.where: about for _, about in self.asked}
