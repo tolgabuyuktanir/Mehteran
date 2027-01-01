@@ -10,6 +10,8 @@ Bir sohbetin ve bir projenin `commands` (`""`, `plan`, `manual`, "Düzenlemeleri
 
 Aynı klasördeki dosyaları başka bir sohbet değiştirdiği için kopyada çalışan yanıtta `apart: true` bulunur; yanıt yazılırken `GET .../state` içinde de vardır. `left`, klasöre eklenmeyen değişikliklerin listesidir: `{path, diff}`. Yanıtın bu dosyalardaki kendi sürümü `files` içindedir. Bkz. [Paralel çalışmanın iç yapısı](parallel-work.md#aynı-klasörde-ikinci-sohbet).
 
+Kullanım sınırında modeli değişen yanıtta `handovers` bulunur; `GET .../state` içinde de vardır. Bir adım açık kaldığı için kimsenin devralamadığı yanıtta ya da görevde o adım `unsure` içindedir. `asks` öğelerinde ve `team` görevlerinde de iki alan vardır. `GET /api/providers` ayarı `handover` olarak verir, `PUT /api/providers` `{"handover": true}` değiştirir. Ayar `configurations/providers.toml` dosyasında durur. Bkz. [Kullanım sınırında devir](handover.md#ne-görürsünüz).
+
 Modeline, öteki sohbetlerin klasörde neyi değiştirdiği söylenen yanıtta `others` bulunur: `{files: [{path, kind}], total, private}`; yoksa `null`. `kind`, `added`, `changed` ya da `deleted` olur. `files` en çok 200 dosya içerir; `total`, adı verilmeyenleri de sayar. `private: true`, bu adların bilgisayarınızın dışındaki bir modele verilemeyeceği anlamına gelir. Bkz. [Sohbetler birbirinden ne öğrenir?](parallel-work.md#sohbetler-birbirinden-ne-öğrenir).
 
 ## Bağlantılar

@@ -262,6 +262,7 @@ def _with_tools(job: dict, spec: dict, prompt: str, model: str, out: toolstream.
     asked = " ".join([m["content"] for m in messages if m["role"] == "user"][-3:-1] + [prompt])
 
     def ask(so_far: list[dict], tools: list[dict]) -> tuple[str, list[dict], str]:
+        out.tool_ended()
         left = end - time.time()
         if left <= 1:
             raise base.CallError(i18n.t("no_answer_in_time", seconds=int(job["timeout"])))

@@ -14,7 +14,8 @@ A task's model gets its task, the user's memory, the project's rules, the folder
 lead names ("attachments"): no conversation, no connections, and no
 give_tasks, so that it cannot pass the work on. A task may continue an earlier one of the turn ("continues"): the same model
 goes on, with the session of its tool or, where there is none, with the earlier task and its result as text (prompt()). Its result goes back between data tags. A task that fails is a result
-like any other: it does not end the turn. A tool may give up on a call that takes long, so a call answers after
+like any other: it does not end the turn. At a usage limit the next model of the user's order may go on with the task
+(handover.py, chat.py); the lead is told which one it was. When the lead itself is replaced, the tasks that ended stay with their results (told()). A tool may give up on a call that takes long, so a call answers after
 WAIT_SECONDS at the latest, and the lead waits again.
 """
 
@@ -68,6 +69,28 @@ TASK_FILES = {"none": "", "read": "You may read the files of the user's folder a
 TASK_COPY = ("You work in a copy of the folder, without git and other hidden parts. Mehteran puts your changes into the user's folder when you "
              "end; other models may change other files meanwhile.")
 CHANGED = "The files may have changed since then: read a file again before you rely on it or change it."
+
+
+def told(items: list[dict], room: int) -> str:
+    """The tasks of a lead that met its usage limit, for the one that takes over: each with its number, which a follow-up may name.
+    room: about the most characters of all results."""
+    return "\n\n".join(_result(n, item, min(RESULTS_LIMIT, room) // len(items)) for n, item in enumerate(items, 1))
+
+
+def _result(number: int, item: dict, limit: int) -> str:
+    """One task that ended, as the lead gets it, with at most `limit` characters of its text."""
+    before = list(dict.fromkeys(one["model"] for one in item.get("handovers") or []))
+    head = f"Task {number}, \"{item['title']}\", {item['model']}" + (f" (took over from {', '.join(before)} at its usage limit)" if before else "") + ": "
+    who, text = team.written(item) if item["status"] != "ok" else (item["model"], item["text"])
+    text = text[:limit] + ("\n[The rest was cut here.]" if len(text) > limit else "")
+    if item["status"] != "ok":
+        unsure = f" This step may have taken effect: {_name(item['unsure'])}. Look before it is done again." if item.get("unsure") else ""
+        return f"{head}no result. {item['error'] or 'It was stopped.'}{unsure}" + ("\n" + nodes.wrap_data(f"what {who} had written", text) if text else "")
+    changed = [_name(f["path"]) for f in item.get("changed") or []]
+    return (f"{head}done." + (f" It changed: {', '.join(changed)}." if changed else " It changed no file." if item["files"] == "edit" else "")
+            + "".join(f"\nNot put into the folder, because the file changed there too or is none that a task may change: {_name(f['path'])}. Its change:\n"
+                      + nodes.wrap_data(f"change of {f['path']}", f["diff"] or "(no text to show)") for f in item.get("left") or [])
+            + "\n" + nodes.wrap_data(f"result of {item['model']}", text))
 
 
 def prompt(item: dict, earlier: list[dict], resumed: bool, chars: int, attached: list[tuple[str, str]] = (), room: int = 0) -> str:
@@ -232,7 +255,7 @@ class Served(Serving):
         self.end = time.monotonic() + timeout - min(RESERVE_SECONDS, timeout / 4)
         self.apart, self.after, self.attachments = apart, after, attachments
         self.changed = threading.Condition(lock)
-        self.given: set[int] = set()  # the tasks whose results the lead has
+        self.given: set[int] = set(range(len(items)))  # the tasks whose results the lead has; those of a lead before it came with its prompt
         super().__init__(folder, lang, definitions(models, files, apart, attachments))
 
     def __exit__(self, *exc) -> None:
@@ -369,19 +392,7 @@ class Served(Serving):
             left = running()
             ended = [(n + 1, dict(self.items[n])) for n in mine if n not in left and n not in self.given]
             self.given.update(n - 1 for n, _ in ended)
-        parts = []
-        for number, item in ended:
-            head = f"Task {number}, \"{item['title']}\", {item['model']}: "
-            if item["status"] != "ok":
-                parts.append(f"{head}no result. {item['error'] or 'It was stopped.'}")
-                continue
-            limit = RESULTS_LIMIT // len(ended)
-            text = item["text"][:limit] + ("\n[The rest was cut here.]" if len(item["text"]) > limit else "")
-            changed = [_name(f["path"]) for f in item.get("changed") or []]
-            parts.append(f"{head}done." + (f" It changed: {', '.join(changed)}." if changed else " It changed no file." if item["files"] == "edit" else "")
-                         + "".join(f"\nNot put into the folder, because the file changed there too or is none that a task may change: {_name(f['path'])}. Its change:\n"
-                                   + nodes.wrap_data(f"change of {f['path']}", f["diff"] or "(no text to show)") for f in item.get("left") or [])
-                         + "\n" + nodes.wrap_data(f"result of {item['model']}", text))
+        parts = [_result(number, item, RESULTS_LIMIT // len(ended)) for number, item in ended]
         if left:
             parts.append(f"Still at work: {', '.join(str(n + 1) for n in left)}. Call {WAIT} for the results. A task that still runs when you "
                          "answer the user is stopped." + (" Change no file until then: one of them may change files."

@@ -656,17 +656,19 @@ class App:
             provider, model, _ = adapters.split(chosen)
             auto[kind] = {"name": chosen, **adapters.destination(provider, model, cfg["providers"].get(provider))} if chosen else None
         return {"providers": items, "order": adapters.order(states, user), "order_is_default": not user["order"],
-                "auto": auto, "unattended_subscriptions": user["unattended_subscriptions"]}
+                "auto": auto, "unattended_subscriptions": user["unattended_subscriptions"], "handover": user["handover"]}
 
     def providers_put(self, m, body) -> dict:
         """Saves the model order ({"order": [model]}), whether scheduled and batch runs may use a subscription
-        ({"unattended_subscriptions": bool}), and per tool "API key (billed)" and calls at once
+        ({"unattended_subscriptions": bool}), whether the order goes on for a model chosen by name at its usage limit in a chat
+        ({"handover": bool}), and per tool "API key (billed)" and calls at once
         ({"providers": {name: {api_key, concurrency}}}) in <data>/configurations/providers.toml."""
         user = adapters.read_settings(self.home)
-        if "unattended_subscriptions" in body:
-            if not isinstance(body["unattended_subscriptions"], bool):
-                raise HTTPError(400, t("bad_request"))
-            user["unattended_subscriptions"] = body["unattended_subscriptions"]
+        for key in ("unattended_subscriptions", "handover"):
+            if key in body:
+                if not isinstance(body[key], bool):
+                    raise HTTPError(400, t("bad_request"))
+                user[key] = body[key]
         if "order" in body:
             order = body["order"]
             if not isinstance(order, list) or len(order) > 20 or not all(

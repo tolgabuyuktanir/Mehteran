@@ -43,6 +43,8 @@ layout:                        # optional: where the editor draws each node
   save: {x: 648, y: 0}
 ```
 
+Top-level fields: `schema_version: 1`, `id`, `name`, `description`, `version`, `category`, `tier` (optional; `core`: the "Start here" group), `privacy` (optional; `local`: every model call of a run stays on this computer), `based_on`, `author`, `inputs`, `nodes`, `connections`, `outputs`, `layout`.
+
 `description` of a node (optional; a text or `{tr, en}`): what the step does, in one sentence. The Instructions section and the editor show it above the instruction. The engine ignores it. An edit in place, in the editor's field or by "Describe a change" that changes the instruction removes it, unless "Describe a change" also wrote a new one.
 
 `layout` is written by the visual editor: for each node, the position of its box in canvas pixels. Only node ids of the workflow, each with exactly `x` and `y`, whole numbers from −100000 to 100000. The engine ignores it. Without it, the editor places the boxes automatically in flow order; a flow that would be too small to read in one line goes in several rows, one under the other. The editor opens with the whole flow in sight; on a narrow screen it starts at the first step.

@@ -94,7 +94,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import addons, agents, asks, chat_code, chat_media, checkpoints, code_map, connections, copies, doc_search, folder_tools, guide_help, hooks, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team, toolstream
+from . import addons, agents, asks, chat_code, chat_media, checkpoints, code_map, connections, copies, doc_search, folder_tools, guide_help, handover, hooks, i18n, livelog, memory, nodes, offers, paths, project_chats, projects, pycode, schema, skills, team, toolstream
 from . import providers as adapters
 from .engine import RUN_ID_RE, RunError, model_context, new_run_id, safe_filename
 from .i18n import t
@@ -333,7 +333,7 @@ def _message(role: str, **fields) -> dict:
             "error_key": None, "error_params": None, "until": None, "files": [], "source": "", "seconds": None,
             "tools": [], "memory": [], "memory_left": 0, "team": None, "ask": False, "asks": [],
             "skills": [], "suggest": False, "guide": False, "offers": [], "hooks": [], "changes": None, "compact": False,
-            "blocked": False, "apart": False, "left": [], "others": None, **fields}
+            "blocked": False, "apart": False, "left": [], "others": None, "handovers": [], "unsure": "", **fields}
 
 
 def of_others(others: dict, note: str = OTHERS) -> str:
@@ -389,6 +389,22 @@ def _error(error) -> dict:
             "error_params": message.params if keyed else None}
 
 
+def _emptied(*files: Path) -> None:
+    """Empties files that the page may read at this moment: Windows does not remove such a file."""
+    for file in files:
+        if file.exists():
+            file.write_text("", encoding="utf-8")
+
+
+def _moved(value, place: str, where: str):
+    """A task, or a handover, of work in a copy: with the places of its files in the user's folder."""
+    if isinstance(value, str):
+        return value.replace(place, where)
+    if isinstance(value, dict):
+        return {key: _moved(one, place, where) for key, one in value.items()}
+    return [_moved(one, place, where) for one in value] if isinstance(value, list) else value
+
+
 def shown(message: dict) -> dict:
     """A message as the API gives it: `error` in the request language, without the key and its values. A reply that
     failed because a tool of Mehteran is missing offers that tool."""
@@ -440,6 +456,14 @@ class Turn:
         self.compact = False                    # the answer is a summary of the conversation ("/compact")
         self.commands: Path | None = None       # where its commands wait for the user's answer (command_guard.py)
         self.commands_spec: Path | None = None  # the rules that decide on them
+        self.order = ""              # the kind of `auto` that the user chose ("" for a model chosen by name): who may take over at a usage limit
+        self.handovers: list[dict] = []  # the models that met their usage limit in this turn (handover.record)
+        self.unsure = ""             # the step that kept another model from taking over (handover.unsure)
+        self.model_started = self.started  # when the model that works now began
+        self.reached = 0             # the last message sent while the turn ran that the model which took over got with its prompt
+        self.asks_before = 0         # the tasks that an earlier model of this turn gave
+        self.unchecked: list[dict] = []  # the files of the models before a handover that no hook has seen
+        self.noted = 0               # the handovers that the model's own session has heard of
 
     @property
     def unattended(self) -> bool:
@@ -891,7 +915,7 @@ class Chats:
                 raise FolderBusy([t("chat_folder_busy")])
             turn.copy = copies.Copy(self.home, turn.where, f"chat-{turn.conv_id}", place)
             turn.place = str(turn.copy.work)
-            (turn.folder / COPY).write_text(json.dumps({"root": str(turn.copy.root), "place": turn.place, "folder": turn.where}), encoding="utf-8")
+            self._mark(turn, root=str(turn.copy.root))
         turn.entry = checkpoints.begin(self.home, turn.place, turn.conv_id, turn.message_id)
         turn.phase = ""
         if turn.abort.is_set():
@@ -986,8 +1010,10 @@ class Chats:
                 data, message_id = json.loads(marker.read_text(encoding="utf-8")), int(marker.parent.name)
                 conv, messages = self._load(folder), list(self._read(folder))
                 asked = next(m for m in messages if m["id"] == message_id)
-                turn = Turn(folder.name, message_id, asked["model"], marker.parent, self._request(conv, asked["model"], False))
+                model = data["model"] if "model" in data else asked["model"]
+                turn = Turn(folder.name, message_id, model, marker.parent, self._request(conv, model, False))
                 turn.where, turn.place, left = data["folder"], data["place"], data.get("left") or []
+                turn.handovers = data.get("handovers") or []
                 if "root" in data:  # else its changes were in the folder already, and the copy was being removed
                     if Path(data["root"]).parent != copies._outside(self.home):
                         raise ValueError("not a place for copies")
@@ -999,6 +1025,7 @@ class Chats:
                 reply = next((m for m in messages if m["role"] == "assistant" and m["id"] > message_id), None)
                 if not reply:
                     reply = _message("assistant", model=turn.model, status="stopped", apart=True, text=cut_memory(self._streamed(turn)).replace(turn.place, turn.where))
+                    reply["handovers"] = _moved(turn.handovers, turn.place, turn.where)
                     reply["left"] = self._put_in(turn) if turn.copy else left
                     reply["changes"] = self._changed(turn)
                     reply["id"] = self._next_id(folder, conv)
@@ -1025,10 +1052,15 @@ class Chats:
     @staticmethod
     def _put_away(turn: Turn, left: list[dict]) -> None:
         """The copy goes. The marker says so first: what a killed process leaves of it would look like deleted files (_recover)."""
-        tmp = turn.folder / f"{COPY}.tmp"
-        tmp.write_text(json.dumps({"folder": turn.where, "place": turn.place, "left": left}), encoding="utf-8")
-        paths.replace(tmp, turn.folder / COPY)
+        Chats._mark(turn, left=left)
         turn.copy.drop()
+
+    @staticmethod
+    def _mark(turn: Turn, **more) -> None:
+        """What the next start needs when the process ends in the middle of a turn in a copy (_recover)."""
+        tmp = turn.folder / f"{COPY}.tmp"
+        tmp.write_text(json.dumps({"folder": turn.where, "place": turn.place, "model": turn.model, "handovers": turn.handovers, **more}), encoding="utf-8")
+        paths.replace(tmp, turn.folder / COPY)
 
     @staticmethod
     def _settle(turn: Turn) -> None:
@@ -1150,6 +1182,12 @@ class Chats:
             raise RunError([problem])
         return name
 
+    @staticmethod
+    def _order(asked: str) -> str:
+        """The kind of `auto` that the user asked for, or "" for a model chosen by name."""
+        name = asked or "auto"
+        return name if name in adapters.AUTO else ""
+
     def check(self, conv: dict, model, unattended: bool) -> str:
         """Everything that can refuse a turn before it starts (a schedule asks it too, when it is made). conv: a
         conversation as get() gives it. Returns the model. Raises RunError."""
@@ -1166,11 +1204,115 @@ class Chats:
             self._folder(conv["folder"])  # also at this time: the file may be older than the rule
             if access == "edit":
                 self._editable(conv["folder"])
-            if access == "edit" and conv.get("commands") == "manual" and not self.manual_of(adapters.split(resolved)[0]):
-                raise RunError([t("chat_manual_unsupported", name=adapters.split(resolved)[0])])  # it would change files without asking
-            if access == "edit" and conv["project"] and not project.get("commands") and self.runs_unasked(adapters.split(resolved)[0]):
-                raise RunError([t("chat_commands_off_unsupported", name=adapters.split(resolved)[0])])
+            if access == "edit" and (problem := self._unfit(conv, project if conv["project"] else None, adapters.split(resolved)[0])):
+                raise RunError([problem])
         return resolved
+
+    def _unfit(self, conv: dict, project: dict | None, provider: str) -> str | None:
+        """Why this provider's tool may not change files in this chat, or None."""
+        if conv.get("commands") == "manual" and not self.manual_of(provider):
+            return t("chat_manual_unsupported", name=provider)  # it would change files without asking
+        if project and not project.get("commands") and self.runs_unasked(provider):
+            return t("chat_commands_off_unsupported", name=provider)
+        return None
+
+    # --- a usage limit in the middle of the work (handover.py) ---
+    def _left(self, turn: Turn, where: Path, copied: str = "") -> list:
+        """[steps, unsure (_cut), text] of a task that was cut. where: the files of its call; copied: its copy of the folder."""
+        left = [*self._cut(where / "result.json"), self._partial(where)]
+        return _moved(left, copied, turn.place) if copied else left  # the lead and the user know the files by their place in the folder
+
+    def _task_over(self, turn: Turn, conv: dict, task: dict, limit: nodes.QuotaWait, where: Path, began: float, access: str, abort: threading.Event,
+                   copied: str = "", late: bool = False) -> bool:
+        """The model of a task met its usage limit: gives the task to the next one, as _hand_over() does it for the reply. where, copied: as in
+        _left. late: no time is left for another one."""
+        steps, unsure, text = self._left(turn, where, copied)
+        tried = {adapters.split(one["model"])[0] for one in task.get("handovers") or []} | {adapters.split(task["model"])[0]}
+        new = "" if unsure or late else self._successor(turn, conv, turn.request.narrow(access=access), task["model"], tried, access, turn.model)
+        with self.lock:
+            new = "" if abort.is_set() else new  # stopped meanwhile: nobody begins
+            if new:
+                task.setdefault("handovers", []).append(handover.record(task["model"], new, limit.until, began, text, steps))
+                task["model"] = new
+                task.pop("ran", None)
+            else:
+                task.update(text=text, **({"unsure": unsure} if unsure else {}))  # what it wrote is not lost for the lead
+        return bool(new)
+
+    def _successor(self, turn: Turn, conv: dict, request: Request, model: str, tried: set[str], access: str, lead: str = "") -> str:
+        """The model that goes on with the work of `model`, whose tool met its usage limit: the next one of the user's order that may do it,
+        or "". A model that the user chose by name is replaced only when the setting "handover" is on. Each tool is tried once. What a model
+        on this computer worked on does not leave the computer, and nothing paid is used, for nobody named the new model. lead: of a task, which
+        does not go to the lead's own model: the lead can do it itself."""
+        order = turn.order or ("auto" if adapters.read_settings(self.home)["handover"] else "")
+        if not order:
+            return ""
+        limited, project = self.engine.known_limits(), projects.find(self.home, conv["project"]) if conv["project"] else None
+        for name in self.engine.choose(request.narrow(allow_paid=frozenset()), order)[0]:
+            provider = adapters.split(name)[0]
+            if provider in tried or provider in limited or self.engine.is_local(model) and not self.engine.is_local(name):
+                continue
+            if access == "edit" and self._unfit(conv, project, provider) or lead and name.partition("@")[0] == lead.partition("@")[0]:
+                continue
+            return name
+        return ""
+
+    def _cut(self, result: Path) -> tuple[list[dict], str]:
+        """(the steps of the call that met the limit, as the user sees them; the one that may have taken effect without a result, or "")."""
+        steps = self._steps(self._outcome(result).get("steps"), toolstream.STEPS_NOTED)
+        found = handover.unsure(self._outcome(result).get("steps"))
+        name = connections.shown(self.home, str(found.get("name"))[:80]) if found else ""
+        return steps, f"{name}: {found['detail']}"[:300] if found and found.get("detail") else name
+
+    def _hand_over(self, folder: Path, turn: Turn, limit: nodes.QuotaWait, before: str = "", session: dict | None = None) -> bool:
+        """The turn's tool met its usage limit: makes the next model of the order that of the turn, and keeps what the earlier one did.
+        before: what the reply had already, which stays; session: of the tool, after it. False when nobody takes over; the reply then fails as the limit says."""
+        conv, old = self._load(folder), turn.model
+        if turn.abort.is_set():
+            raise nodes.Aborted()
+        steps, turn.unsure = self._cut(turn.result)
+        tried = {adapters.split(one["model"])[0] for one in turn.handovers} | {adapters.split(old)[0]}
+        new = "" if turn.unsure else self._successor(turn, conv, turn.request, old, tried, conv["access"])
+        if turn.abort.is_set():  # stopped meanwhile: nobody begins
+            raise nodes.Aborted()
+        if not new:
+            return False
+        if turn.kind == "plan":
+            try:
+                self._team_check(conv, turn.unattended)
+            except RunError:  # no team is left: the user hears of the limit, not of that
+                return False
+        left = handover.record(old, new, limit.until, turn.model_started, cut_memory(self._streamed(turn).removeprefix(before)), steps)
+        if turn.entry:  # its changes get an entry of their own; the undo of the message takes all
+            changed = checkpoints.of_entry(self.home, turn.place, self._next_entry(turn), checkpoints.MAX_FILES)
+            left.update(changed=changed[:handover.CHANGED_KEPT], total=len(changed))
+            turn.unchecked += changed
+        outcome, provider = self._outcome(turn.result), adapters.split(old)[0]
+        turn.blocked = turn.blocked or outcome.get("blocked") is True
+        began = outcome.get("session") or (session or {}).get("id")
+        if began != (conv["sessions"].get(provider) or {}).get("id"):
+            self._drop_session(provider, began)  # it began in this turn, and nothing continues it
+        _emptied(turn.stream, turn.result)
+        if before:
+            turn.stream.write_text(before, encoding="utf-8")
+        with self.lock:
+            turn.handovers.append(left)
+            turn.model, turn.model_started, turn.tools, turn.steps, turn.commands = new, time.time(), [], [], None
+            turn.request = turn.request.narrow(allow_paid=frozenset())
+            turn.reached, turn.asks_before = max(turn.live_messages, default=0), len(turn.asks)
+            turn.suggest = turn.suggest and self.engine.is_local(new) == self.engine.is_local(old)
+            if turn.team:
+                turn.team["lead"] = new
+            if self.engine.is_local(new) and not self.engine.is_local(old):  # from now on other chats count this turn as a local model's (_may_name)
+                self._rewrite(folder, [{**m, "model": new, "first": m.get("first") or m["model"]} if m["id"] == turn.message_id else m for m in self._read(folder)])
+        if turn.copy:
+            self._mark(turn, root=str(turn.copy.root))
+        if turn.ask:
+            try:
+                self._ask_check(conv, new, turn.unattended)
+            except RunError:  # the new model cannot lead, or there is nobody left to give a task to
+                turn.ask = False
+        return True
 
     def _upload(self, upload_id) -> Path:
         """The one file of an upload (web.App.upload made its folder), as App._upload_file finds it."""
@@ -1241,6 +1383,7 @@ class Chats:
             self._append(folder, conv, message)
             turn = self._begin(folder, message["id"], resolved, self._request(conv, asked, unattended), conv)
             turn.ask, turn.suggest, turn.compact, turn.apart = ask, message["suggest"], compact, apart
+            turn.order = self._order(asked)
             if team_mode:
                 turn.kind, turn.phase = "plan", "plan"
         self._start(turn)
@@ -1319,6 +1462,7 @@ class Chats:
             self._store(folder, conv)
             turn = self._begin(folder, messages[-1]["id"], lead, request)
             turn.kind, turn.phase = "team", "tasks"
+            turn.order = str(plan.get("order") or "")
             turn.team = {"lead": lead, "note": str(plan.get("note") or ""), "tasks": tasks}
         self._start(turn)
         return messages[-1]["id"]
@@ -1358,6 +1502,7 @@ class Chats:
             self._store(folder, conv)
             turn = self._begin(folder, messages[-1]["id"], lead, self._request(conv, lead, False))
             turn.kind, turn.phase = "team", "answer"
+            turn.order = str(done.get("order") or "")
             turn.team = {"lead": lead, "note": str(done.get("note") or ""), "tasks": tasks}
         self._start(turn)
         return messages[-1]["id"]
@@ -1396,11 +1541,11 @@ class Chats:
             dropped = messages.pop() if messages and messages[-1]["role"] == "assistant" else None
             if not messages or messages[-1]["role"] != "user":
                 raise RunError([t("chat_nothing_to_retry")])
-            edited, first = text is not None and text != messages[-1]["text"], messages[-1]["model"]
+            edited, first = text is not None and text != messages[-1]["text"], messages[-1].get("first") or messages[-1]["model"]
             if edited:
                 if not text.strip() and not messages[-1]["files"]:
                     raise RunError([t("chat_empty")])
-                messages[-1] = {**messages[-1], "text": text, "edited": True, "model": resolved}  # who gets this text (project_chats.py)
+                messages[-1] = {**messages[-1], "text": text, "edited": True, "model": resolved, **({"first": resolved} if "first" in messages[-1] else {})}  # who gets this text (project_chats.py)
             if dropped or edited:
                 self._rewrite(folder, messages)
                 # A tool session that saw the dropped reply (or the old text) would answer after it: it starts anew.
@@ -1414,7 +1559,7 @@ class Chats:
                 shutil.rmtree(folder / "files" / str(dropped["id"]), ignore_errors=True)
             asked = (model if isinstance(model, str) else "").strip() or conv["model"]
             turn = self._begin(folder, messages[-1]["id"], resolved, self._request(conv, asked, False), conv)
-            turn.apart = apart
+            turn.apart, turn.order = apart, self._order(asked)
             turn.ask = messages[-1]["ask"] is True and self.leads(resolved)
             turn.compact = messages[-1].get("compact") is True
             # the user's choice was made for the kind of model that was asked first (off at first for a local one)
@@ -1560,7 +1705,7 @@ class Chats:
             messages = [m for m in self._read(folder) if m["id"] > after]
         messages = self._shown(folder, messages)
         out = {"running": turn is not None, "text": "", "offset": max(0, offset), "activity": [], "steps": [], "model": "",
-               "started": None, "messages": messages, "apart": False, "phase": "", "phase_started": None, "quiet": False, "team": None, "asks": [], "hooks": []}
+               "started": None, "messages": messages, "apart": False, "phase": "", "phase_started": None, "quiet": False, "team": None, "asks": [], "hooks": [], "handovers": []}
         if turn is not None:
             out["live_input"] = turn.live_token()
             out["approvals"] = command_guard.pending(turn.commands) if turn.commands else []
@@ -1572,6 +1717,7 @@ class Chats:
             out.update(text=text, offset=next_offset, activity=self._tools(turn), steps=turn.steps, model=turn.model, started=turn.started,
                        apart=turn.apart, phase=turn.phase, phase_started=turn.phase_started, quiet=self._quiet(turn.model, turn.where))
             out["hooks"] = [dict(item) for item in turn.hooks.ran] if turn.hooks else []
+            out["handovers"] = _moved(turn.handovers, turn.place, turn.where) if turn.copy else list(turn.handovers)
             with self.lock:
                 out["asks"] = [dict(item) for item in turn.asks]  # a result is shown as soon as it is there
             for number, item in enumerate(out["asks"], 1):
@@ -1580,7 +1726,7 @@ class Chats:
                     item.update(written=len(written), tail=written[-TAIL:], quiet=self._quiet(item["model"], turn.where))
             if turn.team:  # the tasks as they stand: a result is shown while the others work
                 with self.lock:
-                    tasks = [{key: task.get(key) for key in ("id", "title", "model", "reason", "needs", "status", "started", "seconds", "error")}
+                    tasks = [{key: task.get(key) for key in ("id", "title", "model", "reason", "needs", "status", "started", "seconds", "error", "handovers")}
                              | ({"text": task["text"]} if task["text"] else {}) for task in turn.team["tasks"]]
                 for task in tasks:
                     if task["status"] == "running":  # what it has written so far, so that a slow task is not a silent one
@@ -1613,10 +1759,14 @@ class Chats:
             turn.tools = list(dict.fromkeys(connections.shown(self.home, str(name)[:80]) for name in found[:50]
                                             if name not in TASK_TOOLS))  # the tasks are shown instead
         if isinstance(steps, list):
-            turn.steps = [{"name": connections.shown(self.home, str(step.get("name"))[:80]), "detail": str(step.get("detail") or "")[:200],
-                           "at": step.get("at"), "seconds": step.get("seconds")}
-                          for step in steps[-toolstream.STEPS_KEPT:] if isinstance(step, dict) and step.get("name") not in TASK_TOOLS]
+            turn.steps = self._steps(steps, toolstream.STEPS_KEPT)
         return list(dict.fromkeys([*turn.given, *turn.tools]))
+
+    def _steps(self, steps, most: int) -> list[dict]:
+        """The last steps of a result.json as the user sees them."""
+        return [{"name": connections.shown(self.home, str(step.get("name"))[:80]), "detail": str(step.get("detail") or "")[:200],
+                 "at": step.get("at"), "seconds": step.get("seconds"), **({"tail": str(step["tail"])} if step.get("tail") else {})}
+                for step in (steps if isinstance(steps, list) else [])[-most:] if isinstance(step, dict) and step.get("name") not in TASK_TOOLS]
 
     # --- one turn, in its thread ---
     def _run(self, turn: Turn) -> None:
@@ -1642,10 +1792,12 @@ class Chats:
             print(f"[mehteran chat] {type(e).__name__}: {e}", flush=True)
             reply.update(status="failed", error=f"{type(e).__name__}: {e}"[:2000])
         reply["seconds"] = round(time.time() - turn.started, 1)
+        reply["model"], reply["handovers"], reply["unsure"] = turn.model, turn.handovers, turn.unsure
         reply["compact"] = turn.compact and reply["status"] == "ok" and bool(reply["text"].strip())
         reply["hooks"] = turn.hooks.ran if turn.hooks else []
         if turn.copy:
             reply["text"] = reply["text"].replace(turn.place, turn.where)
+            reply["handovers"], reply["unsure"] = _moved([turn.handovers, turn.unsure], turn.place, turn.where)
             reply["left"] = self._put_in(turn)
         reply["apart"] = turn.copy is not None
         reply["others"] = turn.others
@@ -1659,12 +1811,11 @@ class Chats:
             reply["asks"] = [{**{key: value for key, value in item.items() if key != "started"},
                               "status": "stopped" if item["status"] in ("waiting", "running") else item["status"]} for item in turn.asks]
         if turn.copy:  # the user knows the files by their place in the folder
-            reply["asks"] = [{key: value.replace(turn.place, turn.where) if isinstance(value, str) else value for key, value in item.items()}
-                             for item in reply["asks"]]
+            reply["asks"] = _moved(reply["asks"], turn.place, turn.where)
         if turn.team:  # what the team did, also when the turn failed or was stopped
             with self.lock:
                 state = "done" if reply["status"] == "ok" else reply["status"]
-                reply["team"] = {"status": state, "lead": turn.team["lead"], "note": turn.team["note"],
+                reply["team"] = {"status": state, "lead": turn.team["lead"], "order": turn.order, "note": turn.team["note"],
                                  "tasks": [{key: value for key, value in task.items() if key != "started"}
                                            for task in turn.team["tasks"]]}
         elif turn.kind == "plan" and reply["status"] != "ok":  # the lead's plan failed or was stopped
@@ -1674,7 +1825,7 @@ class Chats:
             with self.lock:
                 try:
                     conv = self._load(folder)
-                    missed = [mid for mid, marker in turn.live_messages.items() if not marker.is_file()]
+                    missed = [mid for mid, marker in turn.live_messages.items() if mid > turn.reached and not marker.is_file()]
                     if missed:
                         reply["live_unconfirmed"] = missed
                         if session is not None:
@@ -1718,9 +1869,10 @@ class Chats:
             out.append({"name": name, "size": size})
         return out
 
-    def _reply(self, folder: Path, turn: Turn, reply: dict) -> dict:
+    def _reply(self, folder: Path, turn: Turn, reply: dict) -> dict | None:
         """Fills the reply with the model's answer, and with the ones after it when hooks send the model back to work. Returns the
-        tool session to remember. A model that cannot go on (a usage limit) does not take back what it answered before: the reply says why."""
+        tool session to remember. At a usage limit the next model goes on (_hand_over). When none may, that does not take back what
+        was answered before: the reply says why."""
         conv = self._load(folder)
         asked = [m for m in self._read(folder) if m["id"] <= turn.message_id and m["role"] == "user"]
         work = folder / "work" / "hooks"  # the working folder of a hook in a chat without a folder
@@ -1734,7 +1886,11 @@ class Chats:
         while True:
             try:
                 answer, _, session = self._answer(folder, turn, more, session)
+                turn.noted = len(turn.handovers)
             except nodes.NodeError as e:
+                if isinstance(e, nodes.QuotaWait) and self._hand_over(folder, turn, e, f"{reply['text']}\n\n" if more else "", session):
+                    session = None
+                    continue
                 if not more:
                     raise
                 reply.update(_error(e))
@@ -1767,7 +1923,7 @@ class Chats:
             reply["offers"] = own
         elif offered and turn.suggest:
             reply["offers"] = offers.checked(self.home, offered, [o for m in self._read(folder) for o in m.get("offers") or []])
-        return {key: value for key, value in session.items() if key != "upto"}
+        return {key: value for key, value in session.items() if key != "upto"} if session else None
 
     def _checks(self, turn: Turn, answer: str, again: bool) -> list[str]:
         """Runs the hooks after an answer. What they change in the folder is an entry of its own, so that it does not count as the
@@ -1776,8 +1932,11 @@ class Chats:
         if turn.entry and turn.hooks.at("changed"):
             entry = self._next_entry(turn)
             files = checkpoints.of_entry(self.home, turn.place, entry, checkpoints.MAX_FILES)
-            if not again and turn.asks:  # tasks of other models have entries of their own
+            if not again and (turn.asks or turn.handovers):  # tasks, and the models before a handover, have entries of their own
                 files = (checkpoints.changes(self.home, turn.place, turn.conv_id, turn.message_id, checkpoints.MAX_FILES) or {"files": []})["files"]
+            elif turn.unchecked:  # of the model that corrected something for a hook until its limit
+                files = list({f["path"]: f for f in [*turn.unchecked, *files]}.values())
+            turn.unchecked = []
         if files:
             told = turn.hooks.changed(files)
         told += turn.hooks.end(answer, again)
@@ -1793,13 +1952,16 @@ class Chats:
         return entry
 
     def _answer(self, folder: Path, turn: Turn, more: list[dict], session: dict | None) -> tuple[str, dict, dict]:
-        """(the model's answer, the worker's result.json, the tool session to remember). more: the answers of this turn so far, each with
+        """(the model's answer, the worker's result.json, the tool session to remember). A model that took over is told what was done. more: the answers of this turn so far, each with
         what hooks said to it; session: the one after them, else that of the conversation."""
         conv = self._load(folder)
         provider, model, _ = adapters.split(turn.model)
         spec = self._spec(provider)
         last_user = max(turn.live_messages, default=turn.message_id) if more else turn.message_id
         messages = [m for m in self._read(folder) if m["id"] <= last_user]
+        if not more and turn.reached:  # the model that takes over gets what the user sent to the earlier one in the same message
+            sent = [m["text"] for m in self._read(folder) if turn.message_id < m["id"] <= turn.reached]
+            messages[-1] = {**messages[-1], "text": "\n\n".join(filter(None, [messages[-1]["text"], *sent]))}
         new = messages[-1]
         self._extract(folder, new, turn)
         project = projects.find(self.home, conv["project"]) if conv["project"] else None
@@ -1896,6 +2058,7 @@ class Chats:
         if runs_tools:
             context //= 2
         written = turn.stream.read_text(encoding="utf-8") if more else ""
+        told = handover.note(turn.handovers, memory.limit(context), asks.told(turn.asks[:turn.asks_before], memory.limit(context))) if turn.handovers else ""
         for attempt in (1, 2):
             facts = memory.load(self.home)
             chars = memory.limit(context)
@@ -1919,7 +2082,8 @@ class Chats:
             skills_seen = resume and known.get("skills") == projects.mark(known_skills)
             before = "\n\n".join(part for part in ("" if seen else block, "" if about_seen else about, "" if skills_seen else known_skills,
                                                    "" if offer_seen else offer, guide if style == "text" else "") if part)
-            built = build_prompt(rounds, new, style=style, memory_text=before,
+            hears = told and not (resume and more and turn.noted == len(turn.handovers))  # after a hook, its session knows it
+            built = build_prompt(rounds, {**new, "content": f"{new['content']}\n\n{told}"} if hears else new, style=style, memory_text=before,
                                  upto=known.get("upto") or 0 if resume else 0, context=context)
             session_id = known["id"] if resume else str(uuid.uuid4()) if spec.get("adapter") == "claude" else ""
             chat = {"system": CHAT_SYSTEM if together else f"{CHAT_SYSTEM} {connections.ALONE}", "access": access, "folder": where, "cwd": str(work),
@@ -2013,10 +2177,10 @@ class Chats:
 
     def _serve_asks(self, folder: Path, turn: Turn, conv: dict, attempt: int, timeout: float) -> asks.Served:
         models = self._ask_check(conv, turn.model, turn.unattended)
-        turn.asks_at = base = turn.folder / "asks" / str(attempt)
+        turn.asks_at = base = turn.folder / "asks" / (f"{len(turn.handovers)}-{attempt}" if turn.handovers else str(attempt))
         shutil.rmtree(base, ignore_errors=True)  # a retry: the earlier attempt's tasks
         with self.lock:
-            turn.asks.clear()
+            del turn.asks[turn.asks_before:]  # those of a model before a handover stay
         project = projects.find(self.home, conv["project"]) if conv["project"] else None
         lead = adapters.split(turn.model)[0]
         # The lead's call holds a place of its own tool and only waits: a task for the same tool takes none, or the two would
@@ -2036,22 +2200,63 @@ class Chats:
         attached = dict(list(attached.items())[-MAX_ATTACHED:])
 
         def one(item: dict, number: int, abort: threading.Event, seconds: float, stop: threading.Event) -> str:
-            name = item["model"]
-            request = self._given(turn.request, turn.model, name, "chat" if item["files"] == "none" else item["files"])
-            provider, own = adapters.split(name)[0], adapters.split(name)[0] == lead
-            if item["files"] == "edit" and project and not project.get("commands") and self.runs_unasked(provider):
-                raise RunError([t("chat_commands_off_unsupported", name=provider)])
-            while own and not places.acquire(timeout=0.2):
-                if abort.is_set() or stop.is_set():
-                    raise nodes.Aborted()
-            place = places if own else self._task_place(provider, abort, stop)
-            where = base / f"call-{number}"
+            end, where = time.monotonic() + seconds, base / f"call-{number}"
             before, copy = kept.get(item.get("continues") or 0) or {}, None
-            calls.append((provider, where / "result.json"))
+            access = "chat" if item["files"] == "none" else item["files"]
+
+            def enter() -> tuple[Request, threading.Semaphore | None]:
+                """The request of the task's model as it is now, and its place."""
+                provider = adapters.split(item["model"])[0]
+                request = self._given(turn.request, turn.model, item["model"], access)
+                if access == "edit" and project and not project.get("commands") and self.runs_unasked(provider):
+                    raise RunError([t("chat_commands_off_unsupported", name=provider)])
+                while provider == lead and not places.acquire(timeout=0.2):
+                    if abort.is_set() or stop.is_set():
+                        raise nodes.Aborted()
+                return request, places if provider == lead else self._task_place(provider, abort, stop)
+
+            def over(limit: nodes.QuotaWait, began: float) -> None:
+                """The next model of the order gets the task, or the limit is raised again: the time is short, or nobody may take over."""
+                if not self._task_over(turn, conv, item, limit, where, began, access, abort, str(copy.work) if copy else "", end - time.monotonic() < 10):
+                    raise nodes.Aborted() if abort.is_set() else limit
+                if where.exists():
+                    try:
+                        paths.replace(where, where.with_name(f"{where.name}-left-{len(item['handovers'])}"))
+                    except OSError:  # Windows: a program that the tool left behind still works there
+                        _emptied(where / "stream.txt", where / "result.json")
+
+            def entered() -> tuple[Request, threading.Semaphore | None]:
+                nonlocal before
+                while True:
+                    try:
+                        return enter()
+                    except nodes.QuotaWait as e:  # the limit was met since the task was given
+                        over(e, time.time())
+                        before = {}  # the session of the earlier task is of the other tool
+            request, place = entered()
 
             def work() -> str:
-                text, kept[number] = self._task(folder, turn, request, project, name, item, where, abort, seconds, stop, copy, before, attached)
-                return text
+                nonlocal request, place, before
+                while True:
+                    began, call = time.time(), (adapters.split(item["model"])[0], where / "result.json")
+                    calls.append(call)
+                    try:
+                        text, kept[number] = self._task(folder, turn, request, project, item["model"], item, where, abort, end - time.monotonic(), copy, before, attached)
+                        return text
+                    except nodes.Aborted:  # stopped in the middle: what it wrote, and a step that may have taken effect
+                        _, unsure, text = self._left(turn, where, str(copy.work) if copy else "")
+                        with self.lock:
+                            item.update({key: value for key, value in (("text", text), ("unsure", unsure)) if value})
+                        raise
+                    except nodes.QuotaWait as e:
+                        outcome = self._outcome(where / "result.json")
+                        over(e, began)
+                        calls.remove(call)  # its files moved away
+                        self._drop_session(call[0], outcome.get("session"))
+                        held, place, before = place, None, {}
+                        if held:
+                            held.release()
+                        request, place = entered()
 
             def put_in(note) -> None:
                 item.update(left=copy.put_in(note))
@@ -2114,7 +2319,7 @@ class Chats:
         return place
 
     def _task(self, folder: Path, turn: Turn, request: Request, project: dict | None, name: str, item: dict, where: Path,
-              abort: threading.Event, seconds: float, stop: threading.Event, copy: copies.Copy | None, before: dict,
+              abort: threading.Event, seconds: float, copy: copies.Copy | None, before: dict,
               attached: dict[str, Path]) -> tuple[str, dict]:
         """One task of asks.py: a call with the memory and no connections, with the folder when the chat has one, or with a copy of
         it. A fact for local models only goes to a task of a local-only chat: a result goes back to the lead. (the result, what a follow-up needs to go on). before: that of the task that this one continues; its session goes on
@@ -2142,7 +2347,7 @@ class Chats:
             system = base
             names = dict.fromkeys(name for one in [*([] if resume else earlier), item] for name in one.get("attachments") or [])
             texts = [(name, attached[name].read_text(encoding="utf-8")) for name in names]
-            prompt = "\n\n".join(part for part in ("" if resume else about, asks.prompt(item, earlier, resume, chars, texts, room)) if part)
+            prompt = "\n\n".join(part for part in ("" if resume else about, asks.prompt(item, earlier, resume, chars, texts, room), handover.note(item.get("handovers") or [], room)) if part)
             if "<data source=" in prompt:
                 prompt = f"{DATA_NOTE}\n\n{prompt}"
             for other in {turn.place, turn.where} - {"", place}:  # the lead names files by their place in its folder, or in the user's
@@ -2156,7 +2361,7 @@ class Chats:
                     system += "\n\n" + folder_tools.system(access, place, chars // 4)
                 chat["messages"] = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
             try:
-                text = self._call(folder, turn, prompt, chat, f"call-{attempt}", model=name, where=where, abort=abort, timeout=seconds, stop=stop, free=True, request=request)
+                text = self._call(folder, turn, prompt, chat, f"call-{attempt}", model=name, where=where, abort=abort, timeout=seconds, free=True, request=request)
                 break
             except nodes.NodeError:
                 if not (resume and self._outcome(where / "result.json").get("resume_failed") is True):
@@ -2175,11 +2380,11 @@ class Chats:
 
     def _call(self, folder: Path, turn: Turn, prompt: str, chat: dict, stem: str, model: str = "",
               where: Path | None = None, abort: threading.Event | None = None, timeout: float = 0,
-              stop: threading.Event | None = None, free: bool = False, request: Request | None = None) -> str:
+              free: bool = False, request: Request | None = None) -> str:
         """One model call, the way a run's step makes it (drafting.ask). run_dir is the conversation folder, so that
         the worker finds the data folder two levels above it. model, where: a team task's model and its own folder
-        (else the turn's). A task of asks.py also has its own abort, timeout (seconds), stop (ends
-        the wait for a free place) and free (it has its place already). request: of a task (else the turn's)."""
+        (else the turn's). A task of asks.py also has its own abort, timeout (seconds) and free (it has its
+        place already). request: of a task (else the turn's)."""
         request = request or turn.request
         cfg = self.engine.provider_cfg
         model, where = model or turn.model, where or turn.folder
@@ -2195,11 +2400,20 @@ class Chats:
                         refusal=lambda name: self.engine.refusal(request, name))
         path = where / "prompt.txt"
         path.write_text(prompt, encoding="utf-8")
-        return nodes.ask_model(ctx, path, stem, stop=stop, chat=chat)
+        return nodes.ask_model(ctx, path, stem, chat=chat)
 
     # --- team mode: the lead's two calls and the tasks ---
-    def _lead(self, folder: Path, turn: Turn, request: str, stem: str, stream: Path, result: Path,
-              shape: dict | None = None) -> str:
+    def _lead(self, folder: Path, turn: Turn, request, stem: str, stream: Path, result: Path, shape: dict | None = None) -> str:
+        """_lead_call(); at a usage limit the next model of the order is the lead. request(): the request as it is now."""
+        while True:
+            try:
+                return self._lead_call(folder, turn, request(), stem, stream, result, shape)
+            except nodes.QuotaWait as e:
+                if not self._hand_over(folder, turn, e):
+                    raise
+
+    def _lead_call(self, folder: Path, turn: Turn, request: str, stem: str, stream: Path, result: Path,
+                   shape: dict | None = None) -> str:
         """One call of the lead: the conversation and the memory as any turn sends them (no session of the tool: the
         whole context each time), then `request` after the user's message. No fact is proposed. shape: the JSON Schema
         of the answer (the plan), the answer format of a local model."""
@@ -2222,6 +2436,7 @@ class Chats:
         turn.memory_left = memory.sent(facts, self.engine.is_local(turn.model), chars)[1]
         block = memory.block(facts, self.engine.is_local(turn.model), propose=False, chars=chars)
         built = build_prompt(messages, messages[-1], style=style, memory_text=block, context=context)
+        request = "\n\n".join(filter(None, [handover.note(turn.handovers, chars), request]))
         work = folder / "work" / provider
         work.mkdir(parents=True, exist_ok=True)
         chat = {"system": CHAT_SYSTEM, "access": "chat", "folder": "", "cwd": str(work), "session": {"id": "", "resume": False},
@@ -2237,31 +2452,33 @@ class Chats:
     def _plan(self, folder: Path, turn: Turn) -> tuple[str, dict | None]:
         """(the reply's text, its `team`): the lead's own answer (status "alone"), or the note of a plan that waits.
         A plan that cannot be used is given back to the lead once, with what is wrong."""
-        conv = self._load(folder)
-        models = self._team_check(conv, turn.unattended)
-        names = [m["name"] for m in models]
-        request = team.plan_request(models)
+        conv, names = self._load(folder), []
+
+        def request() -> str:  # without the models of a tool that met its usage limit meanwhile
+            models = self._team_check(conv, turn.unattended)
+            names[:] = [m["name"] for m in models]
+            return team.plan_request(models)
         quiet = (turn.folder / "plan-stream.txt", turn.folder / "plan-result.json")  # JSON is not shown as a reply
         answer = self._lead(folder, turn, request, "plan-1", *quiet, shape=team.PLAN_SCHEMA)
         try:
             plan = team.read_plan(answer, names)
         except team.PlanError as e:
-            again = f"{request}\n\nYour previous answer was rejected: {e}\nAnswer again with the corrected JSON only."
+            wrong = str(e)
             try:
-                plan = team.read_plan(self._lead(folder, turn, again, "plan-2", *quiet, shape=team.PLAN_SCHEMA), names)
+                plan = team.read_plan(self._lead(folder, turn, lambda: f"{request()}\n\nYour previous answer was rejected: {wrong}\nAnswer again with the corrected JSON only.", "plan-2", *quiet, shape=team.PLAN_SCHEMA), names)
             except team.PlanError as e2:
                 raise nodes.NodeError(t("chat_team_plan_failed", error=str(e2)[:500])) from None
         if "answer" in plan:  # the lead needed no team: the reply says so
             return plan["answer"], {"status": "alone", "lead": turn.model, "note": "", "tasks": []}
         tasks = [{**task, "status": "waiting", "text": "", "error": "", "seconds": None} for task in plan["tasks"]]
-        return plan["note"], {"status": "proposed", "lead": turn.model, "note": plan["note"], "tasks": tasks}
+        return plan["note"], {"status": "proposed", "lead": turn.model, "order": turn.order, "note": plan["note"], "tasks": tasks}
 
     def _team(self, folder: Path, turn: Turn) -> str:
         """Runs the tasks of turn.team that wait, then the lead's answer from their results (it streams as the reply).
         A task that fails does not stop the others; a task that needs it is skipped. "Answer now" (turn.cut) ends the
         tasks that still run or wait. What a task wrote before it was ended or failed is kept for the lead. No text at
         all fails the turn. team_answer's turn has no task that waits."""
-        tasks = turn.team["tasks"]
+        tasks, conv = turn.team["tasks"], self._load(folder)
         seconds = min(team.TASK_SECONDS, self.engine.provider_cfg["general"].get("timeout", 1200))
         asked = next(m for m in self._read(folder) if m["id"] == turn.message_id)
         request = self._with_skills({**asked, "content": self._text(folder, asked)}, turn.model)["content"]
@@ -2286,13 +2503,23 @@ class Chats:
                     return
                 started = time.time()
                 set_task(task, status="running", started=started)
+                work_on(task, started)
+            finally:
+                done[task["id"]].set()
+
+        def work_on(task: dict, started: float) -> None:
+            """Does the task, at a usage limit with the next model of the order."""
+            began, again = started, True
+            while again:
+                again = False
                 where = turn.folder / "tasks" / task["id"]
                 where.mkdir(parents=True, exist_ok=True)
                 provider = adapters.split(task["model"])[0]
                 spec = self._spec(provider)
                 work = folder / "work" / provider
                 work.mkdir(parents=True, exist_ok=True)
-                prompt = team.task_prompt(request, task, by_id)
+                prompt = "\n\n".join(filter(None, [team.task_prompt(request, task, by_id),
+                                                   handover.note(task.get("handovers") or [], memory.limit(model_context(spec, adapters.split(task["model"])[1])))]))
                 chat = {"system": team.TASK_SYSTEM, "access": "chat", "folder": "", "cwd": str(work),
                         "session": {"id": "", "resume": False}, "stream": str(where / "stream.txt"),
                         "result": str(where / "result.json"), "unattended": False}
@@ -2308,12 +2535,16 @@ class Chats:
                 except nodes.Aborted:
                     set_task(task, status="stopped", text=self._partial(where), seconds=round(time.time() - started, 1))
                 except Exception as e:  # noqa: BLE001 - one task's failure is shown on that task
-                    set_task(task, status="failed", error=_error(e)["error"], text=self._partial(where),
+                    if isinstance(e, nodes.QuotaWait) and self._task_over(turn, conv, task, e, where, began, "chat", turn.cut):
+                        began, again = time.time(), True
+                        continue
+                    set_task(task, **({"status": "stopped"} if turn.cut.is_set() else {"status": "failed", "error": _error(e)["error"]}), text=self._partial(where),
                              seconds=round(time.time() - started, 1))
                 finally:
                     self._forget(provider, where / "result.json")
-            finally:
-                done[task["id"]].set()
+                    if again:  # the files of the one that takes over
+                        shutil.rmtree(where, ignore_errors=True)
+                        _emptied(where / "stream.txt", where / "result.json")  # Windows may keep a file that is being read
 
         waiting = [task for task in tasks if task["status"] == "waiting"]
         if waiting:
@@ -2321,11 +2552,11 @@ class Chats:
                 list(pool.map(one, waiting))
         if turn.abort.is_set():
             raise nodes.Aborted()
-        if not any(task["text"] for task in tasks):
+        if not any(team.written(task)[1] for task in tasks):
             raise nodes.NodeError(t("chat_team_all_failed"))
         with self.lock:
             turn.phase, turn.phase_started = "answer", time.time()
-        return self._lead(folder, turn, team.answer_request(tasks), "answer", turn.stream, turn.result)
+        return self._lead(folder, turn, lambda: team.answer_request(tasks), "answer", turn.stream, turn.result)
 
     @staticmethod
     def _outcome(result: Path) -> dict:
@@ -2378,7 +2609,7 @@ class Chats:
                 parts.append((folder / "turns" / str(message["id"]) / "hooks.txt").read_text(encoding="utf-8"))
         return "\n\n".join(parts)
 
-    def _remember(self, turn: Turn, facts: list[str], session: dict) -> list[dict]:
+    def _remember(self, turn: Turn, facts: list[str], session: dict | None) -> list[dict]:
         """Keeps the facts a reply proposed: [{id, text, suggested: True}]. Not for an unattended turn (nobody reads
         along), and not when the user turned proposals off (for every model, or for the models on this computer). A fact from a local-only conversation is kept as local.
         A proposed fact is saved switched off and waits for the user ("Save" under the reply): a file, a page or
@@ -2399,6 +2630,6 @@ class Chats:
             if fact["id"] in known:
                 continue
             saved.append({"id": fact["id"], "text": fact["text"], "suggested": True})
-        if session["memory_rev"] == before["rev"]:  # the session wrote these facts itself: it knows them
+        if session and session["memory_rev"] == before["rev"]:  # the session wrote these facts itself: it knows them
             session["memory_rev"] = memory.load(self.home)["rev"]
         return saved

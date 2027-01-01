@@ -801,7 +801,7 @@ function chatReply(m, facts) {
   const failed = m.status === "failed", now = Date.now() / 1000;
   const team = m.team && typeof m.team === "object" ? m.team : null;
   if (team && (team.status === "proposed" || team.status === "dismissed")) {
-    return h("article", {class: "chat-msg assistant", "data-id": m.id}, chatWho(m.model, chatTime(m.created), true), chatPlan(m));
+    return h("article", {class: "chat-msg assistant", "data-id": m.id}, chatWho(m.model, chatTime(m.created), true), chatHandovers(m.handovers || []), chatPlan(m));
   }
   // a fact removed since is not shown; one the user saved since is no longer suggested
   const memo = (m.memory || []).filter((f) => !facts || facts.has(f.id))
@@ -817,11 +817,12 @@ function chatReply(m, facts) {
     team && team.status === "alone" ? h("p", {class: "small muted chat-team-alone"}, musician("mehterbasi"), S("chat_team_alone")) : null,
     // a summary ("/compact"): the models get it instead of the turns before it
     m.compact ? h("p", {class: "small chat-compact-note"}, icon("documents"), h("span", {}, S("chat_compact_done"))) : null,
-    m.apart ? chatApart() : null, body,
+    m.apart ? chatApart() : null, chatHandovers(m.handovers || []), body,
     m.status === "stopped" ? h("p", {class: "small muted chat-stopped"}, "■ " + S("chat_stopped")) : null,
     failed ? h("div", {class: "notice bad chat-error"}, m.error || S("chat_failed"),
-      m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null) : null,
-    !failed && m.error ? h("p", {class: "small warn-text"}, S("hook_model_stopped", {error: m.error})) : null,  // after a check: the reply stands
+      m.until > now ? h("div", {class: "small"}, h("span", {"data-until": m.until}, S("resets_in", {time: duration(now, m.until)}))) : null,
+      chatUnsure(m.unsure)) : null,
+    !failed && m.error ? [h("p", {class: "small warn-text"}, S("hook_model_stopped", {error: m.error})), chatUnsure(m.unsure)] : null,  // after a check: the reply stands
     m.live_unconfirmed?.length ? h("p", {class: "small warn-text"}, S("chat_live_unconfirmed", {count: m.live_unconfirmed.length})) : null,
     (m.hooks || []).length ? chatHooks(m.hooks) : null, chatLeft(m.left || []), chatMade(m), chatChanges(m),
     (m.offers || []).map((o) => (o.kind === "packages" ? chatPythonOffer(o.names, m) : o.kind === "tool" && o.id === "python" ? chatPythonOffer(CHAT_PACKAGES, m, true) : o.kind === "tool" ? chatToolOffer(o.id) : o.kind === "connection" ? chatConnectionOffer(o.id) : o.kind === "addon" ? chatAddonOffer(o) : o.kind === "skill" ? chatSkillOffer(o) : o.kind === "hook" ? chatHookOffer(o) : o.kind === "remove" ? chatRemoveOffer(o) : chatWorkflowOffer(o.id, m.id))),
@@ -924,6 +925,31 @@ const chatFileUrl = (id, name, download) => `/api/chat/${chat.conv.id}/files/${i
 // Another chat was changing the folder, so this reply worked in a copy; and its changes that were not put in, each with its lines.
 // This reply's own version of such a file is among its files (chatMade).
 const chatApart = () => h("p", {class: "small chat-compact-note chat-apart"}, icon("documents"), h("span", {}, S("chat_apart")));
+// A tool met its usage limit and the next model of the order went on (handover.py): who, and folded under it what the first one had
+// done. part: in a task, whose folds stay open when the list is drawn again (chatParts).
+function chatHandovers(list, part = false) {
+  const now = Date.now() / 1000;
+  const name = (model) => {
+    const provider = chatProvider(model), rest = String(model || "").split("@")[0].split("/").slice(1).join("/");
+    return [provider ? provider.label || provider.name : model, rest].filter(Boolean).join(" · ");
+  };
+  return list.map((one, i) => {
+    const steps = one.steps || [], changed = one.changed || [], did = Boolean(one.text) || steps.length > 0 || changed.length > 0;
+    const line = [icon("order"), h("span", {}, one.seconds >= 1 && (did || one.seconds >= 2) ? S("chat_handover", {model: name(one.model), next: name(one.to), time: duration(1, 1 + one.seconds)})
+      : S("chat_handover_start", {model: name(one.model), next: name(one.to)}),
+    one.until > now ? h("span", {class: "until", "data-until": one.until}, S("resets_in", {time: duration(now, one.until)})) : null)];
+    if (!did) return h("p", {class: "small chat-handover"}, line);
+    const md = one.text ? chatCodeBars(Markdown.render(one.text)) : null;
+    if (md) md.classList.add("chat-md");
+    return h("details", {class: "small chat-handover" + (part ? " chat-task-more" : ""), "data-part": part ? "handover" + i : null}, h("summary", {}, line),
+      steps.length ? h("ol", {class: "plain chat-steps"}, steps.map((step) => h("li", {class: "chat-step"},
+        h("span", {class: "chat-step-mark", "aria-hidden": "true"}, step.seconds == null ? "?" : "✓"), h("b", {}, step.name),
+        step.detail ? h("span", {class: "chat-step-detail", dir: "auto"}, step.detail) : null))) : null,
+      changed.length ? h("p", {class: "chat-handover-files"}, S("changes_title"), ": ", changed.slice(0, 20).flatMap((f, n) => [n ? ", " : null, h("span", {class: "mono", dir: "ltr"}, f.path)]),
+        one.total > 20 ? " · " + S("changes_more", {count: one.total - 20}) : null) : null, md);
+  });
+}
+const chatUnsure = (step) => (step ? h("p", {class: "small chat-unsure"}, S("chat_handover_unsure", {step})) : null);
 const chatLeft = (left) => left.map((f, i) => h("details", {class: "chat-task-more chat-task-left", "data-part": "left" + i},
   h("summary", {}, S("chat_task_left"), " ", h("span", {class: "mono", dir: "ltr"}, f.path)),
   h("div", {class: "change-diff"}, projectDiff(f.path, f.diff ? f.diff.split("\n").slice(2) : []))));
@@ -1144,13 +1170,13 @@ function chatTask(task, titles, {number, results, full} = {}) {
         h("span", {class: "chip", dir: "auto"}, name))) : null,
       (task.changed || []).length ? h("p", {class: "small muted chat-task-changed"}, S("chat_task_changed"), " ", task.changed.map((f) =>
         h("span", {class: "chip mono", dir: "ltr"}, f.path))) : null,
-      chatLeft(task.left || []),
-      (results || st === "failed") && task.error ? h("div", {class: "notice bad small chat-error"}, task.error) : null));
+      chatHandovers(task.handovers || [], true), chatLeft(task.left || []),
+      (results || st === "failed") && task.error ? h("div", {class: "notice bad small chat-error"}, task.error, chatUnsure(task.unsure)) : null));
 }
 
 // The answers and questions of a task list that the user opened, and where the keyboard is in them: chatOpenAgain opens
 // them in the same list drawn again (a task's state changed, or the reply ended), with the fold around them.
-const chatParts = (el) => new Map([...el.querySelectorAll(".chat-task-more[data-part]")]
+const chatParts = (el) => new Map([...el.querySelectorAll(".chat-tasks .chat-task-more[data-part]")]
   .map((d) => [d.dataset.part + [...d.closest(".chat-tasks").children].indexOf(d.closest(".chat-task")), d]));
 const chatOpenParts = (el) => [...chatParts(el)].map(([key, d]) => ({key, open: d.open, held: d.firstChild === document.activeElement}))
   .filter((part) => part.open || part.held);
@@ -1376,13 +1402,14 @@ function chatStreamUpdate(st) {
     const body = h("div", {class: "chat-stream-body"}, marchingBand());
     const tools = h("div", {class: "small muted chat-meta", hidden: true});
     const who = h("div", {class: "chat-who-slot"});
+    const handed = h("div", {class: "chat-handed", hidden: true});
     const phase = h("p", {class: "chat-team-phase", hidden: true});
     const team = h("div", {class: "chat-team-run", hidden: true});
     const asks = h("div", {class: "chat-team-run", hidden: true});
     const hooks = h("div", {class: "chat-team-run", hidden: true});
     const approvals = h("div", {class: "chat-approvals", hidden: true});
-    chat.stream = {el: h("article", {class: "chat-msg assistant streaming", "aria-busy": "true"}, who, phase, team, asks, body, hooks, tools, approvals),
-      who, phase, team, asks, hooks, body, tools, approvals, waiting: bandThinking(), model: null, lead: false, used: "", step: "", teamKey: "", asksKey: "", hooksKey: "",
+    chat.stream = {el: h("article", {class: "chat-msg assistant streaming", "aria-busy": "true"}, who, handed, phase, team, asks, body, hooks, tools, approvals),
+      who, handed, overs: 0, phase, team, asks, hooks, body, tools, approvals, waiting: bandThinking(), model: null, lead: false, used: "", step: "", teamKey: "", asksKey: "", hooksKey: "",
       approvalsKey: ""};
     chat.col.appendChild(chat.stream.el);
   }
@@ -1395,8 +1422,15 @@ function chatStreamUpdate(st) {
     if (st.apart) s.who.append(chatApart());
     if (!lead) $("#chat-live").textContent = S("chat_writing", {model: st.model || S("chat_model_unknown")});
   }
+  const overs = st.handovers || [], fresh = overs.length !== s.overs;
+  if (fresh) {
+    s.overs = overs.length;
+    s.handed.hidden = false;
+    fill(s.handed, chatHandovers(overs));
+    $("#chat-live").textContent = s.handed.lastElementChild.querySelector("span").textContent;
+  }
   chatTeamUpdate(s, st);
-  const asks = st.asks || [], asksKey = asks.map((a) => a.status).join("|");
+  const asks = st.asks || [], asksKey = asks.map((a) => a.status + (a.handovers || []).length).join("|");
   if (asksKey !== s.asksKey) {  // open while a question waits for its answer, then as the user left it
     const box = s.asks.firstChild, open = box ? box.open : true, kept = chatOpenParts(s.asks);
     s.asksKey = asksKey;
@@ -1435,8 +1469,8 @@ function chatStreamUpdate(st) {
     s.tools.hidden = !(st.activity || []).length && !steps.length;
     fill(s.tools, chatSteps(st.activity || [], steps, Boolean(s.tools.querySelector("details")?.open)));
   }
-  // The turn started again on the server (a session that could not be resumed): its text from the start.
-  if (st.offset < chat.offset) {
+  // The turn started again on the server (a session that could not be resumed, or another model took over): its text from the start.
+  if (st.offset < chat.offset || fresh && chat.offset) {
     Object.assign(chat, {offset: 0, text: "", shown: 0});
     fill(s.body, marchingBand());
     return;
@@ -1453,7 +1487,7 @@ function chatStreamUpdate(st) {
 // a new phase is said to a screen reader, the ticking time of a task and its growing text are not.
 function chatTeamUpdate(s, st) {
   const tasks = (st.team && st.team.tasks) || [], titles = new Map(tasks.map((t) => [t.id, t.title]));
-  const key = [st.phase, ...tasks.map((t) => t.status)].join("|");
+  const key = [st.phase, ...tasks.map((t) => t.status + (t.handovers || []).length)].join("|");
   if (key === s.teamKey) { chatTeamLive(s.team, tasks); return; }
   s.teamKey = key;
   const done = tasks.filter((t) => t.status !== "waiting" && t.status !== "running").length;

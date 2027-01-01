@@ -160,7 +160,7 @@ Each tool has a limit for calls at once, over all chats and runs (`concurrency`:
 
 A task gives no tasks, so it never waits for another one while it holds a place. Each place therefore becomes free again. The price is that a tool can have more calls at once than its limit, but the leads among them only wait. A lead without a task is not counted: it will end or give a task.
 
-A tool that has reached its usage limit is refused at once, before the task waits for a place. A task that finds no place in its time fails with "… is busy with other calls", and the lead goes on without it.
+A tool that has reached its usage limit is refused at once, before the task waits for a place. The task then goes to another model when it may, and that one waits for a place of its own tool ([Handover](handover.md#in-a-team)). A task that finds no place in its time fails with "… is busy with other calls", and the lead goes on without it.
 
 ## Which models the lead can choose
 

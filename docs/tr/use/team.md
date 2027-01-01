@@ -8,6 +8,7 @@
 - **Görev ne alır**: belleğinizi ve Mehterbaşının onun için seçtiği ekli dosyaları.
 - **Ne görürsünüz**: yanıtın üstünde her görevin modelini, sonucunu ve değiştirdiği dosyaları. Tek bir **Geri al**, mesajın değiştirdiği her şeyi geri alır.
 - **Maliyet**: her görev bir model çağrısıdır ve kullanım sınırınızdan düşer. Bir mesajda en çok 8 görev olur.
+- **Görevde kullanım sınırı**: otomatik seçimde görevi ya da Mehterbaşı'nın işini başka bir model sürdürür. [Ayrıntılar](usage-limits.md#sohbette-ve-takımda).
 - **Araç kullanamayan bir model** takımı planla yönetir: en çok 4 görev, yalnızca **Yalnızca sohbet** ile, ve siz **Planı başlat**'ı seçene kadar hiçbir şey gönderilmez.
 - Takım, kullanabileceğiniz en az iki model gerektirir. Zamanlanmış bir mesajın takımı olmaz.
 

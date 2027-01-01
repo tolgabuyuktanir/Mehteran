@@ -201,13 +201,19 @@ def task_prompt(request: str, task: dict, done: dict[str, dict]) -> str:
                               title=task["title"], instruction=task["instruction"])
 
 
+def written(task: dict) -> tuple[str, str]:
+    """(who wrote it, the text) of a task that ended, also of one in asks.py: when its model left nothing, what the last model before a handover had."""
+    every = [(task["model"], task["text"]), *((one["model"], one["text"]) for one in reversed(task.get("handovers") or []))]
+    return next((one for one in every if one[1].strip()), every[0])
+
+
 def answer_request(tasks: list[dict]) -> str:
     """The end of the lead's last prompt: every result as data (one that was cut off says so), and the tasks that
     gave none."""
     def label(task: dict) -> str:
         cut = "" if task["status"] == "ok" else "unfinished, cut off before its end: "
-        return f"{cut}result of the task '{task['title']}' ({task['model']})"
+        return f"{cut}result of the task '{task['title']}' ({written(task)[0]})"
 
-    blocks = "\n".join(nodes.wrap_data(label(task), task["text"][:RESULT_LIMIT]) for task in tasks if task["text"])
-    missing = [task["title"] for task in tasks if not task["text"]]
+    blocks = "\n".join(nodes.wrap_data(label(task), written(task)[1][:RESULT_LIMIT]) for task in tasks if written(task)[1])
+    missing = [task["title"] for task in tasks if not written(task)[1]]
     return ANSWER_REQUEST.format(blocks=blocks, missing=ANSWER_MISSING.format(titles="; ".join(missing)) if missing else "")

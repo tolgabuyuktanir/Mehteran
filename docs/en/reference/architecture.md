@@ -73,7 +73,7 @@ The database holds only what a run needs to go on. Chats are plain text files: y
 |---|---|---|
 | The page | Nothing is lost | The reply and the runs go on in the server; messages that still waited in the queue of the page are gone |
 | The tool, with an error | The reply or the step fails with the text of the tool | A step is tried again as often as its `retries` say |
-| The tool, at its usage limit | The reply fails and says until when; a step waits | An `auto` step goes on with the next model at once |
+| The tool, at its usage limit | With `auto` the next model goes on, in a chat and in a step ([Handover](handover.md)) | With a model chosen by name the reply ends and says until when; a step waits |
 | The worker | The reply or the step fails with the exit code | The same as for the tool |
 | The server, during a reply | After the start, the message has no reply | On macOS and Linux the worker sees it within a second and ends the tool; on Windows a job object does this. **Try again** answers the message. Changes in the folder stay |
 | The server, while a second chat works in a copy | A stopped reply with the changes of the copy | The changes come into the folder by the usual rules, with their undo |

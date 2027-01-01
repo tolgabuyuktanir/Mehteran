@@ -10,6 +10,8 @@ A chat and a project also have `commands` (`""`, `plan`, `manual`, `ask` for "Ac
 
 A reply that worked in a copy, because another chat changed files in the same folder, has `apart: true`; `GET .../state` has it too while the reply is written. `left` is a list of `{path, diff}`: the changes that were not put into the folder. The reply's own version of these files is in its `files`. See [Parallel work from the inside](parallel-work.md#a-second-chat-in-the-same-folder).
 
+A reply that changed its model at a usage limit has `handovers`; `GET .../state` has it too. A reply or a task that nobody could take over, because a step was still open, has that step in `unsure`. The items of `asks` and the tasks of `team` have both fields too. `GET /api/providers` gives the setting as `handover`, and `PUT /api/providers` `{"handover": true}` changes it. It is kept in `configurations/providers.toml`. See [Handover at a usage limit](handover.md#what-you-see).
+
 A reply whose model was told what other chats had changed in the folder has `others`: `{files: [{path, kind}], total, private}`, else `null`. `kind` is `added`, `changed` or `deleted`. `files` has at most 200 files; `total` also counts those whose names were not given. `private: true` means that a model outside this computer may not get these names. See [What the chats hear of each other](parallel-work.md#what-the-chats-hear-of-each-other).
 
 ## Connections

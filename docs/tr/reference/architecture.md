@@ -73,7 +73,7 @@ Veritabanında yalnızca bir çalıştırmanın sürmesi için gerekenler vardı
 |---|---|---|
 | Sayfa | Hiçbir şey kaybolmaz | Yanıt ve çalıştırmalar sunucuda sürer; sayfanın kuyruğunda bekleyen mesajlar gider |
 | Araç, hatayla | Yanıt ya da adım, aracın metniyle başarısız olur | Adım, `retries` değeri kadar yeniden denenir |
-| Araç, kullanım sınırında | Yanıt başarısız olur ve sınırın ne zaman kalkacağını söyler; adım bekler | `auto` adımı hemen sıradaki modelle sürer |
+| Araç, kullanım sınırında | `auto` ile sohbette de adımda da sıradaki model sürdürür ([Devir](handover.md)) | Adıyla seçilen modelde yanıt biter ve sınırın ne zaman kalkacağını söyler; adım bekler |
 | İşçi | Yanıt ya da adım, çıkış koduyla başarısız olur | Araçtaki gibi |
 | Sunucu, yanıt yazılırken | Açılıştan sonra mesajın yanıtı yoktur | macOS ve Linux'ta işçi bunu bir saniye içinde görür ve aracı bitirir; Windows'ta bunu bir iş nesnesi yapar. **Yeniden dene** mesajı yanıtlatır. Klasördeki değişiklikler kalır |
 | Sunucu, ikinci sohbet kopyada çalışırken | Kopyadaki değişiklikleri gösteren durdurulmuş bir yanıt | Değişiklikler her zamanki kurallarla ve geri almasıyla klasöre gelir |
