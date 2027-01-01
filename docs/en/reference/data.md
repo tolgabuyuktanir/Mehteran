@@ -28,6 +28,6 @@ The workflows use Mehteran's own adapters (`mehteran/providers/`, see [AI tools]
 
 1. `MEHTERAN_CONFIG`, when it is set;
 2. else `<data>/configurations/config.toml`;
-3. else the `config.toml` in the code folder, which an older Mehteran with the book translation read (read only, for older installations; when `<data>/configurations/config.toml` exists, that one wins).
+3. else the `config.toml` in the code folder, which an older Mehteran read (read only, for older installations; when `<data>/configurations/config.toml` exists, that one wins).
 
 Mehteran never writes these files. A section named like an adapter (`claude`, `chatgpt`, `antigravity`, `gemini`) is skipped, except in `MEHTERAN_CONFIG`, where a provider wins over the adapter of the same name (the tests use it for a fake tool). A missing or broken file gives only the adapters and the defaults (`timeout` 1200, `retries` 1, `quota_wait_minutes` 30, `quota_max_hours` 24). Sign-ins are kept by the tools themselves, in their own folders.

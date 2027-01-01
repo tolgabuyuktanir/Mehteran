@@ -24,7 +24,7 @@ Son güncelleme: 2027-01-02 · Dal: `main`
   - Kullanım sınırında devir ([0007](decisions/0007-handover-at-a-usage-limit.md)): bir araç sınırına ulaşınca yanıtı, takım görevini ya da Mehterbaşı'nın işini sıradaki sonraki model sürdürür. Adıyla seçilen model için Kurulum'da ayrı bir ayar vardır. Kuralları ve iç yapısı: [Kullanım sınırında devir](tr/reference/handover.md). Gerçek bir kullanım sınırıyla denenmedi.
   - Başvuru sayfalarında iki dilde 16 hareketli çizim (`scripts/docs_figures.py`); uygulamadaki kılavuz da gösterir. Mimari sayfası genişledi: bir mesajın yolu, süreçler, durumun yeri, erken bitişler, haklar. Güvenlik sayfasında komut kararının sırası.
   - Mehteran'la gelen 4 beceri, 2 eklenti ve 10 hazır kanca.
-  - Belge sitesi yeniden düzenlendi: üst çubukta üç bölüm (Kılavuz, Nasıl çalışır?, Başvuru), çizimli bir ilk sayfa ve sürüm menüsü; 0.4.1 belgeleri sitenin içinde. Kitap çevirisi sayfası kaldırıldı.
+  - Belge sitesi yeniden düzenlendi: üst çubukta üç bölüm (Kılavuz, Nasıl çalışır?, Başvuru), çizimli bir ilk sayfa ve sürüm menüsü; 0.4.1 belgeleri sitenin içinde. Kaldırılan kitap çevirisi uygulamasını anlatan metinler belgelerden çıktı.
 
 ## Sırada
 
