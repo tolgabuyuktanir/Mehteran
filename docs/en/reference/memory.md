@@ -1,6 +1,8 @@
 # Memory: how it works
 
-This page describes the shared memory of [Chat](../use/memory.md) from the inside: what is stored, how a fact comes in, and what each model call receives. The code is `mehteran/memory.py`; the callers are `mehteran/chat.py`, `mehteran/asks.py`, `mehteran/engine.py` and `mehteran/nodes.py`.
+This page describes the [shared memory](../use/memory.md) from the inside: what is stored, how a fact comes in, and what each model call receives.
+
+**In the architecture:** beside the way of a request; the orchestration puts it into each call ([the parts](architecture.md#the-parts)). **Code:** `mehteran/memory.py`, called by `mehteran/chat.py`, `mehteran/asks.py`, `mehteran/engine.py` and `mehteran/nodes.py`.
 
 ## The idea
 

@@ -4,6 +4,7 @@ import useBrokenLinks from "@docusaurus/useBrokenLinks";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import Layout from "@theme/Layout";
 import ProductTour, {STOPS} from "../components/ProductTour";
+import RequestPlayer from "../components/RequestPlayer";
 
 const TITLE = {en: "Chat, projects and AI workflows on your own computer", tr: "Kendi bilgisayarınızda sohbet, projeler ve yapay zekâ iş akışları"};
 const DESCRIPTION = {
@@ -11,7 +12,7 @@ const DESCRIPTION = {
   tr: "Mehteran, zaten kullandığınız yapay zekâ araçlarını bilgisayarınızda bir araya getirir: Claude Code, Codex, Antigravity CLI ve yerel modeller. Hepsiyle tek bir sohbette konuşun, projelerinizi kendi klasörlerinizde yürütün, tekrarladığınız işi iş akışına çevirin. API faturası yok, kendi hesabı yok.",
 };
 
-const SECTIONS = ["start", "chat", "features", "how", "tour", ...STOPS.map((stop) => `tour-${stop}`), "tools", "workflow-tour", "templates", "results", "privacy"];
+const SECTIONS = ["start", "chat", "way", "features", "how", "tour", ...STOPS.map((stop) => `tour-${stop}`), "tools", "workflow-tour", "templates", "results", "privacy"];
 
 // The start page keeps its two languages side by side, so that a change of one shows the other to change.
 const useLocale = () => useDocusaurusContext().i18n.currentLocale;
@@ -162,6 +163,18 @@ export default function Home() {
                 <Link to="/docs/use/toolbox/"><En>The toolbox</En><Tr>Araç kutusu</Tr></Link>
               </article>
             </div>
+          </div>
+        </section>
+        <section className="band" id="way">
+          <div className="wrap">
+            <div className="section-head">
+              <span className="eyebrow"><En>Orchestration</En><Tr>Orkestrasyon</Tr></span>
+              <En><h2>It plays nothing itself. It gives the sign.</h2></En>
+              <Tr><h2>Kendisi çalmaz. İşareti verir.</h2></Tr>
+              <En><p>A mehter is the Ottoman military band, and Mehteran leads your AI tools like one. Your order and your rules decide which tool may work, which one begins, and which one goes on when a usage limit is reached. <Link to="/docs/reference/architecture/">See the architecture</Link></p></En>
+              <Tr><p>Mehter, Osmanlı askerî bandosudur; Mehteran da yapay zekâ araçlarınızı böyle bir takım gibi yönetir. Hangi aracın çalışabileceğine, hangisinin başlayacağına ve kullanım sınırında hangisinin süreceğine sizin sıranız ve kurallarınız karar verir. <Link to="/docs/reference/architecture/">Mimariye bakın</Link></p></Tr>
+            </div>
+            <RequestPlayer lang={locale} />
           </div>
         </section>
         <section className="band" id="features">

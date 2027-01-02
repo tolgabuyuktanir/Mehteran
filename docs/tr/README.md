@@ -2,7 +2,11 @@
 
 [Sohbet başlatın](use/chat.md) · [Proje oluşturun](use/projects.md) · [İlk iş akışınızı çalıştırın](use/run-a-workflow.md) · [Sorun giderin](help/troubleshooting.md)
 
-Mehteran'ı kurmak, yapay zekâ araçlarınızı bağlamak, sohbet etmek, projelerinizi yürütmek, iş akışlarını çalıştırmak ve oluşturmak için gereken her şey. Bütün ayrıntılar, API ve iç yapı [ayrıntılı başvuru belgesinde](reference/web-interface.md).
+Belgeler üç bölümdür:
+
+- **Kılavuz**: Mehteran'ı kurmak, yapay zekâ araçlarınızı bağlamak, sohbet etmek, projelerinizi yürütmek, iş akışlarını çalıştırmak ve oluşturmak.
+- **Teknik**: Mehteran içeride nasıl çalışır? [Mimari](reference/architecture.md) ile başlar ve bir isteği, mesajınızdan sonucuna kadar izler.
+- **Başvuru**: bütün ayarlar, alanlar, komutlar ve sınırlar; örneğin [web arayüzü](reference/web-interface.md) ve [iş akışı dosyası](reference/workflow-file.md).
 
 **0.5.0 sürümünde yeni:** [işin sonraki modele devri](reference/handover.md), [aynı klasörde birkaç sohbet](reference/parallel-work.md), [hazır beceri, eklenti ve kanca kitaplığı](use/toolbox.md#mehteranla-gelenler) ve [hareketli çizimlerle mimari](reference/architecture.md). Bu sayfalar en yeni sürümü anlatır; eskileri [web sitesinin](https://tolgabuyuktanir.github.io/Mehteran/tr/docs/) sürüm menüsündedir.
 
@@ -27,6 +31,12 @@ Claude, ChatGPT ya da Gemini'yi zaten kullanıyorsunuz, her birini kendi uygulam
 - **Ek fatura yok.** Mehteran ücretsizdir. Zaten ödediğiniz yapay zekâ aboneliğini ya da bilgisayarınızdaki ücretsiz bir modeli kullanır.
 - **Dosyalarınız sizde kalır.** Mehteran hesabı yok, Mehteran sunucusu yok. Metin yalnızca sizin seçtiğiniz yapay zekâ aracına gider.
 - **Kullanıma hazır.** Belge, araştırma, sınav, iş ve yazılım için 78 iş akışı. Ya da kendinizinkini tek cümleyle anlatın.
+
+## Nasıl çalışır?
+
+Mehter, Osmanlı askerî bandosudur. Mehteran yapay zekâ araçlarınızı böyle bir takım gibi yönetir: kendisi çalmaz, işareti verir. İşi yapay zekâ araçları yapar, her biri kendi yöntemiyle. Mehteran hangisinin çalabileceğine karar verir, onu başlatır, izler ve sonucu saklar.
+
+Ne başlatırsanız başlatın, bir mesaj, bir çalıştırma ya da bir zamanlama, hepsi bir **istek** olur ve aynı yoldan geçer: aracı sizin sıranız ve kurallarınız seçer, uyarlayıcısı başlatır, sonuç kaynağıyla birlikte geri gelir. Böylece gizlilik ya da ücretle ilgili bir kural her yerde geçerlidir. → [Mimari](reference/architecture.md)
 
 ## Genel bakış
 
@@ -86,13 +96,21 @@ Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **�
 - [Gizlilik ve güvenlik](help/security.md)
 - [Komut satırı](help/command-line.md)
 
-### Teknik: iç yapı
+### Teknik: bir isteğin yolu
 
 - [Mimari](reference/architecture.md)
+- [İstek ve politika](reference/requests-and-policy.md)
+- [Model seçimi](reference/choosing-a-model.md)
+
+### Teknik: işin yürütülmesi
+
 - [Bir çalıştırma nasıl işler](reference/how-a-run-works.md)
 - [Paralel çalışmanın iç yapısı](reference/parallel-work.md)
 - [Kullanım sınırında devir](reference/handover.md)
-- [Belleğin iç yapısı](reference/memory.md)
+
+### Teknik: bağlam ve güvenlik
+
+- [Bellek: nasıl çalışır](reference/memory.md)
 - [Güvenlik tasarımı](reference/security.md)
 
 ### Teknik: kod
@@ -105,44 +123,47 @@ Arayüzde dört sekme var: **İş akışları** (kitaplık ve düzenleyici), **�
 
 - [Başlatma ve güncelleme](reference/launch.md)
 - [Web arayüzü](reference/web-interface.md)
-- [Uygulamada iş akışı kurma](reference/building-workflows.md)
-- [Mehter takımı: her adımın bir çalanı](reference/the-band.md)
-- [Sonuçları okuma ve düzenleme](reference/reading-results.md)
-- [Çalıştırma geçmişi, toplu çalıştırma, paylaşma](reference/run-history.md)
+- [Komut satırı başvurusu](reference/command-line.md)
 - [Diller ve çeviriler](reference/languages.md)
 
-### Başvuru: sohbet
+### Başvuru: sohbet ve projeler
 
 - [Sohbetler](reference/chat.md)
 - [Projeler](reference/projects.md)
-- [Bağlantılar](reference/connections.md)
-- [Beceriler](reference/skills.md)
-- [Eklentiler](reference/plugins.md)
-- [Kancalar](reference/hooks.md)
-- [Ekleme ve arama](reference/adding.md)
 - [Takım](reference/team.md)
-- [Araç kullanan yerel modeller](reference/local-models-with-tools.md)
-- [Öneriler](reference/suggestions.md)
 - [Zamanlanmış mesajlar](reference/scheduled-messages.md)
+- [Öneriler](reference/suggestions.md)
 - [Dosya değişikliklerini geri alma](reference/undo.md)
-
-### Başvuru: yapay zekâ araçları
-
-- [Yapay zekâ araçları (sağlayıcılar)](reference/providers.md)
-- [Yerel modeller ve yerel araçlar](reference/local-tools.md)
-- [Kullanım, model değiştirme ve günlükler](reference/usage-and-logs.md)
-- [Başında durulmayan çalıştırmaların kuralı](reference/provider-terms.md)
 
 ### Başvuru: iş akışları
 
 - [İş akışı dosyası başvurusu](reference/workflow-file.md)
+- [Uygulamada iş akışı kurma](reference/building-workflows.md)
 - [Hazır şablonlar](reference/templates.md)
+- [Mehter takımı: her adımın bir çalanı](reference/the-band.md)
 - [Tarayıcı ajanı adımları](reference/browser-agent.md)
-- [Yapay zekâ adımlarında bağlantılar ve beceriler](reference/step-connections.md)
 - [Python kodu adımları](reference/python-steps.md)
+- [Yapay zekâ adımlarında bağlantılar ve beceriler](reference/step-connections.md)
 - [Zamanlama ve arka plan](reference/schedules.md)
 
-### Başvuru: sistem
+### Başvuru: sonuçlar ve veriler
 
-- [Komut satırı başvurusu](reference/command-line.md)
+- [Sonuçları okuma ve düzenleme](reference/reading-results.md)
+- [Çalıştırma geçmişi, toplu çalıştırma, paylaşma](reference/run-history.md)
 - [Veri klasörü](reference/data.md)
+
+### Başvuru: yapay zekâ araçları ve modeller
+
+- [Yapay zekâ araçları (sağlayıcılar)](reference/providers.md)
+- [Yerel modeller ve yerel araçlar](reference/local-tools.md)
+- [Araç kullanan yerel modeller](reference/local-models-with-tools.md)
+- [Kullanım, model değiştirme ve günlükler](reference/usage-and-logs.md)
+- [Başında durulmayan çalıştırmaların kuralı](reference/provider-terms.md)
+
+### Başvuru: araç kutusu
+
+- [Ekleme ve arama](reference/adding.md)
+- [Bağlantılar](reference/connections.md)
+- [Beceriler](reference/skills.md)
+- [Eklentiler](reference/plugins.md)
+- [Kancalar](reference/hooks.md)

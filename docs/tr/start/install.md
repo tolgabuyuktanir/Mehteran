@@ -1,40 +1,89 @@
 # Kurulum: ayrıntılar ve diğer yollar
 
+Windows ve Mac'te çoğu kişiye [hızlı başlangıç](quick-start.md) yeter. Bu sayfada diğer kurulum yolları, güncellemeler ve neyin nereye kurulduğu var.
+
 ## Mehteran nasıl çalışır
 
-Mehteran macOS, Windows ve Linux'ta çalışır. Python 3.11 ya da üstünü kullanır; bilgisayarda yoksa ilk açılışta kendine özel bir Python (uv) kurar. Arayüz tarayıcınızda `http://127.0.0.1:8766/` adresinde açılır; tarayıcı kendiliğinden açılmazsa bu adresi açın. Terminal penceresi açık kaldıkça çalışır. Durdurmak için o pencereyi kapatın ya da içinde Ctrl+C tuşlarına basın. macOS dosyayı yine de başlatmazsa [Sorun giderme](../help/troubleshooting.md) bölümüne bakın.
+- **Sistemler:** macOS, Windows ve Linux.
+- **Python:** Mehteran Python 3.11 ya da üstünü kullanır. Bilgisayarda yoksa ilk açılışta kendine özel bir Python kurar (uv ile).
+- **Sayfa:** arayüz tarayıcınızda `http://127.0.0.1:8766/` adresinde açılır. Tarayıcı kendiliğinden açılmazsa bu adresi açın.
+- **Pencere:** Mehteran, terminal penceresi açık kaldıkça çalışır. Durdurmak için o pencereyi kapatın ya da içinde Ctrl+C tuşlarına basın.
+
+macOS dosyayı yine de başlatmazsa [Sorun giderme](../help/troubleshooting.md) sayfasına bakın.
+
+## Başlatma yolları
 
 |  | macOS / Linux | Windows |
 |---|---|---|
-| Arayüz (çift tıklama) | `Open Mehteran.command` | `Open Mehteran.bat` |
+| Arayüz (çift tıklama) | `Open Mehteran.command` (macOS) | `Open Mehteran.bat` |
 | Arayüz (terminal) | `./mehter ui` | `mehter ui` |
 | Komut satırı | `./mehter <komut>` | `mehter <komut>` |
 | npm ile (Node.js 18+) | `npx mehteran [<komut>]` | `npx mehteran [<komut>]` |
 
+Hepsi aynı programı aynı verilerle başlatır. Komutlar [Komut satırı](../help/command-line.md) sayfasındadır.
+
 ## Diğer kurulum yolları
 
 - **GitHub sayfasından:** **Code**, sonra **Download ZIP** düğmesine tıklayın. Bu, hızlı başlangıçtaki zip dosyasının aynısıdır.
-- **Linux:** zip dosyasını açın (ya da `git clone https://github.com/tolgabuyuktanir/Mehteran.git` kullanın), sonra o klasörde bir terminalde `./mehter ui` komutunu çalıştırın.
-- **git ile:** `git clone` ile alınan bir kopya güncel kalır (bkz. [Güncellemeler](#güncellemeler)).
+- **Linux:** zip dosyasını açın (ya da `git clone` kullanın, bir sonraki satıra bakın). Sonra o klasörde bir terminalde `./mehter ui` komutunu çalıştırın.
+- **git ile:** `git clone https://github.com/tolgabuyuktanir/Mehteran.git` komutunu çalıştırın. Böyle bir kopya güncel kalır (bkz. [Güncellemeler](#güncellemeler)).
+- **npm ile:** sonraki bölüme bakın.
 
 ## npm ile
 
-Bilgisayarda Node.js 18 ya da daha yenisi varsa (Claude Code, Codex ve Gemini CLI onunla kurulur) `npx mehteran` komutunu çalıştırın. İlk çalıştırma npm sürümündeki kaynak kodu `~/Mehteran` klasörüne kurar ve arayüzü açar. Sonraki seferlerde yine `npx mehteran` yazın. Her komut aynı şekilde çalışır: `npx mehteran templates`, `./mehter templates` ile aynıdır. Komutlar Mehteran klasöründe çalışır; dosya yollarını tam yol olarak verin. Başka bir klasör için `MEHTERAN_DIR` değişkenini ayarlayın.
+Bilgisayarda Node.js 18 ya da daha yenisi varsa şunu çalıştırın:
+
+```sh
+npx mehteran
+```
+
+İlk çalıştırma, npm sürümüyle gelen kaynak kodu `~/Mehteran` klasörüne kurar ve arayüzü açar. Sonraki seferlerde yine `npx mehteran` yazın: o kopyayı başlatır.
+
+- **Komutlar** aynı şekilde çalışır: `npx mehteran templates`, `./mehter templates` ile aynıdır.
+- **Dosya yolları:** komutlar Mehteran klasöründe çalışır; dosya yollarını tam yol olarak verin.
+- **Başka bir klasör:** `MEHTERAN_DIR` değişkenini ayarlayın. Klasör boş, yeni ya da bir Mehteran kopyası olmalıdır.
 
 ## Güncellemeler
 
-Mehteran'ı `git clone` ile aldıysanız, `mehter update` onu günceller. Başlatıcı bunu arayüz başlamadan önce çalıştırır. GitHub'dan çeker ve yalnızca ileri sarma (fast-forward) birleştirmesi uygular. İnternet ya da GitHub girişi yoksa, ya da kod bu bilgisayarda değiştirildiyse güncellemeyi bir mesajla atlar ve Mehteran olduğu gibi açılır.
+Güncelleme iş akışlarınıza, çalıştırmalarınıza ve sohbetlerinize dokunmaz. Bunlar kod klasöründe değildir (bkz. [Verileriniz nerede](../help/your-data.md)).
 
-`npx mehteran` ile kurulan kopya kendiliğinden güncellenmez. Yeni npm sürümünü kurmak için yeni bir klasör seçin:
+| Nasıl kurdunuz | Nasıl güncellenir |
+|---|---|
+| git ile | Her başlangıçta kendiliğinden ya da `mehter update` ile |
+| npm ile | Elle, yeni bir klasöre |
+| Zip dosyasından | Elle: yeni zip'i indirip açın |
+
+### git ile alınan kopya
+
+Mehteran, arayüzü her başlattığınızda GitHub'da güncelleme arar. Yalnızca ileri sarma (fast-forward) birleştirmesi uygular. İnternet ya da GitHub girişi yoksa veya kod bu bilgisayarda değiştirildiyse güncellemeyi bir mesajla atlar ve olduğu gibi açılır.
+
+### npm ile alınan kopya
+
+Yeni sürüm için yeni bir klasör seçin:
 
 ```sh
 MEHTERAN_DIR=~/Mehteran-yeni npx mehteran@latest
 ```
 
-Windows PowerShell'de: `$env:MEHTERAN_DIR = "$HOME\Mehteran-yeni"; npx mehteran@latest`. Her başlatmada `MEHTERAN_DIR` değişkenini bu klasöre ayarlayın: ayarlamazsanız `~/Mehteran` klasöründeki eski kopya başlar. Typst gibi yerel araçlar kod klasöründe durur, bu yüzden Kurulum onları yeniden kurmanızı isteyebilir.
+Windows PowerShell'de:
 
-Zip dosyası indirdiyseniz yeni zip'i indirin. İş akışlarınız ve çalıştırmalarınız kod klasöründe değildir, oldukları yerde kalırlar (bkz. [Verileriniz nerede](../help/your-data.md)). Arayüz çalışırken kod değişirse sayfada bir uyarı çıkar: uyarıdaki **Yeniden başlat**'a tıklayın (bkz. [Sorun giderme](../help/troubleshooting.md#sayfa-kodun-değiştiğini-söylüyor)).
+```powershell
+$env:MEHTERAN_DIR = "$HOME\Mehteran-yeni"; npx mehteran@latest
+```
+
+Her başlatmada `MEHTERAN_DIR` değişkenini bu klasöre ayarlayın. Ayarlamazsanız `~/Mehteran` klasöründeki eski kopya başlar.
+
+### Güncellemeden sonra
+
+- Yeni bir klasörde Kurulum, Typst gibi araçları yeniden kurmanızı isteyebilir: bu araçlar kod klasöründe durur.
+- Arayüz çalışırken kod değişirse sayfada bir mesaj çıkar. Mesajdaki **Yeniden başlat**'a tıklayın (bkz. [Sorun giderme](../help/troubleshooting.md#sayfa-kodun-değiştiğini-söylüyor)).
 
 ## Araçlar nereye kurulur
 
-Mehteran'ın kurduğu araçlar kod klasörüne (`.runtime/`) ya da kullanıcı klasörünüze gider (Claude Code, Antigravity CLI ve özel Python: `~/.local/bin`; Windows'ta `%LOCALAPPDATA%` altı). Yönetici yetkisi gerekmez.
+Yönetici yetkisi gerekmez. Mehteran bir aracı yalnızca siz Kurulum'da istediğinizde ya da bir iş akışının veya sohbetin ihtiyacını onayladığınızda kurar.
+
+| Araç | Klasör |
+|---|---|
+| Codex CLI, Gemini CLI, bunların Node.js'i, PDF okuyucu ve yerel araçlar | Kod klasörü: `.runtime/` |
+| Claude Code ve özel Python (uv) | Kullanıcı klasörünüz: `~/.local/bin` |
+| Antigravity CLI | `~/.local/bin`; Windows'ta `%LOCALAPPDATA%\agy\bin` |

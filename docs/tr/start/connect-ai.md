@@ -1,16 +1,26 @@
 # Yapay zekâ araçlarını bağlama
 
-İlk açılışta **Kurulum** sekmesi **Hangi yapay zekâ hesabınız var?** diye sorar: **Claude**, **ChatGPT**, **Google** ya da **Aboneliğim yok** (bu bilgisayarda ücretsiz bir model). Mehteran o aracı model sırasının başına koyar ve gerekenleri kurar: aracı ve PDF okuyucuyu (**Aboneliğim yok** için Ollama'yı). Sonra tek bir düğme oturum açtırır (**Claude ile giriş yap**, **ChatGPT ile giriş yap** ya da **Google ile giriş yap**): bir pencere ve tarayıcıda bir giriş sayfası açılır, sayfa kendiliğinden güncellenir. Abonelik yoksa **Önerilen modeli indir (…)** bilgisayarın belleğine uyan bir model indirir. Sonunda sayfa **Kurulum tamamlandı** ve "Hesap: … · **Değiştir**" gösterir; **Değiştir** soruyu yeniden sorar.
+Mehteran yönetir, işi yapay zekâ araçlarınız yapar. Mehteran, sağlayıcıların kendi programlarını (Claude Code, Codex, Antigravity CLI) sizin hesabınızla ya da bu bilgisayardaki bir modeli çalıştırır. Bu sayfa araçların nasıl bağlandığını, Mehteran'ın hangisini seçtiğini ve sürpriz faturayı nasıl önlediğini anlatır.
 
-**Yapay zekâ hesapları** bölümü her yapay zekâ aracı için bir satır gösterir. Satır aracın kurulu olup olmadığını, oturumunun açık olup olmadığını, kullandığı hesabı ve kullanım sınırından ne kadar kaldığını gösterir. Yalnızca "API anahtarı (ücretli)" uyarı olarak işaretlenir. Hazır bir araç adını, tek bir durum satırını ve **Dene** düğmesini gösterir; gerisi **Ayrıntılar** altındadır. Hazır olmayan bir aracın kurma düğmesi ve oturum açma düğmeleri vardır (örneğin **Claude ile giriş yap**). **Eksikleri kur**, hesabınızın aracını ve PDF okuyucuyu kurar. Satırların altındaki **Kendi ajanlarınız**, Agent Client Protocol konuşan başka bir aracı ekler (bkz. [Kendi ajanlarınız](../use/own-agents.md)).
+## İlk hesap
 
-Sekmenin ilk sayfası bir aramayla başlar: bağlantı, eklenti, beceri ya da yerel araç bulun; bir adres ya da kurulum komutu da yapıştırabilirsiniz. Altında bütün bölümler üç grupta durur: **Modeller**, **Yetenekler** ve **Bu bilgisayar**. Sayfa her bölümün durumunu adının altında gösterir, örneğin "5/8 kurulu".
+İlk açılışta **Kurulum** sekmesi **Hangi yapay zekâ hesabınız var?** diye sorar.
 
-- **Sıra ve izinler**: otomatik model seçiminin ayarları, dört bölümde. **Model sırası**, `auto` seçiminin modelleri hangi sırayla denediğini ve altında şu anki otomatik seçimi gösterir; **Hızlı, güçlü ve yalnızca yerel seçimler** öteki otomatik seçimleri gösterir. **Araç başına ayarlar** her araç için **Aynı anda** (aynı anda yapabileceği çağrı sayısı) ve **API anahtarına izin ver (ücretli)** seçeneğini içerir. **Zamanlanmış ve toplu çalıştırmalar** aboneliklere verilen izni içerir (bkz. [Abonelikler ve sağlayıcı koşulları](provider-terms.md)). **Yerel sunucu (OpenAI uyumlu)** dördüncü bölümdür.
-- **Arka planda çalışma**: Mehteran bilgisayarda oturum açınca kendiliğinden başlar; zamanlanmış çalıştırmalar böylece vaktinde başlar.
-- **Yerel araçlar**: bu bilgisayarın isteğe bağlı araçları (bkz. [Yerel modeller ve araçlar](../use/local-models.md)). PDF okuyucu ilk sıradadır ve kurulu değilken **Gerekli** olarak işaretlidir.
-- **Yerel modeller**: Ollama ve modelleri (aynı bölüme bakın).
-- **Resim ve video servisleri**: resim adımının (OpenAI, Gemini) ve [Sosyal medya video serisi](../use/video-series.md) şablonunun API anahtarları. [Kendi ComfyUI modellerinizi](../use/own-models.md) de buradan eklersiniz.
+1. **Claude**, **ChatGPT**, **Google** ya da **Aboneliğim yok** (bu bilgisayarda ücretsiz bir model) seçeneğine tıklayın.
+2. Mehteran o aracı model sırasının başına koyar. Aracı ve PDF okuyucuyu kurar; **Aboneliğim yok** için Ollama'yı ve PDF okuyucuyu.
+3. Giriş düğmesine tıklayın, örneğin **Claude ile giriş yap**. Bir pencere ve tarayıcınızda bir giriş sayfası açılır; Kurulum sayfası kendiliğinden güncellenir. Abonelik yoksa **Önerilen modeli indir (…)** düğmesine tıklayın: bilgisayarın belleğine uyan bir modeldir.
+4. Sayfa **Kurulum tamamlandı** ve "Hesap: … · **Değiştir**" gösterir. **Değiştir** soruyu yeniden sorar.
+
+## Birden çok araç
+
+**Kurulum** → **Yapay zekâ hesapları** bölümünü açın. Orada hazır olan her araç sohbetlerde, projelerde ve iş akışlarında kullanılabilir.
+
+- **Hazır olmayan bir aracın** **Kur** düğmesi ya da giriş düğmesi vardır. **Eksikleri kur**, hesabınızın gerektirdiklerini PDF okuyucuyla birlikte kurar.
+- **Hazır bir araç** adını, kullandığı hesabı ve kullanım sınırından ne kadar kaldığını gösterir. **Dene** kısa bir çağrı yapar. Gerisi **Ayrıntılar** altındadır.
+- **"API anahtarı (ücretli)"**, çağrıları para tutan bir aracı işaretler.
+- **Kendi ajanlarınız**, araçların altında, Agent Client Protocol konuşan başka bir aracı ekler (bkz. [Kendi ajanlarınız](../use/own-agents.md)).
+
+## Ücreti kim alır, metniniz nereye gider
 
 | Araç | Gösterilen ücretlendirme | Metin nereye gider |
 |---|---|---|
@@ -21,20 +31,59 @@ Sekmenin ilk sayfası bir aramayla başlar: bağlantı, eklenti, beceri ya da ye
 | Ollama | Yerel | Bu bilgisayar |
 | Yerel sunucu (LM Studio, llama.cpp, vLLM) | Yerel | Bu bilgisayar |
 
+Bazı yerel sunucular metni internetteki bir hizmete iletir, örneğin bulut modeli kullanan LiteLLM. Böyle bir sunucunun adresini yazdığınız yerde **Bu sunucu metni internetteki bir hizmete iletiyor** kutusunu işaretleyin. Sunucu artık yerel sayılmaz. Ollama'nın bulut modelleri de yerel sayılmaz.
+
+Sağlayıcı koşullarının otomatik kullanım için ne dediği [Abonelikler ve sağlayıcı koşulları](provider-terms.md) sayfasındadır.
+
 ## Sürpriz fatura yok
 
-Mehteran her model çağrısından API anahtarı değişkenlerini (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` ve diğerleri) çıkarır. Böylece bir araç yanlışlıkla bir API hesabına ücret yazamaz. Bilerek API anahtarı kullanmak için Kurulum → **Sıra ve izinler** → **Araç başına ayarlar** altında o aracın **API anahtarına izin ver (ücretli)** seçeneğini açın. Aracın kendi sakladığı bir anahtar (örneğin Codex'te API anahtarıyla oturum) kartında "API anahtarı (ücretli)" olarak görünür.
+Mehteran her model çağrısından API anahtarı değişkenlerini (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` ve diğerleri) çıkarır. Böylece bir araç yanlışlıkla bir API hesabına ücret yazamaz.
+
+Bilerek API anahtarı kullanmak için **Kurulum** → **Sıra ve izinler** → **Araç başına ayarlar** altında o aracın **API anahtarına izin ver (ücretli)** seçeneğini açın. Sonra aracı gereken yerde adıyla seçin: otomatik seçim, API anahtarıyla ücretlendirilen bir aracı hiçbir zaman almaz.
+
+Bir araç anahtarı kendisi de saklayabilir, örneğin Codex'te API anahtarıyla giriş yaptıysanız. O zaman kartında "API anahtarı (ücretli)" yazar.
 
 ## Otomatik model seçimi
 
-Bir adımın modeli `auto` olabilir. Çalıştırma başlarken Mehteran, **Model sırası** listenizde kurulu, oturumu açık ve API anahtarıyla ücretlendirilmeyen ilk aracı seçer. Kendi sıranız yoksa sıra şudur: Claude Code, Codex, Antigravity, Ollama. Seçenekler:
+Bir sohbet ya da adım, model seçimini Mehteran'a bırakabilir. Listelerde bunun adı **Otomatik**, iş akışı dosyasında `auto`'dur. Mehteran **Model sırası** listenize baştan bakar ve işi yapabilen, kullanılmasına izin olan ilk modeli alır:
 
-- `auto:fast`: aracın hızlı modeli ya da düşük düşünme düzeyi.
-- `auto:strong`: aracın güçlü modeli ya da yüksek düşünme düzeyi.
-- `auto:local`: yalnızca bu bilgisayardaki bir model.
+1. Aracı kuruludur ve oturumu açıktır.
+2. API anahtarıyla ücretlendirilmez.
+3. İsteğin sınırlarına uyar, örneğin **Yalnızca bu bilgisayardaki modeller** seçeneğine.
+4. Kullanım sınırı dolmamıştır. Sıfırlanmayı bekleyen bir araç sıranın sonuna gider.
 
-Kullanım sınırı henüz sıfırlanmamış bir araç sıranın sonuna gider. Seçim çalıştırmaya dondurulur; devam ettirilen bir çalıştırma aynı modelleri kullanır.
+Sırayı **Kurulum** → **Sıra ve izinler** → **Model sırası** altında siz belirlersiniz. Kendi sıranız yoksa sıra şudur: Claude Code, Codex, Antigravity CLI, Ollama, yerel sunucu.
+
+| Seçim | Dosyada | Neyi alır |
+|---|---|---|
+| **Otomatik** | `auto` | Sıradaki ilk uygun modeli |
+| **Otomatik · hızlı** | `auto:fast` | Aracın hızlı modelini ya da düşük düşünme düzeyini |
+| **Otomatik · güçlü** | `auto:strong` | Aracın güçlü modelini ya da yüksek düşünme düzeyini |
+| **Otomatik · yalnızca yerel** | `auto:local` | Yalnızca bu bilgisayardaki bir modeli |
+
+Çalıştırma, başlarken yapılan seçimi saklar; devam ettirilen bir çalıştırma aynı modelleri kullanır. Bir araç kullanım sınırına ulaşınca işi sıradaki model sürdürebilir. Adıyla seçtiğiniz bir model sessizce değiştirilmez: bkz. [Kullanım sınırları ve model değiştirme](../use/usage-limits.md).
 
 ## Aynı anda çağrı
 
-Her aracın, bütün çalıştırmalar için aynı anda yapılabilecek çağrı sınırı vardır (Claude Code ve Codex 2, Antigravity 1, Ollama 1). Kurulum → **Sıra ve izinler** → **Araç başına ayarlar** altındaki **Aynı anda** ile değiştirin. Tek bir çalıştırma aynı anda en fazla 4 model çağrısı yapar.
+Her aracın, bütün sohbetler ve çalıştırmalar için aynı anda yapabileceği çağrı sayısının bir sınırı vardır.
+
+| Araç | Aynı anda |
+|---|---|
+| Claude Code, Codex CLI, Gemini CLI | 2 |
+| Antigravity CLI, Ollama, yerel sunucu | 1 |
+
+Sayıyı **Kurulum** → **Sıra ve izinler** → **Araç başına ayarlar** altındaki **Aynı anda** ile değiştirin (1 ile 8 arası). Tek bir çalıştırma aynı anda en fazla 4 model çağrısı yapar.
+
+## Kurulum'un bölümleri
+
+Sekmenin ilk sayfası bir aramayla başlar: bağlantı, eklenti, beceri ya da yerel araç bulun; bir adres ya da kurulum komutu da yapıştırabilirsiniz. Altında bütün bölümler durumlarıyla durur, örneğin "5/8 kurulu".
+
+| Grup | Bölüm | Ne işe yarar |
+|---|---|---|
+| **Modeller** | **Yapay zekâ hesapları** | Yapay zekâ araçları ve kendi ajanlarınız |
+| | **Yerel modeller** | Ollama ve modelleri ([Yerel modeller ve araçlar](../use/local-models.md)) |
+| | **Sıra ve izinler** | Model sırası, araç başına ayarlar, zamanlanmış ve toplu çalıştırmaların izni, yerel sunucu |
+| **Yetenekler** | **Bağlantılar**, **Beceriler**, **Eklentiler**, **Kancalar** | Her model için bir kez ekledikleriniz ([Araç kutusu](../use/toolbox.md)) |
+| **Bu bilgisayar** | **Yerel araçlar** | PDF okuyucu (**Gerekli**) ve isteğe bağlı araçlar |
+| | **Arka planda çalışma** | Bilgisayarda oturum açınca Mehteran kendiliğinden başlar; zamanlanmış çalıştırmalar böylece vaktinde başlar |
+| | **Resim ve video servisleri** | Resim adımının ve [Sosyal medya video serisinin](../use/video-series.md) API anahtarları, [kendi ComfyUI modelleriniz](../use/own-models.md) |

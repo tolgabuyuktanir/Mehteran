@@ -1,15 +1,18 @@
 # Kendi modelleriniz (ComfyUI)
 
-Bu bilgisayardaki [ComfyUI](https://www.comfy.org/) içinde çalışan bir model, Mehteran için resim ve video üretebilir. Modeli sayfadan eklersiniz. Kod yazmazsınız.
+Bu bilgisayardaki [ComfyUI](https://www.comfy.org/) içinde çalışan bir model, Mehteran için resim ve video üretebilir. Modeli sayfadan bir kez ekler ve bir kez denersiniz. Kod yazmazsınız.
 
-Modeli ekleyip denedikten sonra:
+| Nerede | Orada ne yapar |
+|---|---|
+| İş akışının **Resim oluştur** adımı | Resmin kaynağıdır. |
+| İş akışının **Video üret** adımı | Video modelidir. |
+| Sohbet | Ücretsizse, yalnızca bu bilgisayarda çalışıyorsa ve denendiyse resim üretir. |
 
-- Bir resim adımı onu kaynak olarak, **Video üret** adımı da video modeli olarak kullanabilir.
-- Model ücretsizse, yalnızca bu bilgisayarda çalışıyorsa ve denendiyse sohbet onu resimler için kullanabilir. Mehteran'ın kendi resim aracı kuruluysa ve bu bilgisayarın belleği ona yetiyorsa sohbet önce o aracı kullanır. Öteki durumda sizin modelinizi kullanır.
+**Bu bilgisayarda resim** aracı kuruluysa ve bilgisayarınızın belleği ona yetiyorsa sohbet önce onu kullanır. Öteki durumda sizin modelinizi kullanır.
 
-## Başlamadan önce
+## Mehteran onu nerede kullanabilir
 
-Mehteran, iş akışınızın her düğümünü ComfyUI'a sorar. Yalnızca ComfyUI'ın kendi düğümlerine kefil olabilir.
+Mehteran, iş akışınızın her düğümünü ComfyUI'a sorar. Yalnızca ComfyUI'ın kendi düğümlerine kefil olabilir. Modelin nerede çalışacağını yanıt belirler:
 
 | İş akışında ne var | Mehteran ne gösterir | Model nerede çalışır |
 |---|---|---|
@@ -32,25 +35,27 @@ Mehteran, özel bir düğümün ne yaptığını bilemez. Böyle bir düğüm ta
    - **Tarifinizin yazılacağı yer**: Mehteran'ın, yerine tarifinizi yazdığı iş akışı metni. Yanlışsa listeden başka bir metin seçin. Mehteran bu metni bulamazsa hiçbir şey seçili gelmez ve onu sizin seçmeniz gerekir. Sonuçta olmaması gerekeni söyleyen metni (negatif prompt) seçmeyin.
    - **Boyut**: Mehteran biçimi (kare, geniş, uzun) değiştirir ve dosyadaki piksel sayısını yaklaşık olarak korur; çünkü her modelin kendi boyutu vardır.
    - **Başlangıç resmi**: bağlı bir resim adımı resmi yalnızca bir video iş akışı tam olarak bir resim yüklediğinde verir. Resim yükleyen bir resim iş akışı ve birden çok resim yükleyen bir video iş akışı her zaman dosyada adı geçen resimleri kullanır.
-   - ComfyUI'ın düğümler için söylediği: bu bilgisayarda ücretsiz, ücretli bir bulut servisi ya da bilinmiyor.
+   - **Düğümler**: bu bilgisayarda ücretsiz, ücretli bir bulut servisi ya da bilinmiyor.
 7. **Model ekle**'yi seçin.
 
-Mehteran yalnızca bu bilgisayarın bir adresini kabul eder. Dosya en çok 1024 KB olabilir.
+Mehteran yalnızca bu bilgisayardaki bir adresi kabul eder. Dosya en çok 1024 KB olabilir.
 
 ## Modeli deneme
 
-Yeni bir model "henüz denenmedi" durumundadır. Satırındaki **Dene**'yi seçin. Deneme, ComfyUI'da küçük bir sonuç üretir. Mehteran onu saklamaz; sonuç ComfyUI'ın çıktı klasöründe kalır. Deneme birkaç dakika sürebilir ve onu durdurabilirsiniz.
+Yeni bir model "henüz denenmedi" durumundadır. Satırındaki **Dene**'yi seçin. Deneme, ComfyUI'da küçük bir sonuç üretir. Birkaç dakika sürebilir ve onu durdurabilirsiniz.
 
 - Model ücretsizse ve bu bilgisayarda çalışıyorsa deneme hemen başlar.
 - Model ücretli bir bulut servisi kullanıyorsa ya da bilinmeyen düğümleri varsa, Mehteran önce bunu söyler ve size sorar. Deneme yalnızca siz kabul ettikten sonra başlar.
 
 Başarılı bir denemeden sonra satır, modelin nerede çalıştığını ve denemenin tarihini gösterir. Zamanlanmış ve toplu çalıştırmalar yalnızca denenmiş bir modeli kullanır.
 
-Adını ya da adresini değiştirdiğinizde ya da iki dosyasından biri değiştiğinde model yeniden "denenmedi" sayılır.
+### Ne zaman yeniden denemeniz gerekir
 
-Mehteran her işten önce düğümleri ComfyUI'a yeniden sorar. Bir düğüm denemeden sonra ComfyUI'da değiştiyse (örneğin artık ücretli bir servisi çağırıyorsa), Mehteran adımı hiçbir iş yapılmadan reddeder ve model yeniden "denenmedi" sayılır. Onu Kurulum'da yeniden deneyin.
+- Adını ya da adresini değiştirdiniz.
+- İki dosyasından biri değişti.
+- Bir düğüm denemeden sonra ComfyUI'da değişti; örneğin artık ücretli bir servisi çağırıyor. Mehteran her işten önce ComfyUI'a sorar ve adımı hiçbir iş yapılmadan reddeder.
 
-## Liste
+## Modeli değiştirmek ya da kaldırmak
 
 Her satır bir modelin durumunu gösterir. Sorunlu bir model sorununu kendi satırında gösterir; öteki modeller çalışmaya devam eder.
 
@@ -75,4 +80,8 @@ Mehteran sonucu çalıştırmaya ya da sohbete kopyalar. Şunlar ComfyUI'da kal�
 
 Bir iş akışı bu bilgisayarda olmayan bir modeli seçiyorsa, Mehteran çalıştırma başlamadan önce hangi adımın onu istediğini söyler. Başkasından içe aktardığınız bir iş akışı hiçbir zaman model getirmez: kendi modelinizi ekleyin ve adımda onu seçin.
 
-Bir modelin arkasındaki dosyalar için [İş akışı dosyası başvurusu](../reference/workflow-file.md) sayfasına bakın.
+## Ayrıca bakın
+
+- [İş akışı dosyası başvurusu](../reference/workflow-file.md): bir modelin arkasındaki dosyalar
+- [Kendi ajanlarınız (ACP)](own-agents.md)
+- [Yerel modeller ve araçlar](local-models.md)

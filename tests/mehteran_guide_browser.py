@@ -160,7 +160,7 @@ with TemporaryDirectory() as folder:
                     # The figures of a page: drawn with their own colours, with a caption; on a phone only the figure scrolls sideways.
                     page.evaluate("showGuidePage('reference/architecture')")
                     widths = pane.locator(".guide-figure img").evaluate_all("(all) => Promise.all(all.map((img) => img.decode().then(() => img.naturalWidth)))")
-                    assert widths == [760] * 3, widths
+                    assert widths == [760] * 2, widths
                     assert all(pane.locator(".guide-figure figcaption").all_inner_texts()) and all(pane.locator(".guide-figure img").evaluate_all("(all) => all.map((img) => img.alt)"))
                     assert page.evaluate("document.querySelector('#guide-page').scrollWidth <= document.querySelector('#guide-page').clientWidth"), "the page with figures fits"
                     pane.locator(".guide-figure").nth(1).scroll_into_view_if_needed()

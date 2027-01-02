@@ -80,14 +80,34 @@
   {
     "section": "technical",
     "label": {
-      "en": "Technical: inside Mehteran",
-      "tr": "Teknik: iç yapı"
+      "en": "Technical: the way of a request",
+      "tr": "Teknik: bir isteğin yolu"
     },
     "pages": [
       "reference/architecture",
+      "reference/requests-and-policy",
+      "reference/choosing-a-model"
+    ]
+  },
+  {
+    "section": "technical",
+    "label": {
+      "en": "Technical: the work",
+      "tr": "Teknik: işin yürütülmesi"
+    },
+    "pages": [
       "reference/how-a-run-works",
       "reference/parallel-work",
-      "reference/handover",
+      "reference/handover"
+    ]
+  },
+  {
+    "section": "technical",
+    "label": {
+      "en": "Technical: context and safety",
+      "tr": "Teknik: bağlam ve güvenlik"
+    },
+    "pages": [
       "reference/memory",
       "reference/security"
     ]
@@ -113,45 +133,23 @@
     "pages": [
       "reference/launch",
       "reference/web-interface",
-      "reference/building-workflows",
-      "reference/the-band",
-      "reference/reading-results",
-      "reference/run-history",
+      "reference/command-line",
       "reference/languages"
     ]
   },
   {
     "section": "reference",
     "label": {
-      "en": "Reference: chat",
-      "tr": "Başvuru: sohbet"
+      "en": "Reference: chat and projects",
+      "tr": "Başvuru: sohbet ve projeler"
     },
     "pages": [
       "reference/chat",
       "reference/projects",
-      "reference/connections",
-      "reference/skills",
-      "reference/plugins",
-      "reference/hooks",
-      "reference/adding",
       "reference/team",
-      "reference/local-models-with-tools",
-      "reference/suggestions",
       "reference/scheduled-messages",
+      "reference/suggestions",
       "reference/undo"
-    ]
-  },
-  {
-    "section": "reference",
-    "label": {
-      "en": "Reference: AI tools",
-      "tr": "Başvuru: yapay zekâ araçları"
-    },
-    "pages": [
-      "reference/providers",
-      "reference/local-tools",
-      "reference/usage-and-logs",
-      "reference/provider-terms"
     ]
   },
   {
@@ -162,22 +160,53 @@
     },
     "pages": [
       "reference/workflow-file",
+      "reference/building-workflows",
       "reference/templates",
+      "reference/the-band",
       "reference/browser-agent",
-      "reference/step-connections",
       "reference/python-steps",
+      "reference/step-connections",
       "reference/schedules"
     ]
   },
   {
     "section": "reference",
     "label": {
-      "en": "Reference: system",
-      "tr": "Başvuru: sistem"
+      "en": "Reference: results and data",
+      "tr": "Başvuru: sonuçlar ve veriler"
     },
     "pages": [
-      "reference/command-line",
+      "reference/reading-results",
+      "reference/run-history",
       "reference/data"
+    ]
+  },
+  {
+    "section": "reference",
+    "label": {
+      "en": "Reference: AI tools and models",
+      "tr": "Başvuru: yapay zekâ araçları ve modeller"
+    },
+    "pages": [
+      "reference/providers",
+      "reference/local-tools",
+      "reference/local-models-with-tools",
+      "reference/usage-and-logs",
+      "reference/provider-terms"
+    ]
+  },
+  {
+    "section": "reference",
+    "label": {
+      "en": "Reference: the toolbox",
+      "tr": "Başvuru: araç kutusu"
+    },
+    "pages": [
+      "reference/adding",
+      "reference/connections",
+      "reference/skills",
+      "reference/plugins",
+      "reference/hooks"
     ]
   }
 ]

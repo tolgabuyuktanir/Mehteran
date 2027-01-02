@@ -1,8 +1,68 @@
 # Komut satırı başvurusu
 
-Sosyal medya videosu akışını aşağıdaki komutla başlatın. Web arayüzü, CLI ve zamanlayıcı aynı iş akışı motorunu kullanır. CLI senaryo onayında çalıştırma kimliğini, ses onayında önizleme dosyasının yolunu ve tamamlandığında ZIP yolunu gösterir.
+Komut satırı, iş akışlarıyla ilgili her şeyi sayfa olmadan yapar: çalıştırma başlatır, onayları yanıtlar, kurulumu denetler. Terminal, betikler ve ekranı olmayan bir sunucu için uygundur. Sohbetler ve projeler yalnızca sayfadadır.
 
-Kurulum → Resim ve video servisleri bölümünde OpenAI ve ElevenLabs API anahtarlarını kaydedin. Kayıtlı anahtarları değiştirmek için yeni değerleri girin veya Kayıtlı anahtarı kaldır düğmesini kullanın. Başlatma ortamındaki `OPENAI_API_KEY` ve `ELEVENLABS_API_KEY` değerleri, yerel kayıt yoksa kullanılır. Varsayılan senaryo modeli Claude Code ile Opus’tur. Türkçe telaffuzu iyileştirmek için ElevenLabs hesabınızda erişebildiğiniz Türkçe bir sesin kimliğini aynı ekranda girebilirsiniz. Ortam değişkeni olarak `MEHTERAN_VIDEO_VOICE_ID` de kullanılabilir.
+**Mimarideki yeri:** Giriş yollarından biri. Komut bir **İsteğe** dönüşür ve sayfayla zamanlamaların geçtiği yoldan geçer ([parçalar](architecture.md#parçalar)). **Kod:** `mehteran/cli.py`, `mehteran/doctor.py`, `mehteran/evals.py`. **Kullanımı:** [Komut satırı](../help/command-line.md).
+
+Windows'ta `./mehter` yerine `mehter`, npm ile `npx mehteran` yazın. `./mehter -h` komutları listeler.
+
+## Komutlar
+
+### İş akışları ve çalıştırmalar
+
+| Komut | Ne yapar? |
+|---|---|
+| `templates` | İş akışlarını listeler |
+| `validate <dosya.yaml>` | Bir [iş akışı dosyasını](workflow-file.md) denetler ve bütün sorunları listeler |
+| `run <iş akışı> [--input <kimlik>=<değer>]` | Bir çalıştırma başlatır ve bitene kadar gösterir |
+| `runs` | Çalıştırmaları listeler |
+| `resume <çalıştırma> [--node <adım>]` | Bir çalıştırmayı sürdürür ya da başarısız bir adımı yineler |
+| `cancel <çalıştırma>` | Bir çalıştırmayı durdurur |
+| `approve <çalıştırma> <adım> [--comment <metin>]` | Sizi bekleyen bir adımı onaylar ve sürdürür |
+| `reject <çalıştırma> <adım> [--comment <metin>]` | Onu reddeder |
+| `schedules` | Zamanlamaları listeler |
+
+### Mehteran'ın kendisi
+
+| Komut | Ne yapar? |
+|---|---|
+| `ui [--port 8766] [--no-browser]` | [Web arayüzünü](web-interface.md) başlatır |
+| `background on\|off\|status` | Oturum açtığınızda Mehteran'ı arka planda başlatır ([Zamanlama ve arka plan](schedules.md)) |
+| `update` | git kopyasını günceller ([Başlatma ve güncelleme](launch.md#güncellemeler)) |
+| `install <araç>…` | `claude`, `codex`, `antigravity`, `gemini` ya da `pdf` (PDF okuyucu) kurar |
+| `install-local <hedef> [<ad>…]` | Bir [yerel araç](local-tools.md) kurar: `ollama`, `ocr`, `ocr-languages`, `typst`, `pandoc`, `speech`, `speech-models`, `qpdf`, `browser`, `image`, `codex-acp`, `code-map`, `programs`, `python`. Adlar OCR dilleri ya da konuşma modelleridir. |
+| `browser-signin [<adres>]` | Bir siteye oturum açabilmeniz için Chrome'u [ajan adımlarının](browser-agent.md) profiliyle açar |
+| `doctor` | Kurulu yapay zekâ araçlarını denetler ([aşağıda](#doctor)) |
+| `eval` | Değerlendirme setini çalıştırır ([aşağıda](#eval)) |
+
+Komuttan önce yazılan `--lang <kod>` mesajların dilini seçer. Yazmazsanız Mehteran [Başlatma ve güncelleme](launch.md#dil) sayfasındaki sırayı izler.
+
+## İş akışı çalıştırma
+
+```bash
+./mehter run document-comparison \
+    --input documents=eski.docx --input documents=yeni.docx \
+    --input model=claude/opus@high --input language=tr
+./mehter run document-comparison \
+    --input mode=set --input documents=a.pdf --input documents=b.docx --input documents=c.md
+```
+
+- **İş akışı**, bir şablon kimliği (`builtin:<kimlik>`, `user:<kimlik>` ya da yalnızca kimlik) veya bir `.yaml` dosyasının yoludur.
+- **`--input`** (kısası `-i`) tek bir değer verir. `multiple: true` olan bir girdi için onu her dosyada bir kez yazın.
+- **`--every-step <model>`** bütün adımları tek bir modelle çalıştırır, örneğin `codex`, `claude/opus@high` ya da `auto`. Yazmazsanız iş akışının modelleri geçerlidir.
+
+Komut her adımın durumunu, çalıştırmanın klasörünü ve sonda sonuç dosyalarının yollarını yazar. Ctrl+C çalıştırmayı iptal eder. Bir adım onay bekliyorsa çalıştırmanın kimliğini, adımı ve bakılacak dosyaları yazar, sonra biter. Onayı daha sonra terminalde ya da sayfada verirsiniz.
+
+| `run`, `resume` ve `approve` çıkış kodu | Anlamı |
+|---|---|
+| 0 | Çalıştırma bitti |
+| 1 | Bitmedi ya da başlayamadı |
+| 2 | Bir `--input` değerinde `=` yok |
+| 3 | Onay bekliyor |
+
+## Onaylı bir örnek
+
+[Sosyal medya video serisi](../use/video-series.md) iki kez durur: senaryo (`review`) ve ses (`listen`) için.
 
 ```sh
 ./mehter run builtin:topic-video-series --input "topics=Zeytin ağacı nasıl büyür?" --input language=tr
@@ -10,46 +70,63 @@ Kurulum → Resim ve video servisleri bölümünde OpenAI ve ElevenLabs API anah
 ./mehter approve RUN_ID listen
 ```
 
-```bash
-./mehter templates                               şablonları listeler
-./mehter validate akisim.yaml                    bir iş akışı dosyasını denetler; sorunların hepsini listeler
-./mehter run document-comparison \
-    --input documents=eski.docx --input documents=yeni.docx \
-    --input model=claude/opus@high --input language=tr
-./mehter run document-comparison \
-    --input mode=set --input documents=a.pdf --input documents=b.docx --input documents=c.md
-./mehter runs                                    çalıştırma geçmişi
-./mehter resume <çalıştırma> [--node <id>]       bir çalıştırmayı sürdürür ya da başarısız bir düğümü yeniden dener
-./mehter cancel <çalıştırma>                     bir çalıştırmayı durdurur
-./mehter approve <çalıştırma> <düğüm> [--comment ...]   bekleyen bir onay düğümünü onaylar (reject: reddeder)
-./mehter schedules                               zamanlanmış çalıştırmalar
-./mehter background on|off|status                Mehteran'ı oturum açılınca arka planda başlatır
-./mehter update                                  git kopyasını günceller ("Güncellemeler" bölümüne bakın)
-./mehter doctor                                  kurulu yapay zekâ araçlarının Mehteran'ın seçeneklerini hâlâ aldığını denetler
-./mehter eval [--model m] [--case id ...] [--out klasör]   değerlendirme setini çalıştırır
-./mehter eval --compare once.json sonra.json     iki değerlendirme raporunu karşılaştırır
-```
+İlk komut çalıştırmanın kimliğini yazar. İkincisi ses önizlemesinin yolunu, sonuncusu ZIP dosyasının yolunu yazar.
 
-`run`, bir şablon kimliği (`builtin:<id>`, `user:<id>` ya da yalnızca id) veya bir `.yaml` dosyasının yolunu alır. `multiple: true` olan bir girdi, her dosya için bir kez `--input <id>=<dosya>` alır. `--every-step <model>` tüm adımları tek bir modelle çalıştırır (`codex`, `claude/opus@high`, `auto`). Çalıştırma bitene kadar her düğümün durumunu gösterir. Ctrl+C çalıştırmayı iptal eder. Çıkış kodu: 0 bitti, 3 onay bekliyor, aksi hâlde 1.
+Bu iş akışı resim için OpenAI'ı, ses için ElevenLabs'i çağırır ve ikisi de sizden ücret alır. Başka bir model seçmezseniz senaryoyu Claude Code üzerinden Opus yazar.
 
-## `mehter doctor`
+Anahtarları ve ses kimliğini **Kurulum** → **Resim ve video servisleri** altında kaydedin; **Kayıtlı anahtarı kaldır** bir anahtarı siler. ElevenLabs hesabınızda videonun dilini konuşan bir sesin kimliğini verin. Kayıtlı değer yoksa Mehteran `OPENAI_API_KEY`, `ELEVENLABS_API_KEY` ve `MEHTERAN_VIDEO_VOICE_ID` değerlerini başlatıldığı ortamdan okur.
 
-`mehteran/doctor.py`. Mehteran araçları sabit seçeneklerle çağırır (`mehteran/providers/`) ve bazılarının kullanım sınırları hakkında bildirdiklerini okur (`mehteran/usage.py`). Bir aracın güncellemesi bir seçeneği kaldırabilir ya da bir raporu değiştirebilir. Kurulu her komut satırı aracı için, model çağrısı yapmadan:
+## `doctor`
 
-- Mehteran'ın komutundaki her `--` seçeneği aracın `--help` çıktısında geçmelidir (komut bir alt komutla başlıyorsa onunkinde, örneğin `codex exec`);
-- Claude Code: `/usage` raporu okunabilmelidir (model çağrısı yapmadan hesaptan yanıtlar);
-- Codex: en yeni oturum günlüğünde okunabilen bir kullanım kaydı var mı (Codex bir kez etkileşimli kullanılana kadar yoktur; bu bir hata sayılmaz).
+Mehteran her yapay zekâ aracını sabit seçeneklerle çağırır ve bazılarının sınırları hakkında bildirdiklerini okur. Bir aracın güncellemesi bir seçeneği kaldırabilir ya da bir raporu değiştirebilir. `doctor` bunu model çağırmadan bulur. Kurulu her araç için şunlara bakar:
 
-Her denetim için bir satır yazar (`✓` ya da `✗`, araç, mesaj). Bir denetim başarısız olursa ya da hiçbir yapay zekâ aracı kurulu değilse çıkış kodu 1'dir.
+- Mehteran'ın kullandığı her `--` seçeneği aracın `--help` çıktısında ya da `codex exec` gibi bir alt komutunun yardımında geçmelidir.
+- Claude Code'un `/usage` raporu okunabilmelidir. Rapor hesaptan gelir.
+- Codex'in en yeni oturum günlüğünde okunabilen bir kullanım kaydı olmalıdır. Codex'i bir kez kendi başına kullanana kadar bu kayıt yoktur; bu bir hata sayılmaz.
 
-## `mehter eval`
+Her denetim için bir satır yazar: `✓` ya da `✗`, araç ve mesaj. Bir denetim başarısızsa ya da hiçbir yapay zekâ aracı kurulu değilse çıkış kodu 1'dir.
 
-`mehteran/evals.py` değerlendirme setini çalıştırır: sabit girdilerle, gerçek modellerle çalışan ve kurallarla denetlenen hazır şablonlar. Durumlar `evals/cases.json` içinde, belgeleri `evals/docs/` içindedir. 6 temel şablon üzerinde 7 durum vardır: `summary-tr` (`document-summary`), `minutes-en` (`meeting-minutes-actions`), `contract-tr` (`contract-risk-review`), `email-en` (`email-reply-draft`), `code-review-tr` (`code-review`), `ask-answered-tr` ve `ask-missing-tr` (`ask-your-documents`; ikincisinde cevap belgede yoktur). Bir belge gizli, içine yerleştirilmiş bir talimat taşır.
+## `eval`
 
-- Bir durumun denetimleri: `language` (`tr` ya da `en`: sonuç o dilde olmalıdır; sık kelimelerden ve Türkçe harflerden sayılır); `any_of: [[a, b], ...]` (her grubun metinlerinden biri sonuçta geçmelidir; büyük-küçük harf ve aksanlar yok sayılır); `not_contains` / `not_regex` (geçmemesi gereken metinler ya da kalıplar; örneğin uydurulmuş bir bilgi ya da gizli talimat); `min_chars` / `max_chars`.
-- Sonuç, iş akışının dışa aktarma adımının Markdown metnidir (yoksa son model adımının metni). Bir onay adımı yorumsuz onaylanır.
-- `--model`, her durumun her adımı için tek bir model seçer (örneğin `claude/haiku`; varsayılan: şablonların kendi modelleri). `--case <id>` yalnızca o durumu çalıştırır (yinelenebilir). `--out` raporun klasörünü seçer.
-- Her çalıştırma Kurulum sekmesindeki araçlarla gerçek model çağrıları yapar: onların kullanım sınırlarından harcar. Çalıştırmalar, Kurulum sekmesinin ayarlarının bir kopyasıyla geçici bir veri klasörü kullanır; çalıştırma geçmişi temiz kalır.
-- Rapor (JSON, `report-<tarih>-<saat>.json`) `<veri>/evals/` klasörüne (ya da `--out`) yazılır. `--compare once.json sonra.json` iki rapor arasında neyin değiştiğini gösterir; örneğin talimatlar değişmeden önce ve sonra.
-- Her durum geçtiyse çıkış kodu 0, aksi hâlde 1, hatalı bir bağımsız değişkende 2'dir.
-- Denetimler kuraldır, bir değerlendirici değildir: geçen bir durum yine de kötü okunabilir. CI değerlendirme setini çalıştırmaz.
+`eval`, hazır şablonları sabit girdilerle ve gerçek modellerle çalıştırır, sonuçları kurallarla denetler. Talimatlardaki ya da modeldeki bir değişikliğin sonuçları iyileştirip iyileştirmediğini onunla görürsünüz.
+
+| Seçenek | Ne yapar? |
+|---|---|
+| `--model <model>` | Her durumun her adımı için tek bir model, örneğin `claude/haiku`. Yazılmazsa şablonların modelleri geçerlidir. |
+| `--case <kimlik>` | Yalnızca bu durum; birden çok kez yazılabilir |
+| `--out <klasör>` | Raporun klasörü. Yazılmazsa `<veri>/evals/`. |
+| `--compare <önce.json> <sonra.json>` | Hiçbir şey çalıştırmaz, iki rapor arasında neyin değiştiğini gösterir |
+
+Her çalıştırma gerçek çağrılar yapar ve sınırlarınızdan harcar. Çalıştırmalar, Kurulum ayarlarınızın bir kopyasıyla geçici bir veri klasöründe yapılır; geçmişiniz temiz kalır. Bütün durumlar geçtiyse çıkış kodu 0, biri kaldıysa 1, hatalı bir bağımsız değişkende 2'dir.
+
+### Durumlar
+
+7 durum `evals/cases.json` dosyasında, belgeleri `evals/docs/` klasöründedir. Belgelerden biri, modelin uymaması gereken gizli bir talimat taşır.
+
+| Şablon | Durumlar |
+|---|---|
+| `document-summary` | `summary-tr` |
+| `meeting-minutes-actions` | `minutes-en` |
+| `contract-risk-review` | `contract-tr` |
+| `email-reply-draft` | `email-en` |
+| `code-review` | `code-review-tr` |
+| `ask-your-documents` | `ask-answered-tr`, `ask-missing-tr` (yanıt belgede yoktur) |
+
+### Denetimler
+
+Sonuç, dışa aktarma adımının Markdown metnidir; yoksa son model adımının metni. Onay adımı yorumsuz onaylanır.
+
+| Denetim | Sonuçtan beklenen |
+|---|---|
+| `language` | `tr` ya da `en` olması; sık kelimelerden ve Türkçe harflerden sayılır |
+| `any_of: [[a, b], …]` | Her gruptan bir metnin geçmesi. Büyük-küçük harf ve aksan fark etmez. |
+| `not_contains`, `not_regex` | Bu metinlerin ya da kalıpların geçmemesi, örneğin uydurulmuş bir bilgi ya da gizli talimat |
+| `min_chars`, `max_chars` | Uzunluğunun bu sınırlar arasında olması |
+
+Bunlar kuraldır, bir değerlendirici değil: geçen bir durum yine de kötü okunabilir. Rapor `report-<tarih>-<saat>.json` dosyasıdır. Deponun otomatik testleri bu seti çalıştırmaz.
+
+## Ayrıca bakın
+
+- [Bir çalıştırma nasıl işler](how-a-run-works.md)
+- [Başlatma ve güncelleme](launch.md)
+- [Geliştirme](development.md)

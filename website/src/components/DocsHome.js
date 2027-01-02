@@ -8,6 +8,7 @@ import CodeBlock from "@theme/CodeBlock";
 import Heading from "@theme/Heading";
 import groups from "../../../docs/sidebar.json";
 import {sidebars} from "../../scripts/sidebars.mjs";
+import RequestPlayer from "./RequestPlayer";
 import styles from "./DocsHome.module.css";
 
 const RELEASES = "https://github.com/tolgabuyuktanir/Mehteran/releases";
@@ -34,7 +35,9 @@ const TEXT = {
     ],
     changes: "All changes",
     inside: "How it works",
-    insideLede: "Each figure shows one part of Mehteran from the inside. Its page explains the rules and names the code.",
+    insideLede: "Mehteran writes no answer itself. It leads your AI tools like a band and gives the sign: who may play, who begins, and who goes on. Every request takes the same way.",
+    closer: "A closer look",
+    closerLede: "Each figure shows one part from the inside. Its page explains the rules and names the code.",
     read: "Read the page:",
     figures: [
       ["processes", "reference/architecture", "Architecture", "Which programs run on your computer, and what they say to each other", "The page in the browser talks to the Mehteran server; a worker starts the tool for each call, and the tool talks to its model"],
@@ -75,7 +78,9 @@ const TEXT = {
     ],
     changes: "Bütün değişiklikler",
     inside: "Nasıl çalışır?",
-    insideLede: "Her çizim Mehteran'ın bir parçasını içeriden gösterir. Sayfası kuralları anlatır ve kodun yerini söyler.",
+    insideLede: "Mehteran kendisi yanıt yazmaz. Araçlarınızı bir mehter takımı gibi yönetir ve işareti verir: kim çalabilir, kim başlar, kim sürdürür. Her istek aynı yoldan geçer.",
+    closer: "Daha yakından",
+    closerLede: "Her çizim bir parçayı içeriden gösterir. Sayfası kuralları anlatır ve kodun yerini söyler.",
     read: "Sayfayı okuyun:",
     figures: [
       ["processes", "reference/architecture", "Mimari", "Bilgisayarınızda hangi programlar çalışır ve birbirlerine ne söyler", "Tarayıcıdaki sayfa Mehteran sunucusuyla konuşur; her çağrı için bir işçi aracı başlatır, araç da modeliyle konuşur"],
@@ -151,6 +156,9 @@ export default function DocsHome() {
 
       <Heading as="h2" id="inside">{t.inside}</Heading>
       <p className={styles.under}>{t.insideLede}</p>
+      <div className={styles.request}><RequestPlayer lang={lang} /></div>
+      <Heading as="h3" id="closer" className={styles.closer}>{t.closer}</Heading>
+      <p className={styles.under}>{t.closerLede}</p>
       <Figures t={t} lang={lang} />
 
       <Heading as="h2" id="tasks">{t.tasks}</Heading>

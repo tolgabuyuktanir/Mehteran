@@ -1,54 +1,228 @@
 # Web interface
 
-The interface has four tabs: Workflows, Runs, Chat, Setup (for Chat see [Chat, the memory and scheduled messages](chat.md)). Addresses of earlier versions (`#templates`, `#workflow/...`, `#runs/new/...`) still open the matching screen. The first screen is Setup while the tools are not ready, otherwise the tab used last; the Mehteran name at the top left goes there too.
+The web interface is the page that you work with in the browser. Each of its four tabs has one job: **Workflows** starts work with a form, **Runs** shows that work, **Chat** starts work with a message, and **Setup** decides which tools may play.
 
-Every tab has a side panel (`mehteran/ui/live.js`) with what belongs to the open tab: the search, the views and the categories of the library with your favorites, the newest runs by day, the conversations, or the parts of Setup with their state. At its bottom are the remaining usage of the AI tools, "Guided first run", "User guide" and the version; the version opens the links, the data folder and the state of the update. The button at the top left closes and opens the panel, and this browser remembers the choice. In a window up to 860 pixels wide, and in the editor, the panel opens over the page.
+**In the architecture:** One of the ways in. It turns what you do into a **Request** and shows the **Result** ([the parts](architecture.md#the-parts)). It does no AI work itself. **Code:** `mehteran/web.py`, `mehteran/ui/`. **How to use it:** [Quick start](../start/quick-start.md).
 
-**The guided first run** (`mehteran/ui/tour.js`) goes through the app in six steps with the sample document: the file, the start, the work, the result, the chat, and a question about Mehteran. The user presses the real buttons; a card beside each one says what it is. The library offers it when a tool is ready, there is no run yet and this browser has not answered the offer. It never starts by itself, and "Not now" ends the offer for good. On another page the tour waits, and the card brings the user back. If the run fails, the card says so and waits until the run goes on. Escape or × ends the tour. While no AI tool is ready, "Guided first run" opens Setup.
+The page and its server run on your computer, at `http://127.0.0.1:8766/`. The command line and the schedules are the other ways in, and all of them use the same engine and the same rules.
 
-**The tips** are one note each, the first time a run, a chat, the editor or Setup opens. "Got it" closes one tip for good, "Show no tips" all of them. The browser keeps which ones were seen (`mehteran.tips` in its local storage), so another browser shows them again.
+## Around the tabs
 
-- **Workflows**: the library and the visual editor. The library has two views. "My workflows" (the first view once you have your own workflows, favorites or runs) shows your own workflows, drafts, favorites and the workflows run last. "Templates" shows a "Start here" group (about 20 general templates) and then one group per category. An experimental template (`tier: experimental`) has an "Experimental" badge on its card and a notice on its page. Each card says what a run gives, for example "Result: Risky clauses report · Word, HTML, Markdown" (from the workflow's `outputs`, or, without them, the formats of its export steps), and what it starts from ("1 document" or "text input"); the model calls are in the estimate of the Run section. There is a search that ignores case and accents (also Turkish ones: "sozlesme" finds "Sözleşme") and a filter per category. Each card has a star (favorite), "⋯" ("Open in the visual editor", where a built-in template opens as your own unsaved copy, and "See the instructions") and "Open". "Open", or the card itself, opens the workflow's page (`#workflows/<source>/<id>/<run|steps|runs>`; an `about` address of earlier versions opens `steps`): "← Workflows", the workflow's icon and name, and three sections. **Run** is the run form in place (see below). **Runs** lists this workflow's runs. **Instructions** lists the steps in plain words, numbered; an AI step of a built-in template says in one sentence what it does, and "Instruction to the model" under it opens the instruction (these are in English; the answer comes in the language you choose). A step without such a sentence shows its instruction (three lines, then "more"). On your own workflow, "Edit the instruction" changes it in place and saves it; the sentence goes then, because it may be wrong for the new instruction. Below the steps is **"Describe a change"**: write in your own words what should change and select "Prepare the change". A model (the automatic choice of your installed tools; the box names it) writes the workflow again from its current file and your sentence, with the transcript shown as in "Describe it". The changed steps show first, the new ones marked "New" and the changed ones "Changed", with the removed steps named; nothing is saved yet. "Save the change" saves your own workflow in place; on a built-in template the button is "Save as my copy": the result becomes your own workflow under the first free `<id>-copy` name, with `based_on` set, and the built-in template never changes. "Discard" keeps the workflow as it was. A change keeps what you did not ask to change: every step keeps its model (also a second model that checks the first one), the existing instructions keep their language and wording, and the canvas keeps its layout. A result that does not pass the check is not offered. Below the box: "Open in the visual editor", and, folded, the drawing and the YAML (your workflows have a YAML editor there). Beside the sections are the favorite star and "⋯": "Open in the visual editor" (a built-in template opens as your own unsaved copy), "Duplicate" (a copy of your own under the first free `<id>-copy` name; it records the template and version it came from in `based_on`, and a later update of the built-in template never changes it), "Download YAML", "Share" and "Delete" (your workflows only). "New workflow" (an empty one) is at the top of the side panel, and "Import" (a workflow file) beside the title "What would you like to do?".
-- **Runs**: select a record in the searchable history to open its details. Two or more runs of the same workflow stand under its name, which folds them; a single run shows its workflow in the row. The Runs link returns to the list. Each record shows its flow live (the editor's canvas, read-only, each box coloured by its status), a progress line per node, the results (read them formatted, compare them with another run, edit and export them: see [Reading and editing results](reading-results.md)), and the panel of the selected node: its outputs (read them in the reader or download them), the prompt sent to the model, approve or reject, retry. Everything that runs has a stop button (■) in the list. "Resume" continues a failed, cancelled or interrupted run; "Cancel" stops it; "Run again" opens the Run section of the same workflow.
-- **Setup**: its first page is an overview. At the top stands the search for something to add (`addons.js` `drawSetupFind`): words or a group open the list "Add" with the results, and an address or an install command opens its window at once. Under it stand the services and the local tools that can be added. The other ten parts are links in the side panel, in three groups: "Models" (AI accounts, Local models, Order and permissions), "Abilities" (Connections, Skills, Plugins, Hooks) and "This computer" (Local tools, Background running, Image and video services); while the panel is closed, and on a phone, the overview shows these links. A part opens alone, with a link back to the overview. Each part has its address (`#setup/accounts`, `#setup/models`, `#setup/add`, `#setup/connections`, `#setup/skills`, `#setup/plugins`, `#setup/hooks`, `#setup/tools`, `#setup/workflows`, `#setup/background`, `#setup/keys`), and each link shows the state of its part, for example "5/8" for the local tools; the tooltip says it in words ("5 of 8 installed"). Until the setup is complete, the overview starts with the question "Which AI account do you have?" and a getting-started box (see [Setup's first question](#setups-first-question) below). The part **"AI accounts"** shows one row per AI tool (`mehteran.common.tools`, `mehteran.common.runtime`): installed and signed-in status, "Install missing tools" (the PDF reader and the tool of the chosen account; with no account chosen, the tools that the templates use), an install button per tool, the sign-in methods (account, or an API key for Codex and Gemini), "Test" and the last usage limit. Each card names the templates that use the tool. Under the rows, **"Your own agents"** (`cards.js`) lists the agents that the user added with a command, with what each may do and its version, the form "Add an agent", and the trial, which first shows the whole command (see [Your own agents](../use/own-agents.md)). The tools go into `<code folder>/.runtime`. Only "Signed in" and "Installed" are success badges (`badge good`). The account is plain text under them (for example "Claude subscription"; Codex's line is "ChatGPT account" or "API key" in the interface language, not the tool's own English output). Only "API key (billed)" stays a badge, as a caution (see [AI tools](providers.md)). The path of the configuration file is folded under "Configuration details", at the end of "Order and permissions". Each card is marked "Required" (the tool of the chosen account and the PDF reader; with no account chosen, the tools that a template uses and the PDF reader) or "Optional". A tool that is ready shows only its name, one status line, its remaining usage and "Test"; the rest is under "Details". The other parts:
-  - **"Order and permissions"**: the AI tools of the workflows (`app.js` `drawProviders`), in four tabs. (1) "Model order": the models that `auto` tries, in order, with ↑ ↓ ✕ and "Add to the order"; below it one line with the current automatic choice ("Automatic: <tool> · Sent to: <vendor>"), and, folded, "Fast, strong and local-only choices" (the current choice of `auto:fast`, `auto:strong` and `auto:local`, with what they mean). (2) "Settings per tool": a table with one row per tool: "Provider", "Status", "At once" (calls at the same time) and "API key" ("Allow an API key (billed)"). (3) "Scheduled and batch runs": "Allow subscriptions and free accounts for scheduled and batch runs" (see [Subscriptions and the providers' terms](provider-terms.md)). (4) "Local server (OpenAI-compatible)". The panel shows no remaining usage: that is on the tool cards and at the bottom of the side panel.
-  - **"Local models"**: the Ollama card: status, install after a confirmation that names the version, the source and the folder, the install log with Cancel, and its models in three tabs. The chosen tab stays chosen.
-    - "Installed models (N)", each with "Chat" (a new conversation with this model; not for an embedding model) and Delete. "tools" marks a model that can work in a folder and use connections.
-    - "Download from Ollama" (chosen while no model is installed): the recommended models that this computer runs well, with size, memory and languages; the models that are too big for it, or not for chatting (embedding models), folded under "Other models (N)"; a link to Ollama's whole library; another model by name.
-    - "Download from Hugging Face": a link, a name or search words (see [Models from Hugging Face](local-tools.md)).
-    - One download runs at a time, with Cancel; its progress is shown above the tabs and in the row you clicked. When it ends, "Chat" starts a conversation with the new model.
-  - **"Add"**: one list of connections, plugins, skills and local tools, with a search and pages (see [Adding](adding.md)).
-  - **"Connections"**: services and MCP servers for the chat (see [Connections](connections.md)).
-  - **"Skills"**: instructions for a kind of work, for every model (see [Skills](skills.md)).
-  - **"Plugins"**: skills and connections that belong together, for every model (see [Plugins](plugins.md)).
-  - **"Hooks"**: commands that run by themselves at a moment of a chat (see [Hooks](hooks.md)).
-  - **"Local tools"**: the small tools in a list, in two groups: first those not installed, then the installed ones. Each row is titled by what the tool is for (for example "Read scanned PDFs and images"), with the tool's name and version under it, and "Installed" or an install button; its description and settings are under "Details" once it is installed. The PDF reader (Poppler) is first, marked "Required" while it is missing (it has no account and no limits); then, all optional, Tesseract OCR (install after a confirmation; its installed languages in one line, "Languages: …", and the other languages folded under "Add languages"), Typst, Pandoc, speech to text (with its models), qpdf, "Browser for agent steps" and "Pictures on this computer" (each installed after a confirmation that names the version, the download size, the source and the folder; the install log with Cancel).
-  - **"Image and video services"**: the keys of the image step (OpenAI, Gemini) and of the video workflow (see [Social video series](../use/video-series.md)). Under them, **"Your own models (ComfyUI)"** (`cards.js`): the list of the models that the user added, with the state of each (works on this computer, uses a paid cloud service, not known, not tried, or its problem), the form "Add a model" in two steps, and the trial with its progress and a stop button (see [Your own models](../use/own-models.md)).
+The first screen is Setup while the tools are not ready. Otherwise it is the tab that you used last. The Mehteran name at the top left goes there too.
 
-  Local models are marked "local" wherever a model is chosen. When Mehteran was updated while it runs, a banner says so, and its "Restart" button starts the server again with the new code and reloads the page (refused while a run or a draft is going on; a server started before this button is restarted by hand once).
+| Place | What it holds |
+|---|---|
+| Top left | The button that closes and opens the side panel. This browser remembers the choice. |
+| Top right | The number of runs and chat replies that work now, for example "2 running", each with a stop button (■). It is hidden while nothing works. Beside it is the [language](languages.md) button. |
+| Side panel | What belongs to the open tab (the next table) |
+| Foot of the side panel | **Remaining** (what is left of the usage of each AI tool, with the reset times), **Guided first run**, **User guide** and the version |
+| The version button | The website, GitHub, **Report a problem**, the path of the data folder and the state of the update |
 
-A run starts in the Run section of the workflow's page ("Open" on a card, "Run" in the editor, "Run again" on a run: the form opens with that run's values, files excepted). The section is one column: "N steps · View the instructions", the description, the inputs (a file input takes an upload), then "Options", folded: the model inputs, "Model for every step" and "Only models on this computer" (the models are chosen automatically; opened, a model input offers the configured tools with lists of their models and thinking levels), "Also save the results to this folder". Below the options: "Run on a schedule instead of now" (a workflow that needs a file shows why it cannot be scheduled). At the end: "Start the run" with one line of what the run calls ("Calls: 4 · Claude Code"), and the whole estimate under "Details". "Start the run" opens the run on the Runs tab.
+| Tab | Its side panel |
+|---|---|
+| Workflows | **New workflow**, the search (the key `/` goes to it), **My workflows**, **Templates**, the categories and your favorites |
+| Runs | **New run** and the newest 40 runs by day |
+| Chat | **New chat**, the search, the projects and the conversations |
+| Setup | Its parts, each with its state |
 
-## The estimate in the Run section
+In a window up to 860 pixels wide, and in the visual editor, the side panel opens over the page. Older addresses (`#templates`, `#workflow/…`, `#runs/new/…`) still open the matching screen.
 
-Under "Details" below "Start the run", the Run section shows the model calls of the run before it starts (`POST /api/templates/<source>/<id>/estimate {values}`; `mehteran/estimate.py`). It counts from the workflow and the chosen models only; it reads no file and calls no model. A step that uses a paid cloud service instead of a model (a picture of OpenAI or Gemini, an ElevenLabs voice) is listed with that service under the steps.
+## Workflows
 
-- "Calls": one pass in which every step runs once. An AI step (`ai.cli`) is 1 call. A condition that asks a model (`operator: ai`) is 1 call. A "Check and correct" step (`ai.refine`) is 2 calls: the text and one check. A loop (`ai.map`) makes 1 call per part; the number of parts depends on the text, so the window says "1 per part (at most N parts)", where N is the step's `max_items`.
-- "With retries at most": the upper bound. Every step uses all its attempts (`retries` + 1, and one more by another model for a step with a fallback model or an `auto` model), every loop has its largest number of parts, and each `ai` condition asks twice (it asks again when the answer is not a clear yes or no). A wait for a usage limit repeats a call without using an attempt; the bound does not include it.
-- One line per model: the tool, the model name, its calls, and the tool's usage now (the same data as the usage hint: what the tool reports, or Mehteran's own count of the last 5 hours). The line changes when you choose another model in the form.
-- "Steps after a condition": such a step runs only when its branch is taken, so the run can make fewer calls.
-- The tools do not tell how much of a usage limit one call takes. The window therefore shows no percentage per run.
+This tab is the library of workflows. Here you find one, read what it does, change it and start it. How to build one is in [Building workflows](building-workflows.md).
 
-## The choices in the box
+### The library
 
-Until you close them, one line in the box "What would you like to do?" offers a start without writing: "Work with a document" opens the Run section of `document-explainer`; "Try with a sample document" (until your first run) opens it with a short made-up lease agreement already in the file field: `mehteran/ui/sample-tr.md` for the Turkish interface, `sample-en.md` for every other language, as the file `sample-lease.md`. "Write or reply" shows the library with six writing workflows only; data, education and research show the library filtered by that category. The line gives way while there is text in the box. While your AI tool is not installed or not signed in, a banner above the box leads to the Setup tab. `GET /api/welcome` answers `{show, choices: [{id, action, category, templates}]}`. The choices stay after the first runs; only "Do not show again" closes them (`PUT /api/welcome {"dismissed": true}`). The server keeps that in `<data>/configurations/library.json` (`welcome_closed`: `dismissed`; the value `used`, which earlier versions wrote after the first run, does not close them), not in the browser: the browser's storage belongs to one address and port, and the choice must hold for every browser and port.
+**My workflows** is the first view as soon as you have a workflow, a favorite or a run of your own. It shows the recent runs, favorites, your workflows, your drafts and, below them, some templates to start with. **Templates** shows the group **Start here** and then one group for each category.
 
-## Setup's first question
+- The search ignores case and accents: "sozlesme" finds "Sözleşme".
+- A card says what a run gives, for example "Result: Risky clauses report · Word, HTML, Markdown", and what it starts from: "1 document" or "text input". The result comes from the workflow's `outputs`, or else from the formats of its export steps.
+- The star makes a favorite. "⋯" opens the visual editor or the instructions. **Open**, or the card itself, opens the page of the workflow.
+- **Experimental** marks a template that depends on websites or paid services that change often (`tier: experimental`).
 
-On a copy where no account is chosen and no AI tool is signed in, Setup first asks "Which AI account do you have?" (`setup.js` `choosePrimary`) with four choices: "Claude" (Claude Pro or Max subscription), "ChatGPT" (ChatGPT Plus or Pro), "Google" (a Google account) and "No subscription" (a free model that runs on this computer; slower, needs enough memory). The choice is saved as `primary` (`claude`, `codex`, `antigravity` or `ollama`) in `<data>/configurations/providers.toml` (`PUT /api/setup/primary`). Mehteran then puts that tool first in the model order (not for `ollama`: an Ollama entry needs a model) and starts installing what is missing: that tool and the PDF reader; for "No subscription", the PDF reader and Ollama. The getting-started box (`onboarding`) then has three steps:
+### The box at the top
 
-1. "Install the tools": the progress of the install, with its log. "Install missing tools" starts it again.
-2. For Claude, ChatGPT and Google, "Sign in to the tools in use", with one button for the chosen tool: "Sign in with Claude", "Sign in with ChatGPT" or "Sign in with Google". A window and a sign-in page in the browser open; the page watches the sign-in for 10 minutes and updates by itself (without a terminal, it shows the sign-in command instead). For "No subscription", "Download a model", with "Download the recommended model (<name>)": the last recommended model that is not an embedding model and needs at most 60 % of the computer's memory, in the interface language when one is.
-3. "Start your first run", with "Go to workflows →".
+Describe your task in the box **What would you like to do?** (at most 4000 characters). While you write, the workflows that fit appear below it. When none fits, **Build the workflow** lets a model write a new one. A valid result is saved and its page opens with "Here is what I built". A result with problems opens in the visual editor, which lists them. **Import** beside the title reads a [workflow file](run-history.md).
 
-When everything is ready, the box shows "Setup is complete", "Account: <name> · Change" and "Go to workflows →". "Change" clears the choice (`primary` `""`) and shows the question again, also when a tool is already signed in (until the page is reloaded). A copy set up before this question existed, with a tool already signed in, is not asked: Setup keeps the earlier rule (every tool that a template uses is needed).
+While the box is empty, one line offers ways to start without writing. **Do not show again** closes the line for every browser.
+
+| Choice | What it opens |
+|---|---|
+| **Work with a document** | The run form of `document-explainer` |
+| **Try with a sample document** (until your first run) | The same form with a short, made-up lease in the file field (`mehteran/ui/sample-tr.md` for Turkish, `sample-en.md` for the other languages) |
+| **Write or reply** | The library with six writing workflows |
+| **Analyse data or a spreadsheet**, **Education and exams**, **Research and review** | The library with that category |
+
+`GET /api/welcome` answers `{show, choices: [{id, action, category, templates}]}`, and `PUT /api/welcome {"dismissed": true}` closes the line. The server keeps this in `<data>/configurations/library.json` (`welcome_closed`), because the storage of a browser belongs to one address and port.
+
+### The page of a workflow
+
+Each workflow has a page with three sections. Its address is `#workflows/<source>/<id>/<run|steps|runs>`.
+
+| Section | What it shows |
+|---|---|
+| **Run** | The run form ([below](#the-run-form)) |
+| **Instructions** | The steps in plain words. **Instruction to the model** opens the full text, which is in English in the built-in templates; the answer comes in the language that you choose. In your own workflow, **Edit the instruction** changes it in place. |
+| **Runs** | The schedules of this workflow, then its runs |
+
+Under the instructions stand **Describe a change**, the visual editor and, folded, the **Workflow diagram** and the **YAML source**. In your own workflow you can edit the YAML there.
+
+"⋯" holds **Open in the visual editor**, **Duplicate**, **Download YAML**, **Share** and, for your own workflows, **Delete**. A built-in template never changes. The editor opens it as your own unsaved copy, and **Duplicate** makes a copy with the first free `<id>-copy` name. The copy keeps the template and version that it came from in `based_on`.
+
+### Describe a change
+
+1. Write in your own words what has to change and press **Prepare the change**. The box names the model that will write it: the automatic choice of your tools.
+2. The model writes the workflow again from its current file and your sentence. What you did not ask to change stays: the model of each step, the language and wording of the instructions, and the layout of the drawing.
+3. The page shows the steps marked "New" or "Changed" and names the removed ones. Nothing is saved yet. A result that does not pass the check is not offered.
+4. You decide. **Save the change** saves your own workflow in place. For a built-in template the button is **Save as my copy**. **Discard** leaves everything as it was.
+
+### The run form
+
+The form is one column. **Same as last time** fills in the values of your last run; the browser keeps them, without files and without anything that looks like a secret.
+
+| Part | What it does |
+|---|---|
+| Inputs | One field for each input of the workflow. A file input takes an upload. |
+| **Options** (folded) | **Model for every step**, the model inputs, **Only models on this computer** and **Also save the results to this folder** |
+| **Run on a schedule instead of now** | A time, or **When a file arrives in a folder** ([Schedules](schedules.md)). A workflow that needs a file can only use the folder. |
+| **Start the run** | Starts the run and opens it on the Runs tab. One line beside it says what it will call: "Calls: 4 · Claude Code". |
+| **Details** | The whole estimate |
+
+Models are chosen for you until you open the options and choose yourself. **Only models on this computer** is fixed on for a workflow with `privacy: local`. It is refused for a workflow with a browser agent, because that step uses Claude Code. When something is missing, a window says what it is before the run starts ([Missing tools](run-history.md)).
+
+### The estimate
+
+**Details** shows the model calls of a run before it starts. The count comes from the workflow and the chosen models (`mehteran/estimate.py`). It reads no file and calls no model.
+
+| Step | Calls in one pass |
+|---|---|
+| AI step (`ai.cli`), agent step (`ai.agent`), diagram | 1 |
+| Condition that asks a model (`operator: ai`) | 1 |
+| Check and correct (`ai.refine`) | 2: the text and one check |
+| Loop (`ai.map`) | 1 for each part, at most `max_items` parts (50 by default, at most 200) |
+
+- **Upper bound.** "With retries at most" counts every attempt: `retries` + 1, and one more for a step with a fallback model or `auto`. Loops count with all their parts, **Check and correct** with all its checks and a condition with two questions. Calls repeated after a usage limit are not in it.
+- **Steps and where the text goes** names the service that receives the text of each step, and the paid services that a step uses instead of a model.
+- Each model has a line with its calls and the usage of its tool now.
+- A step after a condition runs only when its branch is taken, so the run can need fewer calls.
+
+The estimate gives no percentage of a usage limit, because the tools do not say how much one call takes. The routes are `POST /api/templates/<source>/<id>/estimate {values}` and `/api/runs/<run>/estimate`.
+
+## Runs
+
+This tab shows the work of the workflows: what runs, what waits for you and what came out. The list, names, deleting, batches and sharing are in [Run history](run-history.md).
+
+The page of one run refreshes every 1.5 seconds while the run works. It shows:
+
+- the results, which you can read, compare, edit and export ([Reading and editing results](reading-results.md));
+- the drawing of the workflow with the state of each step, and one progress line for each step;
+- **Step details** of the chosen step: its outputs, the instruction that the model received and its error;
+- the **Live log**, **All files**, the **Event log** and **Inputs used**.
+
+| Button | What it does |
+|---|---|
+| **Cancel** | Stops the run together with its model calls |
+| **Resume** | Goes on with a failed, cancelled, interrupted or queued run. Finished steps stay. |
+| **Run again** | Opens the run form with the same values, without the files |
+| **Approve**, **Reject** | Answer a step that waits for you, with a comment when you like |
+| **Retry**, **Continue with another model** | Repeat a failed step. The page asks first when the text would leave the computer, from a local model to a cloud model. |
+
+What the engine does between these buttons is in [How a run works](how-a-run-works.md).
+
+## Chat
+
+In this tab you write a message and a model answers with its tools, alone or in a folder of yours. A chat starts at once or belongs to a project, and a team can share the work of one message. Read [Chat](chat.md), [Projects](projects.md), [Team](team.md) and [Memory](memory.md).
+
+## Setup
+
+This tab decides which tools may play and under which rules. What you add here works for every model that can use it. The first page is an overview. Its search **What do you want to add?** opens the list **Add**; an address or an install command opens its own window at once. The side panel holds the other parts in three groups, **Models**, **Abilities** and **This computer**, and shows the state of each, for example "5/8" local tools.
+
+| Part (`#setup/…`) | What it holds | Read more |
+|---|---|---|
+| **AI accounts** (`accounts`) | The AI tools, their sign-in and your own agents | [below](#ai-accounts) |
+| **Local models** (`models`) | Ollama and its models | [below](#local-models) |
+| **Order and permissions** (`workflows`) | Which model is tried first, and what may be billed | [below](#order-and-permissions) |
+| **Connections** (`connections`) | Services and MCP servers | [Connections](connections.md) |
+| **Skills** (`skills`) | Instructions for a kind of work | [Skills](skills.md) |
+| **Plugins** (`plugins`) | Skills and connections that belong together | [Plugins](plugins.md) |
+| **Hooks** (`hooks`) | Commands that run at a moment of a chat | [Hooks](hooks.md) |
+| **Local tools** (`tools`) | Small programs for files, speech and code | [below](#local-tools) |
+| **Background running** (`background`) | Starts Mehteran when you sign in to the computer | [Schedules](schedules.md) |
+| **Image and video services** (`keys`) | Keys of paid services and your ComfyUI models | [below](#image-and-video-services) |
+| **Add** (`add`) | One list of everything that can be added | [Adding](adding.md) |
+
+### AI accounts
+
+Each AI tool has a card with two states, installed and signed in, its remaining usage and its last usage limit. The card also names the templates that use the tool. **Test** makes a real call. **Install missing tools** installs what is required, into `<code folder>/.runtime`.
+
+- **Required** marks the tool of the account that you chose. With no account chosen, it marks the tools that the templates use.
+- You sign in with your account. Codex and Gemini also take an API key. The badge "API key (billed)" warns you that the calls cost money.
+- **Your own agents** lists the agents that you added with a command, with what each one may do. **Add an agent** shows the whole command before it tries it ([Your own agents](../use/own-agents.md)).
+
+### Order and permissions
+
+| Tab | What you decide |
+|---|---|
+| **Model order** | The models that the automatic choice tries, from top to bottom (↑ ↓ ✕, **Add to the order**). **Fast, strong and local-only choices** is folded below. One line names the current choice and who receives the text. |
+| **Settings per tool** | **At once**: how many calls a tool may run at the same time (1 to 8). **Allow an API key (billed)**: a tool that bills an API key is never chosen automatically. |
+| **Scheduled and batch runs** | Whether subscriptions and free accounts may work while nobody watches ([Subscriptions and the providers' terms](provider-terms.md)) |
+| **Local server (OpenAI-compatible)** | The address of a model server on your own computer |
+
+Under **Model order**, the box **Hand over in a chat also when I chose the model by name** lets the next model take over such a chat at a usage limit ([Handover](handover.md)). **Configuration details** at the end shows the path of the settings file. The fields are in [AI tools](providers.md).
+
+### Local models
+
+The card shows whether Ollama is installed. It installs Ollama after a window has named the version, the source and the folder.
+
+- **Installed models** lists your models, each with a button for a new chat and one to delete it. The mark "tools" means that the model can work in a folder and use connections. An embedding model has no chat.
+- **Download from Ollama** recommends models that fit this computer, with their size, memory and languages. The others are folded.
+- **Download from Hugging Face** takes a link, a name or search words ([Local tools](local-tools.md)).
+
+One download runs at a time, and you can cancel it. A local model is marked "local" wherever you choose a model.
+
+### Local tools
+
+These programs run on your computer and need no account. The list shows first what is not installed. A window names the version, size, source and folder before an install, and you can cancel the install. Details are in [Local tools](local-tools.md).
+
+| For | Tools |
+|---|---|
+| Reading files | PDF reader (Poppler, **Required** while it is missing), Tesseract OCR with its languages, speech to text with its models |
+| Writing files | Typst (PDF), Pandoc (EPUB, formulas), qpdf |
+| Agent steps and pictures | The browser for agent steps, pictures on this computer |
+| Models that work with code | Codex in your folders (Codex ACP), the map of your code (graphify), the programs that start more MCP servers (uv, Node.js), Python code (Pyodide with Deno) |
+
+### Image and video services
+
+Here you save the keys of OpenAI, Gemini and ElevenLabs, and the ID of the voice. They serve the image step and the [social video series](../use/video-series.md); these services bill you. **Your own models (ComfyUI)** lists the models that you added and says for each one whether it works on this computer or uses a paid cloud service ([Your own models](../use/own-models.md)).
+
+### Setup's first question
+
+While no account is chosen and no AI tool is signed in, Setup asks **Which AI account do you have?** The answers are Claude, ChatGPT, Google and **No subscription**, which means a free model on this computer. Mehteran puts the tool of your answer first in the model order. Then three steps follow:
+
+1. **Install the tools.** The tool of the account and the PDF reader are installed; for **No subscription**, Ollama and the PDF reader.
+2. **Sign in to the tools in use.** A sign-in page opens in the browser, and Setup watches the sign-in for 10 minutes. Without a terminal it shows the command instead. For **No subscription** this step is **Download a model**: a recommended model that needs at most 60 % of the memory, in your interface language when there is one.
+3. **Start your first run.** The buttons lead to the workflows or to a new chat.
+
+Then the box says **Setup is complete** and names the account; **Change** asks the question again. The answer is `primary` in `<data>/configurations/providers.toml` (`claude`, `codex`, `antigravity` or `ollama`; `PUT /api/setup/primary`). It does not add Ollama to the model order, because an entry there needs a model. When a tool is already signed in, the question does not appear.
+
+## Help inside the page
+
+- **Guided first run** goes through the app with a sample document: the file, the start, the work, the result, a chat and a question about Mehteran. You press the real buttons, and a card beside each one explains it. It makes a few calls to your AI tool.
+  - The library offers it when a tool is ready and there is no run yet. It never starts by itself, and **Not now** closes the offer for good.
+  - On another page, and after a failed run, it waits. Escape or × ends it. Without a ready AI tool it opens Setup.
+- **Tips** are short notes that appear the first time a run, a chat, the editor or Setup opens. **Got it** closes one, **Show no tips** closes all. This browser remembers them (`mehteran.tips` in its local storage).
+- **User guide** opens these pages inside the app, in Turkish for a Turkish interface and in English for every other language.
+
+## Messages above the page
+
+| Message | When it appears | What to do |
+|---|---|---|
+| The code of Mehteran changed | An update arrived while Mehteran runs. The page looks every 20 seconds. | **Restart** starts the server with the new code and loads the page again. It is refused while a run, a chat reply, a draft or a trial works. |
+| The tools are not ready | The AI tool is not installed or not signed in (on the Workflows and Runs tabs) | The message leads to Setup |
+
+## See also
+
+- [Run history, batches and sharing](run-history.md)
+- [Reading and editing results](reading-results.md)
+- [Start and update](launch.md)
+- [Requests and policy](requests-and-policy.md)

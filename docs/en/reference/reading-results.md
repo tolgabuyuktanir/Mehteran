@@ -1,14 +1,110 @@
 # Reading and editing results
 
-- **Read**: once a run has ended, its first text result is shown formatted in the results box, with "Open in full" (the reader); above it is one download per file the workflow saved ("↓ Word", "↓ Markdown", …). The other Markdown results have a button each (its name opens the reader, "↓" downloads it); a step's outputs open the same reader. A `.md` result is shown formatted: headings, paragraphs, bold, italic, strikethrough, lists, numbered lists, block quotes, code, GFM pipe tables, links, horizontal rules and figures (below). "Formatted / Plain text" switches the view; the browser remembers the choice. A line break inside a paragraph is kept, as in the exported documents. Each block finds its own direction (`dir="auto"`): an Arabic paragraph reads right to left, an English one left to right, in any interface language; a list, a quote or a table follows the first letter of its text. A link opens only an `http` or `https` address, in a new tab (`rel="noopener noreferrer"`); any other address keeps only its text. Raw HTML in a result stays text. The renderer is `mehteran/ui/markdown.js`: it builds the page with DOM calls and text nodes only (no HTML strings).
-- **Figures**: a fenced code block marked `figure` holds one JSON object that Mehteran draws as an SVG figure, in the reader and in the HTML export. A model writes only data, never markup: `{"type": "plot", "alt": "…", "x": [-6, 6], "y": [-4, 8], "grid": 1, "items": [...]}` is a coordinate plane whose items are `{"fn": "0.5(x - 2)^2 - 3"}` (a function of x: numbers, `x`, `+ - * / ^`, parentheses, `sqrt abs sin cos tan exp ln log`, `pi`; parsed by hand, never run as code), `{"line": [[x, y], …], "closed": true, "fill": true}`, `{"points": [[x, y, "A"], …]}`, `{"circle": [x, y, r]}` and `{"text": "8 cm", "at": [x, y]}`; `"axes": false` makes a geometric figure with equal scales. `{"type": "bar", "alt": "…", "bars": [["Mon", 12], …]}` is a bar chart. `alt` (required) is the description for screen readers. Word, PowerPoint, PDF and EPUB put the figure in as a picture (Word and PowerPoint need Typst for it, which draws it as a PNG; without Typst they show the description in italics); the e-mail shows the description. A block that is not a valid figure stays a code block. The rules are in `mehteran/common/figure.py` (the export) and `mehteran/ui/markdown.js` (the reader); `tests/test_mehteran_figure.py` checks that the two draw the same figure. The HTML export also shows answer choices (lines "A) …" to "F) …" in one paragraph) as a grid of boxes. The template **Exam practice set** uses figures.
-- **Compare** (a finished run, "⇄ Compare" in the results box): the run's result next to the same result (the same output id) of another finished run of the same workflow (the same template; a run without a template: the same workflow id). Choose the other run, and the result when there are several. The paragraphs that differ are highlighted ("Highlight the paragraphs that differ"; in the formatted view). On a narrow window the two results are one under the other.
-- **Edit** ("✎ Edit" in the reader): the text on the left, its formatted preview on the right (on a narrow window the text alone). "Save" writes the edited version next to the run, as `<run>/edited/<node>.<name>.md`; the original output never changes. The reader then offers "Original" and "Edited" (the edited version first) and the time of the last edit. Unsaved changes are not lost by Esc or "Close" without a question. Only a step's Markdown outputs (`nodes/<node>/<name>.md`) can be edited, at most 1 MB.
-- **Export** (an edited version, "Export the edited version"): Markdown, Word, HTML, PDF or EPUB, made by the export step's own code (`nodes.export_document`, the code of `document.export`): Word with Mehteran's converter (Pandoc when it is installed and the text has formulas), PDF with Typst, EPUB with Pandoc. The title is the workflow name; the language is the run's first `language` input (else English). The file is saved as `<run>/edited/<node>.<name>.<format>` and downloaded. A format whose tool is missing says what to install ("PDF export needs Typst. Install Typst on the Setup tab.").
+A result is the text or file that a run leaves for you. You can read it on the page, compare it with an earlier one, change it and save it in another format. The original output never changes.
 
-The API (with the session key, like every run route; `<output>` is the original output's path in the run folder, for example `nodes/report/text.md`):
+**In the architecture:** **Result**, the last part of the way ([the parts](architecture.md#the-parts)). **Code:** `mehteran/ui/app.js`, `mehteran/ui/markdown.js`, `mehteran/common/figure.py`, `mehteran/nodes.py`. **How to use it:** [Results and history](../use/results.md).
 
-- `GET /api/runs/<run>/edits/<output>` → `{path, exists, text, modified, limit}`.
-- `PUT /api/runs/<run>/edits/<output>` `{text}` → `{path, exists, size, modified}`. Over 1 MB of UTF-8 text: 413.
-- `POST /api/runs/<run>/edits/<output>` `{format}` → `{path, size}`. Unknown format: 400; nothing saved yet: 404; a missing tool: 400 with what to install.
-- A path that is not a step's Markdown output, that leaves the run folder, or an `edited` folder that is a link elsewhere: 404. The edited files are files of the run: they are listed in "All files" and downloaded like the others.
+Everything here happens on your computer. Reading, comparing, editing and exporting call no model.
+
+## Read
+
+When a run has ended, its results box shows the first text result, formatted. **Open in full** opens the reader. Above the text is one download for each file that the workflow saved, for example "↓ Word". Each other Markdown result has its own button, and the outputs of a step open in the same reader. Pictures are shown, videos play with their subtitles, and JSON is set in lines.
+
+**Formatted** and **Plain text** switch the view. This browser remembers the choice.
+
+The renderer, `mehteran/ui/markdown.js`, follows these rules:
+
+| In the text | What you see |
+|---|---|
+| Headings, lists, block quotes, code, GFM tables, bold, italic, strikethrough, horizontal rules | Formatted |
+| A line break inside a paragraph | Kept, as in the exported documents |
+| Arabic beside English | Each block finds its own direction (`dir="auto"`), in any interface language. A list, quote or table follows the first letter of its text. |
+| A link | Opens in a new tab when it is an `http` or `https` address (`rel="noopener noreferrer"`). Any other address keeps only its text. |
+| Raw HTML | Stays text. The page is built from DOM calls and text nodes, never from a string of HTML. |
+| A code block marked `figure` | A drawing ([below](#figures)) |
+
+## Compare
+
+**⇄ Compare** in the results box puts the result beside the same result of another finished run. It offers the runs of the same template, with an earlier one chosen first. A run without a template is compared with runs of the same workflow id.
+
+Choose the other run, and the result when there are several. **Highlight the paragraphs that differ** works in the formatted view. When nothing differs, the page says "The two results are the same". In a narrow window the results stand one below the other.
+
+## Edit
+
+**✎ Edit** in the reader shows the text on the left and its formatted preview on the right. A narrow window shows only the text. **Save** writes your version beside the original, as `<run>/edited/<node>.<name>.md`.
+
+After that the reader offers **Original** and **Edited**, the edited version first, and the time of the last change. Before unsaved changes are lost, the page asks.
+
+You can edit the Markdown outputs of a step (`nodes/<node>/<name>.md`), up to 1 MB.
+
+## Export
+
+Once an edited version exists, the reader can save either version in one of ten formats and download it. Choose the version, then the format, then **Export**. The browser remembers the last format.
+
+| Format | How it is made |
+|---|---|
+| Markdown, HTML | By Mehteran |
+| Word | By Mehteran. With Pandoc when it is installed and the text has formulas. |
+| PowerPoint | By Mehteran |
+| PDF | With Typst |
+| EPUB | With Pandoc |
+| E-mail (`.eml`) | A draft that your mail program opens. Mehteran does not send it. |
+| CSV, Excel, JSON | Only when the text holds a Markdown table or JSON. CSV and Excel need a list in the JSON. |
+
+The title is the name of the workflow. The language is the first `language` input of the run, else English. The export uses the code of the export step (`nodes.export_document`), so a document looks the same from both. A format whose tool is missing says what to install: "PDF export needs Typst. Install Typst on the Setup tab."
+
+The file is saved as `<run>/edited/<node>.<name>.<format>`, or `<node>.<name>.original.<format>` for the original version. Markdown needs no new file.
+
+## Figures
+
+A model can put a figure into its answer. It writes only data, as one JSON object in a code block marked `figure`, and Mehteran draws it as SVG. A block that is not a valid figure stays a code block. The template **Exam practice set** uses figures.
+
+```json
+{"type": "plot", "alt": "A parabola", "x": [-6, 6], "y": [-4, 8], "grid": 1,
+ "items": [{"fn": "0.5(x - 2)^2 - 3"}, {"points": [[2, -3, "A"]]}]}
+```
+
+| Field | Meaning |
+|---|---|
+| `type` | `plot` (a coordinate plane, the default) or `bar` (a bar chart) |
+| `alt` | Required: the description for screen readers, at most 600 characters |
+| `caption`, `xlabel`, `ylabel` | Optional texts, at most 200, 60 and 60 characters |
+| `x`, `y`, `grid` | The range of each axis and the distance of the grid lines |
+| `"axes": false` | A geometric figure without axes, with equal scales |
+| `items` | What a plot shows, at most 40 items |
+| `bars` | The bars of a bar chart, at most 24: `[["Mon", 12], …]` |
+
+| Item of a plot | What it draws |
+|---|---|
+| `{"fn": "0.5(x - 2)^2 - 3"}` | A function of `x`, at most 160 characters: numbers, `+ - * / ^`, parentheses, `pi`, `e` and `sqrt abs sin cos tan exp ln log`. It is parsed by hand and never run as code. |
+| `{"line": [[x, y], …], "closed": true, "fill": true}` | A line or a filled shape |
+| `{"points": [[x, y, "A"], …]}` | Points with a label of at most 32 characters |
+| `{"circle": [x, y, r]}` | A circle |
+| `{"text": "8 cm", "at": [x, y]}` | A text at a place |
+
+A figure holds at most 2000 points, and `color` takes 0 to 3. The rules are in `mehteran/common/figure.py` for the export and in `mehteran/ui/markdown.js` for the reader. `tests/test_mehteran_figure.py` checks that both draw the same figure.
+
+| Exported to | The figure becomes |
+|---|---|
+| HTML | The same SVG. Answer choices "A) …" to "F) …" in one paragraph become a grid of boxes. |
+| PDF, EPUB | A picture |
+| Word, PowerPoint | A picture that Typst draws. Without Typst, the description in italics. |
+| E-mail | The description |
+
+## The routes
+
+They need the session key, like every route of a run. `<output>` is the path of the original output in the run folder, for example `nodes/report/text.md`.
+
+| Route | Answer |
+|---|---|
+| `GET /api/runs/<run>/edits/<output>` | `{path, exists, text, modified, limit}` |
+| `PUT /api/runs/<run>/edits/<output>` `{text}` | `{path, exists, size, modified}`. More than 1 MB of UTF-8 text: 413. |
+| `POST /api/runs/<run>/edits/<output>` `{format, version}` | `{path, size}`. `version` is `edited` (default) or `original`. Unknown format or missing tool: 400. No edited version yet: 404. |
+
+The answer is 404 for a path that is not a Markdown output of a step or that leaves the run folder, and for an `edited` folder that is a link to another place. The edited files belong to the run: **All files** lists them.
+
+## See also
+
+- [Run history, batches and sharing](run-history.md)
+- [Local models and local tools](local-tools.md)
+- [Workflow file](workflow-file.md)

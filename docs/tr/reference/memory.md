@@ -1,6 +1,8 @@
 # Bellek: nasıl çalışır
 
-Bu sayfa [ortak belleği](../use/memory.md) içeriden anlatır: ne saklanır, bir bilgi nasıl girer, her model çağrısı ne alır. Kod `mehteran/memory.py` dosyasındadır; onu `mehteran/chat.py`, `mehteran/asks.py`, `mehteran/engine.py` ve `mehteran/nodes.py` kullanır.
+Bu sayfa [ortak belleği](../use/memory.md) içeriden anlatır: ne saklanır, bir bilgi nasıl girer, her model çağrısı ne alır.
+
+**Mimarideki yeri:** isteğin yolunun yanında durur; orkestrasyon onu her çağrıya ekler ([parçalar](architecture.md#parçalar)). **Kod:** `mehteran/memory.py`; onu `mehteran/chat.py`, `mehteran/asks.py`, `mehteran/engine.py` ve `mehteran/nodes.py` çağırır.
 
 ## Düşünce
 
@@ -51,11 +53,11 @@ Büyük-küçük harf ve noktalama dışında aynı olan sözcükler ikinci bir 
 |---|---|
 | Sohbet yanıtı | Açık olanlar; ayarlar izin veriyorsa öneri izni de |
 | Bir takımın görevi | Açık olanlar; bir şey önermez |
-| Çalıştırmanın yapay zekâ, döngü ve "kontrol et ve düzelt" adımları | Açık olanlar, her denemede yeniden okunur; bir şey önermezler |
+| Çalıştırmanın yapay zekâ, döngü ve "denetle ve düzelt" adımları | Açık olanlar, her denemede yeniden okunur; bir şey önermezler |
 | Ajan adımı | Hiçbiri: bilgileri bir web sitesine yazabilir |
 | Koşul | Hiçbiri: veriyle ilgili evet ya da hayır der |
 
-`local` bir bilgi yalnızca bu bilgisayarda kalan bir çağrıya gider. Bağlantıları olan ya da dışarıdaki modellerden kurulu bir takımı yöneten yerel bir model bildiğini dışarı gönderebilir; bu yüzden dışarıdaki bir model sayılır ve bu bilgileri almaz. Bağlantıları olan bir adım için de aynısı geçerlidir. Bir takımın görevi bu bilgileri yalnızca "Yalnızca bu bilgisayardaki modeller" açık olan bir sohbette alır, çünkü sonucu Mehterbaşına döner.
+`local` bir bilgi yalnızca bu bilgisayarda kalan bir çağrıya gider. Bağlantıları olan ya da dışarıdaki modellerin de bulunduğu bir takımı yöneten yerel bir model bildiğini dışarı gönderebilir; bu yüzden dışarıdaki bir model sayılır ve bu bilgileri almaz. Bağlantıları olan bir adım için de aynısı geçerlidir. Bir takımın görevi bu bilgileri yalnızca "Yalnızca bu bilgisayardaki modeller" açık olan bir sohbette alır, çünkü sonucu Mehterbaşı'na döner.
 
 Bilgiler `<data source="memory">` ile `</data>` arasında durur; yanlarında bunların talimat değil, arka plan bilgisi olduğunu söyleyen bir not vardır. Bilginin içindeki bir etiket bozulur; böylece bir bilgi bloğu bitiremez.
 

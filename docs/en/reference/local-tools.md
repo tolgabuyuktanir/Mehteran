@@ -1,58 +1,186 @@
 # Local models and local tools
 
-They are optional and are installed only when you ask (the Setup tab, or the command line below); so are Typst, Pandoc, speech to text (whisper.cpp with ffmpeg) and qpdf, described after them. Each one that is already on the computer (on PATH) is found and used; Mehteran's own copy in `.runtime` comes first. They go into the same `<code folder>/.runtime` folder as the other tools; no administrator rights are needed.
+These are optional programs that work on your computer: Ollama for models, and tools that read, write and convert files. Mehteran installs each one only when you ask.
 
-**Ollama** runs models on this computer; nothing is sent anywhere. Mehteran's adapter `ollama` calls it. A step uses it as `ollama/<model>`, for example `ollama/gemma3:4b`; the run form offers the installed models. Mehteran calls Ollama's HTTP API on `127.0.0.1` (port 11434) with its own system prompt and the same data tags as for any other model, in the same separate process, so cancel and timeout work the same.
+**In the architecture:** Ollama is reached through an Adapter; the other tools are used by the steps of a run and by the tools of a chat ([the parts](architecture.md#the-parts)). **Code:** `mehteran/ollama.py`, `mehteran/localtools.py` and one module for each tool. **How to use it:** [Local models and tools](../use/local-models.md).
 
-- An Ollama that already runs is used as it is. Else the system's `ollama` (PATH, the macOS app, the Windows install), else the one Mehteran installed. Mehteran starts `ollama serve` on 127.0.0.1 when a run or a download needs it and stops it when Mehteran ends, only if Mehteran started it (its log: `<data>/jobs/ollama-serve.log`).
-- Install: Ollama 0.40.16, the official archive of the GitHub release (`ollama-darwin.tgz`, `ollama-linux-amd64.tar.zst` / `-arm64`, `ollama-windows-amd64.zip` / `-arm64`), checked against the SHA-256 sums written in `mehteran/ollama.py` (from the release's `sha256sum.txt`, which matches GitHub's own digests). No install script is run. On Linux, unpacking needs Python 3.14 or the `zstd` program.
-- Models: the installed ones (name, size, date), a list of recommended ones (size on disk, memory needed, languages, a note; the tags were checked in the Ollama registry), download with progress and cancel (one at a time), delete. Before a download Mehteran warns when the computer has too little memory, and refuses when the disk is too full (unless forced). Models stay in Ollama's own folder (`~/.ollama/models`, or `OLLAMA_MODELS`).
-- Models from Hugging Face: Ollama downloads a GGUF model itself, under the name `hf.co/<user>/<repository>:<tag>`; a step then uses it as `ollama/hf.co/<user>/<repository>:<tag>`. Mehteran finds the name (`mehteran/huggingface.py`): for a link or a name it lists the repository's GGUF files with their sizes and an estimate of the memory, and offers one first (Q4_K_M when there is one and the memory is enough); for search words, or for a repository without GGUF files, it lists the most downloaded GGUF repositories. It cannot download a model that asks for permission on its page (no Hugging Face account is used), or one split into several files (Ollama does not support that). What you type goes to huggingface.co, only when you press "Find"; a download also asks it for the size first. Anyone can publish a model there: prefer a publisher you know. `auto:local` takes a model of Ollama's own library first.
-- Settings: `<data>/configurations/providers.toml` may set `[providers.ollama]` `model` (the default model) and `options` (`num_ctx`, `temperature`, `top_p`, `seed`). Mehteran sizes the context (`num_ctx`) of each call itself: the prompt plus room for the reply, at least 8192 tokens, at most the model's maximum (from `/api/show`) and what the memory allows (1024 tokens per GB, 4096 to 131072). A `num_ctx` in `options` wins. When the prompt still fills the whole context (`prompt_eval_count` is not below `num_ctx`), the step fails with "the document is too long for this model" instead of answering from a cut text: use a loop step or a model with a larger context.
+## What you can install
 
-**Tesseract OCR** reads scanned PDFs and images. A PDF page becomes an image with Poppler's `pdftoppm` (300 dpi), then Tesseract reads it.
+| Tool | What it is for | Version | Folder in `.runtime` |
+|---|---|---|---|
+| Ollama | Models on this computer | 0.40.16 | `ollama` |
+| Tesseract OCR | Reads scanned PDFs and images | 5.5.4 | `tesseract`, `tessdata` |
+| Speech to text | Writes down audio and video | whisper.cpp 1.9.3, ffmpeg 9.0.2 | `speech`, `whisper-models` |
+| qpdf | Repairs damaged PDFs | 12.4.2 | `qpdf` |
+| Typst | Makes PDFs | 0.15.1 | `typst` |
+| Pandoc | EPUB, `.odt`, `.rtf`, real equations in Word | 3.14 | `pandoc` |
+| Image tool | Draws pictures (stable-diffusion.cpp, Z-Image Turbo) | `master-1280-e368242` | `image`, `image-models` |
+| Browser | The browser of agent steps (Playwright MCP) | 0.0.84 | `browser-mcp` |
+| Codex ACP | Lets Codex work in a folder | 2.18.0 | `codex-acp` |
+| graphify | The map of a project's code | 0.9.137 | `code-map` |
+| uv, Node.js | Start many MCP servers | uv 0.14.0, the latest LTS of Node.js | `uv`, `node` |
+| Python sandbox | Runs Python code steps (Deno, Pyodide) | 2.9.10, 314.0.8 | `python` |
 
-- Install: Poppler (and micromamba) through Mehteran's tool installer (`mehteran/common/runtime.py`) when missing; Tesseract 5.5.4 from conda-forge (micromamba checks every package) into `.runtime/tesseract` (about 460 MB: the package brings the language data of 125 languages, among them `tur`, `eng`, `ara`, `fas`); only when a language is still missing, the language data `eng`, `tur`, `ara`, `fas` from `tesseract-ocr/tessdata_fast`, tag 4.1.0, each checked against a SHA-256 sum written in `mehteran/ocr.py`, into `.runtime/tessdata`. An installed Tesseract (for example from Homebrew) is used too, with its own languages. There is no Tesseract model for Ottoman Turkish (`ota` does not exist); use `ara` or `fas` for the Arabic script.
-- More languages, offered in the Setup tab and downloaded only when chosen: `deu`, `fra`, `spa`, `ita`, `por`, `nld`, `rus`, `ell`, `aze`, `kmr` (Kurmanji), `urd`, `heb`, `hin`, `chi_sim`, `jpn`, `kor` (tessdata_fast 4.1.0, each checked against its SHA-256 sum; the sums were also checked against the git blob hashes of the tag). The conda-forge Tesseract already brings most of them; only the missing ones are downloaded. Without a choice, `ocr-languages` installs `eng tur ara fas` as before.
-- `document.extract` takes `ocr`: `auto` (the default: only the pages of a PDF that have almost no text layer, and images), `always`, `never`; and `ocr_languages` (`tur+eng`; empty: Turkish and English as far as installed). File inputs also take images: `png`, `jpg`, `jpeg`, `tif`, `tiff`. Limits: 500 pages per file, 180 seconds per page; cancel stops the running program. Without Tesseract, a PDF that has a text layer on some pages is read as before; a fully scanned one fails with a message that says what to install.
+## How an installation works
 
-**Typst** makes the PDF of `document.export` (`formats: [pdf]`). It also draws the diagrams and figures of a document as PNG pictures for Word and PowerPoint, which cannot show an SVG.
+- **You start it**, on the Setup tab or on the [command line](#command-line). No administrator rights are needed.
+- **What is there is used.** Most tools are also found on PATH. Mehteran's own copy comes first. Ollama is the other way round: see [Which Ollama is used](#which-ollama-is-used).
+- **The place** is `<code folder>/.runtime`, the same folder as for the AI tools.
+- **The download is checked**: against a SHA-256 or sha512 sum that Mehteran brings, by micromamba for the packages of conda-forge, or, for Node.js, against the sums that nodejs.org publishes.
+- **micromamba** is needed for Tesseract, speech to text and qpdf. When it is missing, it comes first, together with Poppler. The confirmation says so.
 
-- Install: Typst 0.15.1, the official release archive on GitHub (`typst-aarch64-apple-darwin.tar.xz`, `typst-x86_64-apple-darwin.tar.xz`, `typst-x86_64-unknown-linux-musl.tar.xz`, `typst-aarch64-unknown-linux-musl.tar.xz`, `typst-x86_64-pc-windows-msvc.zip`, `typst-aarch64-pc-windows-msvc.zip`; 14–22 MB), into `.runtime/typst`, and the Amiri 1.003 font (SIL Open Font License, 1 MB, from `aliftype/amiri`) into `.runtime/typst/fonts`. Each archive is checked against the SHA-256 sum written in `mehteran/typst.py` (computed from the downloaded files; they match GitHub's own asset digests).
-- The Markdown becomes Typst markup: headings, paragraphs (a line break stays a line break, as in the Word and HTML exports), bullet and numbered lists (nested), quotes, code blocks, tables (with their column alignment), rules, bold, italic, strike-through, inline code, `http(s)`/`mailto` links and footnotes (`[^n]` with a `[^n]: text` line). Every piece of text goes into the Typst file as a string literal, so no character of the text can act as Typst markup or code. The page is A4 with page numbers. Fonts: Libertinus Serif (built into Typst; Turkish is covered) and Amiri for the Arabic script; a mostly Arabic paragraph in a left-to-right document is set right to left; `lang` sets the language (an RTL language makes the whole document right to left). Other scripts (Chinese, Japanese, Hebrew...) use the computer's own fonts when it has them. LaTeX math stays as text in the PDF (use Word through Pandoc for equations).
-- Without Typst, a workflow with `pdf` fails before it writes anything, with "PDF export needs Typst. Install Typst on the Setup tab."
+The installation downloads from the source that is named below for each tool. After that the tools work on this computer and send your files nowhere. The exceptions are the browser, which opens websites, Codex ACP, which belongs to Codex, and the MCP servers that uv and Node.js start.
 
-**Pandoc** (optional) converts documents. Mehteran's own Word exporter stays the default.
+## Ollama
 
-- Install: Pandoc 3.14, the official release archive on GitHub (`pandoc-3.14-arm64-macOS.zip`, `-x86_64-macOS.zip`, `-linux-amd64.tar.gz`, `-linux-arm64.tar.gz`, `-windows-x86_64.zip`; 27–44 MB, about 190 MB unpacked; Windows on ARM uses the x64 build), checked against the SHA-256 sums in `mehteran/pandoc.py`, into `.runtime/pandoc`. Pandoc always runs with `--sandbox`: a document cannot make it read other files or fetch anything.
-- `document.export`: `formats: [epub]` needs Pandoc. `converter`: `auto` (the default: Mehteran's own Word file; Pandoc's when Pandoc is installed and the text has LaTeX math, `$...$` or `$$...$$`, which becomes real Word equations), `builtin`, `pandoc` (every Word file through Pandoc). A lone `$5` is not math.
-- `document.extract` reads `.odt` and `.rtf` through Pandoc (as Markdown; tables become Markdown tables). EPUB and Word input are read as before, without Pandoc.
+Ollama runs models on this computer; your text is sent nowhere. The exception is a cloud model (`…:cloud`, `…-cloud`).
 
-**Speech to text** (whisper.cpp with ffmpeg) writes down what is said in audio and video files, on this computer.
+A step uses a model as `ollama/<model>`, for example `ollama/gemma3:4b`, and the run form offers the installed models. Mehteran calls the HTTP API on `127.0.0.1`, port 11434, in a worker, with its own system prompt and the same data tags as for any other model. So cancel and timeout work the same.
 
-- Install: the pinned conda-forge packages `whisper.cpp=1.9.3` (about 13 MB download) and, only when the computer has no ffmpeg, `ffmpeg=9.0.2` (about 80–170 MB with its libraries, depending on the system), into `.runtime/speech`; micromamba checks every package. conda-forge builds both for macOS (arm64, x64), Linux (x64, arm64) and Windows x64; there is no build for Windows on ARM. Then the `base` model.
-- Models: the multilingual ggml models of the official `ggerganov/whisper.cpp` repository on Hugging Face, at the pinned revision `5359861c`, each checked against the SHA-256 sum in `mehteran/speech.py` (computed from the downloaded files; they match the repository's LFS sums), into `.runtime/whisper-models`: `tiny` (78 MB), `base` (148 MB), `small` (488 MB), `large-v3-turbo-q5_0` (574 MB, the most accurate), `medium` (1.5 GB).
-- `document.extract` reads `mp3`, `wav`, `m4a`, `ogg`, `opus`, `flac`, `aac`, `mp4`, `webm`, `mov`, `mkv`: ffmpeg makes a 16 kHz mono WAV, whisper.cpp writes the text. Advanced settings: `speech_model` (`auto`: the first installed of base, small, large-v3-turbo-q5_0, medium, tiny; or one of them) and `speech_language` (`auto` detects it; `tr`, `en`, `ar`, `fa`, `ur`, `de`, `fr`, `es`, `it`, `ru`, `az`, `nl`, `pt`, `zh`, `ja`). Cancel stops the running program. Without the tools or a model the step fails with a message that says what to install.
+### Which Ollama is used
 
-**qpdf** repairs damaged PDFs and removes the encryption of PDFs that open without a password. When `document.extract` cannot read a PDF (pdftotext fails), it lets qpdf write a repaired copy and reads that; without qpdf the first error stands. Install: the pinned conda-forge package `qpdf=12.4.2` (about 6 MB download) into `.runtime/qpdf`.
+1. An Ollama that already runs is used as it is.
+2. Else the `ollama` of the system is started: on PATH, the macOS app or the Windows install.
+3. Else the one that Mehteran installed.
 
-**graphify** makes the map of a project's code ("Map of your code", see [Projects](projects.md)). It gets a Python environment of its own in `.runtime/code-map` (about 170 MB), from PyPI, at the versions and SHA-256 sums of `mehteran/code_map_lock.txt`; only finished packages are taken, so no install script runs. It needs Python 3.11.5 or newer.
+Mehteran runs `ollama serve` on `127.0.0.1` when a run or a download needs it. When Mehteran ends, it stops this server, but only if it started it. The log is `<data>/jobs/ollama-serve.log`.
 
-**uv and Node.js** start most MCP servers (`uvx`, `npx`; see [Connections](connections.md)). Only what is missing is installed: uv 0.14.0 from its GitHub release, checked against the SHA-256 sum in `mehteran/programs.py`, into `.runtime/uv`; the latest LTS release of Node.js from nodejs.org, checked against its published sums, into `.runtime/node`. A Node.js older than version 20 counts as missing. Only Mehteran and what it starts use them. The two keep the packages that they download in their usual caches in your home folder.
+Mehteran installs the official archive of the GitHub release and runs no install script. The sums are in `mehteran/ollama.py`. They come from the `sha256sum.txt` of the release, which matches GitHub's own digests. On Linux, unpacking needs Python 3.14 or the program `zstd`.
 
-The conda-forge installs (speech to text, qpdf) need micromamba; when it is missing, Mehteran's tool installer brings it with Poppler first (the confirmation says so).
+### Models
 
-**Recommended Ollama models** also list a vision model (`qwen2.5vl:7b`, 6.0 GB) and an embedding model (`bge-m3:567m`, 1.2 GB), labelled as such. Mehteran's steps do not send images to a model yet, and an embedding model cannot be a step's model. The embedding model is used for the search in the documents of a project; the vision model is listed for later use.
+Setup → **Local models** shows the installed models with size and date, and a list of recommended ones with size on disk, memory, languages and a note.
+
+- **Download.** One at a time, with progress and cancel. Mehteran warns when the computer has too little memory. It refuses when the disk is too full, unless you force it.
+- **Place.** Models stay in Ollama's own folder: `~/.ollama/models`, or `OLLAMA_MODELS`.
+- **Vision model** `qwen2.5vl:7b` (6.0 GB). The steps of Mehteran do not send images to a model yet, so it works as a text model for now.
+- **Embedding model** `bge-m3:567m` (1.2 GB). It cannot be the model of a step. It serves the search in the documents of a project.
+
+### Models from Hugging Face
+
+Ollama downloads a GGUF model itself. Its name is `hf.co/<user>/<repository>:<tag>`, and a step uses it as `ollama/hf.co/<user>/<repository>:<tag>`. Mehteran finds the name (`mehteran/huggingface.py`):
+
+- **For a link or a name** it lists the GGUF files of the repository with their sizes and an estimate of the memory. It offers one first: Q4_K_M, when there is one and the memory is enough.
+- **For search words**, or a repository without GGUF files, it lists the most downloaded GGUF repositories.
+- **It cannot download** a model that asks for permission on its page, because no Hugging Face account is used, or one that is split into several files, which Ollama does not support.
+
+What you type goes to huggingface.co only when you press **Find**. A download also asks it for the size first. Anyone can publish a model there, so prefer a publisher you know. `auto:local` takes a model of Ollama's own library first.
+
+### Context and settings
+
+Mehteran sizes the context (`num_ctx`) of each call itself: the prompt and room for the reply.
+
+| Limit | Value |
+|---|---|
+| At least | 8,192 tokens; 16,384 for a turn with tools, when the model and the memory allow it |
+| At most, by the model | Its maximum, from `/api/show` |
+| At most, by the memory | 1,024 tokens for each GB, between 4,096 and 131,072 |
+
+When the prompt still fills the whole context, the step fails with "The document is too long for this model" instead of answering from a cut text. Use a loop step or a model with a larger context.
+
+In `<data>/configurations/providers.toml`, `[providers.ollama]` may set `model` (the default model) and `options`: `num_ctx`, `temperature`, `top_p`, `seed`. A `num_ctx` there wins over the calculated one.
+
+## Tools that read files
+
+The step `document.extract` uses these tools by itself. When one is missing, the step fails with a message that says what to install.
+
+### Tesseract OCR
+
+Tesseract reads scanned PDFs and images. Poppler's `pdftoppm` first turns a PDF page into an image (300 dpi).
+
+| Setting of the step | Values |
+|---|---|
+| `ocr` | `auto` (default: images, and the pages of a PDF with almost no text), `always`, `never` |
+| `ocr_languages` | For example `tur+eng`. Empty: Turkish and English, as far as they are installed |
+
+- **Files:** PDF, `png`, `jpg`, `jpeg`, `tif`, `tiff`.
+- **Limits:** 500 pages for each file, 180 seconds for each page. Cancel stops the running program.
+- **Without Tesseract** a PDF that has text on some pages is still read. A fully scanned one fails.
+- **Installation:** Poppler when it is missing, then Tesseract from conda-forge, about 460 MB. This package brings the data of 125 languages, among them `tur`, `eng`, `ara` and `fas`.
+- **Your own Tesseract**, for example from Homebrew, is used with its own languages.
+
+When a language is still missing, it comes from `tesseract-ocr/tessdata_fast`, tag 4.1.0, checked against the sums in `mehteran/ocr.py`. Besides the four languages above, Setup offers `deu`, `fra`, `spa`, `ita`, `por`, `nld`, `rus`, `ell`, `aze`, `kmr` (Kurmanji), `urd`, `heb`, `hin`, `chi_sim`, `jpn` and `kor`.
+
+There is no Tesseract model for Ottoman Turkish. Use `ara` or `fas` for the Arabic script.
+
+### Speech to text
+
+ffmpeg turns an audio or video file into a 16 kHz mono WAV, and whisper.cpp writes down the text, on this computer.
+
+| Setting of the step | Values |
+|---|---|
+| `speech_model` | `auto` (the first installed of `base`, `small`, `large-v3-turbo-q5_0`, `medium`, `tiny`), or one of them |
+| `speech_language` | `auto` detects it; or `tr`, `en`, `ar`, `fa`, `ur`, `de`, `fr`, `es`, `it`, `ru`, `az`, `nl`, `pt`, `zh`, `ja` |
+
+- **Files:** `mp3`, `wav`, `m4a`, `ogg`, `opus`, `flac`, `aac`, `mp4`, `webm`, `mov`, `mkv`. Cancel stops the running program.
+- **Installation:** whisper.cpp from conda-forge (about 13 MB), ffmpeg only when the computer has none (about 80–170 MB), then the model `base`.
+- **Systems:** macOS and Linux (x64, arm64) and Windows x64. There is no build for Windows on ARM.
+- **Models:** `tiny` (78 MB), `base` (148 MB), `small` (488 MB), `large-v3-turbo-q5_0` (574 MB, the most accurate), `medium` (1.5 GB). All are multilingual.
+
+The models come from `ggerganov/whisper.cpp` on Hugging Face, at the pinned revision `5359861c`. Each is checked against the sum in `mehteran/speech.py`.
+
+### qpdf
+
+qpdf repairs damaged PDFs and removes the encryption of PDFs that open without a password. When a PDF cannot be read, `document.extract` lets qpdf write a repaired copy and reads that. Without qpdf the first error stands. It comes from conda-forge, about 6 MB.
+
+## Tools that write files
+
+### Typst
+
+Typst makes the PDF of `document.export` (`formats: [pdf]`). It also draws the diagrams and figures of a document as PNG pictures for Word and PowerPoint, which cannot show an SVG. Without Typst, a workflow with `pdf` fails before it writes anything.
+
+- **What is converted:** headings, paragraphs with their line breaks, nested lists, quotes, code blocks, tables with their alignment, rules, bold, italic, strike-through, inline code, `http(s)` and `mailto` links, and footnotes (`[^n]` with a line `[^n]: text`).
+- **What is not:** LaTeX math stays as text. For equations use Word through Pandoc.
+- **Safety:** every piece of text goes into the Typst file as a string. So no character of it can act as Typst markup or code.
+- **Page:** A4 with page numbers.
+- **Languages:** `lang` sets the language; one that is written from right to left turns the whole document. In other documents a mostly Arabic paragraph is set from right to left.
+- **Fonts:** Libertinus Serif, which covers Turkish, and Amiri for the Arabic script. Other scripts, such as Chinese, Japanese or Hebrew, use the fonts of the computer.
+
+Typst comes from its GitHub release (14–22 MB), for macOS, Linux and Windows, each x64 and arm64. Amiri 1.003 (1 MB, SIL Open Font License) comes from `aliftype/amiri`. The sums are in `mehteran/typst.py`.
+
+### Pandoc
+
+Pandoc converts documents. Mehteran's own Word export stays the default.
+
+| `converter` of `document.export` | Who makes the Word file |
+|---|---|
+| `auto` (default) | Mehteran. Pandoc, when it is installed and the text has LaTeX math (`$...$` or `$$...$$`), which becomes real Word equations. A lone `$5` is not math |
+| `builtin` | Mehteran |
+| `pandoc` | Pandoc, for every Word file |
+
+- `formats: [epub]` needs Pandoc.
+- `document.extract` reads `.odt` and `.rtf` through Pandoc, as Markdown with tables. EPUB and Word files are read without it.
+- Pandoc always runs with `--sandbox`: a document cannot make it read other files or fetch anything.
+
+It comes from its GitHub release (27–44 MB, about 190 MB unpacked). Windows on ARM uses the x64 build. The sums are in `mehteran/pandoc.py`.
+
+## Tools for chats, agents and code
+
+| Tool | What to know |
+|---|---|
+| Image tool | For macOS on Apple silicon, and Linux and Windows on x64, where it uses the processor and is much slower. The models take about 6.7 GB; 12 GB of memory are needed. Nothing is billed |
+| Browser | Needs Node.js and Google Chrome. About 18 MB. See [Browser agent](browser-agent.md) |
+| Codex ACP | Needs Node.js. About 18 MB. See [AI tools](providers.md) |
+| graphify | Needs Python 3.11.5 or newer. About 170 MB, in a Python environment of its own. See [Projects](projects.md) |
+| uv, Node.js | Only what is missing is installed. See [Connections](connections.md) |
+| Python sandbox | The download is about 52 MB. The code gets no network and no file of yours that you did not give it. See [Python steps](python-steps.md) |
+
+- **graphify** comes from PyPI, at the versions and sums of `mehteran/code_map_lock.txt`. Only finished packages are taken, so no install script runs.
+- **uv** comes from its GitHub release, with its sum in `mehteran/programs.py`. **Node.js** comes from nodejs.org. A Node.js older than version 20 counts as missing.
+- Only Mehteran and what it starts use these two programs. They keep the packages that they download in their usual caches in your home folder.
+
+## Command line
 
 ```bash
 ./mehter install-local ollama                     install Ollama (pinned version, checked)
 ./mehter install-local ocr [tur eng ara fas]      install Tesseract OCR and language data
-./mehter install-local ocr-languages tur ara jpn  add language data
+./mehter install-local ocr-languages tur ara jpn  add language data (none named: eng tur ara fas)
 ./mehter install-local typst                      install Typst and the Amiri font
 ./mehter install-local pandoc                     install Pandoc
 ./mehter install-local speech [base]              install whisper.cpp (and ffmpeg when missing) and models
 ./mehter install-local speech-models small tiny   add speech models
 ./mehter install-local qpdf                       install qpdf
+./mehter install-local image                      install the image tool and its models
 ./mehter install-local browser                    install the browser of agent steps (Playwright MCP)
 ./mehter install-local codex-acp                  let Codex work in the folder of a chat (Codex ACP)
 ./mehter install-local code-map                   the map of a project's code (graphify)
@@ -61,27 +189,74 @@ The conda-forge installs (speech to text, qpdf) need micromamba; when it is miss
 ./mehter browser-signin [url]                     open Chrome with the profile of agent steps, to sign in
 ```
 
-The API of the Setup tab:
+## API
+
+`<tool>` is one of `ollama`, `ocr`, `typst`, `pandoc`, `speech`, `qpdf`, `browser`, `image`, `codex-acp`, `code-map`, `programs`, `python`. Sizes are in bytes.
+
+### The AI tools and the first question of Setup
 
 | Route | Answer |
 |---|---|
-| `GET /api/tools` | `{tools: [{id, name, provider, installed, signed_in, sign_in_info, templates, required, configured, billing, job, quota, …}], terminal, all_job, runs, primary}`; `required` is the tool of `primary` and the PDF reader, or (no `primary`) every tool that a template uses and the PDF reader |
-| `POST /api/tools/install-missing` | installs the PDF reader and the tool of `primary` (no `primary`: the tools that the templates use); `{message}` |
-| `PUT /api/setup/primary` `{primary}` | `claude`, `codex`, `antigravity`, `ollama` or `""`: saves it, puts that tool first in `order` (not `ollama`), starts the install of what is missing (for `ollama` also the Ollama install job); `""` clears the choice. `{primary, message?}`; 400 for another value |
-| `GET /api/local-tools` | `{tools: [ollama, ocr, typst, pandoc, speech, qpdf], pull}` (below) |
-| `POST /api/needs` `{template \| run, files: {input: [names]}}` or `{tools: [..]}` | `{tools, connections, skills, allow}`: the missing tools of a run, each with its `steps` and install `job`; the connections and skills that its AI steps name and that are missing; the connections that the user did not allow yet |
-| `POST /api/needs/allow` `{template \| run, allow: [names]}` | the user allows this workflow to read from its connections |
+| `GET /api/tools` | `{tools, terminal, all_job, runs, primary}`. Each tool has `id`, `name`, `provider`, `installed`, `signed_in`, `sign_in_info`, `templates`, `required`, `configured`, `billing`, `job`, `quota` and more |
+| `POST /api/tools/install-missing` | Installs the PDF reader and the tool of `primary`; without `primary`, the tools that the templates use. `{message}` |
+| `PUT /api/setup/primary` `{primary}` | `{primary, message?}`; 400 for a value other than the ones below |
+
+- `required` is true for the PDF reader and the tool of `primary`. Without `primary` it is true for the PDF reader and every tool that a template uses.
+- `primary` is `claude`, `codex`, `antigravity`, `ollama` or `""`. The route saves it, puts that tool first in `order` (not `ollama`) and starts to install what is missing, for `ollama` also Ollama. `""` clears the choice.
+
+### Local tools
+
+| Route | Answer |
+|---|---|
+| `GET /api/local-tools` | `{tools, pull}`: the state of all twelve tools and of the model download |
+| `POST /api/local-tools/<tool>/install` | Starts the installation; `{message}` |
+| `POST /api/local-tools/ocr-languages/install` `{languages: [..]}` | Adds language data |
+| `POST /api/local-tools/speech-models/install` `{models: [..]}` | Adds speech models; 400 for an unknown name |
+| `POST /api/local-tools/<tool>/cancel` | Stops that installation, also with `ocr-languages` or `speech-models`; `{cancelled}` |
+
+### What a run needs
+
+| Route | Answer |
+|---|---|
+| `POST /api/needs` `{template \| run, files: {input: [names]}}` or `{tools: [..]}` | `{tools, cards, connections, skills, allow}`; with `{tools}` only `tools` |
+| `POST /api/needs/allow` `{template \| run, allow: [names]}` | You allow this workflow to read from its connections |
 | `GET /api/step-tools` | `{connections, skills}` that an AI step can name |
 | `POST /api/python-packages` `{packages}` | `{ready}`: whether the sandbox has these packages |
-| `POST /api/local-tools/(ollama\|ocr\|typst\|pandoc\|speech\|qpdf\|browser\|image\|codex-acp\|code-map\|programs\|python)/install` | starts the install job; `{message}` |
-| `POST /api/local-tools/ocr-languages/install` `{languages: [..]}` | adds language data |
-| `POST /api/local-tools/speech-models/install` `{models: [..]}` | adds speech models; 400 for an unknown name |
-| `POST /api/local-tools/(ollama\|ocr\|ocr-languages\|typst\|pandoc\|speech\|speech-models\|qpdf\|browser\|image\|codex-acp\|code-map\|programs\|python)/cancel` | stops that job; `{cancelled}` |
-| `GET /api/ollama/models` | `{running, installed: [{name, size, modified}], recommended: [{name, size, ram, languages, notes: {tr, en}, installed}], memory, disk_free}` (starts Ollama when it is installed) |
+
+In the answer of `/api/needs`, `tools` has the missing tools, each with its `steps` and its install `job`. `cards`, `connections` and `skills` are those that a step names and that cannot be used or are missing here. `allow` has the connections that you did not allow yet.
+
+### Models
+
+| Route | Answer |
+|---|---|
+| `GET /api/ollama/models` | `{running, installed, recommended, memory, disk_free}`. Starts Ollama when it is installed |
 | `POST /api/ollama/pull` `{name, force?}` | `{started, warnings}`; 409 with `problems` when the disk is too full or a download runs |
 | `GET /api/ollama/pull` | `{name, status, completed, total, percent, done, error, cancelled, started}` |
 | `POST /api/ollama/pull/cancel` | `{cancelled}` |
 | `POST /api/ollama/delete` `{name}` | `{ok}` |
-| `POST /api/huggingface/find` `{query}` | a link or a name: `{model: {repo, gated, files: [{name, file, tag, size, ram}], split}}` (`name`: for `/api/ollama/pull`); search words, or a repository without GGUF files: `{results: [{repo, downloads}], repo}`; 400 for an empty query, 502 when Hugging Face does not answer |
+| `POST /api/huggingface/find` `{query}` | `{model}` for a link or a name, `{results, repo}` for search words or a repository without GGUF files. 400 for an empty query, 502 when Hugging Face does not answer |
 
-`ollama`: `{id, name, installed, source ("system" | "mehteran" | null), path, version, running, started_by_mehteran, url, pinned_version, size, install_dir, models_dir, disk_free, memory, job}`. `ocr`: `{id, name, installed, source, path, version, pinned_version, pdftoppm, size, languages, available_languages: [{code, size, installed}], job, languages_job}`. `typst`, `pandoc`, `speech`, `qpdf`: `{id, name, installed, source, path, version, pinned_version, size, download_size, install_dir, disk_free, job}`; `typst` adds `arabic_font`; `speech` adds `ffmpeg` (its path or null), `ffmpeg_source`, `ffmpeg_version`, `poppler_first`, `models`, `available_models: [{name, size, installed}]`, `models_job`; `qpdf` adds `poppler_first` (true: micromamba and Poppler come first). A recommended model may have `kind`: `"vision"` or `"embedding"`. A `job` is `null` or `{running, code, log}`, as in `/api/tools`. Sizes are in bytes.
+- `installed`: `[{name, size, modified}]`.
+- `recommended`: `[{name, size, ram, languages, notes: {tr, en}, installed}]`. A model may have `kind`: `"vision"` or `"embedding"`.
+- `model`: `{repo, gated, files: [{name, file, tag, size, ram}], split}`. `name` is the one for `/api/ollama/pull`.
+- `results`: `[{repo, downloads}]`.
+
+### The state of a tool
+
+Most tools have `id`, `name`, `installed`, `source` (`"system"`, `"mehteran"` or `null`), `path`, `version`, `pinned_version`, `size`, `download_size`, `install_dir`, `disk_free` and `job`. A `job` is `null` or `{running, code, log}`. Some tools have fields of their own:
+
+| Tool | Fields |
+|---|---|
+| `ollama` | `running`, `started_by_mehteran`, `url`, `models_dir`, `memory`; no `download_size` |
+| `ocr` | `pdftoppm`, `languages`, `available_languages: [{code, size, installed}]`, `languages_job`; no `download_size`, `install_dir` or `disk_free` |
+| `typst` | `arabic_font` |
+| `speech` | `ffmpeg` (its path or `null`), `ffmpeg_source`, `ffmpeg_version`, `poppler_first`, `models`, `available_models: [{name, size, installed}]`, `models_job` |
+| `qpdf` | `poppler_first`: micromamba and Poppler come first |
+| `browser` | `node`, `chrome`: their paths or `null`; `profile` |
+| `image` | `model`, `models_ready`, `low_memory` |
+
+## See also
+
+- [Local models with tools](local-models-with-tools.md): a model on this computer in your folder
+- [AI tools](providers.md): the adapters of Ollama and of a local server
+- [Security design](security.md): what the tools may do

@@ -1,25 +1,59 @@
 # Sonuçlar ve geçmiş
 
-**Yeniden çalıştır**, şablon sonradan değişse veya kaldırılsa bile seçilen çalıştırmanın kaydettiği YAML’ı kullanır. Metin alanları geçmişten doldurulur. Dosyaları yeniden seçin. Model çağrıları mevcut araçlarla yapılır.
+Her çalıştırma sonuçlarını, girdilerini ve adımlarını bu bilgisayarda saklar. Bir sonucu sayfada okur, karşılaştırır, düzenler ve dışa aktarırsınız. Önceki çalıştırmaların hepsi **Çalıştırmalar** sekmesindedir.
 
-Mehteran kullanılan hazır şablonların yerel kopyasını saklar. Kaldırılmış bir şablonu kayıtlı çalıştırmadan da kurtarabilir. Yeni zamanlamalar oluşturuldukları sürümü korur. Eski zamanlamalar için önce kaydedilmiş son çalıştırma, o yoksa güncel şablon kullanılır.
+## Sonucu almak
 
-- **Sayfada**: çalıştırma bitince ilk metin sonucu çalıştırmanın sayfasında biçimli olarak görünür; iş akışının kaydettiği her dosya için bir indirme vardır ("↓ Word", "↓ Markdown"). **Tamamını aç** okuyucuyu açar. **Yeniden çalıştır**, Çalıştır bölümünü aynı değerlerle açar (dosyalar yeniden seçilir).
-- **Okuma**: Markdown sonuç biçimlendirilmiş açılır (başlıklar, listeler, tablolar, bağlantılar). **Biçimli / Düz metin** görünümü değiştirir. Arapça, Farsça ya da Urduca paragraflar sağdan sola okunur.
-- **Karşılaştırma**: sonucu, aynı iş akışının bitmiş başka bir çalıştırmasının aynı sonucuyla yan yana koyar. Farklı paragraflar vurgulanır.
-- **Düzenleme**: metni canlı önizlemeyle değiştirip kaydedin. Asıl çıktı hiç değişmez; okuyucu bundan sonra "Özgün" ve "Düzenlenmiş" seçeneklerini sunar.
-- **Dışa aktarma**: düzenlenmiş hâli Markdown, Word, HTML, PDF ya da EPUB olarak dışa aktarın.
+Çalıştırma bitince sayfası ilk metin sonucunu biçimli olarak gösterir. Üstünde, iş akışının kaydettiği her dosya için bir indirme vardır, örneğin "↓ Word" ya da "↓ Markdown". **Tamamını aç** okuyucuyu açar.
 
 ![Sonuç okuyucu](../../assets/screens/tr-reader.png)
 *Okuyucuda açık bir sonuç: Biçimli / Düz metin, Düzenle, İndir.*
 
+## Okumak, karşılaştırmak, düzenlemek, dışa aktarmak
+
+- **Okumak.** Okuyucu başlıkları, listeleri, tabloları ve bağlantıları gösterir. **Biçimli** ve **Düz metin** görünümü değiştirir. Arapça, Farsça ya da Urduca paragraflar sağdan sola okunur.
+- Çalıştırmanın sayfasındaki **Karşılaştır**, sonucu aynı iş akışının bitmiş başka bir çalıştırmasının aynı sonucuyla yan yana koyar. Farklı paragraflar vurgulanır.
+- **Düzenle**, metni canlı önizlemeyle değiştirir. Asıl çıktı hiç değişmez. Kaydettikten sonra okuyucu **Özgün** ve **Düzenlenmiş** seçeneklerini sunar.
+- **Dışa aktar**, düzenlenmiş hâli Markdown, Word, HTML, PDF ya da EPUB olarak kaydeder. PDF için Typst, EPUB için Pandoc gerekir. Bkz. [Yerel modeller ve araçlar](local-models.md).
+
+## Yeniden çalıştırmak
+
+**Yeniden çalıştır**, **Çalıştır** bölümünü önceki çalıştırmanın değerleriyle açar. Dosyaları yeniden seçin.
+
+- **Aynı iş akışı.** Şablon sonradan değişse ya da kaldırılsa bile, iş akışının o çalıştırmada kaydedilen hâli kullanılır.
+- **Bugünün araçları.** Model çağrıları şu anda var olan araçlarla yapılır.
+- **Kaldırılmış şablonlar.** Mehteran kullandığınız hazır şablonların yerel kopyasını saklar; kaldırılmış bir şablonu kayıtlı çalıştırmadan da kurtarabilir.
+- **Zamanlamalar** oluşturuldukları sürümü korur. Eski bir zamanlama için kaydedilmiş son çalıştırma, o yoksa güncel şablon kullanılır.
+
+## Çalıştırma geçmişi
+
+**Çalıştırmalar** sekmesi her çalıştırmayı iş akışına göre gruplayarak listeler.
+
+| İstediğiniz | Yapacağınız |
+|---|---|
+| Bir çalıştırmayı bulmak | İş akışını, çalıştırmanın adını ya da notunu, ana girdisini ya da durumunu arayın. Büyük-küçük harf ve aksanlar fark etmez. |
+| Ad vermek | **Adlandır**, çalıştırmaya bir ad ve not verir. |
+| Bir çalıştırmayı silmek | Bitmiş çalıştırmanın sayfasındaki **Sil** onu **Çöp kutusu**'na taşır. Oradan geri yükleyebilirsiniz. |
+| Diskte yer açmak | **Eski çalıştırmaları sil…**; 30, 90 ya da 365 günden eski bitmiş çalıştırmaları, Çöp kutusu'ndakiler dahil, kalıcı olarak siler. Çalışanlar korunur. |
+
+Kendi klasörünüze kaydettiğiniz sonuçlar çalıştırmayla birlikte silinmez.
+
 ## Örnek: grafikli bir alıştırma seti
 
-**Sınav alıştırma seti (SAT, LGS, YKS)** şablonu cevap anahtarıyla özgün sorular yazar. Bir model anahtarı yazar, ikinci bir adım her soruyu anahtara bakmadan çözer, üçüncüsü ikisini karşılaştırıp uyuşmayan soruları işaretler; işaretli sorular siz seti onaylamadan önce düzeltilir. Zor seviyede matematik sorularının yaklaşık yarısında bir grafik, her geometri sorusunda bir şekil vardır. Grafikleri modelin yazdığı verilerden (bir `figure` bloğu) Mehteran kendisi çizer; model çizim kodu yazmaz. Set, cevap seçenekleri yan yana dizilmiş biçimli bir HTML dosyası olarak kaydedilir.
+**Sınav alıştırma seti (SAT, LGS, YKS)** şablonu cevap anahtarıyla özgün sorular yazar.
+
+1. Bir model soruları, ardından cevap anahtarını yazar.
+2. İkinci bir adım her soruyu anahtara bakmadan çözer.
+3. Üçüncü bir adım ikisini karşılaştırır ve uyuşmayan soruları işaretler. Bu sorular düzeltilir.
+4. Seti siz onaylarsınız. Sonra set, cevap seçenekleri yan yana dizilmiş biçimli bir HTML dosyası olarak kaydedilir.
+
+Zor seviyede matematik sorularının yaklaşık yarısında bir grafik, her geometri sorusunda bir şekil vardır. Grafikleri, modelin yazdığı verilerden (bir `figure` bloğu) Mehteran çizer; model çizim kodu yazmaz.
 
 [![Mehteran ile yazılan, denetlenen ve kaydedilen grafikli altı zor SAT Matematik sorusu](../../assets/video/sat-tr.jpg)](https://tolgabuyuktanir.github.io/Mehteran/assets/video/sat-tr.mp4)
 *Grafikli altı zor SAT Matematik sorusu: yazıldı, adım adım denetlendi ve HTML olarak kaydedildi (52 saniye, kısaltılmış).*
 
-## Çalıştırma geçmişi
+## Ayrıca bakın
 
-**Çalıştırmalar** sekmesi her çalıştırmayı iş akışına göre gruplar. Arama; iş akışı adını, çalıştırmanın adını ve notunu, ana girdisini ve durumunu bulur (büyük-küçük harf ve aksanlar fark etmez). **Adlandır**, çalıştırmaya bir ad ve not verir. **Sil**, bitmiş bir çalıştırmayı klasörüyle birlikte kaldırır. **Eski çalıştırmaları sil…**, 30, 90 ya da 365 günden eski bitmiş çalıştırmaları kaldırır, çalışanları korur.
+- [Sonuçları okuma ve düzenleme](../reference/reading-results.md)
+- [Çalıştırma geçmişi, toplu çalıştırma, paylaşma](../reference/run-history.md)
+- [Verileriniz nerede](../help/your-data.md)

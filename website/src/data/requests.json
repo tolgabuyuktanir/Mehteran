@@ -1,0 +1,57 @@
+{
+  "message": {
+    "order": [
+      "claude",
+      "codex",
+      "antigravity",
+      "ollama"
+    ],
+    "refused": {}
+  },
+  "limit": {
+    "order": [
+      "codex",
+      "antigravity",
+      "ollama"
+    ],
+    "refused": {}
+  },
+  "local": {
+    "order": [
+      "ollama"
+    ],
+    "refused": {
+      "claude": {
+        "en": "'Claude Code (claude)' does not run on this computer; this conversation accepts only models on this computer.",
+        "tr": "'Claude Code (claude)' bu bilgisayarda çalışmıyor; bu sohbet yalnızca bu bilgisayardaki modelleri kabul eder."
+      },
+      "codex": {
+        "en": "'Codex CLI (ChatGPT) (codex)' does not run on this computer; this conversation accepts only models on this computer.",
+        "tr": "'Codex CLI (ChatGPT) (codex)' bu bilgisayarda çalışmıyor; bu sohbet yalnızca bu bilgisayardaki modelleri kabul eder."
+      },
+      "antigravity": {
+        "en": "'Antigravity CLI (Gemini) (antigravity)' does not run on this computer; this conversation accepts only models on this computer.",
+        "tr": "'Antigravity CLI (Gemini) (antigravity)' bu bilgisayarda çalışmıyor; bu sohbet yalnızca bu bilgisayardaki modelleri kabul eder."
+      }
+    }
+  },
+  "night": {
+    "order": [
+      "ollama"
+    ],
+    "refused": {
+      "claude": {
+        "en": "Scheduled and batch runs do not use Claude Code (claude) with a subscription or free account: the providers' terms do not clearly allow automated use. Choose a local model, allow \"API key (billed)\" for this tool, or allow subscriptions for these runs on the Setup tab.",
+        "tr": "Zamanlanmış ve toplu çalıştırmalar Claude Code (claude) aracını abonelik ya da ücretsiz hesapla kullanmaz: sağlayıcıların koşulları otomatik kullanıma açıkça izin vermiyor. Yerel bir model seçin, bu araç için \"API anahtarına izin ver (ücretli)\" seçeneğini açın ya da Kurulum sekmesinde bu çalıştırmalar için aboneliklere izin verin."
+      },
+      "codex": {
+        "en": "Scheduled and batch runs do not use Codex CLI (ChatGPT) (codex) with a subscription or free account: the providers' terms do not clearly allow automated use. Choose a local model, allow \"API key (billed)\" for this tool, or allow subscriptions for these runs on the Setup tab.",
+        "tr": "Zamanlanmış ve toplu çalıştırmalar Codex CLI (ChatGPT) (codex) aracını abonelik ya da ücretsiz hesapla kullanmaz: sağlayıcıların koşulları otomatik kullanıma açıkça izin vermiyor. Yerel bir model seçin, bu araç için \"API anahtarına izin ver (ücretli)\" seçeneğini açın ya da Kurulum sekmesinde bu çalıştırmalar için aboneliklere izin verin."
+      },
+      "antigravity": {
+        "en": "Scheduled and batch runs do not use Antigravity CLI (Gemini) (antigravity) with a subscription or free account: the providers' terms do not clearly allow automated use. Choose a local model, allow \"API key (billed)\" for this tool, or allow subscriptions for these runs on the Setup tab.",
+        "tr": "Zamanlanmış ve toplu çalıştırmalar Antigravity CLI (Gemini) (antigravity) aracını abonelik ya da ücretsiz hesapla kullanmaz: sağlayıcıların koşulları otomatik kullanıma açıkça izin vermiyor. Yerel bir model seçin, bu araç için \"API anahtarına izin ver (ücretli)\" seçeneğini açın ya da Kurulum sekmesinde bu çalıştırmalar için aboneliklere izin verin."
+      }
+    }
+  }
+}

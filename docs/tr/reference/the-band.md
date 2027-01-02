@@ -1,6 +1,16 @@
 # Mehter takımı: her adımın bir çalanı
 
-Mehteran, yapay zekâ araçlarınızı birlikte çalan bir mehter takımı gibi yönetir. Her adım türünün bir çalanı vardır. Çalan; düzenleyicide, Talimatlar sekmesinde ve çalıştırma sayfasında adımın üzerinde durur; seçili adımın paneli çalanın adını ve işini de yazar. O anda çalışan adımın çalanı hareket eder (sisteminizde hareketi azaltma açıksa etmez).
+Mehteran, yapay zekâ araçlarınızı bir mehter takımı gibi yönetir: kendisi çalmaz, işareti verir. Bu yüzden iş akışındaki her adım türünün bir çalanı vardır ve çalanın takımdaki işi, adımın ne yaptığını anlatır.
+
+**Mimarideki yeri:** sayfa; bir isteğin geçtiği parçalardan biri değildir. Çalan, işte hiçbir şeyi değiştirmez ([parçalar](architecture.md#parçalar)). **Kod:** `mehteran/ui/band.js`, `scripts/band_svg.js`. **Kullanımı:** [Adım türleri](../build/step-types.md).
+
+## Çalanı nerede görürsünüz?
+
+- Düzenleyicide, **Talimatlar** sekmesinde ve çalıştırma sayfasında adımın üzerinde.
+- Seçili adımın panelinde, çalanın adı ve işiyle birlikte.
+- O anda çalışan adımın çalanı hareket eder. Sisteminizde hareketi azaltma açıksa durur.
+
+## Adımların çalanları
 
 | | Çalan | Çalgısı ya da taşıdığı | Adım | Neden |
 |:-:|---|---|---|---|
@@ -12,12 +22,14 @@ Mehteran, yapay zekâ araçlarınızı birlikte çalan bir mehter takımı gibi 
 | <img src="../../assets/band/cevgenci.svg" width="56" alt=""> | **Çevgenci** | Çevgen: tepesinde hilal, kollarında küçük çanlar olan asa | Koşul | Çevgenin iki yanda birer kolu vardır: akış bir yola ya da ötekine gider. |
 | <img src="../../assets/band/mehterbasi.svg" width="56" alt=""> | **Mehterbaşı, şef** | Asa: takımı onunla yönetir | İnsan onayı | Takım işareti bekler. Onayda işareti siz verirsiniz. |
 | <img src="../../assets/band/borucu.svg" width="56" alt=""> | **Borucu** | Boru: uzağa duyuru yapan pirinç üflemeli çalgı | Belge olarak kaydet; X'te paylaş | Boru duyurur: sonuç iş akışından çıkar. |
-| <img src="../../assets/band/koscu.svg" width="56" alt=""> | **Köscü** | Kös: takımın en büyük davulu, bakır gövdeli | Resim oluştur; Video oluştur; video serisi adımları | Kös en büyük davuldur: resim, ses ve video. |
+| <img src="../../assets/band/koscu.svg" width="56" alt=""> | **Köscü** | Kös: takımın en büyük davulu, bakır gövdeli | Resim oluştur; Video oluştur; Video üret; video serisi adımları | Kös en büyük davuldur: resim, ses ve video. |
 | <img src="../../assets/band/tugcu.svg" width="56" alt=""> | **Tuğcu** | Tuğ: at kılından yapılmış sancak direği | Tarayıcı ajanı | Takımdan önce gider: ajan web sitelerine çıkar. |
 
 ## Sohbetteki çalgılar
 
-Sohbet sekmesinde Mehterbaşı, takımı yöneten modeldir. Yanıtların yanındaki küçük çalgılar bir adım türünü değil, yanıtı yazan aracı gösterir. Kurulum'da araçların yanında da aynı çalgılar durur.
+**Sohbet** sekmesinde bir yanıtın yanındaki çalgı bir adım türünü değil, yanıtı yazan aracı gösterir. Kurulum'da araçların yanında da aynı çalgılar durur. Sizin eklediğiniz bir ajanda çalgı yerine adının ilk harfi görünür.
+
+Sohbette Mehterbaşı, [takımı](team.md) yöneten modeldir: öteki modellere görev verir.
 
 | | Çalgı | Araç |
 |:-:|---|---|
@@ -28,4 +40,11 @@ Sohbet sekmesinde Mehterbaşı, takımı yöneten modeldir. Yanıtların yanınd
 
 ## Çizimler
 
-Her çalan, kalem kâğıttan hiç kalkmamış gibi, logonun kobalt mavisiyle tek bir çizgidir. Çalanlar `mehteran/ui/band.js` dosyasında çizilir: `BAND` kalemin geçtiği noktaları tutar, `PLAYERS` her adım türüne çalanını verir. Orada bir değişiklikten sonra `node scripts/band_svg.js` çalıştırın: boş sayfaların takımını ve bu tablonun resimlerini yeniden çizer.
+Her çalan, kalem kâğıttan hiç kalkmamış gibi, logonun kobalt mavisiyle tek bir çizgidir. Çizimler `mehteran/ui/band.js` dosyasındadır:
+
+| Ad | Ne tutar? |
+|---|---|
+| `BAND` | Her çalan için kalemin geçtiği noktalar |
+| `PLAYERS` | Her adım türünün çalanı |
+
+Orada bir değişiklikten sonra `node scripts/band_svg.js` çalıştırın. Boş sayfaların takımını ve yukarıdaki tabloların resimlerini yeniden çizer. `--check` ile yalnızca güncel olup olmadıklarını söyler.

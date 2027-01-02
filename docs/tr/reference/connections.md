@@ -1,18 +1,131 @@
 # Bağlantılar
 
-Bağlantı, modellerin sohbette [MCP](https://modelcontextprotocol.io) sunucusu üzerinden kullanabildiği bir servistir. Onu Kurulum → "Bağlantılar" bölümünde bir kez eklersiniz; Claude Code, Codex, Antigravity CLI ve araç çağırabilen yerel modeller onu alır. Codex bunun için Codex ACP ister. İş akışlarının yapay zekâ adımları bağlantılardan okuyabilir ([Yapay zekâ adımlarında bağlantılar ve beceriler](step-connections.md) bölümüne bakın). Gemini CLI, takım ve başka bir modele sorulan soru bağlantıları henüz kullanmaz.
-- **Liste.** GitHub (erişim anahtarı ya da `gh` komut satırındaki oturumunuz gerekir), Exa (web araması), Context7, DeepWiki, Hugging Face ve Microsoft Learn (hesap gerekmez).
-- **"Başka bir servis"** herhangi bir MCP sunucusunun adresini (`https://` ya da bu bilgisayarda `http://`), `npx -y <paket>` gibi bir komutu veya sunucunun sayfasındaki JSON'u (`{"mcpServers": …}`) alır. Komut, bilgisayarınızda sizin yetkilerinizle program olarak çalışır: yalnızca güvendiğinizi ekleyin.
-- **Klasör isteyen bir sunucu**, örneğin dosya, git ya da kod sunucusu: klasörün yerine `${PROJECT}` yazın ya da "Proje klasörünü ekle"ye basın. Örneğin: `npx -y @modelcontextprotocol/server-filesystem ${PROJECT}`. Bir kez bağlarsınız; her sohbette o sohbetin projesinin klasörünü alır. Mehteran `$(pwd)`, `$PWD`, `${workspaceFolder}` ve `${CLAUDE_PROJECT_DIR}` yazımlarını da anlar; sunucunun sayfasındaki komutu olduğu gibi yapıştırabilirsiniz.
-  - Klasörü olmayan bir sohbette bu bağlantı yoktur. Dosyaları yalnızca okuyan bir sohbette modeller, "Değişiklik de yapabilsin" açık olsa bile yalnızca okuyan araçlarını alır.
-  - Eklerken ve yeniden denetlerken projelerinizden birinde değil, Mehteran'ın veri klasöründeki küçük bir örnek klasörde başlar. Neredeyse boş bir klasörde başlamayan bir sunucu bu yolla eklenemez.
-  - Sunucu sizin yetkilerinizle çalışır: `${PROJECT}` ona nerede çalışacağını söyler, ama onu o klasöre kilitlemez.
-  - `${PROJECT}` daha uzun bir metnin içindeyse ya da komut bir kabuktan geçiyorsa (`sh -c`, Windows'ta `npx` de), adında `;`, `&` ya da `$` gibi işaretler olan bir klasör reddedilir: bunlar komut olarak okunabilir.
-- **Eksik program.** Birçok sunucu `uvx` ya da `npx` ile başlar. Bu bilgisayarda yoksa pencere bunu söyler, uv ve Node.js'i kurmayı önerir ve ardından sunucuyu bağlar. Docker'ı siz kurarsınız.
-- **Tarayıcıda oturum açma.** Oturum isteyen bir sunucu (OAuth), örneğin Notion, Linear, Sentry ya da Atlassian, kendi sayfasını tarayıcınızda açar. Orada oturum açar ve Mehteran'a izin verirsiniz; parolanız sizinle servis arasında kalır. Mehteran yalnızca servisin verdiği anahtarları saklar, onları yeniler ve süreleri bitince yeniden oturum açmanızı ister. Figma ve Slack gibi bazı servisler yalnızca kendi onayladıkları uygulamalara oturum açtırır; bunları, veriyorlarsa bir erişim anahtarıyla bağlayın.
-- **Okuma ve değiştirme.** Modeller başta yalnızca okuyan araçları alır. Bunları sunucu işaretler (`readOnlyHint`); işareti olmayan araç değişiklik yapan araç sayılır. "Değişiklik de yapabilsin" öteki araçları da verir ve modeller her kullanımdan önce size sormaz. Zamanlanmış mesaj yalnızca okur; "Bir klasörü okusun" ile hiç bağlantısı olmaz: kimse izlemez ve klasördeki bir dosya modelden içeriği dışarı göndermesini isteyebilir. Aynı nedenle, kendi verilerinizi tutabilen bir bağlantı (GitHub ve "Başka bir servis" ile eklediğiniz her bağlantı) zamanlanmış mesajda yalnızca sohbetin tek bağlantısıysa çalışır: ötekileri "+" menüsünden kapatın. Gerekli olduğunda yanıt bunu söyler.
-- **Açma ve kapatma.** "Sohbetlerde kullan" bütün sohbetler için geçerlidir. Bir proje ayarlarında, bir sohbet de "+" menüsünde bağlantıları dışarıda bırakabilir. "Yalnızca bu bilgisayardaki modeller" seçili sohbetin bağlantısı yoktur. Seçim değişince araç yeni bir oturum başlatır ve konuşmayı yeniden alır.
-- **Sohbetten ekleme.** Bir servis isteyin ya da adresini veya kurulum komutunu yazın ([Ekleme](adding.md) sayfasına bakın). Bir mesaj için listedeki bağlı olmayan bir servis gerekiyorsa model onu kendisi de önerebilir ("İş akışı ve araç öner" açıkken).
-- **Sabit kalan.** Mehteran, sunucunun araç listesini eklediğiniz andaki hâliyle saklar. "Yeniden denetle" listeyi yeniden okur. Yanıtın kullandığı araçlar altında yazar, örneğin "GitHub: list_issues".
-- **Nasıl çalışır.** Araç tek bir MCP sunucusu başlatır: `mehteran` (`mehteran/tool_server.py`). Bu sunucu bağlantıları açar ve her çağrıyı denetler. Liste `configurations/connections.json` dosyasındadır. Anahtarlar ve öteki gizli bilgiler `configurations/connection-keys.json` dosyasındadır; iki dosyayı da yalnızca sizin kullanıcı hesabınız okuyabilir. Anahtar yalnızca kendi servisinin adresine gider: yönlendirme izlenmez. `gh` ile anahtar saklanmaz: bir sohbet GitHub'ı kullanınca Mehteran onu `gh` komutundan ister.
-- Modelin bir servise gönderdiği soru bilgisayarınızdan çıkar. Servisin yanıtı model için veridir, ama bir model onunla yanıltılabilir: gerekmediği yerde "Değişiklik de yapabilsin" seçeneğini kapalı tutun.
+Bağlantı, modellerin [MCP](https://modelcontextprotocol.io) sunucusu üzerinden kullanabildiği bir servistir; örneğin GitHub ya da bir web araması. Onu bir kez eklersiniz, araç kullanabilen her model alır.
+
+**Mimarideki yeri:** Uyarlayıcı ([parçalar](architecture.md#parçalar)). **Kod:** `mehteran/connections.py`, `mehteran/mcp_client.py`, `mehteran/mcp_signin.py`, `mehteran/tool_server.py`. **Kullanımı:** [Araç kutusu](../use/toolbox.md).
+
+## Kim kullanabilir?
+
+| Kim? | Bağlantılar |
+|---|---|
+| Claude Code, Antigravity CLI | Evet |
+| Codex | Evet, Codex ACP ek parçasıyla |
+| Araç çağırabilen yerel modeller | Evet |
+| İş akışlarının yapay zekâ adımları | Okumak için ([Yapay zekâ adımlarında bağlantılar ve beceriler](step-connections.md)) |
+| Zamanlanmış mesaj | Okumak için, [daha dar sınırlarla](#zamanlanmış-mesajda) |
+| Takımın Mehterbaşı | Evet, ama planlı takımda değil |
+| Takımın görevleri, Gemini CLI, sizin eklediğiniz ajanlar | Henüz değil |
+| "Yalnızca bu bilgisayardaki modeller" seçili bir sohbet | Hayır |
+
+## Bağlantı eklemek
+
+**Kurulum** → **Bağlantılar** bölümünü açın ve **Bağla** düğmesine basın. **Kurulum** → **Ekle** bölümünde arayabilir ya da sohbette isteyebilirsiniz ([Ekleme ve arama](adding.md)). Mehteran önce sunucuyu açar ve bağlantıyı yalnızca sunucu araçlarıyla yanıt verirse saklar.
+
+### Listedeki servisler
+
+| Servis | Ne gerekir? |
+|---|---|
+| GitHub | Erişim anahtarı ya da `gh` komut satırındaki oturumunuz |
+| Exa (web araması), Context7, DeepWiki, Hugging Face, Microsoft Learn | Hiçbir şey; hesap gerekmez |
+
+### Başka bir servis
+
+**Başka bir servis**, herhangi bir MCP sunucusunu üç biçimden biriyle alır:
+
+- bir adres: `https://` ya da bu bilgisayarda `http://`
+- `npx -y <paket>` gibi bir komut
+- sunucunun sayfasındaki JSON: `{"mcpServers": …}`
+
+Komut, bilgisayarınızda sizin yetkilerinizle program olarak çalışır. Yalnızca güvendiğinizi ekleyin.
+
+### Eksik program
+
+Birçok sunucu `uvx` ya da `npx` ile başlar. Bu bilgisayarda yoksa pencere bunu söyler ve uv ile Node.js'i kurmayı önerir. Ardından sunucuyu bağlar. Docker'ı siz kurarsınız.
+
+### Tarayıcıda oturum açma
+
+Oturum isteyen bir sunucu (OAuth), örneğin Notion, Linear, Sentry ya da Atlassian, kendi sayfasını tarayıcınızda açar. Orada oturum açar ve Mehteran'a izin verirsiniz. Parolanız sizinle servis arasında kalır.
+
+Mehteran yalnızca servisin verdiği anahtarları saklar. Onları yeniler ve süreleri bitince yeniden oturum açmanızı ister.
+
+Figma ve Slack gibi bazı servisler yalnızca kendi onayladıkları uygulamalara oturum açtırır. Bunları, veriyorlarsa bir erişim anahtarıyla bağlayın.
+
+## Klasör isteyen bir sunucu
+
+Bazı sunucular bir klasörde çalışır; örneğin dosya, git ya da kod sunucuları. Klasörün yerine `${PROJECT}` yazın ya da **Proje klasörünü ekle** düğmesine basın:
+
+```text
+npx -y @modelcontextprotocol/server-filesystem ${PROJECT}
+```
+
+Bir kez bağlarsınız. Sunucu her sohbette o sohbetin klasörünü alır. Mehteran `$(pwd)`, `$PWD`, `${workspaceFolder}` ve `${CLAUDE_PROJECT_DIR}` yazımlarını da anlar; sunucunun sayfasındaki komutu olduğu gibi yapıştırabilirsiniz.
+
+- **Klasör yoksa:** klasörü olmayan bir sohbette bu bağlantı yoktur.
+- **Dosyaları yalnızca okuyan bir sohbette:** modeller, **Değişiklik de yapabilsin** açık olsa bile yalnızca okuyan araçlarını alır.
+- **Eklerken ve yeniden denetlerken:** projelerinizden birinde değil, Mehteran'ın veri klasöründeki küçük bir örnek klasörde başlar. Neredeyse boş bir klasörde başlamayan bir sunucu bu yolla eklenemez.
+- **Yetkileri:** sizin yetkilerinizle çalışır. `${PROJECT}` ona nerede çalışacağını söyler, ama onu o klasöre kilitlemez.
+- **Klasör adları:** `${PROJECT}` daha uzun bir metnin içindeyse ya da komut bir kabuktan geçiyorsa (`sh -c`, Windows'ta `npx` de), adında `;`, `&` ya da `$` gibi işaretler olan bir klasör reddedilir. Bu işaretler komut olarak okunabilir.
+
+## Okuma ve değiştirme
+
+Modeller başta yalnızca okuyan araçları alır. Bunları sunucu işaretler (`readOnlyHint`). İşareti olmayan bir araç, değişiklik yapan araç sayılır.
+
+**Değişiklik de yapabilsin**, modellere öteki araçları da verir. Modeller her kullanımdan önce size sormaz. Gerekmediği yerde kapalı tutun.
+
+### Zamanlanmış mesajda
+
+[Zamanlanmış mesajı](scheduled-messages.md) kimse izlemez; bu yüzden daha azını alır:
+
+- Yalnızca okuyan araçları alır.
+- "Klasörü okusun" ile hiç bağlantısı olmaz. Klasördeki bir dosya, modelden içeriği dışarı göndermesini isteyebilir.
+- Kendi verilerinizi tutabilen bir bağlantı yalnızca sohbetin tek bağlantısıysa çalışır. Bu, GitHub ve **Başka bir servis** ile eklediğiniz her bağlantı için geçerlidir. Ötekileri **+** menüsünden kapatın. Gerekli olduğunda yanıt bunu söyler.
+
+## Açma ve kapatma
+
+| Nerede? | Ne yapar? |
+|---|---|
+| Kurulum'daki **Sohbetlerde kullan** | Bütün sohbetler için geçerlidir |
+| Projenin ayarları | Proje bazı bağlantıları dışarıda bırakır |
+| Sohbetin **+** menüsü | Sohbet bazı bağlantıları dışarıda bırakır |
+
+Seçim değişince araç yeni bir oturum başlatır ve konuşmayı yeniden alır.
+
+"İş akışı ve araç öner" açıkken bir model, mesaj için gerekiyorsa listedeki bağlı olmayan bir servisi önerebilir ([Öneriler](suggestions.md)).
+
+## Bir çağrı nasıl işler?
+
+1. Mehteran bir yanıttan önce bu sohbetin hangi bağlantıları kullanabileceğini yazar.
+2. Araç tek bir MCP sunucusu başlatır: `mehteran` (`mehteran/tool_server.py`). Bu sunucu, modelle bütün bağlantılar arasında durur.
+3. Bir bağlantıya ilk çağrı gelince sunucu onu açar. Bağlantı yanıt bitene kadar açık kalır.
+4. Her çağrıdan önce bağlantının açık olduğunu ve aracın kullanılabileceğini yeniden denetler. Bu yüzden kapatmak hemen etkili olur.
+5. Yanıt modele talimat olarak değil, veri olarak gider.
+6. Kullanılan araçlar yanıtın altında yazar, örneğin "GitHub: list_issues".
+
+Mehteran, sunucunun araç listesini eklediğiniz andaki hâliyle saklar. Araçlarını sonradan değiştiren bir sunucu, modellerin gördüğünü değiştirmez. **Yeniden denetle** listeyi yeniden okur.
+
+## Ne saklanır, ne dışarı çıkar?
+
+| Veri klasöründeki dosya | İçeriği |
+|---|---|
+| `configurations/connections.json` | Liste ve her sunucunun araçları |
+| `configurations/connection-keys.json` | Anahtarlar ve öteki gizli bilgiler |
+
+İki dosyayı da yalnızca sizin kullanıcı hesabınız okuyabilir. Bir anahtar yalnızca kendi servisinin adresine gider: yönlendirme izlenmez. `gh` ile anahtar saklanmaz. Bir sohbet GitHub'ı kullanınca Mehteran onu `gh` komutundan ister.
+
+Modelin bir servise gönderdiği soru bilgisayarınızdan çıkar. Servisin yanıtı model için veridir, ama bir model onunla yanıltılabilir.
+
+## Sınırlar
+
+| Ne? | Sınır |
+|---|---|
+| Bağlantı | 30 |
+| Bir bağlantının araçları | 200 |
+| Bir sunucunun başlaması | 120 saniye; ilk başlangıç programı indirebilir |
+| Bir çağrı | 180 saniye |
+| Tarayıcıda oturum açma | 10 dakika |
+
+## Ayrıca bakın
+
+- [Ekleme ve arama](adding.md)
+- [Eklentiler](plugins.md)
+- [Güvenlik tasarımı](security.md)

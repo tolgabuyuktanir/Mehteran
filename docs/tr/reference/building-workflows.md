@@ -1,15 +1,156 @@
 # Uygulamada iş akışı kurma
 
-- **Yeni iş akışı** yalnızca adı sorar. Kimlik addan üretilir ("Haftalık İş Raporu", `haftalik-is-raporu` olur; harfler kitaplık aramasındaki gibi sadeleştirilir; kimlik doluysa sonuna sayı eklenir). O pencerede "Gelişmiş ayarlar" altında başka bir kimlik yazabilirsiniz.
-- **Boş tuval** üç başlangıç sunar: "Belge oku → Yapay zekâ → Kaydet", "Yazdığım metin → Yapay zekâ → Kaydet" ve "Anlat, oluşturayım". Bir başlangıç; adımları, bağlantılarını ve çalıştırma formunun girdilerini (dosya ya da metin, model, cevabın dili) tek adımda ekler; "Geri al" boş tuvali geri getirir. İlk adımdan önce hiçbir şey sorun olarak gösterilmez.
-- **Bir adımın modeli** tek bir listedir: çalıştırma formunun model girdileri, otomatik seçimler ve araçlar. "Ayrıntılar" altında: aracın modeli ve düşünme seviyesi (her biri bir listeden), yazılı değer (listelerde olmayan bir ad için) ve "Bu modeli dene".
-- **Palet** adım türlerini listeler; katlıyken (1680 pikselden dar pencerede var olan bir iş akışı) onu açan tek bir "+ Adım ekle" düğmesidir.
-- **Adım ekleme** (palette tıklama): yeni adım, seçili adıma, seçili adım yoksa en son eklenen adıma bağlanır (o adım metin veriyorsa) ve onun sağına yerleşir. Tuvale sürüklenip bırakılan adım yalnızca seçili adıma bağlanır. Model alan bir adım, çalıştırma formunun model girdisini kullanır (yoksa oluşturulur). Bunların hepsi tek bir "Geri al" adımıdır.
-- **Sorunlar ve uyarılar** adımı başlığıyla, alanı etiketiyle anar; tıklayınca o alan açılır. Sorun çalıştırmayı engeller. Uyarı engellemez: iş akışı denetimden geçer ama büyük olasılıkla istediğinizi yapmaz. Uyarılar şunlardır: kendisine hiçbir şey bağlı olmayan ve talimatı çalıştırma formundaki bir alanı kullanmayan adım; sonucu kullanılmayan adım; kaydetme adımı da sonucu da olmayan iş akışı. Çalıştır bölümü de uyarıları gösterir. Hazır şablonların hiçbirinde uyarı yoktur (`tests/test_mehteran_drafting.py`).
-- **İki dilli metinler**: ad, açıklama ve etiketler için arayüz dilinde tek alan vardır. Öteki dilin metni (Türkçe ya da İngilizce) "Gelişmiş ayarlar" altındadır; oraya bir şey yazana kadar aynı metin kullanılır.
-- **"Ne yapmak istiyorsunuz?"**: İş akışları sekmesinin en üstündeki kutu; başlamanın tek yeri. Ne yapmak istediğinizi yazın. Siz yazarken metnin altında uyan en çok üç hazır iş akışı görünür (kendi akışlarınız da); tıklayınca çalıştırma formu açılır. Bunun için hiçbir modele sorulmaz: sayfa, sözlerinizi iş akışlarının Türkçe ve İngilizce ad ve açıklamalarıyla karşılaştırır. Hiçbiri uymuyorsa ya da kendinizinkini istiyorsanız "İş akışını kur"u seçin. Model, kurulu araçlarınızın otomatik seçimidir; kutu adını yazar. İş, kutunun içinde "Durdur" düğmeli tek bir satır olarak görünür; altında açık olarak "Yapay zekâ aracının dökümü": aracın yazdıkları ve araç kullanımları, çalışırken günlüğünden canlı olarak (ilk satır gelene kadar "Yapay zekâ aracının ilk sözleri bekleniyor…"). Siz yukarı kaydırmadıkça sona uyar ve katlanabilir. Model iş akışını, her yapay zekâ adımının talimatıyla birlikte yazar (çağrılar aşağıdakiyle aynıdır). Denetimden geçen taslak hemen iş akışlarınıza kaydedilir ve sayfası Çalıştır bölümünde **"Şunu kurdum"** kartıyla açılır: adımlar ve talimatları ("Talimatı düzenle" birini yerinde değiştirir), "Değiştir: …" (tek cümle, örneğin "daha kısa yazsın": model iş akışını mevcut dosyasından ve bu cümleden yeniden yazar; denetimden geçen sonuç onun yerini alır, geçmezse iş akışı olduğu gibi kalır), "Tamam, böyle kalsın" (kartı kapatır) ve "Sil". Siz başlatana kadar hiçbir şey çalışmaz. Denetimden geçmeyen taslak, sorunlarıyla birlikte düzenleyicide açılır.
-- **Görsel düzenleyicide "Değişikliği anlatın"**: hiçbir adım seçili değilken iş akışı panelinin "Genel" sekmesinde, Talimatlar bölümündeki kutunun aynısı vardır. Model iş akışını düzenleyicideki hâliyle, kaydedilmemiş değişikliklerinizle birlikte alır (en çok 60.000 karakter YAML). Denetimden geçen değişiklik, düzenleyicideki iş akışının yerine tek bir "Geri al" adımı olarak geçer; "Kaydet"i seçene kadar hiçbir şey kaydedilmez. Kimlik, yazar, `based_on`, gizlilik ayarı ve kalan adımların yerleri değişmez. Model çalışırken iş akışını düzenlerseniz cevabı uygulanmaz. `privacy: local` olan bir iş akışı yalnızca yerel bir modele gönderilir. Çalıştırma formunun bir alanını değişiklikten önce bir adım kullanıyor, sonra hiçbir adım kullanmıyorsa bir uyarı o alanı adıyla söyler: küçük bir model, örneğin adımın üzerinde çalıştığı metni düşürebilir. Talimatlar bölümündeki kutu ve "Değiştir: …" de aynı uyarıyı gösterir.
-- **Boş tuvalde "Anlat, oluşturayım"**: iş akışının ne yapacağını yazın, modeli seçin; o model ilk taslağı yazar. Bu tek bir model çağrısıdır; cevap denetimden geçmezse sorun listesiyle bir düzeltme çağrısı daha yapılır. Taslak düzenleyicide kaydedilmemiş bir iş akışı olarak ve şu notla açılır: "<model> hazırladı. Her adımın talimatını kontrol edin, sonra çalıştırın." Kendiliğinden kaydedilmez ve çalıştırılmaz. Yine de denetimden geçmeyen taslak, sorunlarıyla birlikte YAML sekmesinde açılır. Taslağın her model adımı çalıştırma formunun bir model girdisini kullanır: bütün iş akışı için bir tane ya da farklı modeller isterseniz (örneğin arama için ucuz bir model, denetim için başka bir model) her rol için bir tane. Hiçbir adımın kullanmadığı model girdisi forma konmaz. Taslak son metni kaydeder; isterseniz daha önceki bir adımın sonucunu da (örneğin ilk adımın tablosunu Excel olarak, raporu sonda) kaydeder, her birini adını verdiğiniz biçimlerde (yoksa Markdown ve Word). Taslak bir `language` girdisi içerir ve yalnızca talimat biçiminde yazılır. Yazdıklarınız, her adımın istemi gibi, seçtiğiniz modelin aracına gönderilir.
-- **"Bu adımı dene"** (bir yapay zekâ adımının talimatının ya da modele soran bir koşulun sorusunun altında) yalnızca o adımı, kaydedilmemiş değişikliklerinizle çalıştırır. Önceki adımların metinleri, bu iş akışının o adımları bitmiş son çalıştırmasından (panel hangi çalıştırma olduğunu söyler) ya da yapıştırdığınız bir örnek metinden gelir. Panel modeli, aracının kullanımını ve ardından cevabı gösterir. Tek bir model çağrısıdır; kullanım sayfasına sayılır; hiçbir şey kaydedilmez ve kaynak çalıştırma değişmez.
+Bir iş akışını tuvalde kurabilir ya da anlatıp ilk taslağı bir modele yazdırabilirsiniz. İki yol da aynı [iş akışı dosyasını](workflow-file.md) üretir ve aynı denetimden geçer.
 
-Nasıl çalışır: `mehteran/drafting.py`. Taslak isteminde düğüm türlerinin kayıt defterinden üretilen özeti (`nodes.REGISTRY`; `GET /api/node-types` ile aynı veri), kurallar, iki örnek dosya ve veri etiketleri arasında sizin anlatımınız bulunur. İki özellik de sunucunun işleridir (`POST /api/editor/draft`, `POST /api/editor/try`; durum ve canlı günlük `POST /api/editor/jobs/<id>`, durdurma `POST /api/editor/jobs/<id>/cancel`); model çağrısı, bir çalıştırmanın adımı gibi kendi sürecinde yapılır, bu yüzden "Durdur" aracı da sonlandırır. Uyarıları `schema.warnings()` üretir.
+**Mimarideki yeri:** Orkestrasyon; taslak yazan ya da adım deneyen model bir İşçi içinde çalışır ([parçalar](architecture.md#parçalar)). **Kod:** `mehteran/drafting.py`, `mehteran/schema.py`, `mehteran/ui/editor.js`. **Kullanımı:** [Kendi iş akışınızı oluşturma](../build/build-a-workflow.md).
+
+## Başlama yolları
+
+| Başlangıç | Nerede | Adımları kim yazar |
+|---|---|---|
+| **Ne yapmak istiyorsunuz?** | **İş akışları** sekmesinin en üstündeki kutu | Uyan hazır bir iş akışı ya da bir model |
+| **Yeni iş akışı** | **İş akışları** sekmesi | Siz; boş tuvalde üç başlangıç vardır |
+| Bir şablonun kopyası | **Görsel düzenleyicide aç** | Şablon; siz kopyanızı değiştirirsiniz |
+| Bir dosya | **İçe aktar** | Dosyanın yazarı; [Hazır şablonlar](templates.md) sayfasına bakın |
+
+Hazır bir şablonu düzenlediğinizde düzenleyici, kimliği `<kimlik>-copy` olan ve `based_on` alanı taşıyan kendi kopyanızı açar. Kopya ilk **Kaydet** ile oluşur.
+
+## Ne yapmak istiyorsunuz?
+
+1. Ne yapmak istediğinizi yazın. Siz yazarken metnin altında uyan en çok üç hazır iş akışı görünür; kendi akışlarınız da bunlara girer. Sayfa, sözlerinizi Türkçe ve İngilizce ad ve açıklamalarla karşılaştırır, hiçbir modele sormaz. Birine tıklayınca çalıştırma formu açılır.
+2. Hiçbiri uymuyorsa **İş akışını kur**'u seçin. Kutu modelin adını yazar: bu tarayıcıda **Anlat, oluşturayım** için en son seçtiğiniz model, yoksa kurulu araçlarınızın otomatik seçimi.
+3. Model iş akışını, her yapay zekâ adımının talimatıyla birlikte yazar. Kutu **Yapay zekâ aracının dökümü**'nü canlı gösterir; **Durdur** işi bitirir.
+4. Denetimden geçen taslak iş akışlarınıza kaydedilir ve sayfası **Çalıştır** bölümünde açılır. Siz başlatana kadar hiçbir şey çalışmaz. Denetimden geçmeyen taslak, sorunlarıyla birlikte düzenleyicide açılır.
+
+Sayfada adımları ve talimatlarını gösteren **Şunu kurdum** kartı belirir:
+
+| Karttaki düğme | Ne yapar |
+|---|---|
+| **Talimatı düzenle** | Bir talimatı yerinde değiştirir |
+| **Değiştir** | Tek bir cümle alır, örneğin "daha kısa yazsın". Model iş akışını dosyasından ve bu cümleden yeniden yazar. Denetimden geçen sonuç eskisinin yerini alır; geçmezse iş akışı olduğu gibi kalır |
+| **Tamam, böyle kalsın** | Kartı kapatır |
+| **Sil** | İş akışını siler |
+
+## Yeni bir iş akışı
+
+**Yeni iş akışı** yalnızca adı sorar. Mehteran kimliği addan üretir: "Haftalık İş Raporu", `haftalik-is-raporu` olur. Kimlik doluysa sonuna bir sayı ekler; adda Latin harfi yoksa `workflow` kullanır. **Gelişmiş ayarlar** altında başka bir kimlik yazabilirsiniz. Kimlik, ilk kaydetmeden sonra değişmez.
+
+Boş tuval üç başlangıç sunar:
+
+- **Belge oku → Yapay zekâ → Kaydet**
+- **Yazdığım metin → Yapay zekâ → Kaydet**
+- **Anlat, oluşturayım**
+
+İlk ikisi adımları, bağlantılarını ve çalıştırma formunun girdilerini ekler: dosya ya da metin, model ve cevabın dili. Tek bir **Geri al** boş tuvali geri getirir. Düzenleyici, ilk adımdan önce hiçbir şeyi sorun olarak göstermez.
+
+## Tuval
+
+### Adım ekleme
+
+Palette bir adım türüne tıklayın. Mehteran aşağıdakilerin hepsini tek bir **Geri al** adımı olarak yapar:
+
+- Yeni adımı seçili adımın sağına koyar ve ikisini bağlar. Seçili adım yoksa en son eklenen adımı alır. Önceki adımın bir metin vermesi gerekir.
+- Bir koşuldan sonra, henüz hiçbir yere gitmeyen ilk dalı kullanır.
+- Modele soran bir adım, çalıştırma formunun ilk model girdisini alır. Yoksa Mehteran bir tane oluşturur.
+- Belge okuyan adıma bağlantı kurulmaz. Bu adım, çalıştırma formunun tek dosya girdisini, yoksa yeni bir dosya girdisini alır.
+- Video adımı ayrıca her görsel adımının resmini alır.
+
+Tuvale sürükleyip bıraktığınız adım yalnızca seçili adıma bağlanır. Dar bir pencerede palet, **+ Adım ekle** düğmesine katlanır: var olan bir iş akışında 1680, yeni bir iş akışında 1100 pikselin altında.
+
+### Bir adımın modelini seçme
+
+Model tek bir listedir: çalıştırma formunun model girdileri, otomatik seçimler ve araçlar. **Ayrıntılar** altında aracın modeli, düşünme seviyesi, listelerde olmayan bir ad için yazılı değer ve **Bu modeli dene** bulunur.
+
+### Alanlar ve diller
+
+Bir adımın paneli önce en önemli alanları gösterir. `GET /api/node-types` bunları `basic` ile işaretler; öteki alanlar **Gelişmiş ayarlar** altındadır.
+
+Ad, açıklama ve etiketlerin arayüz dilinde tek bir alanı vardır. Öteki dilin metni (Türkçe ya da İngilizce) **Gelişmiş ayarlar** altındadır. Oraya bir şey yazana kadar iki dilde de aynı metin görünür.
+
+## Sorunlar ve uyarılar
+
+Düzenleyici adımı başlığıyla, alanı etiketiyle anar. Tıklayınca o alan açılır.
+
+| | Sorun | Uyarı |
+|---|---|---|
+| Anlamı | İş akışı denetimden geçmiyor | Geçiyor, ama büyük olasılıkla istediğinizi yapmıyor |
+| Çalıştırma | Engellenir | Yapılabilir; **Çalıştır** bölümü de uyarıyı gösterir |
+| Kaydetme | Yalnızca **Taslak olarak kaydet** ile; taslak denetimden geçene kadar çalışmaz | Yapılabilir |
+
+Dört uyarı vardır:
+
+- Bir adıma hiçbir şey bağlı değildir ve talimatı çalıştırma formunun hiçbir alanını kullanmaz. Dosya okuyan, görsel ya da video üreten ve kod çalıştıran adımlar bunun dışındadır.
+- Bir video adımının anlatımı da bağlı bir metni de yoktur.
+- Bir adımın sonucunu kimse kullanmaz.
+- İş akışında dosya kaydeden ya da video yapan bir adım yoktur ve hiçbir sonuç belirtilmemiştir.
+
+Bir taslakta hiçbir zaman kimlik bilgisi (parola, anahtar) bulunmaz.
+
+## Değişikliği anlatın
+
+**Değişikliği anlatın** kutusu sözlerinizi alır ve iş akışını bir modele değiştirtir. İki yerde bulunur:
+
+| | **Talimatlar** sekmesinde | Düzenleyicide |
+|---|---|---|
+| Yeri | Adımların altında | Hiçbir adım seçili değilken panelin **Genel** sekmesinde |
+| Modele giden | Kayıtlı iş akışı | Kaydedilmemiş değişikliklerinizle birlikte iş akışı, en çok 60.000 karakter YAML |
+| Denetimden geçen sonuç | Önce gösterilir; onu kaydedersiniz ya da bir şablonda kopyanız olarak kaydedersiniz | Tuvaldeki iş akışının yerine tek bir **Geri al** adımı olarak geçer |
+| Ne zaman kaydedilir | Değişikliği kaydetmeyi seçtiğinizde | **Kaydet**'i seçtiğinizde |
+| Model | **İş akışları** sekmesinin üstündeki kutuyla aynı | Aynı |
+| `privacy: local` ile | Bu ayar modeli değiştirmez | İş akışı yalnızca yerel bir modele gider |
+
+Düzenleyicide kimlik, yazar, `based_on`, gizlilik ayarı ve kalan adımların yerleri değişmez. Model çalışırken iş akışını düzenlerseniz düzenleyici cevabı uygulamaz.
+
+Küçük bir model bir şeyi, örneğin adımın üzerinde çalıştığı metni düşürebilir. Çalıştırma formunun bir alanını artık hiçbir adım kullanmıyorsa bir uyarı o alanı adıyla söyler. Karttaki **Değiştir** düğmesi de aynı uyarıyı verir.
+
+## Anlat, oluşturayım
+
+Boş tuvalde, iş akışının ne yapacağını en çok 4.000 karakterle yazar ve modeli seçersiniz.
+
+1. Model taslağı tek bir çağrıyla yazar.
+2. Taslak denetimden geçmezse, sorun listesiyle yapılan bir çağrı daha onu onarır.
+3. Taslak kaydedilmemiş olarak, her adımın talimatını kontrol etmenizi isteyen bir notla açılır. Hâlâ sorunu olan taslak YAML sekmesinde açılır.
+
+Mehteran bu taslağı kendiliğinden kaydetmez ve çalıştırmaz. Sunucu aynı anda en çok iki taslak ya da adım denemesi yürütür.
+
+Bir taslak şöyle olur:
+
+- Modele soran her adım, çalıştırma formunun bir model girdisini kullanır: bütün iş akışı için bir tane, farklı modeller isterseniz her rol için bir tane. Hiçbir adımın kullanmadığı model girdisi forma konmaz.
+- Son metni, isterseniz daha önceki bir sonucu da kaydeder; her birini adını verdiğiniz biçimlerde. Biçim söylemezseniz Markdown ve Word kaydeder.
+- Bir `language` girdisi vardır ve adımları [yalnızca talimat](workflow-file.md) içerir.
+- [Bağlantılarınızı ve becerilerinizi](step-connections.md), ayrıca Mehteran'ın kendi listesindeki bağlantıları kullanabilir.
+
+Mehteran anlattıklarınızı, her adımın istemi gibi, seçtiğiniz modelin aracına gönderir.
+
+## Bu adımı dene
+
+**Bu adımı dene**, tek bir adımı kaydedilmemiş değişikliklerinizle çalıştırır. Bağlantısı ve becerisi olmayan bir yapay zekâ adımında talimatın, modele soran bir koşulda sorunun altındadır.
+
+- Önceki adımların metinleri, o adımların bittiği son çalıştırmadan gelir; panel hangi çalıştırma olduğunu söyler. Bir örnek metin de yapıştırabilirsiniz.
+- Panel modeli, aracının kullanımını ve cevabı gösterir.
+- Tek bir model çağrısıdır. Cevabın biçimi onarılırsa bir çağrı daha eklenebilir. Çağrılar kullanım sayfasında sayılır.
+- Mehteran hiçbir şey kaydetmez; kaynak çalıştırma değişmez.
+
+## Sunucu bunu nasıl yapar?
+
+Taslak ve deneme, sunucunun işleridir. Model çağrısı, bir çalıştırmanın adımı gibi kendi sürecinde yapılır; bu yüzden **Durdur** aracı da sonlandırır.
+
+| Yol | Ne yapar |
+|---|---|
+| `GET /api/node-types` | Adım türlerini ve alanlarını verir (`nodes.REGISTRY`) |
+| `POST /api/editor/draft` | Bir taslağı ya da değişikliği başlatır |
+| `POST /api/editor/try` | Bir adımın denemesini başlatır |
+| `POST /api/editor/try/source` | Denemenin metinlerini alabileceği çalıştırmayı bulur |
+| `POST /api/editor/jobs/<id>` | Durumu ve canlı günlüğü verir |
+| `POST /api/editor/jobs/<id>/cancel` | İşi durdurur |
+
+Taslak isteminde adım türlerinin özeti, kurallar, iki örnek dosya ve veri etiketleri arasında anlattıklarınız bulunur. Bir işin dosyaları veri klasöründeki `jobs/editor/` içindedir. İş silinince ve sunucu başlarken kaldırılırlar.
+
+Uyarıları `schema.warnings()` üretir. Hazır şablonların hiçbirinde uyarı yoktur (`tests/test_mehteran_drafting.py`).
+
+## Ayrıca bakın
+
+- [İş akışı dosyası başvurusu](workflow-file.md)
+- [Yapay zekâ adımlarında bağlantılar ve beceriler](step-connections.md)
+- [Hazır şablonlar](templates.md)
+- [Bir çalıştırma nasıl işler](how-a-run-works.md)

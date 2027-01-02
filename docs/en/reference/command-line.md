@@ -1,55 +1,132 @@
 # Command line reference
 
-Run the social video workflow with the command below. The web interface, CLI and scheduler use the same workflow engine. The CLI prints the run ID at the script approval, the audio preview path at the voice approval, and the ZIP path at completion.
+The command line does everything about workflows without the page: it starts runs, answers approvals and checks the installation. It is made for a terminal, for scripts and for a server without a screen. Chats and projects are only in the page.
 
-Save your OpenAI and ElevenLabs API keys under Setup → Image and video services. Paste a new value to replace a key or use Remove saved key. When there is no saved key, Mehteran uses `OPENAI_API_KEY` and `ELEVENLABS_API_KEY` from its startup environment. The default script model is Opus through Claude Code. Enter the voice ID on the same screen to select a voice available in your ElevenLabs account, such as a native Turkish narrator. The `MEHTERAN_VIDEO_VOICE_ID` environment variable is also supported.
+**In the architecture:** One of the ways in. A command becomes a **Request** and takes the same way as the page and the schedules ([the parts](architecture.md#the-parts)). **Code:** `mehteran/cli.py`, `mehteran/doctor.py`, `mehteran/evals.py`. **How to use it:** [Command line](../help/command-line.md).
+
+On Windows, write `mehter` in place of `./mehter`; with npm, write `npx mehteran`. `./mehter -h` lists the commands.
+
+## The commands
+
+### Workflows and runs
+
+| Command | What it does |
+|---|---|
+| `templates` | Lists the workflows |
+| `validate <file.yaml>` | Checks a [workflow file](workflow-file.md) and lists every problem |
+| `run <workflow> [--input <id>=<value>]` | Starts a run and shows it until it ends |
+| `runs` | Lists the runs |
+| `resume <run> [--node <step>]` | Goes on with a run, or repeats one failed step |
+| `cancel <run>` | Stops a run |
+| `approve <run> <step> [--comment <text>]` | Approves a step that waits for you, and goes on |
+| `reject <run> <step> [--comment <text>]` | Rejects it |
+| `schedules` | Lists the schedules |
+
+### Mehteran itself
+
+| Command | What it does |
+|---|---|
+| `ui [--port 8766] [--no-browser]` | Starts the [web interface](web-interface.md) |
+| `background on\|off\|status` | Starts Mehteran in the background when you sign in ([Schedules and the background](schedules.md)) |
+| `update` | Brings a git copy up to date ([Start and update](launch.md#updates)) |
+| `install <tool>…` | Installs `claude`, `codex`, `antigravity`, `gemini` or `pdf` (the PDF reader) |
+| `install-local <target> [<name>…]` | Installs a [local tool](local-tools.md): `ollama`, `ocr`, `ocr-languages`, `typst`, `pandoc`, `speech`, `speech-models`, `qpdf`, `browser`, `image`, `codex-acp`, `code-map`, `programs`, `python`. The names are OCR languages or speech models. |
+| `browser-signin [<address>]` | Opens Chrome with the profile of the [agent steps](browser-agent.md), so that you can sign in to a site |
+| `doctor` | Checks the installed AI tools ([below](#doctor)) |
+| `eval` | Runs the evaluation set ([below](#eval)) |
+
+`--lang <code>` before the command sets the language of the messages. Without it, Mehteran follows the order in [Start and update](launch.md#the-language).
+
+## Run a workflow
+
+```bash
+./mehter run document-comparison \
+    --input documents=old.docx --input documents=new.docx \
+    --input model=claude/opus@high --input language=en
+./mehter run document-comparison \
+    --input mode=set --input documents=a.pdf --input documents=b.docx --input documents=c.md
+```
+
+- **The workflow** is a template id (`builtin:<id>`, `user:<id>` or only the id) or the path of a `.yaml` file.
+- **`--input`** (short: `-i`) gives one value. For an input with `multiple: true`, write it once for each file.
+- **`--every-step <model>`** runs every step with one model, for example `codex`, `claude/opus@high` or `auto`. Without it, the models of the workflow apply.
+
+The command prints the state of each step, the folder of the run and, at the end, the paths of the result files. Ctrl+C cancels the run. When a step waits for an approval, it prints the id of the run, the step and the files to look at, and then ends. You approve later, in the terminal or on the page.
+
+| Exit code of `run`, `resume` and `approve` | Meaning |
+|---|---|
+| 0 | The run finished |
+| 1 | It did not finish, or it could not start |
+| 2 | An `--input` has no `=` |
+| 3 | It waits for an approval |
+
+## Example with approvals
+
+The [social video series](../use/video-series.md) stops twice: for the script (`review`) and for the voice (`listen`).
 
 ```sh
-./mehter run builtin:topic-video-series --input "topics=Zeytin ağacı nasıl büyür?" --input language=tr
+./mehter run builtin:topic-video-series --input "topics=How does an olive tree grow?" --input language=en
 ./mehter approve RUN_ID review
 ./mehter approve RUN_ID listen
 ```
 
-```bash
-./mehter templates                               list the templates
-./mehter validate my-flow.yaml                   check a workflow file; lists every problem
-./mehter run document-comparison \
-    --input documents=old.docx --input documents=new.docx \
-    --input model=claude/opus@high --input language=tr
-./mehter run document-comparison \
-    --input mode=set --input documents=a.pdf --input documents=b.docx --input documents=c.md
-./mehter runs                                    the run history
-./mehter resume <run> [--node <id>]              continue a run, or retry one failed node
-./mehter cancel <run>                            stop a run
-./mehter approve <run> <node> [--comment ...]    approve a waiting approval node (reject: the same)
-./mehter schedules                               the scheduled runs
-./mehter background on|off|status                start Mehteran in the background at sign-in
-./mehter update                                  bring a git copy up to date (see "Updates")
-./mehter doctor                                  check that the installed AI tools still take Mehteran's options
-./mehter eval [--model m] [--case id ...] [--out folder]   run the evaluation set
-./mehter eval --compare before.json after.json   compare two evaluation reports
-```
+The first command prints the run id. The second one prints the path of the audio preview, and the last one the path of the ZIP file.
 
-`run` takes a template id (`builtin:<id>`, `user:<id>` or a bare id) or a path to a `.yaml` file. An input with `multiple: true` takes `--input <id>=<file>` once per file. `--every-step <model>` runs every step with one model (`codex`, `claude/opus@high`, `auto`). It shows the status of each node until the run ends. Ctrl+C cancels the run. Exit code: 0 finished, 3 waiting for an approval, 1 otherwise.
+This workflow calls OpenAI for pictures and ElevenLabs for the voice, and both bill you. The script is written by Opus through Claude Code unless you choose another model.
 
-## `mehter doctor`
+Save the keys and the voice ID under **Setup** → **Image and video services**; **Remove saved key** deletes a key. Take the ID of a voice in your ElevenLabs account that speaks the language of the video. Without a saved value, Mehteran reads `OPENAI_API_KEY`, `ELEVENLABS_API_KEY` and `MEHTERAN_VIDEO_VOICE_ID` from the environment that it was started with.
 
-`mehteran/doctor.py`. Mehteran calls the tools with fixed options (`mehteran/providers/`) and reads what some of them report about their usage limits (`mehteran/usage.py`). An update of a tool can drop an option or change a report. For each installed command-line tool, without a model call:
+## `doctor`
 
-- every `--` option of Mehteran's command must appear in the tool's `--help` (of its subcommand when the command starts with one, as `codex exec`);
-- Claude Code: its `/usage` report can be read (it answers from the account, without a model call);
-- Codex: its newest session log has a usage entry that can be read (missing until Codex was used once interactively; this is not a failure).
+Mehteran calls each AI tool with fixed options and reads what some of them report about their limits. An update of a tool can drop an option or change a report. `doctor` finds this without a model call. For each installed tool it checks:
 
-It prints one line per check (`✓` or `✗`, the tool, the message). The exit code is 1 when a check failed, and when no AI tool is installed.
+- Every `--` option that Mehteran uses must appear in the tool's `--help`, or in the help of its subcommand, such as `codex exec`.
+- The `/usage` report of Claude Code can be read. It comes from the account.
+- The newest session log of Codex has a usage entry that can be read. The entry is missing until you have used Codex once by itself; this is not a failure.
 
-## `mehter eval`
+It prints one line for each check: `✓` or `✗`, the tool and the message. The exit code is 1 when a check failed or when no AI tool is installed.
 
-`mehteran/evals.py` runs the evaluation set: built-in templates with real models on fixed inputs, checked by rules. The cases are in `evals/cases.json`, their documents in `evals/docs/`. There are 7 cases over 6 core templates: `summary-tr` (`document-summary`), `minutes-en` (`meeting-minutes-actions`), `contract-tr` (`contract-risk-review`), `email-en` (`email-reply-draft`), `code-review-tr` (`code-review`), `ask-answered-tr` and `ask-missing-tr` (`ask-your-documents`; in the second one the answer is not in the document). One document holds a hidden injected instruction.
+## `eval`
 
-- Checks of a case: `language` (`tr` or `en`: the result must be in that language, counted from common words and Turkish letters); `any_of: [[a, b], ...]` (each group needs one of its texts in the result; case and accents ignored); `not_contains` / `not_regex` (texts or patterns that must not appear, for example an invented fact or the hidden instruction); `min_chars` / `max_chars`.
-- The result is the Markdown of the workflow's export step (else the text of its last model step). An approval step is approved without a comment.
-- `--model` sets one model for every step of every case (for example `claude/haiku`; default: the templates' own models). `--case <id>` runs only that case (repeatable). `--out` sets the folder of the report.
-- Every run makes real model calls with the tools of the Setup tab: it uses their usage limits. The runs use a temporary data folder with a copy of the Setup tab's settings, so the run history stays clean.
-- The report (JSON, `report-<date>-<time>.json`) goes to `<data>/evals/` (or `--out`). `--compare before.json after.json` shows what changed between two reports, for example before and after a change of the instructions.
-- The exit code is 0 when every case passed, 1 otherwise, 2 for a wrong argument.
-- The checks are rules, not a judge: a passed case can still read badly. CI does not run the evaluation set.
+`eval` runs built-in templates with real models on fixed inputs and checks the results by rules. Use it to see whether a change of the instructions or of the model makes the results better or worse.
+
+| Option | What it does |
+|---|---|
+| `--model <model>` | One model for every step of every case, for example `claude/haiku`. Without it, the models of the templates apply. |
+| `--case <id>` | Only this case; you can write it several times |
+| `--out <folder>` | The folder of the report. Without it, `<data>/evals/`. |
+| `--compare <before.json> <after.json>` | Runs nothing and shows what changed between two reports |
+
+Every run makes real calls and uses your limits. The runs work in a temporary data folder with a copy of your Setup settings, so your run history stays clean. The exit code is 0 when every case passed, 1 when one failed and 2 for a wrong argument.
+
+### The cases
+
+The 7 cases are in `evals/cases.json`, their documents in `evals/docs/`. One document holds a hidden instruction that the model must not follow.
+
+| Template | Cases |
+|---|---|
+| `document-summary` | `summary-tr` |
+| `meeting-minutes-actions` | `minutes-en` |
+| `contract-risk-review` | `contract-tr` |
+| `email-reply-draft` | `email-en` |
+| `code-review` | `code-review-tr` |
+| `ask-your-documents` | `ask-answered-tr`, `ask-missing-tr` (the answer is not in the document) |
+
+### The checks
+
+The result is the Markdown of the export step, or else the text of the last model step. An approval step is approved without a comment.
+
+| Check | The result must |
+|---|---|
+| `language` | Be in `tr` or `en`, counted from common words and Turkish letters |
+| `any_of: [[a, b], …]` | Hold one text of each group. Case and accents do not matter. |
+| `not_contains`, `not_regex` | Not hold these texts or patterns, for example an invented fact or the hidden instruction |
+| `min_chars`, `max_chars` | Have a length between these limits |
+
+These are rules, not a judge: a case that passed can still read badly. The report is `report-<date>-<time>.json`. The automatic tests of the repository do not run this set.
+
+## See also
+
+- [How a run works](how-a-run-works.md)
+- [Start and update](launch.md)
+- [Development](development.md)

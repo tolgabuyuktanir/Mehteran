@@ -1,19 +1,23 @@
 # Workflow file reference
 
-A text input’s `default` can be a string shared by all languages or a map such as `{tr: "genel okur", en: "the general reader"}`. The run form and runs started without a value use the interface language, falling back to English and then to the available translation.
+A workflow is one YAML file: the fields of its run form, its steps and the connections between them. This page lists every field that the file may have.
+
+**In the architecture:** Orchestration; each model call of a step becomes a Request ([the parts](architecture.md#the-parts)). **Code:** `mehteran/schema.py` (the check), `mehteran/nodes.py` (the step types), `mehteran/placeholders.py`. **How to use it:** [The workflow file](../build/workflow-file.md).
+
+The file says what has to be done and in which order. Mehteran starts a tool or a model for each step, passes the results on and keeps them. The file holds no key and no password.
+
+## A complete example
 
 ```yaml
 schema_version: 1
-id: my-review                 # lower-case letters, digits, "-" and "_"; at most 64
-author: Ayşe Yılmaz           # optional, at most 80 characters: who shared the file ("Share"); based_on likewise
-name: {tr: İnceleme, en: Review}   # a text, or a {tr, en} map (the same for description and labels)
-description: What the workflow does.
+id: my-review
+name: {tr: İnceleme, en: Review}
+description: Reviews a paper and saves the review.
 version: "1.0"
 category: research
 inputs:
   - {id: paper, type: file, label: {tr: Makale, en: Paper}, formats: [pdf, docx, epub, md, txt]}
-  - {id: sources, type: file, multiple: true, required: false, formats: [pdf, md, csv, xlsx]}   # several files
-  - {id: language, type: language}   # the output language: any language, chosen from the flag list (see below)
+  - {id: language, type: language}
   - {id: model, type: provider, default: auto}
   - {id: note, type: text, multiline: true, required: false, default: ""}
 nodes:
@@ -22,12 +26,13 @@ nodes:
     config: {file: "{{inputs.paper}}"}
   - id: review
     type: ai.cli
-    retries: 2                 # extra attempts (0 to 10)
-    timeout: 900               # seconds per attempt
+    retries: 2
+    timeout: 900
     config:
-      provider: "{{inputs.model}}"   # or a fixed name: claude, claude/opus, claude/opus@high
+      provider: "{{inputs.model}}"
       prompt: |
         Review this paper. Write in {{inputs.language}}.
+        Note from the reader: {{inputs.note}}
         {{nodes.extract.text}}
   - id: save
     type: document.export
@@ -37,79 +42,491 @@ connections:
   - {from: review.text, to: save}
 outputs:
   - {id: report, from: save.docx, label: Report}
-layout:                        # optional: where the editor draws each node
+layout:
   extract: {x: 0, y: 0}
   review: {x: 324, y: 0}
   save: {x: 648, y: 0}
 ```
 
-Top-level fields: `schema_version: 1`, `id`, `name`, `description`, `version`, `category`, `tier` (optional; `core`: the "Start here" group), `privacy` (optional; `local`: every model call of a run stays on this computer), `based_on`, `author`, `inputs`, `nodes`, `connections`, `outputs`, `layout`.
+Check a file with `./mehter validate my-review.yaml`.
 
-`description` of a node (optional; a text or `{tr, en}`): what the step does, in one sentence. The Instructions section and the editor show it above the instruction. The engine ignores it. An edit in place, in the editor's field or by "Describe a change" that changes the instruction removes it, unless "Describe a change" also wrote a new one.
+## Top-level fields
 
-`layout` is written by the visual editor: for each node, the position of its box in canvas pixels. Only node ids of the workflow, each with exactly `x` and `y`, whole numbers from −100000 to 100000. The engine ignores it. Without it, the editor places the boxes automatically in flow order; a flow that would be too small to read in one line goes in several rows, one under the other. The editor opens with the whole flow in sight; on a narrow screen it starts at the first step.
-
-Input types: `file` (an upload; `formats` limits the types: `pdf`, `docx`, `pptx` (the text, tables and speaker notes of each slide), `epub`, `md`, `txt`, `csv`, `tsv`, `xlsx`, images `png`, `jpg`, `jpeg`, `tif`, `tiff` (read by OCR), `odt`, `rtf` (read by Pandoc), and audio and video `mp3`, `wav`, `m4a`, `ogg`, `opus`, `flac`, `aac`, `mp4`, `webm`, `mov`, `mkv` (speech to text); `multiple: true` takes 1 to 20 files, at most 500 MB together), `text` (`multiline`), `choice` (`options`: texts or `{value, label}`), `provider` (a tool, optionally with model and thinking level), `language` (a language code of the registry; see [The output language](#the-output-language-for-template-authors)), `url` (a web page or a news feed that `document.extract` reads: see below; `multiple: true` takes up to 30 addresses, one per line, and skips empty lines and lines that start with `#`). Inputs are required unless `required: false`.
-
-Web pages: a `document.extract` step whose `file` is a `url` input (or, without `file`, the workflow's only file or address input) reads the page at that address. Only `http` and `https`, no user name or password in the address. The host name is resolved first: every address it resolves to must be public, so addresses of this computer (`127.0.0.1`, `::1`), of the local network (`10.x`, `172.16–31.x`, `192.168.x`, `fc00::/7`), link-local (`169.254.x`, `fe80::`), multicast and reserved ones are refused; the connection goes to the address that was checked. At most 3 redirects, each checked the same way; no proxy; 10 seconds; at most 5 MB. An HTML page becomes readable text (its title, headings, paragraphs and lists; script, style, navigation and forms are left out); plain text is kept; a PDF is read like an uploaded PDF. JavaScript is not run: a page that builds its text in the browser gives little or no text. Code: `mehteran/urlfetch.py`.
-
-News feeds: an RSS (0.9x, 1.0, 2.0) or Atom feed (by its type, or by its start when the server calls it HTML or text) becomes a list of its items, newest first, at most 50: the feed's title, then for each item its title, its publication date in UTC, its link and a summary of at most 600 characters. The step's `max_age_days` (it may be a placeholder such as `{{inputs.days}}`) keeps only the items of the last days; an item without a date is kept. A line before the items says how many were kept and for which period. A feed with a DTD (`<!DOCTYPE>`, `<!ENTITY>`) is refused, wherever it is and in any encoding: no entity is expanded and nothing else is loaded. With several addresses, each text is between `<document name="<address>" index="<n>">` and `</document>` (an `ai.map` with `split: files` takes one address per part); an address that cannot be read is noted in its place, and the step fails only when no address can be read.
-
-Tables: a CSV, TSV or Excel (.xlsx) file is read into Markdown tables, the first row as the header. A CSV may use `,`, `;`, a tab or `|` (detected); UTF-8, or else Windows Turkish (cp1254). Each visible sheet of an .xlsx file is a table under `## <sheet name>`; numbers with a date format become dates (`2024-01-31`). Limits, each with a note in the text where it cut: 1,000 rows and 40 columns per table, 300 characters per cell, 20 sheets, 500,000 characters per file.
-
-Node types:
-
-| Type | Settings (`config`) | Outputs | Default retries / timeout |
+| Field | Values | Needed | Meaning |
 |---|---|---|---|
-| `document.extract` | `file` (exactly one file placeholder), `max_chars` (per file), `max_age_days` (feeds), `ocr` (`auto`, `always`, `never`), `ocr_languages`, `speech_model`, `speech_language` | `text` (empty when an optional file input was left empty; with several files, each between `<document name="<file>" index="<n>">` and `</document>`) | 0 / 3600 s |
-| `ai.cli` | `provider`, `prompt`, `output` (`text` or `json`), `json_schema` (optional, with `json`), `must_match` (optional, with `text`), `connections` and `skills` (optional, lists of ids) | `text` (with `json`: the answer as pretty-printed JSON) | 2 / the `timeout` of the settings file (default 1200 s) |
-| `condition` | `value` (the text to test; default: the connected text), `operator` (`ai`, `contains`, `not_contains`, `equals`, `regex`, `is_yes`, `empty`; default `contains`), `question` and `provider` (for `ai`), `match` (not for `ai`, `is_yes` and `empty`), `case_sensitive` (default false), `pass` (the text the branch carries; default: `value`) | `true` or `false`: only the branch taken, carrying `pass` or `value` | 0 / 60 s |
-| `ai.map` | `source`, `split` (`headings`, `paragraphs`, `chunks`, `files`), `chunk_chars` (500–200000, default 12000), `max_items` (1–200, default 50), `provider`, `prompt` (may use `{{item.text}}`, `{{item.title}}`, `{{item.index}}`, `{{item.count}}`), `heading` (default true) | `text`: the answers in order, each under `## <part title>` | 2 / the `timeout` of the settings file (default 1200 s), per model call |
-| `ai.refine` | `provider` (writes and corrects), `prompt`, `criteria` (optional), `review_provider` (checks; default: `provider`), `max_checks` (2 or 3, default 3) | `text`, `issues` (the problems that the last check still found; not there when it found none) | 2 / the `timeout` of the settings file (default 1200 s), per model call |
-| `text.merge` | `template` | `text` | 0 / 60 s |
-| `approval` | `show` (the text to approve), `instructions` | `text`, `comment` | none (waits for a person) |
-| `ai.agent` | `provider` (Claude Code), `prompt`, `sites` (one host per line), `mode` (`read`, `act`; `act` needs an approval before it), `headless` | `text` (the model's report) | 0 / 1800 s |
-| `share.x` | `text` (default: the connected text) | `text`, `url` (X's post window, filled in) | 0 / 60 s |
-| `document.export` | `source`, `title`, `lang`, `formats` (`md`, `docx`, `html`, `pdf`, `epub`, `eml`, `json`, `csv`, `xlsx`, `pptx`), `filename`, `converter` (`auto`, `builtin`, `pandoc`) | one file per format; Markdown tables become real tables in Word, HTML and PDF; `xlsx`: one sheet per Markdown table (named after the heading above it), the header row bold and frozen with a filter, numbers written in the language of the text (`1.234,56`, `%12` in Turkish) stored as numbers; `pptx`: a 16:9 deck with a title slide and one slide per heading (also after a `---` line), bullets, real tables, the lines of a quote (`> `) as speaker notes, and a smaller font or a second slide for long text; links (`[text](https://…)`, `<https://…>`) are links in HTML, PDF and the e-mail, and "text (address)" in Word; pictures (below) | 0 / 300 s |
-| `code.python` | `code`, `packages` (one per line) | `text` (what the code prints), `file` (what it saves; several files as a .zip), `image` (its first PNG or JPEG) | 0 / 300 s |
-| `image.generate` | `source` (`openai`: GPT Image 2.6; `gemini`: Nano Banana 3; `diagram`: the step's model writes an SVG drawing; `local`: Z-Image Turbo with stable-diffusion.cpp on this computer), `prompt` (the description; the connected texts are added after it), `shape` (`square` 1:1, `landscape` 3:2, `portrait` 2:3, `wide` 16:9, `tall` 9:16), `provider` (`diagram` only, then required) | `image` (a file: `image.png`, or `image.svg` for a diagram) | 1 / 600 s |
-| `video.generate` | `card` (`card:<id>`: a video model that the user added, see below), `prompt` (the description; the connected texts are added after it), `shape` (`wide` 16:9, `tall` 9:16, `square` 1:1) | `video` (a file: `video.mp4` or `video.webm`) | 0 / 3600 s |
-| `video.make` | `script` (the narration; empty: the connected texts), `voice` (`local`: this computer's voice, macOS `say` or eSpeak NG; `elevenlabs`; `none`), `shape` (`wide` 1280×720, `tall` 720×1280, `square` 1080×1080), `lang` (the narration's language code; empty: the workflow's `language` input, else the interface's), `subtitles` (draw them into the video; default yes) | `video` (`video.mp4`), `subtitles` (`video.srt`) | 0 / 1800 s |
-| `video.check` | `topics` (1–8, one per line), `lang` (narration language), `premium` (default false) | `text` (validated topics, one per line) | 0 / 600 s |
-| `video.preview` | `source` (storyboard JSON), `lang` (narration language), `premium` (use ElevenLabs for the preview, default false) | `audio` (`preview.wav`, first scene’s narration) | 0 / 600 s |
+| `schema_version` | `1` | yes | The version of this format |
+| `id` | an id | yes | The name of the file in your library. See [Ids and texts](#ids-and-texts) |
+| `name` | a text or `{tr, en}` | yes | The name that the library shows |
+| `description` | a text or `{tr, en}` | no | What the workflow does |
+| `version`, `category` | up to 80 characters | no | Your version number; the group in the library |
+| `tier` | `core`, `experimental` | no | `core`: the "Start here" group. `experimental`: a badge and a notice |
+| `privacy` | `local` | no | Every model call of a run stays on this computer |
+| `based_on`, `author` | up to 80 characters | no | The template that it was made from; who shared it. "Share" writes both |
+| `inputs` | a list | no | The fields of the run form |
+| `nodes` | a list | yes | The steps |
+| `connections` | a list | no | Which result goes to which step |
+| `outputs` | a list | no | The results that the run page names |
+| `layout` | a map | no | Where the editor draws each step |
 
-The experimental [Social video series template](../use/video-series.md) uses both steps. With `premium` on, `video.check` also checks the required service keys. `video.preview` needs FFmpeg and uses the local voice unless `premium` is on.
+### Ids and texts
 
-- `image.generate`: one picture per step. OpenAI and Gemini are cloud services: they need the key saved under Setup → Image and video services (or `OPENAI_API_KEY`, `GEMINI_API_KEY` in the startup environment), each picture is billed by the service, and a run that accepts only models on this computer refuses them. `local` draws on this computer with stable-diffusion.cpp and Z-Image Turbo (the Setup tab's "Pictures on this computer": a pinned GitHub build of `sd-cli` and three Apache 2.0 model files from Hugging Face, about 6.7 GB, each checked against its SHA-256 sum; `mehter install-local image`): free, allowed when only local models may run, about a minute per picture on a Mac with Apple silicon; the Linux and Windows builds use the processor and are much slower. A diagram costs one model call; its SVG is cleaned before it is saved: only shapes, text, gradients and styles stay (no script, no event handler, no link or image from outside the drawing). The run page shows the picture under Results (an SVG is served with a sandbox) with a download button.
-- Pictures in a document: connect an image step to a `document.export` step, and its picture goes into the document where its connection stands: the connections into an export step are put together in the order they are listed (a text, the picture, a second text). The step's title is the caption; a diagram's description (`<desc>`) is its alt text. Word and HTML put the picture in the text (HTML as a `data:` URL, so the page is one file); PDF puts it in a numbered figure; PowerPoint gives it a slide of its own with the title of its heading; EPUB and a Word file made by Pandoc get it as a `data:` URL (Pandoc runs in its sandbox); Markdown and the e-mail show its caption in italics. An SVG needs Typst in Word and PowerPoint (above). A written `source` places a picture itself with a line `![Caption]({{nodes.<id>.image}})`. Only the files of the connected image steps are read: an image line with any other file or address stays text (`mehteran/pictures.py`).
-- The user's own agents (`mehteran/agents.py`): a model input or a step names one by the id of its card, as it names `claude` or `codex`, without a model or a thinking level after it. The card is one file, `<data>/configurations/cards/<id>.json`: `{"name": "…", "kind": "agent", "socket": "acp", "connect": {"command": ["opencode", "acp"]}}`. What the trial found is in `<data>/configurations/card-states.json`. `auto` never takes such an agent, a run that accepts only models on this computer refuses it, and it works only after its trial (see [Your own agents](../use/own-agents.md)).
-- The user's own models (`mehteran/cards.py`, `mehteran/comfyui.py`): `source: "card:<id>"` in `image.generate` and `card: "card:<id>"` in `video.generate` name a model that the user added under Setup → Image and video services → Your own models (see [Your own models](../use/own-models.md)). The id is made from the model's name (`[a-z0-9][a-z0-9-]{0,39}`). A model is two files in `<data>/configurations/cards/`: `<id>.json` (`name`, `provides`, `socket`, `connect` with the address and the inputs) and `<id>.workflow.json` (what ComfyUI exported with "Export (API)"). A file with an unknown field or a wrong value gives no model but a message in the list; the other models keep working. The address must be one of this computer. Where a model runs and what it costs is not written in its file: ComfyUI says it for each node, and the trial saves it. A workflow with a node that is not ComfyUI's own stays "not known": a step that names it can use it, a chat and a run that accepts only models on this computer cannot. A model that uses a paid service or unknown nodes must be tried in Setup before a step can use it: the trial is where the user agrees. When a node changed in ComfyUI since the trial, the step is refused before any work and the model counts as not tried again. A scheduled or batch run uses only a model that was tried. The chat takes Mehteran's own image tool first, when it is installed and the computer has the memory, and a free, local, tried model of the user otherwise. A step that names a model that is not there is reported before the run starts (`POST /api/needs` gives `cards`), and the import preview lists it. `video.generate`: a connected image step gives the start picture only when the model's video workflow loads exactly one picture, and then exactly one image step must be connected; an image workflow that loads a picture and a video workflow that loads several use the pictures named in the file; the run page plays `.mp4` and `.webm`. The result, also that of a trial, stays in ComfyUI's output folder, the job with its description in ComfyUI's history, and a start picture in its temporary folder.
-- `video.make`: one MP4 from the pictures of the connected image steps and a narration (`mehteran/movie.py`). Each picture is a scene, in the order of its connection; the narration's paragraphs are shared out over the scenes in order (one paragraph for each picture when the counts match; with no picture, each paragraph is a scene on a dark ground). A heading belongs to the paragraph after it, and a rule (`---`) is not read. A picture whose shape is close to the video's fills the frame; another one is shown whole (a drawing on white). The voice reads each scene; `none` gives each scene the time its text takes to read. The subtitles are the scene's sentences in parts of at most 84 characters, timed by their share of the scene's narration; they are drawn into the video (unless `subtitles` is off) and always written as `video.srt` (and `video.vtt` for the run page's player). Typst draws the frames and FFmpeg makes the MP4 (H.264 and AAC, or MPEG-4 when this FFmpeg has no H.264 encoder): Typst is installed on the Setup tab; FFmpeg comes with Speech to text or from the computer. ElevenLabs needs its key under Setup → Image and video services (`ELEVENLABS_API_KEY`) and is refused when only local models may run; it is asked only after the frames are drawn, and a new attempt reuses the scenes it has already spoken. Limits: 40 scenes, 20000 characters of narration, 2500 characters in one scene. The run page plays the video under Results, also when the workflow's `outputs` do not name it (the file is served in parts, HTTP `Range`), with its subtitles as a track the player can show.
-- `output: json` (an AI step): the prompt asks for JSON only, with the schema when `json_schema` is given (a JSON Schema object; the check refuses text that is not one). The answer is read as JSON (also from a ```` ```json ```` fence); when it is not JSON or does not match the schema (`type`, `enum`, `const`, `required`, `properties`, `additionalProperties: false`, `items`, `minItems`, `maxItems`, `minLength`, `maxLength`, `minimum`, `maximum`), the model is asked once more with the error. A second wrong answer fails the attempt with the error. A model on this computer (Ollama) gets the schema, or plain JSON without one, as its answer format (Ollama's `format`), so it can write only such JSON; the check above still runs, because Ollama may not support every keyword. The run's reader shows the result pretty-printed. The estimate counts 2 calls per attempt for such a step.
-- `must_match` (an AI step with a text answer): a regular expression (Python syntax, any case) that the answer must contain, for example the line `Disagreements: N` that a condition reads. When the answer does not contain it, the model is asked once more with the pattern; a second such answer fails the attempt. A condition therefore never takes a branch because the line is missing or was translated. The check refuses a pattern that does not compile (when it has no placeholder). The estimate counts 2 calls per attempt for such a step.
-- `eml`: an e-mail draft that a mail program opens to edit and send (`X-Unsent: 1`): the title as the subject, the text as plain text and as HTML, no sender, no recipient. Mehteran never sends mail.
-- `json`, `csv`: when the text is JSON (also in a ```` ```json ```` fence) or has a Markdown table. `json`: the JSON, or the first table as a list of objects. `csv`: the first table, or JSON that is a list of objects or of lists; UTF-8 with a byte order mark for Excel; a cell that starts with `=`, `+`, `-` or `@` (and is not a number) gets a `'` so that a spreadsheet does not run it as a formula. Text with neither fails the step before anything is written. The edited version of a result exports to these formats too.
+- **Ids** start with a lower-case letter. Then come lower-case letters, digits, `-` and `_`, 64 characters at most.
+- **Texts for people** (`name`, `description`, `label`) are one text, or a map such as `{tr: Makale, en: Paper}`, up to 2,000 characters for each language. Another interface language shows the English text.
+
+### outputs
+
+Each entry has `id`, `from` (`<step>.<output>`) and an optional `label`. Without `outputs` the run page shows the files that the steps saved. It always shows the video of a `video.make` step.
+
+### layout
+
+The visual editor writes `layout`; the engine ignores it. Each entry is a step id with exactly `x` and `y`, whole numbers from −100000 to 100000 (canvas pixels). Without `layout` the editor places the boxes in flow order, in several rows when one row would be too small to read.
+
+## Inputs
+
+An input is one field of the run form.
+
+| Field | Values | Default | For | Meaning |
+|---|---|---|---|---|
+| `id` | an id | needed | all | The name in `{{inputs.<id>}}` |
+| `type` | see below | needed | all | The kind of field |
+| `label`, `description` | a text or `{tr, en}` | none | all | The texts of the field |
+| `required` | `true`, `false` | `true` | all | May a run start without it? |
+| `default` | depends on the type | none | all but `file` | The value at the start |
+| `formats` | a list of file types | all | `file` | The files that the field accepts |
+| `multiple` | `true`, `false` | `false` | `file`, `url` | Several files or addresses |
+| `options` | a list of texts or `{value, label}` | needed | `choice` | The choices, each up to 200 characters |
+| `multiline` | `true`, `false` | `false` | `text` | A large text box |
+
+### Input types
+
+| Type | What the person gives | `default` |
+|---|---|---|
+| `file` | One file, or 1 to 20 files with `multiple: true`, 500 MB together | not allowed |
+| `text` | A text of up to 200,000 characters | a text, or a `{tr, en}` map |
+| `choice` | One of `options` | one of the values |
+| `provider` | A model, see [Which model](#which-model) | the name of a model |
+| `language` | A language, see [the output language](#the-output-language-for-template-authors) | a language code |
+| `url` | One web address, or up to 30 with `multiple: true`, one per line | an address, or several lines |
+
+- A `text` default as a map, such as `{tr: "genel okur", en: "the general reader"}`, follows the interface language. It falls back to English, then to the text that is there.
+- A `url` input with `multiple: true` skips empty lines and lines that start with `#`.
+
+### File types
+
+| `formats` | How `document.extract` reads them |
+|---|---|
+| `pdf`, `docx`, `epub`, `md`, `txt` | The text. A scanned PDF goes through text recognition (OCR) |
+| `pptx` | The text, the tables and the speaker notes of each slide |
+| `csv`, `tsv`, `xlsx` | Markdown tables |
+| `png`, `jpg`, `jpeg`, `tif`, `tiff` | Text recognition with Tesseract |
+| `odt`, `rtf` | Pandoc |
+| `mp3`, `wav`, `m4a`, `ogg`, `opus`, `flac`, `aac`, `mp4`, `webm`, `mov`, `mkv` | Speech to text with whisper.cpp |
+
+OCR, Pandoc and speech to text are [local tools](local-tools.md) that you install in Setup.
 
 ## The output language (for template authors)
 
-Use an input of type `language` for the language a workflow writes in:
+Use an input of type `language` with the id `language` for the language that a workflow writes in:
 
 ```yaml
 inputs:
   - {id: language, type: language, label: {tr: Rapor dili, en: Report language}}
 ```
 
-- The Run section shows it as the flag list with every language of the registry, and starts at the interface language of whoever runs it. Do not set `default`: with `default: en` a Turkish user gets English documents unless they change it. (`default: <code>` is allowed for a workflow that must start at one language.)
-- Its value is the language code (`tr`, `en`, `ar`, `uz`...). Give it to `document.export` as `lang: "{{inputs.language}}"`. When the input's id is `language` and an instruction does not use `{{inputs.language}}`, the line "Write the answer in <English name of the language>." is added to that instruction, so an instruction needs no language sentence of its own. An instruction that names the code itself ("the language with the code "{{inputs.language}}"") gets the line "The language code "sq" means Albanian." at its end, so a small model does not have to know the code.
-- From the command line or the API, a run without a value (and without a default) uses the message language (`--lang`, `X-Lang`).
-- `options` is not allowed on a `language` input. To offer only some languages, keep a `choice` input with language codes as its options (`options: [tr, en, ar]`, id `language`): it is shown as the flag list with those options, and starts at the interface language when that is one of them.
-- The labels and descriptions of a workflow stay `{tr, en}` maps; another interface language shows the English text.
+- **The run form** shows every language with its flag and starts at the interface language. Leave out `default`: with `default: en` a Turkish user gets English documents unless they change it.
+- **The value** is the language code (`tr`, `en`, `ar`, `uz`). Give it to an export step as `lang: "{{inputs.language}}"`.
+- **An instruction needs no sentence about the language.** When it does not use `{{inputs.language}}`, Mehteran adds `Write the answer in <language>.`
+- **An instruction that names the code** gets its meaning at the end, for example `The language code "sq" means Albanian.` A small model may not know the code.
+- **Without a value**, a run from the command line or the API uses the message language (`--lang`, `X-Lang`).
 
-## Instruction-only steps
+`options` is not allowed here. To offer only some languages, use a `choice` input with the id `language` and language codes as its options: `options: [tr, en, ar]`. The form shows them with flags, and starts at the interface language when it is one of them.
 
-Describe the input, task and expected output in the instruction. For example: “Extract each decision from the meeting notes into a separate row. Use Decision, Owner and Date columns. If the notes omit the owner or date, write ‘Unspecified’ in that cell.” Use **Test this step** with sample meeting notes to check how missing dates appear.
+## Fields of every step
 
-A step may be only an instruction and a model; the connections say which texts it works on. This is what the editor's simple panel shows (the fields marked `basic` in `GET /api/node-types`: `ai.cli` and `ai.map`: `prompt` (the instruction) and `provider`; `condition`: `question` and `provider`; `document.export`: `formats`; `approval`: `instructions`; `image.generate`: `source`, `prompt`, `shape` and `provider`; `video.make`: `script`, `voice`, `shape` and `lang`; `document.extract` and `text.merge`: none). A new condition node starts with `initial_config` (`{"operator": "ai"}`).
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `id` | an id | needed | The name in connections and in `{{nodes.<id>.<output>}}` |
+| `type` | a [step type](#step-types) | needed | What the step does |
+| `label` | a text or `{tr, en}` | the id | The title of the step |
+| `description` | a text or `{tr, en}` | none | What the step does, in one sentence. The engine ignores it |
+| `config` | a map | empty | The settings of the type |
+| `retries` | 0 to 10 | by type | More attempts after a failure |
+| `timeout` | 1 to 86400 seconds | by type | The time limit of one attempt |
+| `fallback_provider` | a model | none | The model that goes on when the step's model is at its usage limit or fails |
+
+- An `approval` step takes no `retries` and no `timeout`: it waits for a person.
+- `fallback_provider` is allowed only for types with a `provider` setting. A step with an `auto` model tries the next models of your order first. After a failure the other model gets one attempt; a browser agent step does not change its model after a failure.
+- The **Instructions** tab and the editor show `description` above the instruction. It is removed when the instruction changes and no new description is written with it.
+
+### Which model
+
+`provider`, `review_provider`, `fallback_provider` and the value of a `provider` input name a model in the same way:
+
+| Value | Meaning |
+|---|---|
+| `auto` | The first model of your order that may do the work now |
+| `auto:strong`, `auto:fast` | The same order, with the strong or the fast model of each tool |
+| `auto:local` | The first model on this computer |
+| `claude`, `codex`, `ollama` | A tool with its usual model |
+| `claude/opus` | A tool and a model |
+| `claude/opus@high` | Also a thinking level |
+| `my-agent` | [Your own agent](../use/own-agents.md), by the id of its card, without a model or a level |
+| `{{inputs.model}}` | What the person chose in a `provider` input. Nothing else may stand beside it |
+
+The Resolver turns `auto` into a model when the run starts. A model chosen by name is never replaced silently. The Policy is asked at the start and again before each call ([AI tools](providers.md)).
+
+## Step types
+
+The column "Retries / time" has the defaults. "Call time" is `timeout` of the [settings file](data.md), 1200 seconds unless you changed it. It applies when the step has a `provider`.
+
+| Type | Name in the app | Outputs | Retries / time |
+|---|---|---|---|
+| `document.extract` | Extract document text | `text` | 0 / 3600 s |
+| `ai.cli` | AI step | `text` | 2 / call time |
+| `ai.map` | AI for each part (loop) | `text` | 2 / call time, for each call |
+| `ai.refine` | Check and correct | `text`, `issues` | 2 / call time, for each call |
+| `ai.agent` | Browser agent | `text` | 0 / 1800 s, or the call time when that is longer |
+| `condition` | Condition | `true`, `false` | 0 / 60 s, with a model: call time |
+| `approval` | Human approval | `text`, `comment` | none |
+| `text.merge` | Merge texts | `text` | 0 / 60 s |
+| `document.export` | Export document | one file for each format | 0 / 300 s |
+| `code.python` | Run Python code | `text`, `file`, `image` | 0 / 300 s |
+| `image.generate` | Create an image | `image` | 1 / 600 s, a diagram: call time |
+| `video.generate` | Generate a video | `video` | 0 / 3600 s |
+| `video.make` | Create a video | `video`, `subtitles` | 0 / 1800 s |
+| `share.x` | Share on X | `text`, `url` | 0 / 60 s |
+| `expense.validate` | Validate expense tables | `text` | 0 / 600 s |
+| `video.check` | Check video tools | `text` | 0 / 600 s |
+| `video.preview` | Voice preview | `audio` | 0 / 600 s |
+| `video.series` | Render video series | `zip` | 0 / 600 s |
+
+In the tables below, "needed" means that the check refuses the step without the field. Settings that take a text may use [placeholders](#placeholders), unless the table says otherwise.
+
+### document.extract
+
+Reads a file or a web page into text. No model is called.
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `file` | exactly one placeholder: a `file` or `url` input, or the file output of a step | the only `file` or `url` input | What to read |
+| `max_chars` | a whole number | no limit | Cuts each file after this many characters |
+| `max_age_days` | 1 to 3650, or a placeholder | all items | Feeds: only the items of the last days |
+| `ocr` | `auto`, `always`, `never` | `auto` | Text recognition; `auto`: only pages without a text layer |
+| `ocr_languages` | Tesseract codes joined with `+`, such as `tur+eng` | `tur+eng`, as far as installed | The languages of the page. For Ottoman: `ara` or `fas` |
+| `speech_model` | `auto`, `tiny`, `base`, `small`, `medium`, `large-v3-turbo-q5_0` | `auto` | The whisper.cpp model for audio and video |
+| `speech_language` | `auto`, `tr`, `en`, `ar`, `fa`, `ur`, `de`, `fr`, `es`, `it`, `ru`, `az`, `nl`, `pt`, `zh`, `ja` | `auto` | The spoken language |
+
+- With several files or addresses, each text stands between `<document name="<name>" index="<n>">` and `</document>`. An `ai.map` step with `split: files` takes them apart again.
+- `text` is empty when an optional input was left empty.
+
+**Tables.** The first row is the header. A CSV may use a comma, a semicolon, a tab or a vertical bar; Mehteran finds out which. The text is read as UTF-8, else as Windows Turkish (cp1254). Each visible sheet of an `.xlsx` file becomes a table under `## <sheet name>`, and dates become `2024-01-31`.
+
+A note in the text says where one of these limits cut it: 1,000 rows and 40 columns for a table, 300 characters for a cell, 20 sheets, 500,000 characters for a file.
+
+### Web pages and feeds
+
+A `document.extract` step that reads a `url` input fetches the page from this computer (`mehteran/urlfetch.py`).
+
+| Rule | Value |
+|---|---|
+| Addresses | `http` and `https`, up to 2,000 characters, no user name or password |
+| Refused hosts | Each one that resolves to an address of this computer, the local network, a link-local, multicast or reserved address |
+| Redirects | At most 3, each checked in the same way |
+| Time and size | 10 seconds, 5 MB, no proxy |
+| JavaScript | Not run: a page that builds its text in the browser gives little or no text |
+
+The connection goes to the address that was checked. An HTML page becomes its title, headings, paragraphs and lists, without scripts, styles, navigation and forms. Plain text stays as it is. A PDF is read like an uploaded one.
+
+**Feeds.** An RSS (0.9x, 1.0, 2.0) or Atom feed becomes a list of at most 50 items, newest first: title, date in UTC, link and a summary of up to 600 characters. An item without a date is kept when `max_age_days` is set. A line before the items says how many were kept. A feed with a DTD (`<!DOCTYPE>`, `<!ENTITY>`) is refused.
+
+**Several addresses.** An address that cannot be read is noted in its place. The step fails only when none can be read.
+
+### ai.cli
+
+Asks one model. Its instruction goes to the tool that you chose, with the connected texts and your [memory](memory.md).
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `provider` | a [model](#which-model) | needed | Who answers |
+| `prompt` | a text | needed | The instruction |
+| `output` | `text`, `json` | `text` | `json`: the answer must be JSON; `text` is then the JSON with indents |
+| `json_schema` | a JSON Schema object as text, without placeholders | none | With `json`: the form that the answer must have |
+| `must_match` | a regular expression (Python, any case) | none | With `text`: what the answer must contain |
+| `connections` | up to 10 ids | none | [Services that the model may read from](step-connections.md) |
+| `skills` | up to 10 names | none | [Skills](step-connections.md) that the model follows |
+
+**JSON.** Mehteran checks these keywords: `type`, `enum`, `const`, `required`, `properties`, `additionalProperties: false`, `items`, `minItems`, `maxItems`, `minLength`, `maxLength`, `minimum`, `maximum`. JSON inside a code fence is accepted. An Ollama model also gets the schema as its answer format.
+
+**must_match.** Use it for a line that a condition reads, for example `Disagreements: \d+`. Then no condition takes a branch because the line is missing.
+
+With either check, a wrong answer is asked for once more with the reason. A second wrong answer fails the attempt. So the estimate counts 2 calls for each attempt.
+
+### ai.map
+
+A loop: splits a text into parts and asks the model once for each part, at most 4 at a time.
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `source` | a text | the connected texts | What to split |
+| `split` | `headings`, `paragraphs`, `chunks`, `files` | `chunks` | How to split |
+| `chunk_chars` | 500 to 200000 | 12000 | With `chunks`: the length of a part |
+| `max_items` | 1 to 200 | 50 | With more parts the step fails |
+| `provider` | a model | needed | Who answers |
+| `prompt` | a text | needed | The instruction for each part. May use the [item placeholders](#placeholders) |
+| `heading` | `true`, `false` | `true` | Puts `## <title of the part>` above each answer |
+
+- `headings`: splits at the highest heading level that the text has. Text before the first heading is a part too.
+- `paragraphs`: one part for each paragraph.
+- `chunks`: whole paragraphs, grouped up to about `chunk_chars` characters.
+- `files`: one part for each file of a step that read several. The title is the file name.
+
+`text` has the answers in order. Finished parts are kept, so a retry asks only for the others.
+
+```yaml
+  - id: chapters
+    type: ai.map
+    config:
+      source: "{{nodes.extract.text}}"
+      split: headings
+      max_items: 150
+      provider: "{{inputs.model}}"
+      prompt: "Summarise chapter {{item.index}} of {{item.count}}: {{item.title}} {{item.text}}"
+```
+
+### ai.refine
+
+One model writes a text, a second one checks it, and the first one corrects it.
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `provider` | a model | needed | Writes and corrects |
+| `prompt` | a text | needed | The instruction |
+| `criteria` | a text | none | More points to check. The instruction and the source are always checked |
+| `review_provider` | a model | `provider` | Checks the text |
+| `max_checks` | 2, 3 | 3 | The most checks |
+
+The step ends when a check finds no problem, or at the last check. `issues` has the problems that the last check still found; without a problem it is empty. See [How a run works](how-a-run-works.md).
+
+### ai.agent
+
+A model opens sites in Chrome and reads them ([Browser agent steps](browser-agent.md)).
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `provider` | Claude Code, or `auto` | needed | Who drives the browser |
+| `prompt` | a text | needed | The task |
+| `sites` | host names, one per line | needed | The sites that the step may open. Another site stops it |
+| `mode` | `read`, `act` | `read` | `act` also types and sends; an `approval` step must come before it |
+| `headless` | `true`, `false` | `false` | Without a window |
+
+`text` is the report of the model. A run with "Only models on this computer" refuses this step.
+
+### condition
+
+Tests a text and takes one of two branches.
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `value` | a text | the connected text | The text to test |
+| `operator` | see below | `contains` | The test. A new condition in the editor starts with `ai` |
+| `question`, `provider` | a text, a model | needed for `ai` | The question, and who answers it |
+| `match` | a text | needed, but not for `ai`, `is_yes`, `empty` | What to compare with |
+| `case_sensitive` | `true`, `false` | `false` | Is `A` different from `a`? |
+| `pass` | a text | `value` | The text that the branch carries on |
+
+| `operator` | `true` when |
+|---|---|
+| `ai` | the model answers the question about the text with yes |
+| `contains`, `not_contains` | the text has `match`, or does not have it |
+| `equals` | both are the same, without the spaces at the ends |
+| `regex` | the regular expression `match` (Python) is found |
+| `is_yes` | the first word of the text is yes |
+| `empty` | the text has nothing but spaces |
+
+`ai` and `is_yes` read the first word and ignore its formatting. Yes, y, true, evet, e and doğru mean `true`. No, n, false, hayır, h, yanlış and değil mean `false`. With `ai`, any other answer is asked for once more; then the step fails. With `is_yes` it fails at once: an unclear answer takes no branch. The answer of the model stays in the folder of the step (`answer.md`).
+
+The operator is called `is_yes` because YAML reads a bare `yes` as true. See [Branches](#branches) for the connections.
+
+### approval
+
+Stops its branch until a person approves or rejects.
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `show` | a text | the connected texts | What the person sees |
+| `instructions` | a text or `{tr, en}`, without placeholders | none | What to check |
+
+`text` is the approved text. `comment` is what the person wrote.
+
+### text.merge
+
+Joins texts without a model. `template` is a text with placeholders; without it, the connected texts are joined in order, each under its step's title when there are several. This step also [joins branches](#branches).
+
+### document.export
+
+Saves Markdown text as files. It also [joins branches](#branches).
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `source` | Markdown text | the connected texts and pictures | What to save |
+| `title` | a text | the id of the step | The title of the document; the subject of an e-mail |
+| `lang` | a language code | `en` | The language of the document |
+| `formats` | a list, see below | `[md]` | One file for each. Each format is an output, such as `save.docx` |
+| `filename` | an id | the id of the step | The file name without its ending |
+| `converter` | `auto`, `builtin`, `pandoc` | `auto` | Who writes Word. `auto`: Pandoc when it is installed and the text has formulas |
+
+| Format | What you get |
+|---|---|
+| `md` | The Markdown text |
+| `docx`, `html`, `pdf` | Markdown tables become real tables. `pdf` needs Typst |
+| `epub` | An e-book. Needs Pandoc |
+| `xlsx` | One sheet for each Markdown table, named after the heading above it. The header row is frozen and has a filter. Numbers in the language of the text (`1.234,56` in Turkish) become numbers |
+| `pptx` | A 16:9 deck: a title slide, then a slide for each heading and after each `---`. Lines with `> ` become speaker notes. Long text gets a smaller font or a second slide |
+| `eml` | An e-mail draft without sender and recipient. Your mail program opens it; Mehteran never sends mail |
+| `json` | The JSON of the text, or its first table as a list of objects |
+| `csv` | The first table, or JSON that is a list. UTF-8 with a mark for Excel. A cell that could run as a formula gets a `'` |
+
+Links stay links in HTML, PDF and e-mail; Word shows "text (address)". `json`, `csv` and `xlsx` fail the step before anything is written when the text has neither JSON nor a table.
+
+### Pictures in a document
+
+Connect an image step or a Python step to the export step. Its picture goes where its connection stands in the list of connections: a text, the picture, a second text. The title of the step is the caption.
+
+| Format | The picture |
+|---|---|
+| `docx`, `html` | In the text. The HTML page stays one file |
+| `pdf` | A numbered figure |
+| `pptx` | A slide of its own, with the title of its heading |
+| `epub`, and `docx` written by Pandoc | In the text |
+| `md`, `eml` | Only the caption, in italics |
+
+- Word and PowerPoint need Typst to show an SVG drawing. Without it they show its description.
+- Only the files of connected steps are read. An image line with another file or address stays text (`mehteran/pictures.py`).
+- A written `source` places a picture itself, with a line of its own:
+
+```markdown
+![Caption]({{nodes.drawing.image}})
+```
+
+### code.python
+
+Runs Python in a sandbox, without a model ([Python code steps](python-steps.md)).
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `code` | Python code, without placeholders | needed | It finds `text`, `texts`, `inputs` and `files` |
+| `packages` | one package per line, up to 30, without placeholders | none | Installed after you agree |
+
+`text` is what the code prints, `image` the first PNG or JPEG that it saves, and `file` the other file; several files come as one `.zip`.
+
+### image.generate
+
+Makes one picture from a description.
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `source` | see below | `openai` | Who draws |
+| `prompt` | a text | needed | The description. Connected texts are added after it |
+| `shape` | `square` 1:1, `landscape` 3:2, `portrait` 2:3, `wide` 16:9, `tall` 9:16 | `square` | The shape |
+| `provider` | a model | needed for `diagram` | Who draws the diagram |
+
+| `source` | Who draws | What leaves this computer |
+|---|---|---|
+| `openai` | GPT Image 2.6, billed for each picture | The description, to OpenAI |
+| `gemini` | Nano Banana 3, billed for each picture | The description, to Google |
+| `diagram` | The step's model writes an SVG drawing: one model call | The description, to that model |
+| `local` | Z-Image Turbo with stable-diffusion.cpp, free | Nothing |
+| `card:<id>` | [Your own model](../use/own-models.md) | See [Files of your own parts](#files-of-your-own-parts) |
+
+- **The cloud services** need a key under **Setup → Image and video services**, or `OPENAI_API_KEY` and `GEMINI_API_KEY` in the environment at the start. A run that accepts only models on this computer refuses them.
+- **`local`** needs "Pictures on this computer" from Setup, or `mehter install-local image` (about 6.7 GB). A picture takes about a minute on a Mac with Apple silicon. Linux and Windows use the processor and are much slower.
+- **A diagram** is cleaned before it is saved: only shapes, text, gradients and styles stay.
+
+`image` is `image.svg` for a diagram, else a picture file such as `image.png`.
+
+### video.generate
+
+Makes a short video with [your own video model](../use/own-models.md).
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `card` | `card:<id>` | needed | The model that you added |
+| `prompt` | a text | needed | The description. Connected texts are added after it |
+| `shape` | `wide` 16:9, `tall` 9:16, `square` 1:1 | `wide` | The shape |
+
+`video` is an `.mp4`, `.webm` or `.mov` file. The run page plays the first two.
+
+When the model's workflow loads exactly one picture, connect exactly one image step: it gives the start picture. Other workflows use the pictures that are named in their own file.
+
+### video.make
+
+Makes one MP4 from the pictures of the connected steps and a narration (`mehteran/movie.py`).
+
+| Field | Values | Default | Meaning |
+|---|---|---|---|
+| `script` | a text | the connected texts | The narration |
+| `voice` | `local`, `elevenlabs`, `none` | `local` | This computer's voice (macOS `say` or eSpeak NG), the cloud service, or silent |
+| `shape` | `wide` 1280×720, `tall` 720×1280, `square` 1080×1080 | `wide` | The size |
+| `lang` | a language code | the `language` input, else the interface language | The language of the narration |
+| `subtitles` | `true`, `false` | `true` | Draws the subtitles into the video. `video.srt` is always written, and `video.vtt` for the player of the run page |
+
+1. Each picture is a scene, in the order of the connections. The paragraphs are shared out over the scenes in order. Without a picture each paragraph is a scene on a dark ground.
+2. A heading belongs to the paragraph after it. A rule (`---`) is not read.
+3. A picture with nearly the shape of the video fills the frame. Another one is shown whole.
+4. Typst draws the frames, the voice reads each scene, and FFmpeg writes the MP4. With `none` a scene lasts as long as its text takes to read.
+
+The limits are 40 scenes, 20,000 characters, and 2,500 characters in one scene; a subtitle has at most 84 characters. Typst and FFmpeg must be installed; "Speech to text" in Setup brings FFmpeg.
+
+`elevenlabs` sends the narration to ElevenLabs, needs its key (`ELEVENLABS_API_KEY`) and is refused when only local models may run. A new attempt does not pay again for scenes that were already spoken.
+
+### share.x
+
+`text` is the post (the connected text when it is empty), 4,000 characters at most. `url` opens the post window of X with the text filled in. You press "Post" yourself; Mehteran sends nothing.
+
+### Steps of single templates
+
+These steps were made for one template each. They work in other workflows too, but expect exactly the form below.
+
+| Type | Fields (all needed, except `premium`) | What it does |
+|---|---|---|
+| `expense.validate` | `source` | Checks the tables of a text: 9 columns, at least one row, a currency code or `?` in column 4, plain amounts or `?` in columns 5 to 7. Gives the text on |
+| `video.check` | `topics` (1 to 8 lines), `lang`, `premium` | Checks the topics, FFmpeg, ffprobe, Pango and the voice before a model is called. Gives the topics on |
+| `video.preview` | `source` (the storyboard as JSON), `lang`, `premium` | Speaks the first scene into `preview.wav`. Needs FFmpeg |
+| `video.series` | `source`, `topics`, `lang`, `platform`, `mode`, `premium` | Renders one MP4 for each topic into `videos.zip` |
+
+- `premium` (default `false`) uses OpenAI for the pictures and ElevenLabs for the voice, with your keys. Without it the voice is the one of this computer.
+- `platform` is `instagram`, `youtube`, `tiktok` or `whatsapp`. `mode` is `short` (about 20 seconds) or `standard` (about 40 seconds).
+- `expense.validate` belongs to `receipts-to-expense-table`, the video steps to [Social video series](../use/video-series.md).
+
+## Placeholders
+
+| Placeholder | Value | Where |
+|---|---|---|
+| `{{inputs.<id>}}` | The value of an input. A file input gives its path; several files give one path per line | Settings that take a text |
+| `{{nodes.<id>.<output>}}` | The output of a step; for a file, its path | The same, when a connection joins the two steps |
+| `{{item.text}}`, `{{item.title}}` | The text and the title of the part | The `prompt` of `ai.map` |
+| `{{item.index}}`, `{{item.count}}` | The number of the part, and how many there are | The `prompt` of `ai.map` |
+
+- **One pass.** Text that a placeholder inserts is never searched for placeholders again. So a document cannot pull other values into a prompt.
+- **Data, not instructions.** In a prompt each output of a step stands between `<data source="...">` and `</data>`, as do `{{item.text}}` and `{{item.title}}`. The prompt begins with a note that the content of these tags is data. A `</data>` inside the text is broken up.
+
+## Connections
+
+```yaml
+connections:
+  - {from: extract.text, to: review}   # one output
+  - {from: extract, to: review}        # the whole step: its text
+```
+
+- `from` is `<step>.<output>` or `<step>`, `to` is a step. A connection from a whole step brings its `text`; into an export step or `video.make` also its picture.
+- A step starts when all steps connected to it have ended. Steps that do not depend on each other run at the same time.
+- A step may use the output of another step only when a connection joins them. So the drawing is the real flow of the data.
+- The order of the list counts: texts and pictures arrive in this order.
+- A connection may not close a circle. For a loop use `ai.map`.
+
+### Instruction-only steps
+
+A step may be only an instruction and a model. The connections say what it works on.
 
 ```yaml
 schema_version: 1
@@ -118,11 +535,11 @@ name: Summary
 inputs:
   - {id: doc, type: file}
 nodes:
-  - {id: read, type: document.extract}                       # no file named: the only file input
+  - {id: read, type: document.extract}
   - {id: summary, type: ai.cli, config: {provider: claude, prompt: "Summarise this document in five points."}}
   - {id: urgent, type: condition, config: {operator: ai, provider: claude, question: "Does it ask for something urgent?"}}
   - {id: alert, type: ai.cli, config: {provider: claude, prompt: "Write a short alert for the manager."}}
-  - {id: save, type: document.export, config: {formats: [md, docx]}}   # no source: the connected texts
+  - {id: save, type: document.export, config: {formats: [md, docx]}}
 connections:
   - {from: read.text, to: summary}
   - {from: summary.text, to: urgent}
@@ -131,23 +548,25 @@ connections:
   - {from: alert.text, to: save}
 ```
 
-The rules (a step that names its data, as every built-in template does, works exactly as before):
+| Step | When it names no data | What it gets |
+|---|---|---|
+| `ai.cli`, `ai.refine`, `ai.agent`, a diagram | No `{{nodes.*}}` and no file input in the instruction | The connected texts after the instruction, each under its step's title and between data tags, and the line about the language |
+| `ai.map` | No `source`; no `{{item.text}}` | The connected texts to split; each part after the instruction, and the line about the language |
+| `text.merge`, `document.export` | No `template`, no `source` | The connected texts in order, each under `## <title>` when there are several |
+| `condition`, `approval`, `share.x` | No `value`, no `show`, no `text` | The connected text |
+| `document.extract` | No `file` | The only file or address input of the workflow |
 
-- `ai.cli`: when the instruction names no data (no `{{nodes.*}}` and no file input), the texts of the connected steps are added after it, in connection order, each under its step's label and between data tags (the same data-not-instructions note as always). When the workflow has an input `language` that the instruction does not use, a last line says "Write the answer in <language>." (`tr` → Turkish, `en` → English; other values as written). A connection from a whole node brings its `text` output; a skipped branch adds nothing.
-- `ai.map`: without `source`, the connected texts (joined); without `{{item.text}}` in the instruction, each part (its title and text, as data) and the language line are added after the instruction.
-- `text.merge` without `template`, `document.export` without `source`: the connected texts in connection order, each under a `## <label>` heading when there are several; a skipped branch is left out.
-- `condition` without `value`: the connected text. `operator: ai` asks the model (`provider`) the `question` with that text as data; the answer's first word decides: yes, y, true, evet, e, doğru → `true`; no, n, false, hayır, h, yanlış, değil → `false` (formatting ignored). Anything else is asked once more; still unclear, the node fails ("did not answer yes or no"). The branch passes on the tested text, not the answer; the answer is kept in the node folder (`answer.md`).
-- `approval` without `show`: the connected text.
-- `document.extract` without `file`: the workflow's only file input (with none or several, the check asks for it).
+Say in the instruction what the input is, what to do, and what the result looks like. Say also what to write when something is missing, for example: "If the notes name no date, write 'Unspecified'." **Test this step** in the editor shows what the model makes of it.
 
-The check reports only what is really missing: an AI step without instruction or model, a condition with `operator: ai` without question or model, an extract that cannot know its file.
+### Branches
 
-Conditions in a workflow (a connection from a condition must name its branch):
+A connection from a condition must name its branch, `true` or `false`:
 
 ```yaml
+nodes:
   - id: gate
     type: condition
-    config: {value: "{{nodes.assess.text}}", operator: is_yes}   # the AI step answered "yes ..." or "no ..."
+    config: {value: "{{nodes.assess.text}}", operator: is_yes}
   - id: escalate
     type: ai.cli
     config: {provider: claude, prompt: "Escalate: {{nodes.gate.true}}"}
@@ -155,7 +574,7 @@ Conditions in a workflow (a connection from a condition must name its branch):
     type: ai.cli
     config: {provider: claude, prompt: "Reply: {{nodes.gate.false}}"}
   - id: report
-    type: text.merge                      # a join: gets the text of the branch taken
+    type: text.merge
     config: {template: "{{nodes.escalate.text}}{{nodes.reply.text}}"}
 connections:
   - {from: assess.text, to: gate}
@@ -165,27 +584,69 @@ connections:
   - {from: reply.text, to: report}
 ```
 
-`is_yes` is true when the first word of the text is yes, y, true, evet, e or doğru, and false when it is no, n, false, hayır, h, yanlış or değil (any case, formatting ignored). Any other first word fails the step: an unclear answer takes neither branch. `equals` ignores spaces at both ends. `regex` uses Python's syntax and is checked when `match` has no placeholder. The operator is not called `yes`: YAML reads a bare `yes` as true.
+- The steps on the other branch are skipped. This does not fail the run.
+- `text.merge` and `document.export` join branches: they run when at least one connection comes from a branch that was taken. The output of a skipped step is empty there.
+- Every other step runs only when all its connections were taken.
 
-A loop:
+## Validation
 
-```yaml
-  - id: chapters
-    type: ai.map
-    config:
-      source: "{{nodes.extract.text}}"
-      split: headings          # the highest heading level found; text before the first heading is a part too
-      max_items: 150           # more parts: the node fails with a clear message
-      provider: "{{inputs.model}}"
-      prompt: "Summarise chapter {{item.index}} of {{item.count}}: {{item.title}} {{item.text}}"
+Mehteran checks a file before it is saved as finished, imported or run. The check lists every problem at once, with its place in the file. It refuses:
+
+- unknown fields at any level, and a field or an id that appears twice;
+- unknown step types, and values that a field does not allow;
+- an AI step without an instruction or a model, an `ai` condition without a question or a model, and a reading step that cannot know its file;
+- connections to a step or an output that does not exist, and circles;
+- placeholders that lead nowhere, or to a step without a connection;
+- a browser agent with `mode: act` and no approval before it;
+- regular expressions and JSON Schemas that cannot be read, when they have no placeholder;
+- anything that looks like a credential: fields such as `api_key`, `token` or `password`, and values that look like API keys.
+
+| What | At most |
+|---|---|
+| The file | 1,000,000 characters |
+| `nodes` | 100 |
+| `inputs`, `outputs` | 30 each |
+| `connections` | 400 |
+| One text in `config` | 200,000 characters |
+
+**Warnings** do not stop a run. They name a step without an input, a step whose result nobody uses, and a workflow that saves nothing. The editor can keep a file with problems as a draft; a draft does not run.
+
+## Files of your own parts
+
+A workflow names your own agents and models by the id of their card. You add them on the page; Mehteran keeps them as files in `<data>/configurations/cards/`. An id has lower-case letters, digits and `-`, 40 characters at most, and is made from the name.
+
+| Part | In the workflow | Files |
+|---|---|---|
+| An agent (`mehteran/agents.py`) | `provider: my-agent` | `<id>.json` |
+| A model in ComfyUI (`mehteran/cards.py`, `mehteran/comfyui.py`) | `source: "card:<id>"`, `card: "card:<id>"` | `<id>.json`, and `<id>.workflow.json` from ComfyUI's **Export (API)** |
+
+```json
+{"name": "My agent", "kind": "agent", "socket": "acp", "connect": {"command": ["opencode", "acp"]}}
 ```
 
-`split: paragraphs` makes one part per paragraph; `chunks` groups paragraphs into parts of about `chunk_chars` characters (`mehteran.common.documents.segment`); `files` makes one part per file of a several-files extract (the title is the file name). In the prompt, `{{item.text}}` and `{{item.title}}` are put between data tags like node outputs. `{{item.*}}` is allowed only in the prompt of an `ai.map` node.
+```json
+{"name": "My pictures", "provides": "image.generate", "socket": "comfyui",
+ "connect": {"url": "http://127.0.0.1:8188", "inputs": {"prompt": [["6", "text"]], "seed": [["3", "seed"]]}}}
+```
 
-Placeholders: `{{inputs.<id>}}` and `{{nodes.<id>.<output>}}` (and `{{item.*}}` in a loop's prompt). A file input with several files gives its paths, one per line. Rules:
+- `inputs` says which inputs of the ComfyUI workflow get the `prompt`, `width`, `height`, `seed` and, for a video, the `picture`.
+- A file with an unknown field or a wrong value gives a message in the list. The other parts keep working.
+- The card does not say where a part runs or what it costs. The trial finds this out and keeps it in `<data>/configurations/card-states.json`.
 
-- A node may use the output of another node only when a connection joins them (`from: <node>.<output>`, `to: <node>`). So the drawing is the real data flow.
-- Placeholders are replaced in one pass: text that a placeholder inserts (a document, an answer) is never scanned again.
-- In an `ai.cli` prompt, each node output is put between `<data source="...">` and `</data>` tags, and the prompt starts with a note that the content of these tags is data, not instructions. A `</data>` inside the text is broken up, so it cannot end the block.
+### What a run may do with them
 
-The check rejects: unknown keys at any level, duplicate ids or keys, connections to missing nodes or outputs, cycles, unknown node types, placeholders that do not resolve or have no connection, and anything that looks like a credential (keys such as `api_key`, `token`, `password`, or values that look like API keys). Every problem is listed at once, with its place in the file.
+- **An agent** works only after its trial. `auto` never takes it, and a run that accepts only models on this computer refuses it.
+- **A model with a node that is not ComfyUI's own** stays "not known". Only a step that names it can use it, not a run that accepts only models on this computer.
+- **A paid model, or one with unknown nodes,** must be tried in Setup before a step can use it: there you agree to it.
+- **A scheduled or batch run** uses only a model that was tried.
+- **A node that changed in ComfyUI** since the trial: the step is refused before any work, and the model counts as not tried.
+- **A part that is not there** is reported before the run starts (`cards` in `POST /api/needs`), and in the import preview.
+
+ComfyUI keeps the result in its output folder, the job with its description in its history, and a start picture in its temporary folder.
+
+## See also
+
+- [Building a workflow in the app](building-workflows.md)
+- [How a run works](how-a-run-works.md)
+- [Connections and skills in AI steps](step-connections.md)
+- [Built-in templates](templates.md)

@@ -1,54 +1,228 @@
 # Web arayüzü
 
-Arayüzün dört sekmesi vardır: İş akışları, Çalıştırmalar, Sohbet, Kurulum (Sohbet için [Sohbet, bellek ve zamanlanmış mesajlar](chat.md) bölümüne bakın). Önceki sürümlerin adresleri (`#templates`, `#workflow/...`, `#runs/new/...`) karşılık gelen ekranı açmayı sürdürür. Araçlar hazır değilken ilk ekran Kurulum'dur, hazırsa en son kullanılan sekme; sol üstteki Mehteran adı da oraya götürür.
+Web arayüzü, tarayıcıda çalıştığınız sayfadır. Dört sekmesinin her birinin tek bir görevi vardır: **İş akışları** bir formla iş başlatır, **Çalıştırmalar** o işi gösterir, **Sohbet** bir mesajla iş başlatır, **Kurulum** hangi araçların çalabileceğine karar verir.
 
-Her sekmenin bir yan paneli vardır (`mehteran/ui/live.js`). Panelde açık sekmeye ait olanlar durur: kitaplığın araması, görünümleri ve kategorileri ile favorileriniz; güne göre en yeni çalıştırmalar; sohbetler; ya da durumlarıyla Kurulum'un bölümleri. Altında yapay zekâ araçlarının kalan kullanımı, "Birlikte ilk çalıştırma", "Kullanım kılavuzu" ve sürüm vardır; sürüme tıklayınca bağlantılar, veri klasörü ve güncelleme durumu açılır. Sol üstteki düğme paneli kapatır ve açar; seçiminizi bu tarayıcı hatırlar. En çok 860 piksel genişliğindeki bir pencerede ve düzenleyicide panel sayfanın üzerinde açılır.
+**Mimarideki yeri:** Giriş yollarından biri. Yaptığınız şeyi bir **İsteğe** çevirir ve **Sonucu** gösterir ([parçalar](architecture.md#parçalar)). Yapay zekâ işini kendisi yapmaz. **Kod:** `mehteran/web.py`, `mehteran/ui/`. **Kullanımı:** [Hızlı başlangıç](../start/quick-start.md).
 
-**Birlikte ilk çalıştırma** (`mehteran/ui/tour.js`) uygulamayı örnek belgeyle altı adımda gezdirir: dosya, başlatma, çalışma, sonuç, sohbet ve Mehteran hakkında bir soru. Gerçek düğmelere kullanıcı basar; her birinin yanındaki kart ne olduğunu söyler. Kitaplık bunu şu durumda önerir: bir araç hazırdır, henüz çalıştırma yoktur ve öneri bu tarayıcıda yanıtlanmamıştır. Tur hiçbir zaman kendiliğinden başlamaz; "Şimdi değil" öneriyi kalıcı olarak kapatır. Başka bir sayfaya geçince tur bekler ve kart kullanıcıyı geri getirir. Çalıştırma başarısız olursa kart bunu söyler ve çalıştırma sürene kadar bekler. Escape ya da × turu bitirir. Hazır bir yapay zekâ aracı yokken "Birlikte ilk çalıştırma" Kurulum'u açar.
+Sayfa da sunucusu da bilgisayarınızda, `http://127.0.0.1:8766/` adresinde çalışır. Komut satırı ve zamanlamalar öteki giriş yollarıdır; hepsi aynı motoru ve aynı kuralları kullanır.
 
-**İpuçları** birer nottur; bir çalıştırma, sohbet, düzenleyici ya da Kurulum ilk kez açıldığında görünür. "Anladım" bir ipucunu, "İpucu gösterme" hepsini kalıcı olarak kapatır. Hangilerinin görüldüğünü tarayıcı saklar (yerel deposunda `mehteran.tips`); başka bir tarayıcı ipuçlarını yeniden gösterir.
+## Sekmelerin çevresi
 
-- **İş akışları**: kitaplık ve görsel düzenleyici. Kitaplığın iki görünümü vardır. "Akışlarım" (kendi iş akışınız, favoriniz ya da çalıştırmanız olduktan sonra ilk görünüm) kendi iş akışlarınızı, taslakları, favorileri, son çalıştırdıklarınızı gösterir. "Şablonlar" bir "Buradan başlayın" grubu (yaklaşık 20 genel şablon) ve sonra kategori başına bir grup gösterir. Deneysel bir şablonun (`tier: experimental`) kartında "Deneysel" işareti, sayfasında bir uyarı vardır. Her kart bir çalıştırmanın ne vereceğini söyler, örneğin "Sonuç: Riskli hükümler raporu · Word, HTML, Markdown" (iş akışının `outputs` alanından; yoksa kaydetme adımlarının biçimlerinden) ve neyle başladığını ("1 belge" ya da "metin girişi"); model çağrıları Çalıştır bölümündeki tahmindedir. Büyük-küçük harfe ve aksanlara (Türkçe olanlar da: "sozlesme", "Sözleşme"yi bulur) bakmayan bir arama ve kategori süzgeci vardır. Her kartta yıldız (favori), "⋯" ("Görsel düzenleyicide aç": hazır bir şablon kaydedilmemiş kendi kopyanız olarak açılır; ve "Talimatları gör") ve "Aç" düğmeleri vardır. "Aç" ya da kartın kendisi, iş akışının sayfasını açar (`#workflows/<kaynak>/<kimlik>/<run|steps|runs>`; önceki sürümlerin `about` adresi `steps` bölümünü açar). Sayfada şunlar vardır: "← İş akışları", iş akışının simgesi ve adı ve üç bölüm. **Çalıştır**, sayfanın içindeki çalıştırma formudur (aşağıya bakın). **Çalıştırmalar** bu iş akışının çalıştırmalarını listeler. **Talimatlar** adımları sade sözlerle ve numaralı listeler; hazır bir şablonun yapay zekâ adımı ne yaptığını tek cümleyle söyler, altındaki "Modele giden talimat" talimatı açar (bunlar İngilizcedir; cevap seçtiğiniz dilde gelir). Böyle bir cümlesi olmayan adım talimatını gösterir (üç satır, sonra "devamı"). Kendi iş akışınızda "Talimatı düzenle" talimatı yerinde değiştirip kaydeder; cümle o zaman silinir, çünkü yeni talimat için yanlış olabilir. Adımların altında **"Değişikliği anlatın"** kutusu vardır: neyin değişmesi gerektiğini kendi sözlerinizle yazın ve "Değişikliği hazırla"yı seçin. Bir model (kurulu araçlarınızın otomatik seçimi; kutu adını söyler) iş akışını mevcut dosyasından ve cümlenizden yeniden yazar; döküm "Anlat, oluşturayım"daki gibi görünür. Önce değişen adımlar gösterilir: yeniler "Yeni", değişenler "Değişti" olarak işaretlenir, kaldırılan adımların adı yazılır; henüz hiçbir şey kaydedilmez. "Değişikliği kaydet" kendi iş akışınızı yerinde kaydeder; hazır bir şablonda düğme "Kopyam olarak kaydet"tir: sonuç ilk boş `<kimlik>-copy` adıyla, `based_on` belirtilerek kendi iş akışınız olur ve hazır şablon hiç değişmez. "Vazgeç" iş akışını olduğu gibi bırakır. Bir değişiklik istemediğiniz şeyleri korur: her adım kendi modelini tutar (ilkini denetleyen ikinci bir model de), mevcut talimatlar dillerini ve ifadelerini, tuval de düzenini korur. Denetimi geçmeyen bir sonuç önerilmez. Kutunun altında: "Görsel düzenleyicide aç" ve katlı olarak çizim ile YAML (sizin iş akışlarınızda orada bir YAML düzenleyicisi vardır). Bölümlerin yanında favori yıldızı ve "⋯" bulunur: "Görsel düzenleyicide aç" (hazır bir şablon kaydedilmemiş kendi kopyanız olarak açılır), "Çoğalt" (ilk boş `<kimlik>-copy` adıyla kendi kopyanız; geldiği şablonu ve sürümü `based_on` içinde kaydeder; hazır şablonun sonraki bir güncellemesi onu hiç değiştirmez), "YAML olarak indir", "Paylaş" ve "Sil" (yalnızca sizin iş akışlarınız). "Yeni iş akışı" (boş bir tane) yan panelin üstünde, "İçe aktar" (bir iş akışı dosyası) "Ne yapmak istiyorsunuz?" başlığının yanındadır.
-- **Çalıştırmalar**: geçmişte bir kaydı arayıp seçtiğinizde ayrıntısı açılır. Aynı iş akışının iki ya da daha çok çalıştırması onun adı altında durur ve bu adla katlanır; tek bir çalıştırma, iş akışını kendi satırında gösterir. Çalıştırmalar bağlantısıyla listeye dönebilirsiniz. Ayrıntıda akışı canlı (düzenleyicinin tuvali, salt okunur; her kutu durumunun rengiyle), her düğüm için bir ilerleme satırı, sonuçlar (biçimli okuyun, başka bir çalıştırmayla karşılaştırın, düzenleyip dışa aktarın: [Sonuçları okuma ve düzenleme](reading-results.md)) ve seçili düğümün paneli: çıktıları (okuyucuda okuyun ya da indirin), modele gönderilen istem, onayla ya da reddet, yeniden dene. Çalışan her şeyin listede bir durdurma düğmesi (■) vardır. "Devam ettir" başarısız, iptal edilmiş ya da yarıda kalmış bir çalıştırmayı sürdürür; "İptal et" durdurur; "Yeniden çalıştır" aynı iş akışının Çalıştır bölümünü açar.
-- **Kurulum**: ilk sayfası bir genel bakıştır. En üstte, eklenecek bir şey için arama durur (`addons.js` `drawSetupFind`): sözcükler ya da bir grup "Ekle" listesini sonuçlarla açar; bir adres ya da kurulum komutu kendi penceresini hemen açar. Altında eklenebilecek servisler ve yerel araçlar durur. Öteki on bölüm, yan panelde üç grupta duran bağlantılardır: "Modeller" (Yapay zekâ hesapları, Yerel modeller, Sıra ve izinler), "Yetenekler" (Bağlantılar, Beceriler, Eklentiler, Kancalar) ve "Bu bilgisayar" (Yerel araçlar, Arka planda çalışma, Resim ve video servisleri); panel kapalıyken ve telefonda bu bağlantıları genel bakış gösterir. Bir bölüm tek başına açılır ve genel bakışa dönen bir bağlantısı vardır. Her bölümün adresi vardır (`#setup/accounts`, `#setup/models`, `#setup/add`, `#setup/connections`, `#setup/skills`, `#setup/plugins`, `#setup/hooks`, `#setup/tools`, `#setup/workflows`, `#setup/background`, `#setup/keys`); her bağlantı bölümünün durumunu gösterir, örneğin yerel araçlar için "5/8"; ipucu bunu sözle söyler ("5/8 kurulu"). Kurulum tamamlanana kadar genel bakış "Hangi yapay zekâ hesabınız var?" sorusu ve bir başlangıç kutusuyla başlar (aşağıdaki [Kurulumun ilk sorusu](#kurulumun-ilk-sorusu) bölümüne bakın). **"Yapay zekâ hesapları"** bölümü her yapay zekâ aracı için bir satır gösterir (`mehteran.common.tools`, `mehteran.common.runtime`): kurulu ve oturum durumu, "Eksikleri kur" (PDF okuyucu ve seçilen hesabın aracı; hesap seçilmediyse şablonların kullandığı araçlar), her araç için kurma düğmesi, oturum açma yolları (hesap; Codex ve Gemini için API anahtarı da), "Dene" ve son kullanım sınırı. Her kart aracı kullanan şablonları adlarıyla söyler. Satırların altındaki **"Kendi ajanlarınız"** (`cards.js`), kullanıcının komutla eklediği ajanları her birinin ne yapabildiği ve sürümüyle listeler; "Ajan ekle" formu ve önce komutun tamamını gösteren deneme de oradadır (bkz. [Kendi ajanlarınız](../use/own-agents.md)). Araçlar `<kod klasörü>/.runtime` içine kurulur. Yalnızca "Oturum açık" ve "Kurulu" başarı etiketidir (`badge good`). Hesap bunların altında düz metindir (örneğin "Claude aboneliği"; Codex'in satırı, aracın kendi İngilizce çıktısı değil, arayüz dilinde "ChatGPT hesabı" ya da "API anahtarı"dır). Yalnızca "API anahtarı (ücretli)" bir uyarı etiketi olarak kalır ([İş akışlarının yapay zekâ araçları](providers.md) bölümüne bakın). Yapılandırma dosyasının yolu "Sıra ve izinler" bölümünün sonunda "Yapılandırma ayrıntıları" altında katlıdır. Her kart "Gerekli" (seçilen hesabın aracı ve PDF okuyucu; hesap seçilmediyse bir şablonun kullandığı araçlar ve PDF okuyucu) ya da "İsteğe bağlı" olarak işaretlidir. Hazır bir araç yalnızca adını, tek bir durum satırını, kalan kullanımını ve "Dene"yi gösterir; gerisi "Ayrıntılar" altındadır. Öteki bölümler:
-  - **"Sıra ve izinler"**: dört sekme hâlinde iş akışlarının yapay zekâ araçları (`app.js` `drawProviders`). (1) "Model sırası": `auto` seçiminin sırayla denediği modeller, ↑ ↓ ✕ ve "Sıraya ekle" ile; altında şu anki otomatik seçimin satırı ("Otomatik: <araç> · Gönderildiği yer: <sağlayıcı>") ve katlı olarak "Hızlı, güçlü ve yalnızca yerel seçimler" (`auto:fast`, `auto:strong` ve `auto:local` için şu anki seçim ve anlamları). (2) "Araç başına ayarlar": her araç için bir satırlık tablo: "Sağlayıcı", "Durum", "Aynı anda" (aynı anda yapılacak çağrı sayısı) ve "API anahtarı" ("API anahtarına izin ver (ücretli)"). (3) "Zamanlanmış ve toplu çalıştırmalar": "Zamanlanmış ve toplu çalıştırmalarda aboneliklere ve ücretsiz hesaplara izin ver" (bkz. [Abonelikler ve sağlayıcı koşulları](provider-terms.md)). (4) "Yerel sunucu (OpenAI uyumlu)". Panel kalan kullanımı göstermez: o, araç kartlarında ve yan panelin altındadır.
-  - **"Yerel modeller"**: Ollama kartı: durum; sürümü, kaynağı ve klasörü söyleyen bir onaydan sonra kurulum; İptal düğmesiyle kurulum günlüğü; modelleri üç sekmede. Seçtiğiniz sekme seçili kalır.
-    - "Kurulu modeller (N)", her biri "Sohbet" (bu modelle yeni bir sohbet; gömme modelinde yoktur) ve Sil düğmesiyle. "araçlar" işareti, modelin bir klasörde çalışabildiğini ve bağlantıları kullanabildiğini gösterir.
-    - "Ollama'dan indir" (hiç model kurulu değilken seçili gelir): bu bilgisayarın iyi çalıştırdığı önerilen modeller, boyutu, belleği ve dilleriyle; bu bilgisayar için büyük olanlar ya da sohbet için olmayanlar (gömme modelleri) "Diğer modeller (N)" altında katlı; Ollama'nın tüm kitaplığına bağlantı; adıyla başka bir model.
-    - "Hugging Face'ten indir": bir bağlantı, ad ya da arama sözcüğü (bkz. [Hugging Face modelleri](local-tools.md)).
-    - Aynı anda bir indirme yapılır, İptal düğmesiyle; ilerlemesi sekmelerin üstünde ve tıkladığınız satırda görünür. Bitince "Sohbet" yeni modelle bir sohbet açar.
-  - **"Ekle"**: bağlantıların, eklentilerin, becerilerin ve yerel araçların aramalı ve sayfalı tek listesi ([Ekleme](adding.md) sayfasına bakın).
-  - **"Bağlantılar"**: sohbetin kullandığı servisler ve MCP sunucuları ([Bağlantılar](connections.md) sayfasına bakın).
-  - **"Beceriler"**: bir iş türü için talimatlar, her model için ([Beceriler](skills.md) sayfasına bakın).
-  - **"Eklentiler"**: birbirine ait beceriler ve bağlantılar, her model için ([Eklentiler](plugins.md) sayfasına bakın).
-  - **"Kancalar"**: sohbetin belirli bir anında kendiliğinden çalışan komutlar ([Kancalar](hooks.md) sayfasına bakın).
-  - **"Yerel araçlar"**: küçük araçlar bir listede, iki grup hâlinde: önce kurulu olmayanlar, sonra kurulu olanlar. Her satırın başlığı aracın ne işe yaradığını söyler (örneğin "Taranmış PDF ve resimleri okuma"); altında aracın adı ve sürümü, yanında "Kurulu" ya da kurma düğmesi vardır. Kurulu bir aracın açıklaması ve ayarları "Ayrıntılar" altındadır. Önce PDF okuyucu (Poppler) gelir; kurulu değilken "Gerekli" işaretlidir (hesabı ve sınırı yoktur). Sonra hepsi isteğe bağlı olarak Tesseract OCR (onaydan sonra kurulum; kurulu dilleri tek satırda, "Diller: …", ötekiler "Dil ekle" altında katlı), Typst, Pandoc, konuşmayı metne çevirme (modelleriyle), qpdf, "Ajan adımları için tarayıcı" ve "Bu bilgisayarda resim" (her biri sürümü, indirme boyutunu, kaynağı ve klasörü söyleyen bir onaydan sonra kurulur; İptal düğmesiyle kurulum günlüğü).
-  - **"Resim ve video servisleri"**: resim adımının (OpenAI, Gemini) ve video iş akışının anahtarları (bkz. [Sosyal medya video serisi](../use/video-series.md)). Altında **"Kendi modelleriniz (ComfyUI)"** (`cards.js`): kullanıcının eklediği modellerin listesi ve her birinin durumu (bu bilgisayarda çalışıyor, ücretli bir bulut servisi kullanıyor, bilinmiyor, denenmedi ya da sorunu), iki adımlı "Model ekle" formu ve ilerlemesi ile durdurma düğmesi olan deneme (bkz. [Kendi modelleriniz](../use/own-models.md)).
+Araçlar hazır değilken ilk ekran Kurulum'dur. Hazırsa en son kullandığınız sekme açılır. Sol üstteki Mehteran adı da oraya götürür.
 
-  Yerel modeller, model seçilen her yerde "yerel" olarak işaretlidir. Mehteran çalışırken güncellendiyse bir uyarı bunu söyler; uyarıdaki "Yeniden başlat" sunucuyu yeni kodla yeniden başlatır ve sayfayı yeniler (bir çalıştırma ya da taslak sürerken reddedilir; bu düğmeden önce başlatılmış bir sunucu bir kez elle yeniden başlatılır).
+| Yer | Ne var? |
+|---|---|
+| Sol üst | Yan paneli kapatıp açan düğme. Seçiminizi bu tarayıcı hatırlar. |
+| Sağ üst | O anda süren çalıştırma ve sohbet yanıtlarının sayısı, örneğin "2 çalışıyor"; her birinin durdurma düğmesi (■) vardır. Süren bir iş yokken görünmez. Yanında [dil](languages.md) düğmesi durur. |
+| Yan panel | Açık sekmeye ait olanlar (sonraki tablo) |
+| Yan panelin altı | **Kalan** (her yapay zekâ aracının kalan kullanımı ve sıfırlanma saatleri), **Birlikte ilk çalıştırma**, **Kullanım kılavuzu** ve sürüm |
+| Sürüm düğmesi | Web sitesi, GitHub, **Sorun bildir**, veri klasörünün yolu ve güncelleme durumu |
 
-Bir çalıştırma, iş akışı sayfasının Çalıştır bölümünde başlar (bir karttaki "Aç", düzenleyicideki "Çalıştır", bir çalıştırmadaki "Yeniden çalıştır": form o çalıştırmanın değerleriyle açılır, dosyalar hariç). Bölüm tek sütundur: "N adım · Talimatları gör", açıklama, girdiler (dosya girdisi bir yükleme alır), sonra katlı "Seçenekler": model girdileri, "Tüm adımlar için model" ve "Yalnızca bu bilgisayardaki modeller" (modeller kendiliğinden seçilir; açılınca bir model girdisi ayarlı araçları model ve düşünme düzeyi listeleriyle sunar), "Sonuçları şu klasöre de kaydet". Seçeneklerin altında: "Şimdi değil, zamanlayarak çalıştır" (dosya isteyen bir iş akışı neden zamanlanamadığını gösterir). En sonda: "Çalıştırmayı başlat" ve çalıştırmanın neyi çağıracağını söyleyen bir satır ("Çağrı sayısı: 4 · Claude Code"); tahminin tamamı "Ayrıntılar" altındadır. "Çalıştırmayı başlat" çalıştırmayı Çalıştırmalar sekmesinde açar.
+| Sekme | Yan paneli |
+|---|---|
+| İş akışları | **Yeni iş akışı**, arama (`/` tuşu oraya götürür), **Akışlarım**, **Şablonlar**, kategoriler ve favorileriniz |
+| Çalıştırmalar | **Yeni çalıştırma** ve güne göre en yeni 40 çalıştırma |
+| Sohbet | **Yeni sohbet**, arama, projeler ve sohbetler |
+| Kurulum | Bölümleri, her biri durumuyla |
 
-## Çalıştır bölümündeki tahmin
+En çok 860 piksel genişliğindeki bir pencerede ve görsel düzenleyicide yan panel sayfanın üzerinde açılır. Eski adresler (`#templates`, `#workflow/…`, `#runs/new/…`) karşılık gelen ekranı açmayı sürdürür.
 
-Çalıştır bölümü, düğmelerin üstünde, çalıştırmanın model çağrılarını başlamadan önce gösterir (`POST /api/templates/<source>/<id>/estimate {values}`; `mehteran/estimate.py`). Sayım yalnızca iş akışından ve seçilen modellerden yapılır; hiçbir dosya okunmaz, hiçbir model çağrılmaz. Model yerine ücretli bir bulut servisi kullanan bir adım (OpenAI ya da Gemini resmi, ElevenLabs sesi) adımların altında o servisle listelenir.
+## İş akışları
 
-- "Çağrı sayısı": her adımın bir kez çalıştığı tek geçiş. Bir yapay zekâ adımı (`ai.cli`) 1 çağrıdır. Modele soran bir koşul (`operator: ai`) 1 çağrıdır. Bir "Denetle ve düzelt" adımı (`ai.refine`) 2 çağrıdır: metin ve bir denetim. Bir döngü (`ai.map`) her parça için 1 çağrı yapar; parça sayısı metne bağlıdır, bu yüzden pencere "her parça için 1 (en çok N parça)" der; N, adımın `max_items` değeridir.
-- "Yeniden denemelerle en çok": üst sınır. Her adım bütün denemelerini kullanır (`retries` + 1; yedek modeli ya da `auto` modeli olan adımda başka bir modelle bir deneme daha), her döngü en çok parça sayısına ulaşır ve her `ai` koşulu iki kez sorar (yanıt açık bir evet ya da hayır değilse yeniden sorar). Kullanım sınırı beklemesi bir çağrıyı deneme harcamadan yineler; üst sınır bunu içermez.
-- Her model için bir satır: araç, model adı, çağrıları ve aracın şu anki kullanımı (kullanım ipucuyla aynı veri: aracın bildirdiği değer, yoksa Mehteran'ın son 5 saatteki kendi sayımı). Formda başka bir model seçtiğinizde satır değişir.
-- "Koşula bağlı adım": böyle bir adım yalnızca kendi dalı seçilirse çalışır; çalıştırma daha az çağrı yapabilir.
-- Araçlar bir çağrının kullanım sınırından ne kadar harcadığını bildirmez. Bu yüzden pencere çalıştırma başına yüzde göstermez.
+Bu sekme iş akışlarının kitaplığıdır. Bir iş akışını burada bulur, ne yaptığını okur, değiştirir ve başlatırsınız. Nasıl kurulacağı [Uygulamada iş akışı kurma](building-workflows.md) sayfasındadır.
 
-## Kutudaki seçenekler
+### Kitaplık
 
-Siz kapatana kadar "Ne yapmak istiyorsunuz?" kutusundaki tek satır, yazmadan başlama yolları sunar: "Bir belgeyle çalış" `document-explainer` şablonunun Çalıştır bölümünü açar; "Örnek belgeyle deneyin" (ilk çalıştırmanıza kadar) onu, dosya alanında kısa, uydurma bir kira sözleşmesiyle açar: Türkçe arayüzde `mehteran/ui/sample-tr.md`, diğer bütün dillerde `sample-en.md`, `sample-lease.md` adlı dosya olarak. "Yaz ya da yanıtla" kitaplığı yalnızca altı yazı iş akışıyla gösterir; veri, eğitim ve araştırma kitaplığı o kategoriye süzer. Kutuda metin varken bu satır yerini önerilere bırakır. Yapay zekâ aracınız kurulu değilken ya da oturumu açılmamışken kutunun üstündeki uyarı şeridi Kurulum sekmesine götürür. `GET /api/welcome` yanıtı: `{show, choices: [{id, action, category, templates}]}`. Seçenekler ilk çalıştırmalardan sonra da kalır; onları yalnızca "Bir daha gösterme" kapatır (`PUT /api/welcome {"dismissed": true}`). Sunucu bunu tarayıcıda değil, `<veri>/configurations/library.json` dosyasında tutar (`welcome_closed`: `dismissed`; önceki sürümlerin ilk çalıştırmadan sonra yazdığı `used` değeri onları kapatmaz): tarayıcının deposu tek bir adrese ve porta aittir; bu seçim ise her tarayıcı ve port için geçerli olmalıdır.
+Kendi iş akışınız, favoriniz ya da çalıştırmanız olunca ilk görünüm **Akışlarım** olur. Son çalıştırmaları, favorileri, kendi iş akışlarınızı, taslaklarınızı ve altlarında başlangıç için birkaç şablonu gösterir. **Şablonlar** görünümünde önce **Buradan başlayın** grubu, sonra her kategori için bir grup vardır.
 
-## Kurulumun ilk sorusu
+- Arama büyük-küçük harfe ve aksanlara bakmaz: "sozlesme", "Sözleşme"yi bulur.
+- Kart, çalıştırmanın ne vereceğini söyler, örneğin "Sonuç: Riskli hükümler raporu · Word, HTML, Markdown"; neyle başladığını da: "1 belge" ya da "metin girişi". Sonuç iş akışının `outputs` alanından, yoksa dışa aktarma adımlarının biçimlerinden gelir.
+- Yıldız favori yapar. "⋯" görsel düzenleyiciyi ya da talimatları açar. **Aç** ya da kartın kendisi iş akışının sayfasını açar.
+- **Deneysel**, sık değişen web sitelerine ya da ücretli servislere bağlı bir şablonu gösterir (`tier: experimental`).
 
-Hesap seçilmemiş ve hiçbir yapay zekâ aracında oturum açılmamış bir kopyada Kurulum önce "Hangi yapay zekâ hesabınız var?" diye sorar (`setup.js` `choosePrimary`); dört seçenek vardır: "Claude" (Claude Pro veya Max aboneliği), "ChatGPT" (ChatGPT Plus veya Pro), "Google" (Google hesabı) ve "Aboneliğim yok" (bu bilgisayarda çalışan ücretsiz bir model; daha yavaş, yeterli bellek ister). Seçim `<veri>/configurations/providers.toml` dosyasına `primary` olarak kaydedilir (`claude`, `codex`, `antigravity` ya da `ollama`; `PUT /api/setup/primary`). Mehteran sonra o aracı model sırasının başına koyar (`ollama` için değil: bir Ollama girdisi bir model ister) ve eksikleri kurmaya başlar: o araç ve PDF okuyucu; "Aboneliğim yok" için PDF okuyucu ve Ollama. Başlangıç kutusunda (`onboarding`) sonra üç adım vardır:
+### Üstteki kutu
 
-1. "Araçları kurun": kurulumun ilerlemesi ve günlüğü. "Eksikleri kur" kurulumu yeniden başlatır.
-2. Claude, ChatGPT ve Google için "Kullanılan araçlarda oturum açın"; seçilen araç için tek düğme: "Claude ile giriş yap", "ChatGPT ile giriş yap" ya da "Google ile giriş yap". Bir pencere ve tarayıcıda bir giriş sayfası açılır; sayfa oturum açmayı 10 dakika izler ve kendiliğinden güncellenir (terminal açılamıyorsa onun yerine oturum açma komutunu gösterir). "Aboneliğim yok" için "Bir model indirin" ve "Önerilen modeli indir (<ad>)": önerilenler arasında gömme (embedding) modeli olmayan ve bilgisayarın belleğinin en çok %60'ını isteyen son model; varsa arayüz dilindeki.
-3. "İlk çalıştırmayı başlatın" ve "İş akışlarına git →".
+**Ne yapmak istiyorsunuz?** kutusuna işinizi anlatın (en çok 4000 karakter). Siz yazarken işe uyan iş akışları altında belirir. Uyan yoksa **İş akışını kur**, bir modele yenisini yazdırır. Geçerli sonuç kaydedilir ve sayfası "Şunu kurdum" başlığıyla açılır. Sorunlu sonuç, sorunları listeleyen görsel düzenleyicide açılır. Başlığın yanındaki **İçe aktar** bir [iş akışı dosyasını](run-history.md) okur.
 
-Her şey hazır olunca kutu "Kurulum tamamlandı", "Hesap: <ad> · Değiştir" ve "İş akışlarına git →" gösterir. "Değiştir" seçimi temizler (`primary` `""`) ve soruyu, bir araçta oturum zaten açık olsa da (sayfa yeniden yüklenene kadar) yeniden gösterir. Bu soru gelmeden önce kurulmuş, bir araçta oturumu açık bir kopyaya soru sorulmaz: Kurulum önceki kuralı sürdürür (bir şablonun kullandığı her araç gerekir).
+Kutu boşken tek bir satır, yazmadan başlama yolları sunar. **Bir daha gösterme** bu satırı her tarayıcı için kapatır.
+
+| Seçenek | Ne açar? |
+|---|---|
+| **Bir belgeyle çalış** | `document-explainer` şablonunun çalıştırma formunu |
+| **Örnek belgeyle deneyin** (ilk çalıştırmanıza kadar) | Aynı formu, dosya alanında kısa ve uydurma bir kira sözleşmesiyle (Türkçe için `mehteran/ui/sample-tr.md`, öteki diller için `sample-en.md`) |
+| **Yaz ya da yanıtla** | Kitaplığı, altı yazı iş akışıyla |
+| **Veri ya da tablo incele**, **Eğitim ve sınav**, **Araştırma ve inceleme** | Kitaplığı, o kategoriyle |
+
+`GET /api/welcome` yanıtı `{show, choices: [{id, action, category, templates}]}` olur; `PUT /api/welcome {"dismissed": true}` satırı kapatır. Sunucu bunu `<veri>/configurations/library.json` dosyasında (`welcome_closed`) tutar, çünkü bir tarayıcının deposu tek bir adrese ve porta aittir.
+
+### İş akışının sayfası
+
+Her iş akışının üç bölümlü bir sayfası vardır. Adresi `#workflows/<kaynak>/<kimlik>/<run|steps|runs>` biçimindedir.
+
+| Bölüm | Ne gösterir? |
+|---|---|
+| **Çalıştır** | Çalıştırma formunu ([aşağıda](#çalıştırma-formu)) |
+| **Talimatlar** | Adımları sade sözlerle. **Modele giden talimat** metnin tamamını açar; hazır şablonlarda İngilizcedir, yanıt ise seçtiğiniz dilde gelir. Kendi iş akışınızda **Talimatı düzenle** onu yerinde değiştirir. |
+| **Çalıştırmalar** | Bu iş akışının zamanlamalarını, sonra çalıştırmalarını |
+
+Talimatların altında **Değişikliği anlatın**, görsel düzenleyici ve katlı olarak **İş akışı çizimi** ile **YAML kaynağı** durur. Kendi iş akışınızda YAML'ı orada düzenleyebilirsiniz.
+
+"⋯" menüsünde **Görsel düzenleyicide aç**, **Çoğalt**, **YAML olarak indir**, **Paylaş** ve kendi iş akışlarınız için **Sil** vardır. Hazır şablon hiç değişmez. Düzenleyici onu kaydedilmemiş kopyanız olarak açar; **Çoğalt** ise ilk boş `<kimlik>-copy` adıyla bir kopya yapar. Kopya, geldiği şablonu ve sürümü `based_on` alanında tutar.
+
+### Değişikliği anlatın
+
+1. Neyin değişeceğini kendi sözlerinizle yazın ve **Değişikliği hazırla** düğmesine basın. Kutu, yazacak modelin adını söyler: araçlarınızın otomatik seçimi.
+2. Model, iş akışını bugünkü dosyasından ve cümlenizden yeniden yazar. İstemediğiniz hiçbir şey değişmez: her adımın modeli, talimatların dili ve sözleri, çizimin düzeni.
+3. Sayfa adımları "Yeni" ya da "Değişti" diye işaretler, kaldırılanların adını yazar. Henüz bir şey kaydedilmemiştir. Denetimden geçmeyen bir sonuç önerilmez.
+4. Karar sizindir. **Değişikliği kaydet** kendi iş akışınızı yerinde kaydeder. Hazır şablonda düğme **Kopyam olarak kaydet** olur. **Vazgeç** her şeyi olduğu gibi bırakır.
+
+### Çalıştırma formu
+
+Form tek sütundur. **Geçen seferki gibi**, son çalıştırmanızın değerlerini doldurur; bunları tarayıcı saklar, dosyaları ve parolaya ya da anahtara benzeyen değerleri saklamaz.
+
+| Parça | Ne yapar? |
+|---|---|
+| Girdiler | İş akışının her girdisi için bir alan. Dosya girdisi bir yükleme alır. |
+| **Seçenekler** (katlı) | **Tüm adımlar için model**, model girdileri, **Yalnızca bu bilgisayardaki modeller** ve **Sonuçları şu klasöre de kaydet** |
+| **Şimdi değil, zamanlayarak çalıştır** | Bir saat ya da **Bir klasöre dosya geldiğinde** ([Zamanlama ve arka plan](schedules.md)). Dosya isteyen bir iş akışı yalnızca klasörü kullanabilir. |
+| **Çalıştırmayı başlat** | Çalıştırmayı başlatır ve Çalıştırmalar sekmesinde açar. Yanındaki satır neyi çağıracağını söyler: "Çağrı sayısı: 4 · Claude Code". |
+| **Ayrıntılar** | Tahminin tamamı |
+
+Siz seçenekleri açıp seçene kadar modeller kendiliğinden seçilir. **Yalnızca bu bilgisayardaki modeller**, `privacy: local` olan bir iş akışında hep açıktır. Tarayıcı ajanı olan bir iş akışında reddedilir, çünkü o adım Claude Code kullanır. Bir şey eksikse, çalıştırma başlamadan önce bir pencere neyin eksik olduğunu söyler ([Eksik araçlar](run-history.md)).
+
+### Tahmin
+
+**Ayrıntılar**, çalıştırmanın model çağrılarını başlamadan önce gösterir. Sayım iş akışından ve seçilen modellerden yapılır (`mehteran/estimate.py`). Hiçbir dosya okunmaz, hiçbir model çağrılmaz.
+
+| Adım | Tek geçişteki çağrı |
+|---|---|
+| Yapay zekâ adımı (`ai.cli`), ajan adımı (`ai.agent`), çizim | 1 |
+| Modele soran koşul (`operator: ai`) | 1 |
+| Denetle ve düzelt (`ai.refine`) | 2: metin ve bir denetim |
+| Döngü (`ai.map`) | Her parça için 1, en çok `max_items` parça (varsayılan 50, en çok 200) |
+
+- **Üst sınır.** "Yeniden denemelerle en çok" bütün denemeleri sayar: `retries` + 1, yedek modeli ya da `auto` seçimi olan adımda bir fazlası. Döngüler bütün parçalarıyla, **Denetle ve düzelt** bütün denetimleriyle, koşul iki soruyla sayılır. Kullanım sınırından sonra yinelenen çağrılar buna dahil değildir.
+- **Adımlar ve metnin gittiği yer**, her adımın metnini alan servisi ve bir adımın model yerine kullandığı ücretli servisleri adıyla yazar.
+- Her modelin, çağrılarını ve aracının şu anki kullanımını gösteren bir satırı vardır.
+- Koşula bağlı bir adım yalnızca kendi dalı seçilince çalışır; çalıştırma bu yüzden daha az çağrı yapabilir.
+
+Tahmin, kullanım sınırının yüzdesini vermez, çünkü araçlar tek bir çağrının ne kadar harcadığını söylemez. Yolları `POST /api/templates/<kaynak>/<kimlik>/estimate {values}` ve `/api/runs/<çalıştırma>/estimate` olur.
+
+## Çalıştırmalar
+
+Bu sekme iş akışlarının işini gösterir: ne çalışıyor, ne sizi bekliyor, ne çıktı. Liste, adlar, silme, toplu çalıştırma ve paylaşma [Çalıştırma geçmişi](run-history.md) sayfasındadır.
+
+Tek bir çalıştırmanın sayfası, iş sürerken 1,5 saniyede bir yenilenir. Şunları gösterir:
+
+- okuyabileceğiniz, karşılaştırabileceğiniz, düzenleyip dışa aktarabileceğiniz sonuçları ([Sonuçları okuma ve düzenleme](reading-results.md));
+- iş akışının çizimini, her adımın durumuyla; ve her adım için bir ilerleme satırı;
+- seçilen adımın **Adım ayrıntıları** panelini: çıktıları, modelin aldığı talimat ve hatası;
+- **Canlı günlük**, **Tüm dosyalar**, **Olay günlüğü** ve **Kullanılan girdiler** bölümlerini.
+
+| Düğme | Ne yapar? |
+|---|---|
+| **İptal et** | Çalıştırmayı model çağrılarıyla birlikte durdurur |
+| **Devam ettir** | Başarısız, iptal edilmiş, yarıda kalmış ya da sırada duran bir çalıştırmayı sürdürür. Biten adımlar kalır. |
+| **Yeniden çalıştır** | Çalıştırma formunu aynı değerlerle açar, dosyalar hariç |
+| **Onayla**, **Reddet** | Sizi bekleyen bir adımı yanıtlar; isterseniz bir yorumla |
+| **Yeniden dene**, **Başka modelle devam et** | Başarısız bir adımı yineler. Metin yerel bir modelden buluttaki bir modele, yani bilgisayarın dışına gidecekse sayfa önce sorar. |
+
+Motorun bu düğmeler arasında ne yaptığı [Bir çalıştırma nasıl işler](how-a-run-works.md) sayfasındadır.
+
+## Sohbet
+
+Bu sekmede bir mesaj yazarsınız; bir model araçlarıyla, tek başına ya da bir klasörünüzde çalışarak yanıtlar. Sohbet hemen başlar ya da bir projeye aittir; tek bir mesajın işini bir takım da paylaşabilir. [Sohbet](chat.md), [Projeler](projects.md), [Takım](team.md) ve [Bellek](memory.md) sayfalarını okuyun.
+
+## Kurulum
+
+Bu sekme hangi araçların, hangi kurallarla çalabileceğine karar verir. Buraya eklediğiniz bir şey, onu kullanabilen her modelde çalışır. İlk sayfa bir genel bakıştır. **Ne eklemek istiyorsunuz?** araması **Ekle** listesini açar; bir adres ya da kurulum komutu kendi penceresini hemen açar. Öteki bölümler yan panelde üç gruptadır: **Modeller**, **Yetenekler** ve **Bu bilgisayar**. Her birinin durumu yanında yazar, örneğin yerel araçlar için "5/8".
+
+| Bölüm (`#setup/…`) | Ne var? | Ayrıntısı |
+|---|---|---|
+| **Yapay zekâ hesapları** (`accounts`) | Yapay zekâ araçları, oturumları ve kendi ajanlarınız | [aşağıda](#yapay-zekâ-hesapları) |
+| **Yerel modeller** (`models`) | Ollama ve modelleri | [aşağıda](#yerel-modeller) |
+| **Sıra ve izinler** (`workflows`) | Önce hangi modelin deneneceği ve neyin ücretlendirilebileceği | [aşağıda](#sıra-ve-izinler) |
+| **Bağlantılar** (`connections`) | Servisler ve MCP sunucuları | [Bağlantılar](connections.md) |
+| **Beceriler** (`skills`) | Bir iş türü için talimatlar | [Beceriler](skills.md) |
+| **Eklentiler** (`plugins`) | Birbirine ait beceriler ve bağlantılar | [Eklentiler](plugins.md) |
+| **Kancalar** (`hooks`) | Sohbetin belirli bir anında çalışan komutlar | [Kancalar](hooks.md) |
+| **Yerel araçlar** (`tools`) | Dosya, ses ve kod için küçük programlar | [aşağıda](#yerel-araçlar) |
+| **Arka planda çalışma** (`background`) | Bilgisayarda oturum açınca Mehteran'ı başlatır | [Zamanlama ve arka plan](schedules.md) |
+| **Resim ve video servisleri** (`keys`) | Ücretli servislerin anahtarları ve ComfyUI modelleriniz | [aşağıda](#resim-ve-video-servisleri) |
+| **Ekle** (`add`) | Eklenebilecek her şeyin tek listesi | [Ekleme](adding.md) |
+
+### Yapay zekâ hesapları
+
+Her yapay zekâ aracının bir kartı vardır. Kartta iki durum (kurulu ve oturum açık), kalan kullanım ve son kullanım sınırı yazar; aracı kullanan şablonların adı da oradadır. **Dene** gerçek bir çağrı yapar. **Eksikleri kur**, gerekli olanları `<kod klasörü>/.runtime` içine kurar.
+
+- **Gerekli**, seçtiğiniz hesabın aracını gösterir. Hesap seçilmediyse şablonların kullandığı araçları gösterir.
+- Hesabınızla oturum açarsınız. Codex ve Gemini bir API anahtarı da alır. "API anahtarı (ücretli)" etiketi, çağrıların para tutacağı konusunda uyarır.
+- **Kendi ajanlarınız**, komutla eklediğiniz ajanları her birinin ne yapabildiğiyle listeler. **Ajan ekle**, denemeden önce komutun tamamını gösterir ([Kendi ajanlarınız](../use/own-agents.md)).
+
+### Sıra ve izinler
+
+| Sekme | Neye karar verirsiniz? |
+|---|---|
+| **Model sırası** | Otomatik seçimin yukarıdan aşağıya denediği modellere (↑ ↓ ✕, **Sıraya ekle**). **Hızlı, güçlü ve yalnızca yerel seçimler** sıranın altında katlı durur. Bir satır şu anki seçimi ve metni kimin alacağını söyler. |
+| **Araç başına ayarlar** | **Aynı anda**: bir aracın aynı anda yapabileceği çağrı sayısı (1-8). **API anahtarına izin ver (ücretli)**: API anahtarıyla ücretlenen bir araç hiçbir zaman kendiliğinden seçilmez. |
+| **Zamanlanmış ve toplu çalıştırmalar** | Başında kimse yokken aboneliklerin ve ücretsiz hesapların çalışıp çalışamayacağına ([Abonelikler ve sağlayıcı koşulları](provider-terms.md)) |
+| **Yerel sunucu (OpenAI uyumlu)** | Kendi bilgisayarınızdaki bir model sunucusunun adresine |
+
+**Model sırası** altındaki **Sohbette, modeli adıyla seçtiğimde de işi devret** kutusu, böyle bir sohbeti de kullanım sınırında sıradaki modele bırakır ([Devir](handover.md)). En sondaki **Yapılandırma ayrıntıları** ayar dosyasının yolunu gösterir. Alanlar [Yapay zekâ araçları](providers.md) sayfasındadır.
+
+### Yerel modeller
+
+Kart, Ollama'nın kurulu olup olmadığını gösterir. Ollama'yı kurmadan önce bir pencere sürümü, kaynağı ve klasörü söyler.
+
+- **Kurulu modeller**, modellerinizi yeni sohbet ve silme düğmeleriyle listeler. "araçlar" işareti, modelin bir klasörde çalışabildiğini ve bağlantıları kullanabildiğini gösterir. Gömme (embedding) modelinde sohbet yoktur.
+- **Ollama'dan indir**, bu bilgisayara uyan modelleri boyutu, belleği ve dilleriyle önerir. Ötekiler katlıdır.
+- **Hugging Face'ten indir** bir bağlantı, bir ad ya da arama sözcükleri alır ([Yerel araçlar](local-tools.md)).
+
+Aynı anda tek indirme yapılır ve iptal edilebilir. Yerel bir model, model seçilen her yerde "yerel" işaretini taşır.
+
+### Yerel araçlar
+
+Bu programlar bilgisayarınızda çalışır ve hesap istemez. Liste önce kurulu olmayanları gösterir. Kurulumdan önce bir pencere sürümü, boyutu, kaynağı ve klasörü söyler; kurulumu iptal edebilirsiniz. Ayrıntıları [Yerel araçlar](local-tools.md) sayfasındadır.
+
+| Ne için? | Araçlar |
+|---|---|
+| Dosya okuma | PDF okuyucu (Poppler, kurulu değilken **Gerekli**), dilleriyle Tesseract OCR, modelleriyle konuşmayı metne çevirme |
+| Dosya yazma | Typst (PDF), Pandoc (EPUB, formüller), qpdf |
+| Ajan adımları ve resim | Ajan adımları için tarayıcı, bu bilgisayarda resim |
+| Kodla çalışan modeller | Codex'in klasörlerinizde çalışması (Codex ACP), kodunuzun haritası (graphify), daha çok MCP sunucusu başlatan programlar (uv, Node.js), Python kodu (Deno ile Pyodide) |
+
+### Resim ve video servisleri
+
+OpenAI, Gemini ve ElevenLabs anahtarlarını ve ses kimliğini burada kaydedersiniz. Bunları resim adımı ve [sosyal medya video serisi](../use/video-series.md) kullanır; bu servisler sizden ücret alır. **Kendi modelleriniz (ComfyUI)**, eklediğiniz modelleri listeler ve her birinin bu bilgisayarda mı çalıştığını, yoksa ücretli bir bulut servisi mi kullandığını söyler ([Kendi modelleriniz](../use/own-models.md)).
+
+### Kurulumun ilk sorusu
+
+Hesap seçilmemişken ve hiçbir yapay zekâ aracında oturum açık değilken Kurulum **Hangi yapay zekâ hesabınız var?** diye sorar. Yanıtlar Claude, ChatGPT, Google ve **Aboneliğim yok** seçenekleridir; sonuncusu bu bilgisayarda çalışan ücretsiz bir modeldir. Mehteran yanıtınızın aracını model sırasının başına koyar. Ardından üç adım gelir:
+
+1. **Araçları kurun.** Hesabın aracı ve PDF okuyucu kurulur; **Aboneliğim yok** için Ollama ve PDF okuyucu.
+2. **Kullanılan araçlarda oturum açın.** Tarayıcıda bir giriş sayfası açılır ve Kurulum oturumu 10 dakika izler. Terminal yoksa onun yerine komutu gösterir. **Aboneliğim yok** için bu adım **Bir model indirin** olur: belleğin en çok %60'ını isteyen, varsa arayüz dilinizi bilen önerilen bir model.
+3. **İlk çalıştırmayı başlatın.** Düğmeler iş akışlarına ya da yeni bir sohbete götürür.
+
+Sonra kutuda **Kurulum tamamlandı** ve hesabın adı yazar; **Değiştir** soruyu yeniden sorar. Yanıt `<veri>/configurations/providers.toml` dosyasındaki `primary` değeridir (`claude`, `codex`, `antigravity` ya da `ollama`; `PUT /api/setup/primary`). Ollama model sırasına eklenmez, çünkü oradaki bir kayıt bir model ister. Bir aracın oturumu zaten açıksa soru sorulmaz.
+
+## Sayfanın içindeki yardım
+
+- **Birlikte ilk çalıştırma** uygulamayı örnek bir belgeyle gezdirir: dosya, başlatma, çalışma, sonuç, bir sohbet ve Mehteran hakkında bir soru. Gerçek düğmelere siz basarsınız, yanlarındaki kart onları anlatır. Yapay zekâ aracınıza birkaç çağrı yapar.
+  - Bir araç hazırken ve henüz çalıştırma yokken kitaplık bunu önerir. Hiçbir zaman kendiliğinden başlamaz; **Şimdi değil** öneriyi kalıcı olarak kapatır.
+  - Başka bir sayfada ve başarısız bir çalıştırmadan sonra bekler. Escape ya da × onu bitirir. Hazır bir yapay zekâ aracı yoksa Kurulum'u açar.
+- **İpuçları**, bir çalıştırma, sohbet, düzenleyici ya da Kurulum ilk kez açılınca görünen kısa notlardır. **Anladım** birini, **İpucu gösterme** hepsini kapatır. Bunu bu tarayıcı hatırlar (yerel deposunda `mehteran.tips`).
+- **Kullanım kılavuzu** bu sayfaları uygulamanın içinde açar; arayüz Türkçeyse Türkçe, başka bir dildeyse İngilizce.
+
+## Sayfanın üstündeki mesajlar
+
+| Mesaj | Ne zaman çıkar? | Ne yapmalı? |
+|---|---|---|
+| Mehteran'ın kodu değişti | Mehteran çalışırken bir güncelleme gelince. Sayfa 20 saniyede bir bakar. | **Yeniden başlat**, sunucuyu yeni kodla başlatır ve sayfayı yeniden yükler. Bir çalıştırma, sohbet yanıtı, taslak ya da deneme sürerken reddedilir. |
+| Araçlar hazır değil | Yapay zekâ aracı kurulu değilken ya da oturumu açık değilken (İş akışları ve Çalıştırmalar sekmelerinde) | Mesaj Kurulum'a götürür |
+
+## Ayrıca bakın
+
+- [Çalıştırma geçmişi, toplu çalıştırma, paylaşma](run-history.md)
+- [Sonuçları okuma ve düzenleme](reading-results.md)
+- [Başlatma ve güncelleme](launch.md)
+- [İstek ve politika](requests-and-policy.md)

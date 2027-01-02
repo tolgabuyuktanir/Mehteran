@@ -1,17 +1,14 @@
 # Your own agents (ACP)
 
-An AI tool that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) can work in Mehteran, also when Mehteran does not know it. You add it with the command that starts it. You do not write code.
+An AI tool that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) can work in Mehteran, also when Mehteran does not know it. You add it once, with the command that starts it, and try it once. You write no code.
 
-After you add the agent and try it:
-
-- You can choose it in a chat.
-- A workflow step can use it as its model, together with your other models and with [your own ComfyUI models](own-models.md).
+After that you can choose it in a chat and as the model of a workflow step, together with your other models and [your own ComfyUI models](own-models.md).
 
 ## Before you start
 
-An agent is a program that runs on your computer with your rights. It can read your files and use the internet. Mehteran answers the agent's questions, but cannot lock the program in. Add only a program that you trust.
+**Add only a program that you trust.** An agent runs on your computer with your rights. It can read your files and use the internet. Mehteran answers the agent's questions, but cannot lock the program in.
 
-Mehteran does not know where the agent sends your text or what it costs. For this reason it works only where you choose it by name:
+Mehteran does not know where the agent sends your text or what it costs. So the agent works only where you choose it by name:
 
 | Where | Does the agent work there? |
 |---|---|
@@ -36,13 +33,15 @@ A new agent is "not tried yet", and it works nowhere until you try it.
 1. Choose **Try it** in its row. Mehteran shows the whole command.
 2. If you trust the program, choose **Start and try it**. Nothing starts before this.
 
-The trial sends three short messages to the agent in an empty folder. It uses your account with that tool. You can stop it. Mehteran looks at three things:
+The trial sends three short messages to the agent in an empty folder. It uses your account with that tool, and you can stop it. Mehteran checks three things:
 
 1. Does the agent answer?
 2. Does it ask before it changes a file?
 3. Does it ask before it runs a command?
 
-Mehteran refuses both questions of the agent, so nothing is changed. The result decides what the agent may do:
+Mehteran says no to both questions of the agent, so nothing is changed.
+
+### What the agent may do after the trial
 
 | What the trial saw | What you can choose in a chat |
 |---|---|
@@ -50,20 +49,24 @@ Mehteran refuses both questions of the agent, so nothing is changed. The result 
 | it asked only before the file | a folder to read or edit, without commands |
 | it did not ask before the file | **Chat only** |
 
-On macOS a chat runs commands in a sandbox, and this sandbox does not work with your own agents. While **Run commands in a sandbox** is on, Mehteran refuses each command of such an agent. If you want the agent to run commands, switch it off for that chat or project. The commands then run with your rights.
+**Commands on macOS.** The sandbox for commands does not work with your own agents. While **Run commands in a sandbox** is on, Mehteran refuses each command of such an agent. If you want the agent to run commands, switch the sandbox off for that chat or project. The commands then run with your rights.
 
-A trial shows how the agent behaved once. It does not prove that the agent is safe. A setting of the tool, or a settings file in your project, can let the agent work without a question. When Mehteran sees that an agent changed a file or ran a command without a question, it stops the agent, and the agent counts as "not tried" again. The change is made by then: look at your folder.
+**A trial is no proof.** It shows how the agent behaved once. A setting of the tool, or a settings file in your project, can let the agent work without a question. When Mehteran sees this, it stops the agent. The change is made by then: look at your folder.
 
-The agent counts as "not tried" again when you change its name or command, or when the tool has another version. Mehteran checks the version before it sends your text. After an update of the tool, try the agent again. Some tools do not tell their version: Mehteran cannot notice an update of such a tool.
+### When you have to try it again
+
+- You changed its name or its command.
+- The tool has another version. Mehteran checks this before it sends your text. Some tools do not tell their version; Mehteran cannot notice an update of such a tool.
+- The agent changed a file or ran a command without asking.
 
 ## What such an agent cannot do
 
 - You cannot choose its model or its thinking level in Mehteran. The agent uses the model that is set in the tool itself.
 - It does not get your connections, plugins or Mehteran's own tools, such as **Pictures on this computer**.
-- It does not get the variables of your environment whose names say that they hold a key, a token, a password or credentials, nor those with an address that has a sign-in in it. Sign in with the tool itself.
+- It does not get your keys: variables of your environment whose names say that they hold a key, a token, a password or credentials, and those with an address that has a sign-in in it. Sign in with the tool itself.
 - It cannot run a command when its question has parts that Mehteran does not know. Mehteran refuses such a question, because it could not show you the whole command.
 
-## The list
+## Change or remove an agent
 
 - **In use**: switch an agent off without removing it.
 - **Edit**: change the name or the command.
@@ -79,4 +82,8 @@ The agent counts as "not tried" again when you change its name or command, or wh
 | the agent has another version than the one you tried | Try it again in Setup. |
 | the agent changed a file or ran a command without asking | Look at what it changed, and at the settings of the tool and of the project. Then try it again in Setup. |
 
-For the file behind an agent, see [Workflow file reference](../reference/workflow-file.md).
+## See also
+
+- [Workflow file reference](../reference/workflow-file.md): the file behind an agent
+- [Your own models (ComfyUI)](own-models.md)
+- [Connect your AI tools](../start/connect-ai.md)

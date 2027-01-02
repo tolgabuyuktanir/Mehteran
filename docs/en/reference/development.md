@@ -1,34 +1,179 @@
 # Development
 
-- Tests: `python3 -m unittest discover tests` (the Mehteran tests are `tests/test_mehteran_*.py`; they use the fake tool `tests/mehteran_fake_llm.py`, set `MEHTERAN_HOME` to a temporary folder and make no network calls). CI (`.github/workflows/checks.yml`) runs `ruff check mehteran tests`, the Markdown renderer test (`node --test tests/mehteran_markdown_test.mjs`) and the unit tests on Ubuntu (Python 3.11 and 3.14), macOS and Windows (Python 3.12). CI does not run `mehter eval`: it makes real model calls.
-- Code: `mehteran/` (stdlib only). The parts that matter here: `mehteran/common/` (shared code, see [Shared code](shared-code.md)), `mehteran/update.py` (`mehter update`), `mehteran/doctor.py` (`mehter doctor`), `mehteran/evals.py` (`mehter eval`), `mehteran/settings.py` (the providers and the settings file), `mehteran/providers/` (the adapters). The evaluation set is in `evals/` (`cases.json`, `docs/`). YAML: PyYAML 6.0.2, pure Python, vendored in `mehteran/_vendor/yaml/` (MIT license there), used only through the safe loader and safe dumper.
-- A new node type: add a `NodeType` to `mehteran/nodes.py` (`register(...)`) with a label, a description and labelled config fields. The schema and the engine pick it up. `GET /api/node-types` describes every type for the editor's forms: `[{type, label, description, outputs: [{name, kind}], outputs_from ("formats" for document.export, else null), joins, branches, takes_retries, default_retries, default_timeout, timeout_per_call, config: [{name, kind (template | localized | int | bool | choice | formats | id), widget ("area", "provider" or ""), required, default, label, help, options: [{value, label}], min, max (int only), item_fields (fields that take {{item.*}})}]}]`; labels and help are `{tr, en}`.
-- Interface: `mehteran/ui/` (vanilla JavaScript, no build step): `app.js` (tabs, the library, the Run section, Runs, Setup), `editor.js` (the visual editor), `canvas.js` (the canvas, also used by the run monitor). Every element is made with DOM calls and text nodes, never from HTML text.
+For a person who changes Mehteran: where each part of the architecture is in the code, how to test a change, and how the documentation and the website are made.
+
+**In the architecture:** all [parts](architecture.md#the-parts). **Code:** `mehteran/`, `tests/`, `docs/`, `website/`. Before your first change, read [the rules for a change](architecture.md#rules-for-a-change) and [CONTRIBUTING.md](https://github.com/tolgabuyuktanir/Mehteran/blob/main/CONTRIBUTING.md).
+
+## The code, part by part
+
+All code is in `mehteran/`. It uses only the Python standard library. The one exception is PyYAML 6.0.2, which is included in `mehteran/_vendor/yaml/` with its MIT license and used only through its safe loader and dumper (`yamlio.py`).
+
+### The way of a request
+
+| Part | Files |
+|---|---|
+| Ways in | `web.py` and `chat_routes.py` (HTTP), `cli.py` (command line), `schedules.py` (times and folders) |
+| Request | `request.py` |
+| Orchestration of a chat | `chat.py` (a turn), `asks.py` and `team.py` (a team), `copies.py` (copies of a folder), `handover.py` |
+| Orchestration of a run | `engine.py`, `nodes.py` (the steps), `schema.py` (the workflow file), `store.py` (the state) |
+| Resolver | `resolver.py`, `cards.py`, `agents.py` |
+| Policy | `policy.py` |
+| Adapters | `providers/` (AI tools), `sockets.py` (pictures and video), `connections.py` (MCP servers) |
+| Guards | `providers/folder_guard.py`, `providers/command_guard.py` |
+| Worker | `worker.py`, `local_agent.py` (the tools of a local model), `tool_server.py` |
+| Result | `toolstream.py`, `artifacts.py`, `livelog.py`, `checkpoints.py` (the undo) |
+
+### Beside the way
+
+| Subject | Files |
+|---|---|
+| What the user adds once | `skills.py`, `plugins.py`, `hooks.py`, `memory.py`, `addons.py`, `catalog.py` |
+| Projects | `projects.py`, `project_chats.py`, `doc_search.py`, `code_map.py` |
+| Local programs | `localtools.py`, `ollama.py`, `ocr.py`, `typst.py`, `pandoc.py`, `speech.py`, `pycode.py`, `browser.py` |
+| Settings and paths | `settings.py`, `paths.py` |
+| Code that several parts share | `common/` ([Shared code](shared-code.md)) |
+| Maintenance | `update.py` (`mehter update`), `doctor.py` (`mehter doctor`), `evals.py` (`mehter eval`) |
+| Texts of the interface | `i18n.py`, `locales/<language>.json` |
+
+### The interface
+
+The interface is in `mehteran/ui/`: plain JavaScript without a build step. Every element is made with DOM calls and text nodes, never from HTML text. So no answer of a model can become markup.
+
+| File | What it shows |
+|---|---|
+| `app.js` | The tabs, the library, the Run section |
+| `chat.js`, `projects.js` | Chats and projects |
+| `runs.js`, `history.js`, `live.js` | Runs, their history, what works now |
+| `editor.js`, `canvas.js` | The visual editor and its canvas, which a run's page uses too |
+| `setup.js`, `addons.js` | Setup |
+| `guide.js`, `markdown.js` | The guide, and Markdown as elements |
+
+## Add a step type
+
+Add a `NodeType` to `mehteran/nodes.py` with `register(...)`: a label, a description and config fields with labels. The schema, the engine and the forms of the editor then know it. Give it a player in `mehteran/ui/band.js` ([The band](the-band.md)).
+
+`GET /api/node-types` describes every type for the forms of the editor. Labels, descriptions and help texts are `{tr, en}`.
+
+| Key of a type | What it says |
+|---|---|
+| `type`, `label`, `description` | The id, the name and one sentence |
+| `outputs` | `[{name, kind}]` |
+| `outputs_from` | `"formats"` for `document.export`, else null |
+| `joins`, `branches` | Whether it joins branches, whether it makes them |
+| `takes_retries`, `default_retries` | Whether it can be tried again, and how often |
+| `default_timeout`, `timeout_per_call` | The time limit in seconds, and whether it counts for each model call |
+| `initial_config` | The settings of a step that the editor adds |
+| `config` | The fields of the form |
+
+| Key of a field | What it says |
+|---|---|
+| `name`, `label`, `help`, `required`, `default` | The field itself |
+| `kind` | `template`, `localized`, `int`, `bool`, `choice`, `formats`, `id`, `code` or `names` |
+| `widget` | How the form shows it, for example `area` or `provider`; empty for the usual way |
+| `basic` | Whether it is shown first, not under the further settings |
+| `cards` | The capability for which [your own model](../use/own-models.md) can be chosen |
+| `options` | `[{value, label}]` |
+| `min`, `max` | Only for `int` |
+| `item_fields` | The `{{item.*}}` names that the field takes |
+
+## Tests
+
+```
+python3 -m unittest discover tests
+ruff check mehteran tests
+node --test tests/mehteran_markdown_test.mjs
+```
+
+- The tests use fake AI tools such as `tests/mehteran_fake_llm.py`. They set `MEHTERAN_HOME` to a temporary folder and make no network calls.
+- The files `tests/mehteran_*_browser.py` test the page in a real browser with Playwright. You start them by hand.
+- `mehter eval` runs the evaluation set in `evals/` (`cases.json`, `docs/`) with real models. It uses your limits, so CI does not run it.
+
+`.github/workflows/checks.yml` runs the three commands above for each pull request, and the test of the Python sandbox with the real sandbox:
+
+| System | Python |
+|---|---|
+| Ubuntu | 3.11 and 3.14 |
+| macOS | 3.12 |
+| Windows | 3.12 |
 
 ## The documentation and the website
 
-The documentation is Markdown in `docs/en/` and `docs/tr/`: the same file names in both languages. `docs/sidebar.json` holds the groups and the order of the pages, and the `section` of each group: `guide`, `technical` or `reference`. Three places show the same files: GitHub, the website and Mehteran's own guide (`GET /api/docs`, `mehteran/ui/guide.js`). A new page needs a file in both languages and a line in `docs/sidebar.json`; `tests/test_mehteran_web.py` checks this.
+The documentation is Markdown in `docs/en/` and `docs/tr/`, with the same file names in both languages. Three places show the same files: GitHub, the website, and the guide inside Mehteran (`GET /api/docs`, `mehteran/ui/guide.js`).
 
-The website is in `website/`, made with [Docusaurus](https://docusaurus.io). It needs Node.js 20 or later:
+`docs/sidebar.json` holds the groups and the order of the pages, and the `section` of each group: `guide`, `technical` or `reference`.
+
+To add a page:
+
+1. Write the file in both languages.
+2. Add a line to `docs/sidebar.json`, and to the list of all pages in `docs/<language>/README.md`.
+3. Run `python3 -m unittest tests.test_mehteran_web`. It checks that every page is there in both languages.
+
+### Build the website
+
+The website is in `website/`, made with [Docusaurus](https://docusaurus.io). It needs Node.js 20.19 or later:
 
 ```
 cd website
 npm ci
 npm start                        # English, with live changes
 npm start -- --locale tr         # Turkish
-npm run build                    # both languages into website/build; a broken link or heading stops it
+npm run build                    # both languages into website/build
 ```
 
-- The three sections are the first links in the bar at the top, and each has its own menu (`website/scripts/sidebars.mjs`). GitHub and the guide inside Mehteran show all groups in one list.
-- The start page of the documentation on the website is `website/src/components/DocsHome.js`. It takes the place of `docs/<language>/README.md`, which GitHub and the guide inside Mehteran show. `website/src/css/docs.css` has the styles of the documentation pages.
-- **Older versions.** `website/older-versions.json` names them. `npm run build` takes the pages of each version in `here` from its git tag (`website/scripts/versions.mjs`) and shows them under `/docs/<version>/`, with a note that links to the newest version. The copies are not in the repository, so the tags must be on the computer: `git fetch --tags`. A version in `github` is a link to its files on GitHub.
-- The start page is `website/src/pages/index.js`, the footer `website/src/theme/Footer/`, the colours `website/src/css/custom.css`.
-- The figures of the reference pages are made by `scripts/docs_figures.py`: one function for each figure, with its texts in both languages. `python3 scripts/docs_figures.py` writes `docs/assets/figures/<name>-<en|tr>.svg`. Change the script, never a file. A figure is a plain SVG with its own style and CSS animations, so the same file works on GitHub, on the website and in Mehteran's guide. It follows the light or dark scheme, and stands still for a reader who asked for less motion. `tests/mehteran_figures_browser.py` (Playwright) checks that the files are up to date and that no text leaves its box.
-- In a page, a figure is a picture with its caption on the next line, between two `*`. The alternative text says what the figure shows, and the text of the page has the same facts: the search and the models read only the text.
-- Pictures and videos stay in `docs/assets/`; `website/scripts/assets.mjs` copies them before a build. The site loads nothing from other servers.
-- `.github/workflows/website.yml` builds the site for each pull request that changes it, and publishes it from `main`.
-- `website/static/docs.html` sends the addresses of the old one-page documentation to the new pages.
+A broken link or heading stops the build. The site loads nothing from other servers.
 
-## Not included
+| What | Where |
+|---|---|
+| The start page | `website/src/pages/index.js` |
+| The start page of the documentation | `website/src/components/DocsHome.js`. GitHub and the guide show `docs/<language>/README.md` in its place |
+| The animated request on both start pages | `website/src/components/RequestPlayer.js` |
+| The menus of the three sections | `website/scripts/sidebars.mjs`. GitHub and the guide show all groups in one list |
+| The footer | `website/src/theme/Footer/` |
+| Colors, and styles of the documentation | `website/src/css/custom.css`, `website/src/css/docs.css` |
+| Pictures and videos | `docs/assets/`. `website/scripts/assets.mjs` copies them before a build |
+| Addresses of the old one-page documentation | `website/static/docs.html` sends them to the new pages |
 
-Deliberately left out: registering any command-line tool from the interface, steps that run shell commands, and an online place to share workflows (sharing is a file: "Share" and "Import").
+`.github/workflows/website.yml` builds the site for each pull request that changes it, and publishes it from `main`.
+
+### The animated request
+
+The order of the tools and the reasons for a refusal in the animation are not written by hand. `tests/test_mehteran_website.py` asks `Engine.choose()` and `policy.check()` for four example requests and compares the answers with `website/src/data/requests.json`. When you change a rule or a message of the policy, the test fails. Then write the file again:
+
+```
+python3 -m tests.test_mehteran_website --write
+```
+
+The sentences under the animation are written by hand, in both languages in `RequestPlayer.js`.
+
+### Older versions
+
+`website/older-versions.json` names them:
+
+- **`here`**: the site shows the pages under `/docs/<version>/`, with a note that links to the newest version. `npm run build` takes them from the git tag of the version (`website/scripts/versions.mjs`).
+- **`github`**: a link to the files of that version on GitHub.
+
+The repository holds no copies of the old pages. So the tags must be on your computer: `git fetch --tags`.
+
+### Figures
+
+`scripts/docs_figures.py` makes the figures of the technical pages. Each figure is one function, with its texts in both languages.
+
+1. Change the function in the script, never an SVG file.
+2. Run `python3 scripts/docs_figures.py`. It writes `docs/assets/figures/<name>-<en|tr>.svg`.
+3. Run `tests/mehteran_figures_browser.py` (Playwright). It checks that the files are current and that no text leaves its box.
+
+A figure is a plain SVG with its own style and CSS animations. So the same file works on GitHub, on the website and in the guide. It follows the light or dark scheme, and stands still for a reader who asked for less motion.
+
+In a page, a figure is a picture with its caption on the next line, between two `*`. The alternative text says what the figure shows. The text of the page has the same facts, because the search and the models read only the text.
+
+## Left out on purpose
+
+- Registering any command-line tool from the interface. An agent that speaks the Agent Client Protocol can be added ([Your own agents](../use/own-agents.md)).
+- Steps that run shell commands.
+- An online place to share workflows. Sharing is a file: **Share** and **Import**.
+
+## See also
+
+- [Architecture](architecture.md)
+- [Shared code](shared-code.md)
+- [Chat routes](chat-api.md)

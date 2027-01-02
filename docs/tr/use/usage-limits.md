@@ -1,25 +1,49 @@
 # Kullanım sınırları ve model değiştirme
 
+Her yapay zekâ aracının kendi kullanım sınırı vardır. Bir aracın sınırı dolunca Mehteran işi sıranızdaki sonraki modele verebilir. Bunu yalnızca izin verdiğiniz kadar yapar: adıyla seçtiğiniz bir model sessizce değiştirilmez.
+
+## Sıranızı belirleyin
+
+**Kurulum** → **Sıra ve izinler** bölümünü açın. **Model sırası**, **Otomatik** (`auto`) seçimin yukarıdan başlayarak geçtiği listedir. Otomatik seçim, işi yapabilen ve sınırı dolmamış ilk modeli alır. Siz değiştirene kadar sıra, kurulu araçlardan oluşur.
+
+## Sohbette ve takımda
+
+**Otomatik** seçiliyse yanıtı sıranızdaki sonraki model sürdürür.
+
+- **Ne alır.** Konuşmayı, o ana kadarki metni ve adımları ve değişen dosyaların adlarını alır. Aynı klasörde, aynı ya da daha az yetkiyle çalışır.
+- **Ne görürsünüz.** Yanıtın üstündeki bir satır, işi kimin kimden devraldığını söyler. Satırı açınca ilk modelin yazdıklarını okursunuz.
+- **Takımda.** Görevler ve Mehterbaşının işi de aynı biçimde devredilir.
+
+Bazen kimse devralmaz:
+
+| Durum | Ne olur | Ne yapabilirsiniz |
+|---|---|---|
+| Modeli adıyla seçtiniz | Yanıt biter ve sınırın ne zaman sıfırlanacağını söyler. | **Kurulum** → **Sıra ve izinler** bölümünde izin verin: **Sohbette, modeli adıyla seçtiğimde de işi devret** |
+| Bir komut sonuç vermeden çalışmış olabilir | Yanıt o komutu söyler; böylece komut iki kez çalışmaz. | Komutun ne yaptığına bakın. Sonra **Başka modelle yeniden dene…** seçeneğini kullanın. |
+| Geriye yalnızca ücretli bir model kaldı | Devir hiçbir zaman ücretli bir şey kullanmaz. | Modeli kendiniz seçin. |
+| İş üzerinde bu bilgisayardaki bir model çalıştı | İş, bu bilgisayarın dışındaki bir modele gitmez. | Modeli kendiniz seçin. |
+
 ## İş akışında
 
 Bir araç kullanım ya da hız sınırı bildirdiğinde adım başarısız olmaz:
 
-- `auto` adımı, sıranızdaki bir sonraki modele geçer.
+- Otomatik seçimli bir adım, sıranızdaki sonraki modele geçer.
 - **Yedek model** tanımlı bir adım hemen ona geçer.
-- Aksi hâlde adım "kullanım sınırını bekliyor" gösterir ve sınır sıfırlanınca yeniden dener. Bekleme başarısız deneme sayılmaz.
+- Başka her adım "kullanım sınırı bekleniyor" gösterir ve sınır sıfırlanınca yeniden dener. Bekleme başarısız deneme sayılmaz.
 
-Çalıştırma sayfasında bekleyen ya da başarısız bir adım **Bekle** ve **Başka modelle devam et** seçeneklerini sunar. Döngü elindeki parçaları korur. Bir çalıştırmanın gördüğü sınırı diğerleri de bilir; o araç sıfırlanana kadar onu çağırmazlar.
+Çalıştırmanın sayfasında, bekleyen ya da başarısız bir adım **Bekle** ve **Başka modelle devam et** seçeneklerini sunar. Döngü elindeki parçaları korur. Bir çalıştırmanın gördüğü sınırı diğerleri de bilir ve sınır sıfırlanana kadar o aracı çağırmaz.
 
-## Sohbette ve takımda
+İlk çalıştırmadan itibaren Mehteran bilgisayarın uyumasını engeller. Böylece gece boyunca bekleyen bir çalıştırma devam eder.
 
-Otomatik seçimde (`auto`) yanıtı sıranızdaki sonraki model sürdürür. Konuşmayı, o ana kadarki metni ve adımları ve değişen dosyaların adlarını alır; aynı klasörde çalışır. Yanıtın üstünde işi kimin kimden devraldığını görürsünüz; satırı açınca ilk modelin yazdıklarını okursunuz. Takım görevleri de aynı biçimde devredilir.
+## Ne kadar kaldığını görün
 
-- **Adıyla seçtiğiniz model değiştirilmez.** Yanıt biter ve sınırın ne zaman sıfırlanacağını söyler. Buna izin verebilirsiniz: Kurulum → Sıra ve izinler → **Sohbette, modeli adıyla seçtiğimde de işi devret**.
-- **Bir komut sonuç vermeden çalışmış olabilirse** kimse devralmaz; böylece komut iki kez çalışmaz. Yanıt o komutu söyler. Ne yaptığına bakın, sonra **Başka modelle yeniden dene…** seçeneğini kullanın.
-- **Devir ücretli bir şey kullanmaz** ve bu bilgisayardaki bir modelin işi dışarıdaki bir modele gitmez.
+Yan panelin altı, her sekmede araçların kullanım sınırından ne kadar kaldığını gösterir. Çubuk ve yüzde, sınırına en yakın pencere içindir. Tıklayınca her pencereyi (5 saat, haftalık) ve sıfırlanmasına kalan süreyi görürsünüz.
 
-Kurallar ve teknik ayrıntılar [Kullanım sınırında devir](../reference/handover.md) sayfasındadır.
+- **Kim bildirir.** Bu değerleri Claude Code ve Codex bildirir; belirteç (token) sayısı değil, yüzde olarak. Mehteran Claude Code'a birkaç dakikada bir, model çağrısı yapmadan sorar. Gemini CLI ve Antigravity CLI sınır bildirmez.
+- **Kurulum'da.** Her aracın kartı tek bir çubuk gösterir. **Ayrıntılar** bölümünde bütün pencereler ve Mehteran'ın kendi sayımları vardır: bugün, son 5 saat ve son 7 gün.
 
-## Ne kadar kaldı?
+## Ayrıca bakın
 
-Yan panelin altı her sekmede araçların kullanım sınırından ne kadar kaldığını gösterir: her araç için, sınırına en yakın pencerenin çubuğu ve yüzdesi. Bu pencere bütün araçlarda aynıysa adı **Kalan** sözcüğünün yanındadır. Tıklayınca her pencereyi (5 saat, haftalık) ve sıfırlanmasına kalan süreyi görürsünüz. Bu değerleri Claude Code ve Codex bildirir; Mehteran Claude Code'a birkaç dakikada bir, model çağrısı yapmadan sorar. Araçlar belirteç (token) sayısı değil, yüzde bildirir. Kurulum sekmesinde her aracın kartı tek bir çubuk gösterir (sınırına en yakın pencere). Kartın **Ayrıntılar** bölümü bütün pencereleri ve Mehteran'ın kendi sayımlarını (bugün, son 5 saat, son 7 gün) gösterir. İlk çalıştırmadan itibaren Mehteran bilgisayarın uyumasını engeller; gece boyunca bekleyen bir çalıştırma da devam eder.
+- [Kullanım sınırında devir](../reference/handover.md)
+- [Kullanım, model değiştirme ve günlükler](../reference/usage-and-logs.md)
+- [Yerel modeller ve araçlar](local-models.md): kullanım sınırı olmayan modeller

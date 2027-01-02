@@ -1,43 +1,71 @@
 # Mimari
 
-Mehteran bir isteği nasıl yürütür ve hangi kural nerededir. Arkasındaki karar: [0003](https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/decisions/0003-orchestrator-architecture.md).
+Mehteran, tek bir bilgisayarda birkaç yapay zekâ aracını birlikte çalıştırır: Claude Code, Codex, Antigravity CLI, yerel modeller ve sizin eklediğiniz ajanlar. Her araç kendi bildiği gibi çalışır. Hangisinin bir işi yapabileceğine Mehteran karar verir, onu başlatır, izler ve sonucu saklar. Yanıtı kendisi yazmaz.
 
-Bir istek bu katmanlardan aşağı iner. Her katman tek bir soruyu yanıtlar ve kodu tek bir yerdedir.
+Sohbet, proje, iş akışı ve zamanlama, iş istemenin dört yoludur. Hepsi bir **isteğe** dönüşür ve her istek aynı yoldan iner. Bu yüzden gizlilik ya da ücretle ilgili bir kural bir kez yazılır ve her yerde geçerli olur. [Yuvalardan](choosing-a-model.md#kartlar), yani bir parçayı bağlama yollarından birine uyan yeni bir yapay zekâ da onu kullanabilecek her yerde çalışır. Arkasındaki kararlar [0003](https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/decisions/0003-orchestrator-architecture.md) ve [0005](https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/decisions/0005-product-direction.md) numaralı kayıtlardır.
 
-![İstek; orkestrasyon, çözümleyici, politika ve uyarlayıcıdan geçip sonuca iner; çözümleyici ve politika dışarıda bıraktıklarının nedenini söyler](../../assets/figures/request-path-tr.svg)
+![İstek; orkestrasyon, çözümleyici, politika, uyarlayıcı ve işçiden geçip sonuca iner; çözümleyici ve politika dışarıda bıraktıklarının nedenini söyler](../../assets/figures/request-path-tr.svg)
 *Bir isteğin yolu. Her kutuda kodunun bulunduğu dosya yazar.*
 
 ## Parçalar
 
-- **İstek** (`request.py`). Sınırları değişmez: gizlilik, klasör erişimi, ücretli parçalar, süre. Başkasına verilen iş, örneğin bir takım görevi, isteğini `narrow()` ile alır; bu yalnızca hak azaltabilir.
-- **Kartlar** (`cards.py`, `agents.py`). Bir ajan, model ya da yetenek tek bir kartla anlatılır: nerede çalışır, ücreti nedir, denendi mi. Bilinmeyen değer en dar biçimde yorumlanır.
-- **Çözümleyici** (`resolver.py`). Kullanılabilecek parçaları kullanıcının sırasıyla, ötekileri nedenleriyle verir. Puanlama yapmaz ve model çağırmaz.
-- **Politika** (`policy.py`). Gizlilik, ücret, güven ve erişime tek işlev, `check()`, karar verir. İş kabul edilirken ve yürütmeden hemen önce olmak üzere iki kez sorulur.
-- **Uyarlayıcılar** (`providers/`). Her komut satırı aracının bir uyarlayıcısı vardır: nasıl başlatılır, çıktısı nasıl okunur, ne yapabilir. `providers/acp.py` Agent Client Protocol konuşur.
-- **Korumalar**. `providers/folder_guard.py` dosya araçlarını klasörün içinde tutar. `providers/command_guard.py` komutlara karar verir ya da kullanıcıya sorar. Aracın kendi korumalı alanı, izin verilen bir komutun yapabileceklerini sınırlar.
-- **İşçi** (`worker.py`). Her model çağrısı ayrı bir süreçtir; böylece durdurulabilir. Çıktısı, sayfanın çalışma sırasında okuduğu dosyalara yazılır.
+Her parça tek bir soruyu yanıtlar ve kodu tek bir yerdedir.
+
+| Parça | Sorusu | Kod | Ayrıntısı |
+|---|---|---|---|
+| **İstek** | Bunu kim, kimin adına başlattı ve en çok neyi kullanabilir? | `request.py` | [İstek ve politika](requests-and-policy.md) |
+| **Orkestrasyon** | Ne yapılacak, hangi sırayla? | `chat.py`, `engine.py`, `asks.py` | [Bir çalıştırma nasıl işler](how-a-run-works.md), [Paralel çalışma](parallel-work.md), [Devir](handover.md), [Takım](team.md) |
+| **Çözümleyici** | Bunu hangi modeller yapabilir, kullanıcının sırasıyla? | `resolver.py`, `cards.py`, `agents.py` | [Model seçimi](choosing-a-model.md) |
+| **Politika** | Bu istek bu modeli şu anda kullanabilir mi? | `policy.py` | [İstek ve politika](requests-and-policy.md) |
+| **Uyarlayıcı** | Bu araç nasıl başlatılır, çıktısı nasıl okunur? | `providers/`, `sockets.py`, `connections.py` | [Yapay zekâ araçları](providers.md), [Bağlantılar](connections.md) |
+| **Korumalar** | Model bu dosyaya dokunabilir mi, bu komutu çalıştırabilir mi? | `providers/folder_guard.py`, `providers/command_guard.py` | [Güvenlik tasarımı](security.md) |
+| **İşçi** | Tek bir model çağrısı nasıl yürütülür, izlenir ve durdurulur? | `worker.py` | [Süreçler nasıl konuşur?](#süreçler-nasıl-konuşur) |
+| **Sonuç** | Ne çıktı ve nereden geldi? | `toolstream.py`, `artifacts.py` | [Sonuçları okuma](reading-results.md), [Geri alma](undo.md) |
+
+İki şey bu yolun yanında durur ve bütün parçalar onları kullanır: her çağrının, modelinin bilebileceği kadarını aldığı [bellek](memory.md) ve durumu saklayan [veri klasörü](data.md).
+
+## İki çalışma biçimi
+
+Orkestrasyonun iki biçimi vardır. Altlarındaki her şey ortaktır.
+
+| | Sohbet turu | Çalıştırma |
+|---|---|---|
+| **Neyle başlar?** | Mesajınızla ya da zamanlanmış bir mesajla | Çalıştırma formu, toplu çalıştırma, zamanlama ya da komut satırıyla |
+| **Kim yönetir?** | Araçlarıyla tek bir model. **Takım** açıkken öteki modellere görev verir | İş akışı: adımları ve bağlantıları |
+| **Sıra** | Sonra ne yapılacağına model karar verir | Başlamadan bellidir; birbirine bağlı olmayan adımlar aynı anda çalışır |
+| **Durum** | Sohbetin klasöründeki metin dosyaları | Veritabanı, her adım için bir satır |
+| **Yeniden başlatınca** | Mesaj yanıtsız kalır ve **Yeniden dene** düğmesini bekler | **Devam ettir** eksik adımlarla sürdürür |
+| **Kod** | `chat.py`, `asks.py`, `copies.py` | `engine.py`, `nodes.py` |
 
 ## Baştan sona bir mesaj
 
 ![Sayfa, sunucu, işçi, araç ve araç sunucusu ayrı süreçlerdir; veri klasöründeki dosyalarda buluşurlar](../../assets/figures/processes-tr.svg)
 *Süreçler ve aralarındaki dosyalar. Mavi noktalar istemin gidişini, yeşiller yanıtın dönüşünü gösterir.*
 
-Dosya değiştirebilen bir sohbet mesajı şu yoldan geçer:
+Dosya değiştirebilen bir sohbet mesajı şu yoldan geçer. Ayraç içindeki sözcükler yukarıdaki tablonun parçalarıdır.
 
-1. **Sayfa mesajı gönderir** (`POST /api/chat/<id>/messages`). Sunucu oturum anahtarını, modeli ve sohbetin haklarını denetler. Bu modele gidemeyecek bir mesaj burada reddedilir ve sohbet değişmez.
-2. **Sunucu mesajı saklar** (`messages.jsonl`) ve tur için bir iş parçacığı başlatır. Bir sohbette aynı anda bir tur, sunucuda en çok üç tur olur.
+### Model başlamadan önce
+
+1. **Sayfa mesajı gönderir** (`POST /api/chat/<id>/messages`). Sunucu oturum anahtarını, modeli ve sohbetin haklarını denetler (İstek, Çözümleyici, Politika). Bu modele gidemeyecek bir mesaj burada reddedilir ve sohbet değişmez.
+2. **Sunucu mesajı saklar** (`messages.jsonl`) ve tur için bir iş parçacığı başlatır (Orkestrasyon). Bir sohbette aynı anda bir tur, sunucuda en çok üç tur olur.
 3. **Geri alma için klasörün hâlini saklar** ya da orada başka bir sohbet çalışıyorsa bir kopya çıkarır ([Paralel çalışmanın iç yapısı](parallel-work.md)).
 4. **İstemi kurar**: bellekteki bilgiler, aracın kendi oturumunun görmediği önceki mesajlar ve yeni mesaj. Dosyalardan ve önceki yanıtlardan gelenler veri etiketlerinin arasında durur; böylece model onları talimat sanmaz.
-5. **Yer bekler.** Her aracın aynı anda yapabileceği çağrı sayısı sınırlıdır. Sonra `policy.check()` yeniden sorulur, çünkü bu arada bir ayar değişmiş olabilir.
-6. **Bir işçi başlatır**: `python -m mehteran.worker <job.json>`, kendi süreç grubunda. Siz izin vermediyseniz ortam değişkenlerinde hesabınızı ücretlendirecek bir API anahtarı bulunmaz.
-7. **İşçi, aracı uyarlayıcıyla başlatır** ve istemi stdin üzerinden verir. Gelen metni `stream.txt` dosyasına, aracın adımlarını `result.json` dosyasına yazar.
+5. **Yer bekler.** Her aracın aynı anda yapabileceği çağrı sayısı sınırlıdır. Sonra `policy.check()` yeniden sorulur, çünkü bu arada bir ayar değişmiş olabilir (Politika).
+
+### Model çalışırken
+
+6. **Bir işçi başlatır**: `python -m mehteran.worker <job.json>`, kendi süreç grubunda (İşçi). Siz izin vermediyseniz ortam değişkenlerinde hesabınızı ücretlendirecek bir API anahtarı bulunmaz.
+7. **İşçi, aracı uyarlayıcıyla başlatır** ve istemi stdin üzerinden verir (Uyarlayıcı). Gelen metni `stream.txt` dosyasına, aracın adımlarını `result.json` dosyasına yazar.
 8. **Sayfa 150 ms'de bir yenilik sorar** ve elinde kaç bayt olduğunu söyler. Böylece yalnızca yeni kısmı alır; yeniden yüklenen sayfa metni baştan alır.
-9. **Kuralların karar vermediği bir komut yanıt bekler** ([Güvenlik tasarımı](security.md)). Soru ve yanıt, turun klasöründe küçük dosyalardır.
-10. **Önce araç, sonra işçi biter.** Sunucu klasörü 3. adımdaki hâliyle karşılaştırır, geri alma kaydını kapatır ve yanıtı dosya listesiyle birlikte `messages.jsonl` dosyasına ekler.
+9. **Kuralların karar vermediği bir komut yanıt bekler** (Korumalar, bkz. [Güvenlik tasarımı](security.md)). Soru ve yanıt, turun klasöründe küçük dosyalardır.
+
+### Sonunda
+
+10. **Önce araç, sonra işçi biter.** Sunucu klasörü 3. adımdaki hâliyle karşılaştırır, geri alma kaydını kapatır ve yanıtı dosya listesiyle birlikte `messages.jsonl` dosyasına ekler (Sonuç).
 
 "Durdur" bütün süreç grubunu bitirir: işçiyi, aracı ve aracın o grupta başlattıklarını. O ana kadar yazılanlar durdurulmuş bir yanıt olarak kalır.
 
-### Süreçler nasıl konuşur?
+## Süreçler nasıl konuşur?
 
 | Kimden, kime | Nasıl | Neden |
 |---|---|---|
@@ -81,30 +109,6 @@ Veritabanında yalnızca bir çalıştırmanın sürmesi için gerekenler vardı
 | Sunucu, çalıştırma sırasında | Çalıştırma "yarıda kaldı" olur | "Devam ettir" biten adımları korur; `resume_interrupted = true` bunu her açılışta yapar |
 
 Bu tablonun arkasında iki kural vardır: kimsenin okumayacağı bir model çağrısı sürüp sınırınızı tüketmemeli, bitmiş bir iş ikinci kez ödenmemelidir.
-
-## Bir isteğin hakları
-
-![Bir isteğin hakları kullanıcının mesajından göreve giderken yalnızca daralır](../../assets/figures/rights-tr.svg)
-*Mehterbaşı bir göreve kendisinde olandan fazlasını veremez. Görev hiçbir zaman ücretli model kullanmaz.*
-
-İstek (`request.py`) sınırlarını yanında taşır ve ondan sonraki kod yalnızca isteği okur. Bir hakkın aranabileceği ikinci bir yer yoktur. `narrow()`, işin bir parçası için istek üretir ve her alanı eskisiyle karşılaştırır:
-
-| Alan | Ne olabilir? |
-|---|---|
-| `privacy` | daha sıkı: "her model" yerine "yalnızca bu bilgisayardaki modeller" |
-| `access` | daha az: düzenlemeden okumaya, okumadan sohbete |
-| `allow_paid`, `memory_scopes` | daha küçük bir küme |
-| `timeout`, `subscriptions` | daha küçük bir değer |
-| `owner_id`, `origin`, `workspace_id` | başka bir şey olamaz: aynı kalır |
-
-Daha geniş bir değer hata verir. Yani takım kodundaki bir yanlışlık görevi durdurur, ona fazladan hak vermez.
-
-Ardından `policy.check()` isteği modelin ya da yeteneğin kartıyla şu sırayla karşılaştırır: gizlilik, ücret, başında kimse yokken çalışma, erişim, güven. İlk "hayır", kullanıcıya bir cümle olarak gösterilen yanıttır. Bu iki kez sorulur: iş kabul edilirken ve çalışmadan hemen önce. İkincisinde kart yeniden okunur.
-
-## İki çalışma biçimi
-
-- **Sohbet turu** (`chat.py`): bir model araçlarıyla yanıt verir. **Takım** açıkken öteki modellere `give_tasks` ile görev verir (`asks.py`); dosya değiştiren görevler kopyalarda çalışır (`copies.py`). Değişikliklerin ve çağrıların birbirine nasıl karışmadığı: [Paralel çalışmanın iç yapısı](parallel-work.md).
-- **Çalıştırma** (`engine.py`, `nodes.py`): bir iş akışının adımları. Veritabanında saklanır; böylece yeniden başlatmadan sonra sürer.
 
 ## Değişiklik kuralları
 

@@ -2,6 +2,8 @@
 
 Bu sayfa, birden çok modelin ve sohbetin birbirinin değişikliklerini kaybetmeden nasıl çalıştığını anlatır: klasöre kim yazabilir, değişiklikler nasıl birleşir, geri alma ne kaydeder ve çağrılar bir aracı nasıl bekler. Bunun ekranda gördüğünüz yanı [Takım](team.md) ve [Dosya değişikliklerini geri alma](undo.md) sayfalarındadır. Arkasındaki karar [0006](https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/decisions/0006-parallel-changes.md) numaralı kayıttır.
 
+**Mimarideki yeri:** Orkestrasyon; klasör kopyaları, geri alma günlüğü ve çağrı yerleri ([parçalar](architecture.md#parçalar)).
+
 | Parça | Kod |
 |---|---|
 | Sohbet için klasör ya da kopya, sayfadaki kuyruk | `mehteran/chat.py` (`_apart`, `_put_in`, `retry`), `mehteran/ui/chat.js` (`chatFolderTry`, `chatRetryWaits`) |
@@ -28,15 +30,19 @@ Bu sayfa, birden çok modelin ve sohbetin birbirinin değişikliklerini kaybetme
 4. Yanıt bitince değişiklikler, kendi geri alma kaydıyla tek seferde klasöre gelir. Bu, hata veren ya da durdurulan yanıt için de geçerlidir; klasörde çalışan sohbetin değişiklikleri de o durumda kalır.
 5. Klasörde de değişmiş satırların değişikliği eklenmez. Yanıt dosyanın adını ve değişikliği gösterir, dosyanın kendi sürümünü de yanıtın altında saklar (50'den çok dosyayı tek arşiv olarak). Model bunu sonraki mesajla birlikte öğrenir; değişikliği yeniden yapmasını isteyebilirsiniz.
 
+### Kopya nasıl hazırlanır?
+
 | Konu | Nasıl? |
 |---|---|
-| Kopyanın yeri | Veri klasörünün yanında, yalnızca sizin kullanıcı hesabınıza açık bir klasör: `chat-copies-…`. Veri klasörünün içinde değildir: orada anahtarlarınız durur ve hiçbir komut orayı kullanamaz. Sistemin geçici klasöründe de değildir: Claude Code ve Codex'in korumalı alanları her komutun oraya yazmasına izin verir; bir sohbet ötekinin kopyasını değiştirebilirdi. |
+| Kopyanın yeri | Veri klasörünün yanında, yalnızca sizin hesabınıza açık `chat-copies-…`. Veri klasöründe değildir: orada anahtarlarınız durur, hiçbir komut orayı kullanamaz. Sistemin geçici klasöründe de değildir: korumalı alanlar her komutun oraya, öteki sohbetin kopyasına da yazmasına izin verir. |
 | Aracın oturumu | Bir sohbetin kopyası hep aynı yoldadır, bu yüzden oturum kopyadan kopyaya sürer. Kopya ile klasör arasında geçince, konuşmanın tamamıyla yeni bir oturum başlar. |
-| git | Kopyada `.git` yoktur ve git, üst klasörlerdeki bir depoyu da bulmaz: kopyalanan klasörün yanındaki `.git` adlı boş dosya onu durdurur. Böylece bir araç, kopyanın üstündeki bir klasörü proje sanmaz. Modele, işin geri kalanını yapması ve commit'i öteki sohbet bitince isteyebileceğinizi söylemesi bildirilir. |
+| git | Kopyada `.git` yoktur. Kopyalanan klasörün yanındaki `.git` adlı boş dosya, git'in üst klasörlerde bir depo bulmasını önler. Modele, işin geri kalanını yapması ve commit'i öteki sohbet bitince isteyebileceğinizi söylemesi bildirilir. |
 | Kurulu paketler | `node_modules` ve `.venv`, klasördekilere bağlantıdır. Korumalı alan kapalıyken `npm install` gibi bir komut onları klasörün kendisinde değiştirir. |
 | Bağlantılar (link) | Klasördeki bir bağlantı kopyada yoktur; modelin oluşturduğu bağlantı da klasöre gelmez. |
 
-**Mesaj ne zaman bekler (423)?** Sayfa mesajı kuyrukta tutar ve 3 saniyede bir yeniden dener:
+### Mesaj ne zaman bekler?
+
+Şu durumlarda sunucu 423 yanıtı verir. Sayfa mesajı kuyrukta tutar ve 3 saniyede bir yeniden dener:
 
 - öteki sohbet bu klasörün içindeki ya da onu içeren bir klasörde çalışıyorsa: böyle klasörlerin geri alma günlüğü ve kilidi ayrıdır;
 - mod "Manuel" ise: her değişikliğe klasörün kendisinde bakarsınız;
@@ -45,13 +51,21 @@ Bu sayfa, birden çok modelin ve sohbetin birbirinin değişikliklerini kaybetme
 
 Klasörde bir sohbet çalışırken, kopyada olsa bile, geri alma reddedilir.
 
-**Mehteran'ın kendisi kapanır ya da çökerse** ve ikinci sohbet hâlâ yazıyorsa, kopyası diskte kalır. Sonraki açılış değişiklikleri aynı kurallarla getirir (`chat.py` içindeki `_recover()`): sohbet, bunları adlarıyla ve geri alma düğmesiyle gösteren durdurulmuş bir yanıt alır. Kopyanın yerini sohbetin klasöründeki `turns/<id>/copy.json` söyler. Kopya silinmeden önce bu dosya "iş klasöre geldi" diye değişir; yoksa yarısı silinmiş bir kopya, sohbet dosyaları silmiş gibi görünürdü. Yanıt kaydedilince dosya silinir. Gelemeyen dosyalar da saklanamazsa, örneğin disk doluysa, kopya kalır ve sonraki açılış yeniden dener.
+### Mehteran bu sırada kapanırsa
+
+İkinci sohbet yazarken Mehteran kapanır ya da çökerse sohbetin kopyası diskte kalır. Sonraki açılış değişiklikleri aynı kurallarla getirir (`chat.py` içindeki `_recover()`): sohbet, bunları adlarıyla ve geri alma düğmesiyle gösteren durdurulmuş bir yanıt alır.
+
+Kopyanın yerini sohbetin klasöründeki `turns/<id>/copy.json` söyler. Kopya silinmeden önce bu dosya "iş klasöre geldi" diye değişir; yoksa yarısı silinmiş bir kopya, sohbet dosyaları silmiş gibi görünürdü. Yanıt kaydedilince dosya silinir.
+
+Gelemeyen dosyalar da saklanamazsa, örneğin disk doluysa, kopya kalır ve sonraki açılış yeniden dener.
 
 ## Sohbetler birbirinden ne öğrenir?
 
 Model, daha önce okuduğunu aklında tutar. Bu arada başka bir sohbet dosyayı değiştirirse bu bilgi eskir ve model fark etmeden eski bilgiyle çalışabilir. Bu yüzden Mehteran ona öteki sohbetlerin hangi dosyaları değiştirdiğini söyler. Sohbetler birbirine yazmaz: her not Mehteran'dan gelir ve geri alma günlüğüne dayanır.
 
-**Sonraki mesajla.** Klasörde çalışan bir model mesajı almadan önce Mehteran günlüğe bakar. Bu sohbetin yanıt aldığı son mesajdan sonra kapanan, başka sohbetlere ait kayıtları bulur. Geri alma ve yineleme de sayılır. Model `changed: src/app.py` gibi satırlardan oluşan bir liste alır ve bir dosyaya güvenmeden önce onu yeniden okuması istenir. Yanıt, araçları arasında **Öteki sohbetlerin değişiklikleri** yazısını gösterir.
+### Sonraki mesajla
+
+Klasörde çalışan bir model mesajı almadan önce Mehteran günlüğe bakar. Bu sohbetin yanıt aldığı son mesajdan sonra kapanan, başka sohbetlere ait kayıtları bulur. Geri alma ve yineleme de sayılır. Model `changed: src/app.py` gibi satırlardan oluşan bir liste alır ve bir dosyaya güvenmeden önce onu yeniden okuması istenir. Yanıt, araçları arasında **Öteki sohbetlerin değişiklikleri** yazısını gösterir.
 
 - Liste bütün kayıtların birleşimidir: eski hâline dönmüş bir dosya listede yoktur.
 - En çok 40 dosyanın adını verir, ötekilerin sayısını yazar.
@@ -63,7 +77,9 @@ Model, daha önce okuduğunu aklında tutar. Bu arada başka bir sohbet dosyayı
 ![A sohbeti fiyatı okur, B değiştirir, Mehteran bunu A'ya sonraki araç çağrısında söyler ve A dosyayı yeniden okur](../../assets/figures/news-tr.svg)
 *A sohbeti, bildiği bir dosyanın değiştiğini yanıtının ortasında öğrenir.*
 
-**Yanıt yazılırken.** İkinci sohbetin değişiklikleri klasöre gelince, klasörün kendisinde çalışan sohbet bunu bir sonraki araç çağrısının sonucuyla öğrenir:
+### Yanıt yazılırken
+
+İkinci sohbetin değişiklikleri klasöre gelince, klasörün kendisinde çalışan sohbet bunu bir sonraki araç çağrısının sonucuyla öğrenir:
 
 | Model | Nasıl? |
 |---|---|
@@ -71,11 +87,24 @@ Model, daha önce okuduğunu aklında tutar. Bu arada başka bir sohbet dosyayı
 | Yerel modeller | Araçlarını Mehteran'ın kendisi çalıştırır ve notu çağrının sonucuna ekler. |
 | Codex, Antigravity CLI, eklediğiniz ajanlar | Yanıt sırasında değil, sonraki mesajla öğrenir. |
 
-Claude Code'da kanca her araç çağrısından sonra küçük bir program başlatır; başka sohbet yokken de. Birkaç araç çağrısı aynı anda bitse de her not bir kez verilir: notun dosyasını yeniden adlandıran süreç notu alır. Claude Code'un başlattığı bir yardımcı notu almaz. Model başka araç çağırmazsa dosyaları sonraki mesaj söyler. Kopyada çalışan sohbet yanıtı sırasında not almaz, çünkü kopyası değişmez; dosyaların uyumunu sondaki birleştirme sağlar.
+Claude Code'da kanca her araç çağrısından sonra küçük bir program başlatır; başka sohbet yokken de. Birkaç araç çağrısı aynı anda bitse de her not bir kez verilir: notun dosyasını yeniden adlandıran süreç notu alır. Claude Code'un başlattığı bir yardımcı notu almaz.
 
-**Notta hiçbir zaman bulunmayanlar:** öteki sohbetin başlığı, metni ve modeli, dosyaların içeriği. Yalnızca yerel modellere izin veren sohbet özeldir; yerel bir modelin yaptığı tur da öyledir. Bilgisayarınızın dışındaki bir model böyle dosyaların yalnızca sayısını alır ("and 2 more"). Bağlantıları olan ya da dış modellere görev veren yerel bir model adları dışarı iletebilir; [bellekte](memory.md#her-çağrı-ne-alır) olduğu gibi o da dış model sayılır. Öteki sohbet silinmişse de aynı kural geçerlidir, çünkü ne olduğu artık bilinemez. Yerel bir modelin öğrendiği adlar konuşmada dururken bilgisayarınızın dışındaki bir modelle devam ederseniz de yalnızca sayı verilir. Dosya adları veri etiketleri arasında ve satır sonu olmadan verilir; böylece bir ad, talimat gibi davranamaz.
+Model başka araç çağırmazsa dosyaları sonraki mesaj söyler. Kopyada çalışan sohbet yanıtı sırasında not almaz, çünkü kopyası değişmez; dosyaların uyumunu sondaki birleştirme sağlar.
 
-**Kapsamadıkları:**
+### Notta ne bulunmaz?
+
+Notta öteki sohbetin başlığı, metni ve modeli ile dosyaların içeriği hiçbir zaman bulunmaz. Dosya adları veri etiketleri arasında ve satır sonu olmadan verilir; böylece bir ad, talimat gibi davranamaz.
+
+Bilgisayarınızın dışındaki bir model şu durumlarda dosyaların adlarını değil, yalnızca sayısını alır ("and 2 more"):
+
+- öteki sohbet yalnızca yerel modellere izin veriyorsa ya da o turda yerel bir model çalıştıysa;
+- öteki sohbet silinmişse, çünkü ne olduğu artık bilinemez;
+- adları bu konuşmada daha önce yerel bir model öğrendiyse ve şimdi dış model sürdürüyorsa.
+
+Bağlantıları olan ya da dış modellere görev veren yerel bir model adları dışarı iletebilir. Bu yüzden, [bellekte](memory.md#her-çağrı-ne-alır) olduğu gibi, burada o da dış model sayılır.
+
+### Neyi kapsamaz?
+
 
 - sizin ya da başka bir programın yaptığı değişiklikler;
 - ikinci sohbetin kopyası çıkarıldıktan sonra klasörde çalışan sohbetin kaydettikleri: ikinci sohbet bunları sonraki mesajıyla öğrenir;
@@ -106,12 +135,20 @@ Kuyruk sayfada tutulur, her sohbetin kuyruğu ayrıdır. Sayfa yenilenirse silin
 | Başka satırları değişmiş | İki değişiklik satır satır birleşir |
 | Aynı ya da komşu satırları değişmiş, metin değil ya da bir taraf silmiş | Hiçbir şey eklenmez; değişikliği Mehterbaşı, ikinci sohbette ise siz fark (diff) olarak alırsınız |
 
-Her dosya önce geçici bir dosyaya yazılır, sonra yerine taşınır. Bundan hemen önce yeniden okunur; arada değiştiyse adım en çok üç kez yinelenir. Bu son bakış ile taşıma arasındaki çok kısa anda bir araç aynı dosyayı yine de kaydedebilir ve o kayıt kaybolur. Bunu ancak bütün araçların uyduğu bir kilit önleyebilirdi. Yeni dosya izinleri (`chmod`) de Windows dışında klasöre gelir.
+Her dosya önce geçici bir dosyaya yazılır, sonra yerine taşınır. Bundan hemen önce yeniden okunur; arada değiştiyse adım en çok üç kez yinelenir. Yeni dosya izinleri (`chmod`) de Windows dışında klasöre gelir.
+
+Son bakış ile taşıma arasındaki çok kısa anda bir araç aynı dosyayı yine de kaydedebilir ve o kayıt kaybolur. Bunu ancak bütün araçların uyduğu bir kilit önleyebilirdi.
+
+### Süreç ortada zorla kapatılırsa
 
 ![Zorla kapanan süreç dosyaların bir bölümünü yazmıştır; sonraki açılış planı okur ve kalanını yazar](../../assets/figures/crash-tr.svg)
 *Plan ilk dosyadan önce yazılır; bu yüzden hangi anda durursa dursun tamamlanabilir.*
 
-**Süreç ortada zorla kapatılırsa** bazı dosyalar gelmiş, bazıları gelmemiş olur. Bu yüzden `land()` önce ne yapacağını yazar (`landing.json`; içerikler geri alma deposundadır). Mehteran'ın sonraki açılışı işi tamamlar: `checkpoints.py` içindeki `finish()`. Kapanmadan sonra sizin değiştirdiğiniz dosya aynı biçimde birleşir ya da olduğu gibi kalır. Kaydı zaten kapanmış bir plan yeniden uygulanmaz: süreç son adımdan sonra kapanmıştır. 300 dosya ve rastgele anlarda 30 zorla kapatmayla yapılan denemede 30'u da klasörü yarım bıraktı, sonraki açılış 30'unu da tamamladı. Elektrik kesintisi denenmedi: dosyalar diske zorla yazdırılmaz.
+Bu durumda bazı dosyalar gelmiş, bazıları gelmemiş olur. Bu yüzden `land()` önce ne yapacağını yazar (`landing.json`; içerikler geri alma deposundadır). Mehteran'ın sonraki açılışı işi tamamlar: `checkpoints.py` içindeki `finish()`.
+
+Kapanmadan sonra sizin değiştirdiğiniz dosya aynı biçimde birleşir ya da olduğu gibi kalır. Kaydı zaten kapanmış bir plan yeniden uygulanmaz: süreç son adımdan sonra kapanmıştır.
+
+300 dosya ve rastgele anlarda 30 zorla kapatmayla yapılan denemede 30'u da klasörü yarım bıraktı, sonraki açılış 30'unu da tamamladı. Elektrik kesintisi denenmedi: dosyalar diske zorla yazdırılmaz.
 
 ## Geri alma günlüğü
 
@@ -119,6 +156,8 @@ Her dosya önce geçici bir dosyaya yazılır, sonra yerine taşınır. Bundan h
 
 ![Değişiklik gelirken her dosyanın en çok üç adımı olur; her adım onu yapan sohbete yazılır](../../assets/figures/three-steps-tr.svg)
 *B sohbetinin değişiklikleri gelirken bir dosyanın adımları.*
+
+### Kayıtlar
 
 - `begin()` kayıt açar, `end()` kapatır. İkisi de klasöre bakar; son bakıştan beri değişenler, en son başlayan açık kayda yazılır.
 - **Aynı anda birden çok kayıt açık olabilir.** Görevlerin değişiklikleri gelirken Mehterbaşı'nın kaydı açık kalır. Her bakışta, o ana kadarki değişiklikleri kapalı bir parça olur; parçanın `of` alanı açık kaydın kimliğidir. Böylece günlük her zaman değişikliklerin sırasındadır.
@@ -129,6 +168,8 @@ Her dosya önce geçici bir dosyaya yazılır, sonra yerine taşınır. Bundan h
   3. yazılan hâlden sonraki bakışa kadar: yine klasörde çalışan turun değişikliği.
 
   Bu sayede Mehterbaşı'nın aynı dosyaya aynı anda kaydettiği bir düzenleme göreve yazılmaz ve onunla birlikte geri alınmaz. Dosya izinleri (`chmod`) de Windows dışında aynı kurala uyar. Hiçbir şey yazmayan bir denemede okunan içerikler birleştirmenin sonunda silinir.
+### Bir şey ters giderse
+
 - **Yarıda hata veren birleştirme**, o ana kadar yazdıklarını kendi mesajı altında tutar.
 - **Çökmeden sonra** kayıt açık kalmıştır. `begin()` kendi sürecinin açık kayıtlarını bilir; ötekiler biten bir süreçten kalmıştır ve o zamandan beri değişenlerle kapatılır. Burada üç adım bilinmez: her şey en son başlayan kayda yazılır.
 - **Sınır**, bir klasörün son 50 turu ya da görevidir. Birinin parçaları tek sayılır ve birlikte kalır ya da birlikte gider. Böylece uzun bir tur başlangıcını kaybetmez.
@@ -150,9 +191,11 @@ Her dosya, seçilen kayıtlardan ona ilk dokunanın öncesindeki hâline döner.
 ## Çağrı yerleri
 
 ![Eskiden iki Mehterbaşı birbirinin yerini sonsuza kadar bekleyebilirdi; şimdi görev, bekleyenlerin yanında yer alır](../../assets/figures/places-tr.svg)
-*İki Mehterbaşını da bekleten durum ve onu bitiren kural.*
+*İki Mehterbaşı'nı da bekleten durum ve onu bitiren kural.*
 
-Her aracın, bütün sohbetler ve çalıştırmalar için ortak bir eşzamanlı çağrı sınırı vardır (`concurrency`: Antigravity CLI ve yerel modellerde 1, ötekilerde 2; değiştirebilirsiniz). Mehterbaşı, görevlerini beklerken bile yerini tutar. Bu sonsuza kadar kilitlenebilirdi: Claude Code'daki Mehterbaşı'nın Codex'e, Codex'teki Mehterbaşı'nın Claude Code'a ihtiyacı vardır ve ikisi de ötekinin beklediği yeri tutar. Bu kuraldan önce beklemeyi yalnızca görevin süre sınırı (15 dakika) bitiriyordu.
+Her aracın, bütün sohbetler ve çalıştırmalar için ortak bir eşzamanlı çağrı sınırı vardır (`concurrency`: Antigravity CLI ve yerel modellerde 1, ötekilerde 2; değiştirebilirsiniz).
+
+Mehterbaşı, görevlerini beklerken bile yerini tutar. Bu sonsuza kadar kilitlenebilirdi: Claude Code'daki Mehterbaşı'nın Codex'e, Codex'teki Mehterbaşı'nın Claude Code'a ihtiyacı vardır ve ikisi de ötekinin beklediği yeri tutar. Bu kuraldan önce beklemeyi yalnızca görevin süre sınırı (15 dakika) bitiriyordu.
 
 1. Mehterbaşı'nın kendi aracına verilen görevin, onun yanında kendi yeri vardır.
 2. Başka bir araca verilen görev boş bir yer alır; boş yer yoksa bekler.
@@ -170,4 +213,20 @@ Kullanım sınırına ulaşmış bir araç, görev yer beklemeden hemen reddedil
 
 ## Nasıl test edilir?
 
-`tests/test_mehteran_projects.py` (`CheckpointTests`): örtüşen kayıtlar, aynı dosyada iki taraf, yarıda kalan birleştirme, çökme ve başka biri yazarken 8 iş parçacığından gelen 40 birleştirme. Aynı dosya (`ProjectChatTests`): kopyada ikinci sohbet, aynı satırlar, hata veren yanıt, başarısız birleştirme, mesajın ne zaman beklediği. `tests/test_mehteran_copies.py`: birleştirmenin beş ayrı anında kapanan süreç. `ProjectChatTests`, kopyadaki bir sohbetin yanıtından önce kapanan süreci de dener. `ProjectChatTests` öteki sohbetlerle ilgili notları, `tests/test_mehteran_chat_providers.py` ise kancayı aynı anda gelen sekiz çağrıyla dener. `tests/test_mehteran_asks.py`: birbirinin aracına ihtiyaç duyan iki Mehterbaşı, çağrı yerleri, aynı anda yazan görevler. `tests/mehteran_projects_browser.py`: yeniden deneme ve düzenlemeyle kuyruk, kopyadan gelen yanıt. Hepsi sahte araçlarla çalışır. Bir kez de iki gerçek Claude Code sohbeti (Haiku) macOS'ta aynı dosyayı aynı anda, korumalı alanda komutlarla değiştirdi; iki değişiklik de geldi. İkinci bir denemede bir sohbet bir fiyatı okudu ve bekledi; kanca ona, başka bir sohbetin dosyayı değiştirdiğini söyledi. Sohbet dosyayı yeniden okudu ve yeni fiyatı kullandı. Codex, Antigravity CLI, Windows ve Linux denenmedi.
+Bu testler sahte araçlar kullanır:
+
+| Dosya | Ne dener? |
+|---|---|
+| `tests/test_mehteran_projects.py` (`CheckpointTests`) | Örtüşen kayıtlar, aynı dosyada iki taraf, yarıda hata veren birleştirme, çökme, başka biri yazarken 8 iş parçacığından 40 birleştirme |
+| Aynı dosya (`ProjectChatTests`) | Kopyada ikinci sohbet, aynı satırlar, hata veren yanıt, yarıda hata veren birleştirme, mesajın ne zaman beklediği, yanıttan önce kapanan süreç, öteki sohbetlerle ilgili notlar |
+| `tests/test_mehteran_copies.py` | Birleştirmenin beş ayrı anında kapanan süreç |
+| `tests/test_mehteran_chat_providers.py` | Aynı anda gelen sekiz çağrıyla kanca |
+| `tests/test_mehteran_asks.py` | Birbirinin aracına ihtiyaç duyan iki Mehterbaşı, çağrı yerleri, aynı anda yazan görevler |
+| `tests/mehteran_projects_browser.py` | Yeniden deneme ve düzenlemeyle kuyruk, kopyadan gelen yanıt |
+
+İki denemede macOS'ta gerçek Claude Code sohbetleri (Haiku) kullanıldı; komutlar korumalı alandaydı:
+
+1. İki sohbet aynı dosyayı aynı anda değiştirdi. İki değişiklik de geldi.
+2. Bir sohbet bir fiyatı okudu ve bekledi. Kanca ona başka bir sohbetin dosyayı değiştirdiğini söyledi. Sohbet dosyayı yeniden okudu ve yeni fiyatı kullandı.
+
+Codex, Antigravity CLI, Windows ve Linux denenmedi.

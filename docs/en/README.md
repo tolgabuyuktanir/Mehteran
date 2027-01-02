@@ -2,7 +2,11 @@
 
 [Start a chat](use/chat.md) · [Make a project](use/projects.md) · [Run your first workflow](use/run-a-workflow.md) · [Troubleshoot](help/troubleshooting.md)
 
-Everything you need to install Mehteran, connect your AI tools, chat, run your projects, and run and build workflows. The [full reference](reference/web-interface.md) has every detail, the API and the internals.
+The documentation has three parts:
+
+- **Guide**: install Mehteran, connect your AI tools, chat, run your projects, and run and build workflows.
+- **Technical**: how Mehteran works inside. It begins with the [architecture](reference/architecture.md) and follows a request from your message to the result.
+- **Reference**: every setting, field, command and limit, such as the [web interface](reference/web-interface.md) and the [workflow file](reference/workflow-file.md).
 
 **New in version 0.5.0:** [handover to the next model](reference/handover.md), [several chats in one folder](reference/parallel-work.md), [a library of skills, plugins and hooks](use/toolbox.md#what-comes-with-mehteran), and [the architecture in animated figures](reference/architecture.md). These pages describe the newest version; the [website](https://tolgabuyuktanir.github.io/Mehteran/docs/) has the older ones in its version menu.
 
@@ -27,6 +31,12 @@ You already use Claude, ChatGPT or Gemini, each in its own app. In Mehteran they
 - **No extra bill.** Mehteran is free. It uses the AI subscription that you already pay for, or a free model on your computer.
 - **Your files stay with you.** No Mehteran account, no Mehteran server. Text goes only to the AI tool that you choose.
 - **Ready to use.** 78 workflows for documents, research, exams, business and software. Or describe your own in one sentence.
+
+## How it works
+
+A mehter is the Ottoman military band, and Mehteran leads your AI tools like one: it plays nothing itself, it gives the sign. The AI tools do the work, each in its own way. Mehteran decides which one may play, starts it, watches it and keeps the result.
+
+Whatever you start, a message, a run or a schedule, becomes a **request** and takes the same way: your order and your rules choose the tool, its adapter starts it, and the result comes back with its origin. So a rule on privacy or cost holds everywhere. → [Architecture](reference/architecture.md)
 
 ## Overview
 
@@ -86,13 +96,21 @@ The interface has four tabs: **Workflows** (the library and the editor), **Runs*
 - [Privacy and security](help/security.md)
 - [Command line](help/command-line.md)
 
-### Technical: inside Mehteran
+### Technical: the way of a request
 
 - [Architecture](reference/architecture.md)
+- [Requests and policy](reference/requests-and-policy.md)
+- [Choosing a model](reference/choosing-a-model.md)
+
+### Technical: the work
+
 - [How a run works](reference/how-a-run-works.md)
 - [Parallel work from the inside](reference/parallel-work.md)
 - [Handover at a usage limit](reference/handover.md)
-- [The memory from the inside](reference/memory.md)
+
+### Technical: context and safety
+
+- [Memory: how it works](reference/memory.md)
 - [Security design](reference/security.md)
 
 ### Technical: the code
@@ -105,44 +123,47 @@ The interface has four tabs: **Workflows** (the library and the editor), **Runs*
 
 - [Start and update](reference/launch.md)
 - [Web interface](reference/web-interface.md)
-- [Building a workflow in the app](reference/building-workflows.md)
-- [The band: a player for each step](reference/the-band.md)
-- [Reading and editing results](reference/reading-results.md)
-- [Run history, batches and sharing](reference/run-history.md)
+- [Command line reference](reference/command-line.md)
 - [Languages and translations](reference/languages.md)
 
-### Reference: chat
+### Reference: chat and projects
 
 - [Conversations](reference/chat.md)
 - [Projects](reference/projects.md)
-- [Connections](reference/connections.md)
-- [Skills](reference/skills.md)
-- [Plugins](reference/plugins.md)
-- [Hooks](reference/hooks.md)
-- [Adding and finding](reference/adding.md)
 - [Team](reference/team.md)
-- [Local models with tools](reference/local-models-with-tools.md)
-- [Suggestions](reference/suggestions.md)
 - [Scheduled messages](reference/scheduled-messages.md)
+- [Suggestions](reference/suggestions.md)
 - [Undo of file changes](reference/undo.md)
-
-### Reference: AI tools
-
-- [AI tools (providers)](reference/providers.md)
-- [Local models and local tools](reference/local-tools.md)
-- [Usage, model switching and logs](reference/usage-and-logs.md)
-- [Rules for unattended runs](reference/provider-terms.md)
 
 ### Reference: workflows
 
 - [Workflow file reference](reference/workflow-file.md)
+- [Building a workflow in the app](reference/building-workflows.md)
 - [Built-in templates](reference/templates.md)
+- [The band: a player for each step](reference/the-band.md)
 - [Browser agent steps](reference/browser-agent.md)
-- [Connections and skills in AI steps](reference/step-connections.md)
 - [Python code steps](reference/python-steps.md)
+- [Connections and skills in AI steps](reference/step-connections.md)
 - [Schedules and the background](reference/schedules.md)
 
-### Reference: system
+### Reference: results and data
 
-- [Command line reference](reference/command-line.md)
+- [Reading and editing results](reference/reading-results.md)
+- [Run history, batches and sharing](reference/run-history.md)
 - [The data folder](reference/data.md)
+
+### Reference: AI tools and models
+
+- [AI tools (providers)](reference/providers.md)
+- [Local models and local tools](reference/local-tools.md)
+- [Local models with tools](reference/local-models-with-tools.md)
+- [Usage, model switching and logs](reference/usage-and-logs.md)
+- [Rules for unattended runs](reference/provider-terms.md)
+
+### Reference: the toolbox
+
+- [Adding and finding](reference/adding.md)
+- [Connections](reference/connections.md)
+- [Skills](reference/skills.md)
+- [Plugins](reference/plugins.md)
+- [Hooks](reference/hooks.md)

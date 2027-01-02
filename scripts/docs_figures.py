@@ -154,8 +154,8 @@ def figure(height: int, alt: tuple[str, str], seconds: float = 12):
 
 # --- the architecture -----------------------------------------------------------------------------------------------
 
-@figure(590, ("A request goes down through orchestration, resolver, policy and adapter to a result; resolver and policy give a reason for what they leave out",
-              "İstek; orkestrasyon, çözümleyici, politika ve uyarlayıcıdan geçip sonuca iner; çözümleyici ve politika dışarıda bıraktıklarının nedenini söyler"), 13)
+@figure(672, ("A request goes down through orchestration, resolver, policy, adapter and worker to a result; resolver and policy give a reason for what they leave out",
+              "İstek; orkestrasyon, çözümleyici, politika, uyarlayıcı ve işçiden geçip sonuca iner; çözümleyici ve politika dışarıda bıraktıklarının nedenini söyler"), 13)
 def request_path(f: Figure) -> None:
     for n, name in enumerate((("Chat", "Sohbet"), ("Project", "Proje"), ("Workflow", "İş akışı"), ("Schedule", "Zamanlama"))):
         f.rect(30 + n * 115, 24, 105, 32, "plain", 16)
@@ -164,16 +164,17 @@ def request_path(f: Figure) -> None:
             (("Orchestration", "Orkestrasyon"), "chat.py · engine.py · asks.py", ("A chat turn, a run or a team", "Bir sohbet turu, bir çalıştırma ya da bir takım"), "box"),
             (("Resolver", "Çözümleyici"), "resolver.py", ("Which models can do this, in the user's order?", "Bunu hangi modeller yapabilir? Sıra kullanıcınındır."), "box"),
             (("Policy", "Politika"), "policy.py", ("May this request use this one, right now?", "Bu istek bunu şu anda kullanabilir mi?"), "a"),
-            (("Adapter", "Uyarlayıcı"), "providers/ · sockets.py · connections.py", ("Starts the tool, reads what it prints", "Aracı başlatır, yazdıklarını okur"), "box"),
+            (("Adapter", "Uyarlayıcı"), "providers/ · sockets.py · connections.py", ("Knows how the tool is started and read", "Aracın nasıl başlatılıp okunacağını bilir"), "box"),
+            (("Worker", "İşçi"), "worker.py", ("Runs one call, watches it and can stop it", "Tek bir çağrıyı yürütür, izler ve durdurabilir"), "box"),
             (("Result", "Sonuç"), "toolstream.py · artifacts.py", ("Text, and files with their origin", "Metin ve nereden geldiği belli dosyalar"), "good")]
-    tops = [86 + n * 82 for n in range(6)]
+    tops = [86 + n * 82 for n in range(7)]
     f.wire([(260, 56), (260, 84)])
     for n, ((title, code, line, kind), y) in enumerate(zip(rows, tops)):
         f.rect(30, y, 460, 54, kind)
         f.text(46, y + 23, title, "t")
         f.text(476, y + 23, code, "m", "end")
         f.text(46, y + 41, line, "s")
-        if n < 5:
+        if n < 6:
             f.wire([(260, y + 54), (260, y + 80)])
     f.box(560, tops[2], 172, 54, ("Left out", "Dışarıda kalan"), ("each with its reason", "her biri nedeniyle"), "ghost")
     f.wire([(490, tops[2] + 27), (558, tops[2] + 27)], dash=True)
@@ -182,8 +183,8 @@ def request_path(f: Figure) -> None:
     f.text(646, tops[3] + 76, ("Asked twice: when the work is", "İki kez sorulur: iş kabul"), "s", "middle")
     f.text(646, tops[3] + 92, ("accepted, and before it runs", "edilirken ve başlamadan önce"), "s", "middle")
     for n, y in enumerate(tops):
-        f.lit(30, y, 460, 54, n * 1.5 + .5, n * 1.5 + 1.8, "good" if n == 5 else "a")
-    for n, y in enumerate([54, *[top + 54 for top in tops[:5]]]):
+        f.lit(30, y, 460, 54, n * 1.5 + .5, n * 1.5 + 1.8, "good" if n == 6 else "a")
+    for n, y in enumerate([54, *[top + 54 for top in tops[:6]]]):
         f.token(f"M260 {y}L260 {y + (30 if n == 0 else 28)}", n * 1.5 + .05 if n else .05, n * 1.5 + .5)
     f.token(no, 6.4, 7.2, "bad")
 

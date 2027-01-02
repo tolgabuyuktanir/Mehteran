@@ -1,6 +1,6 @@
 # Ortak bellek
 
-Kendinizle ilgili bir şeyi Mehteran'a bir kez söylersiniz, bütün modeller bilir: Claude, Codex, bu bilgisayardaki bir model. Bellek, Mehteran'ın sakladığı ve mesajınızla birlikte her modele verdiği kısa bir bilgi listesidir. Listenin tamamını görürsünüz; sizden habersiz hiçbir şey eklenmez.
+Kendinizle ilgili bir şeyi Mehteran'a bir kez söylersiniz, bütün modeller bilir: Claude, Codex, bu bilgisayardaki bir model. Bellek kısa bir bilgi listesidir. Mehteran onu bilgisayarınızda saklar ve mesajınızla birlikte modele verir. Listenin tamamını görürsünüz; siz onaylamadan hiçbir bilgi kullanılmaz.
 
 İyi bir bilgi kısadır ve uzun süre doğru kalır:
 
@@ -14,13 +14,15 @@ Kendinizle ilgili bir şeyi Mehteran'a bir kez söylersiniz, bütün modeller bi
 2. Bir bilgiyi tek cümleyle yazın.
 3. **Ekle**'ye tıklayın. Bundan sonraki mesajınız, hangi modele giderse gitsin, bu bilgiyi de götürür.
 
-Bir bilgiyi aynı listede düzenler, bir süreliğine kapatır ya da kaldırırsınız.
+Bir bilgiyi aynı listede düzenler, bir süreliğine kapatır ya da kaldırırsınız. Bellekte en çok 200 bilgi durur; her biri en çok 500 karakterdir.
 
 ## Modelin önerdiğini kaydedin
 
 Kendinizle ilgili kalıcı bir şey söylediğinizde ya da bir şeyi hatırlamasını istediğinizde model bir bilgi önerebilir. Öneriyi yanıtın altında **Bellek için öneri** olarak görürsünüz. Siz **Kaydet**'i seçene kadar hiçbir model onu almaz. Bir şey yapmazsanız hiçbir şey olmaz.
 
-- **Bellek**'teki **Modeller bilgi önerebilsin** önerileri kapatır ve açar.
+Bunu **Bellek**'teki iki anahtar belirler:
+
+- **Modeller bilgi önerebilsin** önerileri kapatır ve açar.
 - **Bu bilgisayardaki modeller de bilgi önerebilsin** başta kapalıdır; çünkü küçük modeller birçok yanıttan sonra bilgi önerir.
 
 ## Bilgileri kim alır
@@ -32,9 +34,11 @@ Kendinizle ilgili kalıcı bir şey söylediğinizde ya da bir şeyi hatırlamas
 | İş akışındaki yapay zekâ, döngü ve "kontrol et ve düzelt" adımları | Evet |
 | Ajan adımları (tarayıcıda çalışır) ve koşullar | Hayır |
 
-**Yalnızca bu bilgisayardaki modeller** açık olan bir sohbette modelin önerdiği bilgi bu bilgisayarda kalır: onu yalnızca yerel modeller alır. Yanında **yalnızca bu bilgisayardaki modeller** yazar.
+### Bilgisayarınızdan ne çıkar
 
-Açık olan diğer bütün bilgiler, yapay zekâ araçlarınızın arkasındaki hizmetlere de gider. Bu yüzden belleğe parola, kart numarası ya da sağlık bilgisi yazmayın.
+Açık olan bir bilgi, yapay zekâ araçlarınızın arkasındaki hizmetlere de gider. Bu yüzden belleğe parola, kart numarası ya da sağlık bilgisi yazmayın.
+
+**Yalnızca bu bilgisayardaki modeller** açık olan bir sohbette modelin önerdiği bilgi burada kalır. Onu yalnızca yerel modeller alır. Yanında **yalnızca bu bilgisayardaki modeller** yazar.
 
 ## Ne bellektir, ne değildir
 
@@ -44,16 +48,20 @@ Açık olan diğer bütün bilgiler, yapay zekâ araçlarınızın arkasındaki 
 | Sıradaki model bu sohbette konuştuklarımızı bilsin | Bir şey yapmanız gerekmez: sohbetin önceki mesajlarını alır |
 | Bu projenin her sohbeti şu kurallara uysun | Projenin `AGENTS.md` dosyası |
 | Model, projenin başka bir sohbetindeki bir şeyi bulsun | Sorun: araç kullanabilen bir model, projenin diğer sohbetlerinde arar |
-| Model belgelerimden yanıtlasın | Belgelerin klasöründe durduğu bir proje |
+| Model belgelerimden yanıtlasın | Belgelerin klasöründe durduğu bir [proje](projects.md) |
 
-Bellek eski sohbetlerinizde yapılan bir arama değildir ve hiçbir modeli eğitmez.
+Bellek eski sohbetlerinizde arama yapmaz ve hiçbir modeli eğitmez.
 
 ## Sorular
 
-**Model bir bilgiyi kullanmıyor.** **Bellek**'te bilginin açık olduğuna bakın. Bir öneri ancak **Kaydet**'ten sonra geçerlidir. Bağlamı küçük bir modelde bütün bilgilere yer olmayabilir; o zaman yanıt kaç bilginin gönderilmediğini söyler.
+**Model bir bilgiyi kullanmıyor.** **Bellek**'te bilginin açık olduğuna bakın. Bir öneri ancak **Kaydet**'ten sonra geçerlidir. Bağlamı küçük bir modelde bütün bilgilere yer olmayabilir. Yanıt o zaman kaç bilginin gönderilmediğini söyler.
 
-**Bir bilgiyi kaldırdım. Unutuldu mu?** Sonraki mesajdan başlayarak hiçbir model onu almaz; Claude Code ve Antigravity CLI yeni bir oturum başlatır, çünkü eski oturum onu hâlâ bilirdi. Bir sohbete yazdığınız o sohbette kalır; önceki yanıtların ve çalıştırmaların dosyaları da o gün gönderileni saklar. Onları da kaldırmak için sohbeti ya da çalıştırmayı silin.
+**Bir bilgiyi kaldırdım. Unutuldu mu?** Sonraki mesajdan başlayarak hiçbir model onu almaz. Claude Code ve Antigravity CLI yeni bir oturum başlatır, çünkü eski oturum onu hâlâ bilirdi. Bir sohbete yazdığınız orada kalır; önceki yanıtların ve çalıştırmaların dosyaları da o gün gönderileni saklar. Onu da kaldırmak için sohbeti ya da çalıştırmayı silin.
 
 **Yalnızca bir proje için bellek olur mu?** Bellek her yerde aynıdır. Bir projeye ait olanı projenin `AGENTS.md` dosyasına yazın.
 
-İçeride nasıl çalıştığı [bellek başvurusunda](../reference/memory.md) yazar.
+## Ayrıca bakın
+
+- [Bellek nasıl çalışır](../reference/memory.md)
+- [Sohbet](chat.md)
+- [Projeler](projects.md)

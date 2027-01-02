@@ -1,6 +1,8 @@
 # Handover at a usage limit
 
-A tool can meet its usage limit in the middle of a chat reply or of a task of a team. The next model of your order then goes on with the same work. This page says when that happens, what the next model gets, and what does not go along. Workflows have rules of their own: see [Usage, model switching and logs](usage-and-logs.md).
+A tool can meet its usage limit in the middle of a chat reply or of a task of a team. The next model of your order then goes on with the same work. This page says when that happens, what the next model gets, and what does not go along. Workflows have rules of their own: see [How a run works](how-a-run-works.md#at-a-usage-limit).
+
+**In the architecture:** Policy decides who may take over, Orchestration passes the work on ([the parts](architecture.md#the-parts)). **Code:** `mehteran/handover.py`, `mehteran/chat.py`, `mehteran/policy.py`.
 
 ![Claude Code meets its usage limit; Mehteran asks four questions, and Codex goes on with the text, the steps and the files that are there](../../assets/figures/handover-en.svg)
 *One message, two attempts. The times are only an example.*
@@ -14,6 +16,8 @@ Mehteran reacts to one thing only: the tool reported a usage limit, or its limit
 3. **A tool that is free.** Each tool is tried once for a message, also when it is in the order with two models. Tools with a known limit are left out.
 4. **The same rights, or fewer.** `policy.check()` decides again for the new model, with the folder access and the privacy of the chat. No paid use is allowed, because you did not name the new model. In "Manual" only a tool that can ask about each change takes over. In a project without commands, no tool that runs them unasked does.
 5. **What was on this computer stays there.** A model on this computer hands over only to another model on this computer.
+
+### When nobody takes over
 
 When no model passes, the reply fails as before and says when the limit resets. With `auto` the same message can be sent again later, or to a model of your choice with **Try again with…**.
 
@@ -41,7 +45,7 @@ The new model writes the whole answer. Mehteran does not put two halves together
 
 - **The folder.** The next model works in the same folder, or in the same copy when the chat works in one. The changes of each model are an entry of their own in the log of the undo. **Undo** under the reply takes back all of them.
 - **The hooks.** The commands before the message run once. Checks after the answer see the files of all models that worked on it, also of one that met its limit while it corrected something for a hook. A limit that comes only after the answer, while a model corrects something for a hook, keeps that answer.
-- **The sessions.** The session that the earlier tool began for this reply is deleted. A session that it had before stays: with its next message it gets all it has not seen. The next tool continues its own session of the chat when it has one.
+- **The sessions.** The session that the earlier tool began for this reply is deleted. An older session stays, and gets with its next message all that it has not seen. The next tool continues its own session of the chat when it has one.
 - **A restart.** When Mehteran ends while the next model works in a copy, the reply that the next start writes names that model and keeps the handover.
 - **The time limit** counts for each model. A message with a handover can so take longer than one without.
 - **Places.** The place of the first tool is free before the next tool waits for one (see [Places for calls](parallel-work.md#places-for-calls)).
@@ -51,7 +55,8 @@ The new model writes the whole answer. Mehteran does not put two halves together
 
 - **A task.** The task stays one task, with its copy of the folder and its number; only the model changes. The lead reads "took over from … at its usage limit" with the result. A task does not go to the model of the lead, because the lead can do it itself. All attempts together have the 15 minutes of a task. A follow-up goes to the model that finished the task, with the earlier work as text. When the next model fails too, the lead still gets what the first one had written.
 - **The same permission.** When you chose the lead by name and the setting is off, the task fails. The lead gets what was written until then and decides: it can give the work to another model or do it itself.
-- **The lead.** The next model that can lead takes its place. Tasks that had ended stay with their results and are not given again. Running tasks are stopped; the new lead may give them again, and is told to look first at what was done. It also gets what they had written, and the name of a command that had no result yet. The limit of 8 tasks counts for the whole message. When the next model cannot give tasks, it finishes the work alone.
+- **The lead.** The next model that can lead takes its place. When the next model cannot give tasks, it finishes the work alone.
+- **The tasks of the earlier lead.** Tasks that had ended stay with their results and are not given again. Running tasks are stopped. The new lead gets what they had written, and the name of a command that had no result yet. It may give them again, and is told to look first at what was done. The limit of 8 tasks counts for the whole message.
 - **A team with a plan.** The plan, each task and the final answer can each be handed over; here each attempt has the whole time. A new plan leaves out the tools at their limit; when fewer than two models are left for a team, the plan is not handed over and the reply says until when the limit lasts. `auto` of the message also counts for the tasks after "Start the plan".
 
 ## What you see
@@ -68,4 +73,6 @@ In the data, a reply and a task have `handovers`, one entry for each change:
 
 ## How it is tested
 
-`tests/test_mehteran_handover.py` uses one script as three tools; each of them reports its limit at a chosen moment. It covers the order, each rule above, the undo, the copy, the hooks, a message sent in between, "Stop", tasks at the same time, a new lead, and the team with a plan. `tests/mehteran_handover_browser.py` checks the page. A real usage limit of Claude Code, Codex CLI or Antigravity CLI was not waited for: that these tools report it in the form that Mehteran reads was not tried for this feature.
+`tests/test_mehteran_handover.py` uses one script as three tools; each of them reports its limit at a chosen moment. It covers the order, each rule above, the undo, the copy, the hooks, a message sent in between, "Stop", tasks at the same time, a new lead, and the team with a plan. `tests/mehteran_handover_browser.py` checks the page.
+
+A real usage limit of Claude Code, Codex CLI or Antigravity CLI was not waited for: that these tools report it in the form that Mehteran reads was not tried for this feature.

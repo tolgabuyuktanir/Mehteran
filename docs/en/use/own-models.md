@@ -1,15 +1,18 @@
 # Your own models (ComfyUI)
 
-A model that runs in [ComfyUI](https://www.comfy.org/) on this computer can make pictures and videos for Mehteran. You add it on the page. You write no code.
+A model that runs in [ComfyUI](https://www.comfy.org/) on this computer can make pictures and videos for Mehteran. You add it once on the page and try it once. You write no code.
 
-After you add and try a model:
+| Where | What it does there |
+|---|---|
+| **Create an image** step of a workflow | It is the source of the picture. |
+| **Generate a video** step of a workflow | It is the video model. |
+| Chat | It makes pictures, when it is free, runs only on this computer, and was tried. |
 
-- An image step can use it as its source, and the **Generate a video** step can use it as its video model.
-- The chat can use it for pictures, when it is free, runs only on this computer, and was tried. The chat takes Mehteran's own image tool first, when that tool is installed and this computer has the memory for it. It takes your model otherwise.
+The chat takes **Pictures on this computer** first, when that tool is installed and your computer has the memory for it. Otherwise it takes your model.
 
-## Before you start
+## What Mehteran may use it for
 
-Mehteran asks ComfyUI about each node of your workflow. It can vouch only for ComfyUI's own nodes.
+Mehteran asks ComfyUI about each node of your workflow. It can vouch only for ComfyUI's own nodes. The answer decides where the model works:
 
 | The workflow has | Mehteran shows | Where the model works |
 |---|---|---|
@@ -17,7 +20,7 @@ Mehteran asks ComfyUI about each node of your workflow. It can vouch only for Co
 | a node that calls a paid service (an API node) | Uses a paid cloud service | only a workflow step that names it, after you tried the model |
 | any other node (a custom node) | Not known where it runs | only a workflow step that names it, after you tried the model |
 
-Mehteran cannot tell what a custom node does. Such a node can send your description to another computer, or cost money. For this reason the model stays "not known", and no setting changes that.
+Mehteran cannot tell what a custom node does. Such a node can send your description to another computer, or cost money. So the model stays "not known", and no setting changes that.
 
 A model that uses a paid service or has nodes that are not known must be tried in Setup before a step can use it. The trial is where you agree to the cost or to the unknown nodes.
 
@@ -32,25 +35,27 @@ A model that uses a paid service or has nodes that are not known must be tried i
    - **Your description goes into**: the text of the workflow that Mehteran replaces with your description. If it is the wrong one, choose another text from the list. When Mehteran does not find this text, nothing is chosen and you must choose it. Do not choose the text that says what the result must not show (the negative prompt).
    - **Size**: Mehteran changes the shape (square, wide, tall) and keeps about the number of pixels of the file, because each model has its own size.
    - **Start picture**: a connected image step gives the picture only when a video workflow loads exactly one picture. An image workflow that loads a picture, and a video workflow that loads several, always use the pictures that are named in the file.
-   - What ComfyUI says about the nodes: free on this computer, a paid cloud service, or not known.
+   - **The nodes**: free on this computer, a paid cloud service, or not known.
 7. Choose **Add a model**.
 
-Mehteran accepts only an address of this computer. The file can be at most 1024 KB.
+Mehteran accepts only an address on this computer. The file can be at most 1024 KB.
 
 ## Try the model
 
-A new model is "not tried yet". Choose **Try it** in its row. The trial makes one small result in ComfyUI. Mehteran does not keep it; it stays in ComfyUI's output folder. The trial can take some minutes, and you can stop it.
+A new model is "not tried yet". Choose **Try it** in its row. The trial makes one small result in ComfyUI. It can take some minutes, and you can stop it.
 
 - For a model that is free and runs on this computer, the trial starts at once.
 - For a model that uses a paid cloud service or has nodes that are not known, Mehteran first says so and asks you. The trial starts only after you agree.
 
-After a successful trial the row shows where the model runs and the date of the trial. Scheduled runs and batch runs use only a model that was tried.
+After a successful trial, the row shows where the model runs and the date of the trial. Scheduled and batch runs use only a model that was tried.
 
-The model counts as "not tried" again when you change its name or address, or when one of its two files changes.
+### When you have to try it again
 
-Before each job Mehteran asks ComfyUI about the nodes again. When a node changed in ComfyUI since the trial (for example, it now calls a paid service), Mehteran refuses the step before any work, and the model counts as "not tried" again. Try it again in Setup.
+- You changed its name or its address.
+- One of its two files changed.
+- A node changed in ComfyUI since the trial, for example, it now calls a paid service. Mehteran asks ComfyUI before each job and refuses the step before any work.
 
-## The list
+## Change or remove a model
 
 Each row shows the state of one model. A model with a problem shows the problem in its row; the other models keep working.
 
@@ -75,4 +80,8 @@ Mehteran copies the result into the run or the chat. These things stay with Comf
 
 When a workflow names a model that is not on this computer, Mehteran says which step needs it before the run starts. A workflow that you import from somebody else never brings a model with it: add your own model and choose it in the step.
 
-For the files behind a model, see [Workflow file reference](../reference/workflow-file.md).
+## See also
+
+- [Workflow file reference](../reference/workflow-file.md): the files behind a model
+- [Your own agents (ACP)](own-agents.md)
+- [Local models and tools](local-models.md)

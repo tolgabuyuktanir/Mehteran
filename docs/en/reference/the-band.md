@@ -1,6 +1,16 @@
 # The band: a player for each step
 
-Mehteran conducts your AI tools as a mehter, the Ottoman military band, plays together. Each kind of step has its player. The player is on the step in the editor, in the Instructions tab and on a run's page; the panel of a selected step also says the player's name and part. The player of a step that works now moves (not when your system asks for less motion).
+A mehter is the Ottoman military band. Mehteran conducts your AI tools as such a band: it plays nothing itself, it gives the sign. So each kind of step in a workflow has its player, and the part of the player in the band says what the step does.
+
+**In the architecture:** the page, not a part that a request passes. The player changes nothing in the work ([the parts](architecture.md#the-parts)). **Code:** `mehteran/ui/band.js`, `scripts/band_svg.js`. **How to use it:** [Step types](../build/step-types.md).
+
+## Where you see a player
+
+- On the step in the editor, in the **Instructions** tab and on the page of a run.
+- In the panel of a selected step, with the name and the part of the player.
+- The player of a step that works now moves. It stands still when your system asks for less motion.
+
+## The players of the steps
 
 | | Player | Plays or carries | Step | Why |
 |:-:|---|---|---|---|
@@ -12,12 +22,14 @@ Mehteran conducts your AI tools as a mehter, the Ottoman military band, plays to
 | <img src="../../assets/band/cevgenci.svg" width="56" alt=""> | **Çevgen bearer (çevgenci)** | Çevgen: a staff with a crescent on top and small bells on its arms | Condition | The staff has an arm on each side: the flow goes one way or the other. |
 | <img src="../../assets/band/mehterbasi.svg" width="56" alt=""> | **Mehterbaşı, the conductor** | A staff, to lead the band with | Human approval | The band waits for the sign. In an approval, the sign is yours. |
 | <img src="../../assets/band/borucu.svg" width="56" alt=""> | **Boru trumpeter (borucu)** | Boru: a brass trumpet that is heard far away | Export document; Share on X | The trumpet announces: the result leaves the workflow. |
-| <img src="../../assets/band/koscu.svg" width="56" alt=""> | **Kös drummer (köscü)** | Kös: the largest drum of the band, with a copper body | Create an image; Create a video; the video series steps | The kös is the largest drum: pictures, voice and video. |
+| <img src="../../assets/band/koscu.svg" width="56" alt=""> | **Kös drummer (köscü)** | Kös: the largest drum of the band, with a copper body | Create an image; Create a video; Generate a video; the video series steps | The kös is the largest drum: pictures, voice and video. |
 | <img src="../../assets/band/tugcu.svg" width="56" alt=""> | **Tuğ bearer (tuğcu)** | Tuğ: a standard of horsehair on a pole | Browser agent | Goes ahead of the band: the agent goes out to the web sites. |
 
 ## The instruments in the chat
 
-In the Chat tab, the Mehterbaşı is the model that leads a team. The small instruments beside the replies mark the tool that wrote the reply, not a kind of step. The same instruments stand beside the tools in Setup.
+In the **Chat** tab the instrument beside a reply marks the tool that wrote it, not a kind of step. The same instruments stand beside the tools in Setup. An agent that you added has the first letter of its name instead.
+
+The Mehterbaşı in a chat is the model that leads a [team](team.md): it gives tasks to the other models.
 
 | | Instrument | Tool |
 |:-:|---|---|
@@ -28,4 +40,11 @@ In the Chat tab, the Mehterbaşı is the model that leads a team. The small inst
 
 ## The drawings
 
-Each player is one line in the logo's cobalt, as if the pen never left the paper. The players are drawn in `mehteran/ui/band.js`: `BAND` has the points that the pen passes, `PLAYERS` gives each step type its player. After a change there, run `node scripts/band_svg.js`: it draws the band of the empty pages and the pictures of this table again.
+Each player is one line in the cobalt of the logo, as if the pen never left the paper. The drawings are in `mehteran/ui/band.js`:
+
+| Name | What it holds |
+|---|---|
+| `BAND` | The points that the pen passes, for each player |
+| `PLAYERS` | The player of each step type |
+
+After a change there, run `node scripts/band_svg.js`. It draws the band of the empty pages and the pictures of the tables above again. With `--check` it only says whether they are current.

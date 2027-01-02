@@ -1,43 +1,71 @@
 # Architecture
 
-How Mehteran carries out a request, and where each rule is. The decision behind it, in Turkish, is [0003](https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/decisions/0003-orchestrator-architecture.md).
+Mehteran puts several AI tools to work on one computer: Claude Code, Codex, Antigravity CLI, local models, and agents that you add. Each tool keeps its own way of working. Mehteran decides which one may do a piece of work, starts it, watches it, and keeps the result. It writes no answer itself.
 
-A request goes down through these layers. Each one answers a single question, and its code is in one place.
+Chats, projects, workflows and schedules are four ways to ask. All of them become a **request**, and every request takes the same way down. So a rule on privacy or cost is written once and holds everywhere, and a new AI that fits one of the [sockets](choosing-a-model.md#cards) (the ways to connect a part) works in every place that may use it. The decisions behind this, in Turkish, are [0003](https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/decisions/0003-orchestrator-architecture.md) and [0005](https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/decisions/0005-product-direction.md).
 
-![A request goes down through orchestration, resolver, policy and adapter to a result; resolver and policy give a reason for what they leave out](../../assets/figures/request-path-en.svg)
+![A request goes down through orchestration, resolver, policy, adapter and worker to a result; resolver and policy give a reason for what they leave out](../../assets/figures/request-path-en.svg)
 *The way of a request. Each box has the file that holds its code.*
 
 ## The parts
 
-- **Request** (`request.py`). Its limits do not change: privacy, folder access, paid parts, time. Work that is given on, such as a task of a team, gets its request from `narrow()`, which can only take rights away.
-- **Cards** (`cards.py`, `agents.py`). An agent, a model or a capability is described by one card: where it runs, what it costs, whether it was tried. An unknown value is read in the strictest way.
-- **Resolver** (`resolver.py`). It gives the parts that can be used, in the order of the user, and a reason for each of the others. It scores nothing and calls no model.
-- **Policy** (`policy.py`). One function, `check()`, decides on privacy, cost, trust and access. It is asked when the work is accepted, and again right before it runs.
-- **Adapters** (`providers/`). Each command-line tool has one adapter: how it is started, how its output is read, and what it can do. `providers/acp.py` speaks the Agent Client Protocol.
-- **Guards**. `providers/folder_guard.py` keeps file tools inside the folder. `providers/command_guard.py` decides on commands or asks the user. The tool's own sandbox limits what an allowed command can do.
-- **Worker** (`worker.py`). Each model call is a process of its own, so that it can be stopped. Its output is written to files that the page reads while it runs.
+Each part answers a single question, and its code is in one place.
+
+| Part | The question | Code | Read more |
+|---|---|---|---|
+| **Request** | Who started this, for whom, and what may it use at most? | `request.py` | [Requests and policy](requests-and-policy.md) |
+| **Orchestration** | What has to happen, and in which order? | `chat.py`, `engine.py`, `asks.py` | [How a run works](how-a-run-works.md), [Parallel work](parallel-work.md), [Handover](handover.md), [Team](team.md) |
+| **Resolver** | Which models can do this, in the order of the user? | `resolver.py`, `cards.py`, `agents.py` | [Choosing a model](choosing-a-model.md) |
+| **Policy** | May this request use this model, right now? | `policy.py` | [Requests and policy](requests-and-policy.md) |
+| **Adapter** | How is this tool started, and how is its output read? | `providers/`, `sockets.py`, `connections.py` | [AI tools](providers.md), [Connections](connections.md) |
+| **Guards** | May the model touch this file or run this command? | `providers/folder_guard.py`, `providers/command_guard.py` | [Security design](security.md) |
+| **Worker** | How is one model call run, watched and stopped? | `worker.py` | [How the processes talk](#how-the-processes-talk) |
+| **Result** | What came out, and where does it come from? | `toolstream.py`, `artifacts.py` | [Reading results](reading-results.md), [Undo](undo.md) |
+
+Two things stand beside this way and are used by all parts: the [memory](memory.md), which each call receives as far as its model may know it, and the [data folder](data.md), which holds the state.
+
+## Two ways to work
+
+Orchestration has two forms. They share everything below them.
+
+| | A chat turn | A run |
+|---|---|---|
+| **Begins with** | Your message, or a scheduled message | The run form, a batch, a schedule or the command line |
+| **Who leads** | One model with its tools. With **Team** on it gives tasks to other models | The workflow: its steps and connections |
+| **Order** | The model decides what to do next | Fixed before the start; steps that do not depend on each other run at the same time |
+| **State** | Text files in the folder of the chat | The database, one row for each step |
+| **After a restart** | The message waits for **Try again** | **Resume** goes on with the steps that are missing |
+| **Code** | `chat.py`, `asks.py`, `copies.py` | `engine.py`, `nodes.py` |
 
 ## One message from start to end
 
 ![The page, the server, the worker, the tool and the tool server are separate processes; they meet in the files of the data folder](../../assets/figures/processes-en.svg)
 *The processes and the files between them. The blue dots are the way of a prompt, the green ones the way back of the answer.*
 
-This is the way of a chat message that may change files:
+This is the way of a chat message that may change files. The words in brackets name the part of the table above.
 
-1. **The page sends the message** (`POST /api/chat/<id>/messages`). The server checks the session key, the model and the rights of the chat. A message that may not go to this model is refused here, and the chat does not change.
-2. **The server stores the message** in `messages.jsonl` and starts one thread for the turn. A chat has one turn at a time, and the server has at most three.
+### Before the model starts
+
+1. **The page sends the message** (`POST /api/chat/<id>/messages`). The server checks the session key, the model and the rights of the chat (Request, Resolver, Policy). A message that may not go to this model is refused here, and the chat does not change.
+2. **The server stores the message** in `messages.jsonl` and starts one thread for the turn (Orchestration). A chat has one turn at a time, and the server has at most three.
 3. **It keeps the state of the folder** for the undo, or makes a copy when another chat works there (see [Parallel work from the inside](parallel-work.md)).
 4. **It builds the prompt**: the facts of the memory, the earlier messages that the tool's own session has not seen, and the new message. What comes from files or from earlier replies stands between data tags, so that a model does not take it for an instruction.
-5. **It waits for a place.** Each tool has a limit for calls at once. Then `policy.check()` is asked again, because a setting may have changed meanwhile.
-6. **It starts a worker**, `python -m mehteran.worker <job.json>`, in a process group of its own. The environment has no API key that would bill an account, unless you allowed it.
-7. **The worker starts the tool** through the adapter and gives it the prompt on stdin. It writes the text to `stream.txt` as it arrives, and the steps of the tool to `result.json`.
+5. **It waits for a place.** Each tool has a limit for calls at once. Then `policy.check()` is asked again, because a setting may have changed meanwhile (Policy).
+
+### While the model works
+
+6. **It starts a worker**, `python -m mehteran.worker <job.json>`, in a process group of its own (Worker). The environment has no API key that would bill an account, unless you allowed it.
+7. **The worker starts the tool** through the adapter and gives it the prompt on stdin (Adapter). It writes the text to `stream.txt` as it arrives, and the steps of the tool to `result.json`.
 8. **The page asks for news every 150 ms** and says how many bytes it has. So it gets only the new part, and a page that was loaded again gets the text from the start.
-9. **A command waits for an answer** when the rules do not decide it (see [Security design](security.md)). The question and the answer are small files in the folder of the turn.
-10. **The tool ends, then the worker.** The server compares the folder with step 3, closes the undo entry and adds the reply with its list of files to `messages.jsonl`.
+9. **A command waits for an answer** when the rules do not decide it (Guards, see [Security design](security.md)). The question and the answer are small files in the folder of the turn.
+
+### At the end
+
+10. **The tool ends, then the worker.** The server compares the folder with step 3, closes the undo entry and adds the reply with its list of files to `messages.jsonl` (Result).
 
 "Stop" ends the whole process group: the worker, the tool, and what the tool started in that group. What was written until then stays as a stopped reply.
 
-### How the processes talk
+## How the processes talk
 
 | From, to | How | Why |
 |---|---|---|
@@ -81,30 +109,6 @@ The database holds only what a run needs to go on. Chats are plain text files: y
 | The server, during a run | The run is "interrupted" | "Resume" keeps the finished steps; `resume_interrupted = true` does it at each start |
 
 The two rules behind this table: a model call that nobody reads must not go on and use up your limit, and work that is finished must not be paid for twice.
-
-## The rights of a request
-
-![The rights of a request only shrink on the way from the user's message to a task](../../assets/figures/rights-en.svg)
-*The lead of a team cannot give a task more than it has itself. A task never uses a paid model.*
-
-A request (`request.py`) carries its limits with it, and the code after it reads only the request. There is no second place where a right could be looked up. `narrow()` makes the request of a part of the work and compares each field with the old one:
-
-| Field | May become |
-|---|---|
-| `privacy` | stricter: from "any model" to "only models on this computer" |
-| `access` | less: from edit to read to chat |
-| `allow_paid`, `memory_scopes` | a smaller set |
-| `timeout`, `subscriptions` | a smaller value |
-| `owner_id`, `origin`, `workspace_id` | nothing else: they stay as they are |
-
-A wider value raises an error. So a mistake in the code of a team stops a task; it does not give it more rights.
-
-`policy.check()` then compares the request with the card of the model or capability, in this order: privacy, cost, work without a person present, access, trust. The first "no" is the answer, as a sentence for the user. It is asked twice, when the work is accepted and right before it runs, and the second time it reads the card again.
-
-## Two ways to work
-
-- **A chat turn** (`chat.py`): one model answers with its tools. With **Team** on it gives tasks to other models through `give_tasks` (`asks.py`); tasks that change files work in copies (`copies.py`). How changes and calls keep out of each other's way: [Parallel work from the inside](parallel-work.md).
-- **A run** (`engine.py`, `nodes.py`): the steps of a workflow, stored in a database, so that a run goes on after a restart.
 
 ## Rules for a change
 

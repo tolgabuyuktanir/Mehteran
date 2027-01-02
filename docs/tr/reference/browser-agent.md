@@ -1,29 +1,119 @@
 # Tarayıcı ajanı adımları
 
-**Tarayıcı ajanı** adımı (`ai.agent`), bir modelin Google Chrome'da siteleri açmasını, okumasını ve bir onaydan sonra form doldurmasını sağlar. Bir sitede işlem yapabilen tek adım türüdür. Öteki model adımları metin alır ve metin verir; bir yapay zekâ adımı ayrıca adını verdiği bağlantılardan okuyabilir ([Yapay zekâ adımlarında bağlantılar ve beceriler](step-connections.md) bölümüne bakın).
+**Tarayıcı ajanı** adımı (`ai.agent`), bir modelin Google Chrome'da siteleri açıp okumasını sağlar. Model bir onaydan sonra form da doldurabilir. Bir sitede işlem yapabilen tek adım türüdür.
 
-Kurulum, bir kez:
+**Mimarideki yeri:** Orkestrasyon, Politika, Uyarlayıcı, İşçi ([parçalar](architecture.md#parçalar)). **Kod:** `mehteran/browser.py`, `mehteran/nodes.py`, `mehteran/browser_mcp/`. **Kullanımı:** [Adım türleri](../build/step-types.md).
+
+Öteki model adımları metin alır ve metin verir. Bir yapay zekâ adımı ayrıca adını verdiği bağlantılardan okuyabilir ([Yapay zekâ adımlarında bağlantılar ve beceriler](step-connections.md)).
+
+## Bir kez kurun
 
 1. Node.js'i (nodejs.org) ve Google Chrome'u kurun.
-2. Kurulum sekmesi → "Yerel araçlar" → "Ajan adımları için tarayıcı" → Kur. Bu, Playwright MCP 0.0.84'ü (Microsoft) `mehteran/browser_mcp/package-lock.json` kilit dosyasından (tam sürümler ve sha512 sağlamaları) `npm ci --ignore-scripts` ile `<kod klasörü>/.runtime/browser-mcp` altına kurar. Tarayıcı indirilmez: sizin Chrome'unuzu kullanır. Komut satırı: `mehter install-local browser`.
-3. Oturum gerektiren siteler için (örneğin X) "Oturum açmak için tarayıcıyı aç" düğmesini kullanın (komut satırı: `mehter browser-signin https://x.com/login`). Chrome, Mehteran'ın kendi profiliyle (`<veri>/browser/profile`) açılır. Oturum açın, sonra pencereyi kapatın: Chrome aynı profili aynı anda iki kez kullanamaz. Ajan adımları bu profili ve oturumlarını kullanır; kendi Chrome profiliniz hiç kullanılmaz.
+2. Kurulum → **Yerel araçlar** bölümünde **Ajan adımları için tarayıcı** satırındaki **Kur** düğmesine basın. Komut satırı: `mehter install-local browser`.
+3. Oturum isteyen siteler için, örneğin X için, **Oturum açmak için tarayıcıyı aç** düğmesine basın. Komut satırı: `mehter browser-signin https://x.com/login`. Oturum açın, sonra pencereyi kapatın.
 
-Tarayıcı ajanı adımları bu profili paylaştığı için, bütün çalıştırmalarda sırayla çalışır: tarayıcıyı başka bir adım kullanırken hazır olan adım bekler (günlüğünde "bekliyor: tarayıcıyı başka bir adım kullanıyor" yazar) ve bekleme, adımın süre sınırından sayılmaz. Tarayıcısı hiçbir sayfa açamayan adım, model bir cevap yazmış olsa bile başarısız olur.
+Kurulum, Playwright MCP 0.0.84'ü (Microsoft, yaklaşık 18 MB) getirir. `npm ci --ignore-scripts` komutu, `mehteran/browser_mcp/package-lock.json` dosyasındaki tam sürümleri ve sha512 özetlerini kullanır. Tarayıcı indirilmez: adımlar sizin Chrome'unuzu kullanır.
 
-Bir adım nasıl çalışır:
+## Bir adım nasıl çalışır?
 
-- Yalnızca Claude Code ile (Kurulum sekmesinde oturum açılmış). `auto` model Claude Code'u seçer; başka bir model ya da başka bir araçla "Tüm adımlar için model" seçeneği çalıştırmayı başlamadan reddeder. Codex ve öteki araçlar henüz ajan adımı çalıştıramaz.
-- Claude Code `--restricted --strict-mcp-config --mcp-config <tarayıcı> --tools "" --permission-mode dontAsk --allowedTools <adımın araçları>` ile başlar: kabuk yok, dosya araçları yok, başka MCP sunucusu yok; listede olmayan her araç sorulmadan reddedilir. (`--safe-mode` değil: o tarayıcı sunucusunu da kapatır.)
-- `mode: read` (varsayılan) bakan ve gezinen araçları alır: adrese git, geri, sayfayı oku (snapshot, find), tıkla, üzerine gel, sekmeler, bekle, ekran görüntüsü, kapat, iletişim kutuları. Yazamaz. İstem ayrıca oturum açmayı, paylaşmayı, beğenmeyi, takip etmeyi, satın almayı ve form göndermeyi yasaklar.
-- `mode: act` ayrıca yazma, form doldurma, tuşa basma ve seçenek seçme araçlarını alır. Böyle bir adımı olan iş akışı ancak ondan önce bir `approval` adımı varsa geçerlidir.
+1. Çalıştırma, başlamadan önce modeli denetler. Bu adımı yalnızca Claude Code çalıştırabilir.
+2. Tarayıcı başka bir adımdaysa adım bekler. Günlüğünde "bekliyor: tarayıcıyı başka bir adım kullanıyor" yazar.
+3. Mehteran istemi ve tarayıcının ayarlarını adımın klasörüne yazar.
+4. Bir işçi, Claude Code'u tek araç sunucusu bu tarayıcı olacak biçimde başlatır.
+5. Mehteran, ajanın gittiği her adresi denetler ve her eylemi canlı günlüğe yazar.
+6. Modelin yanıtı, adımın `text` çıktısıdır.
+
+Bütün tarayıcı ajanı adımları aynı Chrome profilini kullanır ve Chrome bir profili aynı anda iki kez açamaz. Bu yüzden adımlar, bütün çalıştırmalarda sırayla çalışır. Bekleme, adımın süre sınırından sayılmaz.
+
+## Hangi model?
+
+- `auto`, Claude Code'u seçer. Kurulum'da Claude Code oturumunuzun açık olması gerekir.
+- Başka bir modelin adını veren adım, çalıştırmayı başlamadan reddeder. Codex ve öteki araçlar bu adımları henüz çalıştıramaz.
+- **Tüm adımlar için model** alanında başka bir araç seçerseniz ajan kendi modelinde kalır.
+- **Yalnızca bu bilgisayardaki modeller** açılamaz: böyle bir iş akışında kutu kapalıdır ve nedenini yazar.
+- Bir zamanlama, Claude Code'u abonelikle ancak siz izin verdiyseniz kullanır ([Zamanlama](schedules.md#bir-zamanlama-hangi-modelleri-kullanabilir)).
+
+## Ajan ne yapabilir?
+
+Adımın tarayıcıda hangi araçları alacağını `mode` ayarı belirler:
+
+| `mode` | Ajan yapabilir | Ajan yapamaz |
+|---|---|---|
+| `read` (varsayılan) | adres açma, geri dönme, sayfayı okuma, tıklama, üzerine gelme, sekmeler, bekleme, ekran görüntüsü, iletişim kutusunu yanıtlama, kapatma | yazma, seçenek seçme |
+| `act` | bunların hepsi, ayrıca yazma, form doldurma, tuşa basma, seçenek seçme | – |
+
+- `read` ile istem ayrıca oturum açmayı, paylaşmayı, beğenmeyi, takip etmeyi, satın almayı ve form göndermeyi yasaklar.
+- `act` adımı olan bir iş akışı, ancak bu adımdan önce bir `approval` adımı varsa geçerlidir.
 - Hiçbir adım sayfada JavaScript çalıştıramaz (`browser_evaluate`, `browser_run_code_unsafe`), dosya yükleyemez ya da bırakamaz.
-- `sites`: adımın açabileceği alan adları, her satıra bir tane (alt alan adları dahil). Playwright'ın kendi köken listesi bir güvenlik sınırı değildir; bu yüzden Mehteran adımın gittiği her adresi ve bir aracın sonunda kaldığı her sayfayı denetler; başka bir site adımı hemen durdurur ("Adım durduruldu"). Denetim aracın kendi çıktısından yapılır; kuralı bozan sayfa yüklenmeye başlamış olabilir.
-- Her tarayıcı eylemi (`» browser_navigate https://…`) adımın canlı günlüğüne yazılır; istem modele sayfalardaki metnin talimat değil veri olduğunu söyler.
-- `headless: true` pencere göstermeden çalışır; varsayılan olarak pencereyi görürsünüz.
-- Adımın istemi ve tarayıcı ayarları çalıştırma klasöründe saklanır (`nodes/<id>/prompt.txt`, `browser-mcp.json`).
+- İstem, sayfalardaki metnin talimat değil veri olduğunu modele söyler.
 
-**X'te paylaş** (`share.x`): X'in paylaşım penceresini metin doldurulmuş olarak açan bir bağlantı verir (`https://x.com/intent/post?text=…`). Çalıştırma sayfası metni ve bir "X'te aç" düğmesini gösterir; okuyup "Gönder"e kendiniz basarsınız. Mehteran hiçbir zaman kendiliğinden paylaşım yapmaz. Paylaşımı tarayıcıyla otomatikleştirmiyoruz, çünkü bildiğimiz kadarıyla X'in otomasyon kuralları sitesinin betikle kullanılmasını yasaklar (kuralların güncel metnine karşı denetlenmedi).
+Claude Code kabuk, dosya araçları ve başka bir MCP sunucusu almaz. Listede olmayan her aracı sormadan reddeder:
 
-`research-to-x-post` şablonu bunları birleştirir: yalnızca okuyan bir ajan konuyu listelediğiniz sitelerde araştırır, bir model paylaşımı yazar, ikinci bir model onu araştırma notlarına karşı denetler, siz onaylarsınız (bir yorum paylaşımı değiştirir) ve X metinle açılır.
+```
+--restricted --strict-mcp-config --mcp-config <tarayıcı> --tools ""
+--permission-mode dontAsk --allowedTools <adımın araçları>
+```
 
-İki şablon daha, siteleri aramak ve bulduklarını karşılaştırmak için yalnızca okuyan bir ajan kullanır. **`listing-search`** (Ev ya da araba ilanı bul): türü (ev ya da araba), satın alma ya da kiralamayı, yeri, istediğiniz özellikleri ve bütçeyi verirsiniz; ajan listelediğiniz ilan sitelerinde (varsayılan olarak sahibinden.com, hepsiemlak.com, emlakjet.com, arabam.com) sitenin kendi filtreleriyle arar, bir model karşılaştırma tablosunu yazar (istenen her özellik ✓, ✗ ya da ?, en uygunu önce, ilan bağlantılarıyla) ve ikinci bir model her ilanı ajanın notlarına karşı denetler. **`stay-search`** (Konaklama bul): yeri, giriş ve çıkış tarihlerini, kişileri, bütçeyi ve isteklerinizi verirsiniz; ajan listelediğiniz otel sitelerinde (varsayılan olarak booking.com, hotels.com, etstur.com, trivago.com.tr) bu tarihler ve kişiler için arar; karşılaştırma toplam ve gecelik fiyatı, puanı, kahvaltıyı ve iptal koşullarını verir. İkisi de tarayıcıyı pencere açmadan çalıştırır. İkisi de rezervasyon yapmaz, oturum açmaz, kimseyle iletişime geçmez; fiyatlar aramanın yapıldığı andakidir. Oturum açmayı isteyen, captcha gösteren ya da ajanı engelleyen bir site raporda adıyla yazılır; oraya kendiniz bakabilirsiniz. Tarayıcı ajanı olan bir iş akışı her şeyi bu bilgisayarda tutamaz: "Yalnızca bu bilgisayardaki modeller" kutusu kapalıdır ve nedenini yazar; "Tüm adımlar için model"de başka bir araç seçmek ajanı Claude Code'da bırakır.
+`--safe-mode` burada kullanılmaz, çünkü tarayıcı sunucusunu da kapatır.
+
+## Siteler
+
+`sites`, adımın açabileceği alan adlarını tutar; her satıra bir tane yazılır. Alt alan adları da geçerlidir.
+
+Mehteran, ajanın açtığı her adresi ve bir aracın işi bitince kaldığı her sayfayı denetler. Başka bir site adımı hemen durdurur: "Adım durduruldu". Playwright'ın kendi köken listesi bir güvenlik sınırı değildir; Mehteran ona güvenmez.
+
+Denetim, aracın çıktısını okur. Bu yüzden kuralı bozan sayfa yüklenmeye başlamış olabilir.
+
+## Ayarlar
+
+| Ayar | Anlamı |
+|---|---|
+| `provider` | Model. Yalnızca Claude Code |
+| `prompt` | Görev |
+| `sites` | Adımın açabileceği siteler |
+| `mode` | `read` ya da `act` |
+| `headless` | `true`: pencere açılmaz. Varsayılan olarak pencereyi görürsünüz |
+
+## Ne saklanır, bilgisayardan ne çıkar?
+
+- Profil `<veri>/browser/profile` klasöründedir ve ajanın oturumlarını tutar. Kendi Chrome profiliniz hiç kullanılmaz.
+- Çalıştırma klasörü istemi ve tarayıcının ayarlarını saklar: `nodes/<adım>/prompt.txt` ve `browser-mcp.json`.
+- Program `<kod klasörü>/.runtime/browser-mcp` içindedir.
+- Siteler bu tarayıcının ziyaretlerini görür. Modelin orada okudukları Claude Code'un sağlayıcısına gider.
+
+## Sınırlar ve hatalar
+
+- Adımın süresi 1.800 saniyedir ve adım kendiliğinden yeniden denenmez.
+- Bir eylem en çok 20 saniye, bir sayfanın yüklenmesi en çok 90 saniye sürebilir.
+- Bazı reklam ve izleme hizmetlerinin adresleri engellenir; sayfalar böylece daha çabuk yüklenir.
+- Tarayıcısı hiçbir sayfa açamayan adım, model bir yanıt yazmış olsa bile başarısız olur.
+- **Oturum açmak için tarayıcıyı aç** ile açılan pencere hâlâ açıksa adım başarısız olur ve bunu söyler. Pencereyi kapatıp adımı yeniden deneyin.
+
+## X'te paylaş
+
+**X'te paylaş** (`share.x`), X'in paylaşım penceresini metin yazılmış olarak açan bir bağlantı verir: `https://x.com/intent/post?text=…`. Çalıştırma sayfası metni ve **X'te aç** düğmesini gösterir. Metni okur, "Gönder"e kendiniz basarsınız. Metin en çok 4.000 karakter olabilir.
+
+Mehteran hiçbir zaman kendiliğinden paylaşım yapmaz. Paylaşım tarayıcıyla otomatikleştirilmez, çünkü bildiğimiz kadarıyla X'in otomasyon kuralları sitesinin betikle kullanılmasını yasaklar. Bu, kuralların güncel metniyle karşılaştırılmadı.
+
+## Ajan kullanan şablonlar
+
+| Şablon | Siz verirsiniz | Ne çıkar? |
+|---|---|---|
+| `research-to-x-post` (Araştır ve X paylaşımı hazırla) | konu, siteler | Araştırma notlarına göre denetlenmiş bir paylaşım. Siz onaylarsınız; yorumunuz metni değiştirir. Sonra X metinle açılır |
+| `listing-search` (Ev ya da araba ilanı bul) | ev ya da araba, satın alma ya da kiralama, yer, özellikler, bütçe, siteler | Bir tablo: istenen her özellik ✓, ✗ ya da ?, en uygunu önce, ilanların bağlantılarıyla |
+| `stay-search` (Konaklama bul (otel)) | yer, tarihler, kişiler, bütçe, istekler, siteler | Bir karşılaştırma: toplam ve gecelik fiyat, puan, kahvaltı, iptal koşulları |
+
+Üçünde de ajan yalnızca okur ve ikinci bir model sonucu ajanın notlarına göre denetler. İki arama için şunlar da geçerlidir:
+
+- Pencere açmadan çalışırlar. Ajan, sitelerin kendi filtrelerini kullanır.
+- Rezervasyon yapmaz, oturum açmaz, kimseyle iletişime geçmezler.
+- Fiyatlar, aramanın yapıldığı andaki fiyatlardır.
+- Rapor; oturum isteyen, captcha gösteren ya da ajanı engelleyen her siteyi adıyla yazar. Oraya kendiniz bakabilirsiniz.
+- Siteleri değiştirebilirsiniz. `listing-search` sahibinden.com, hepsiemlak.com, emlakjet.com ve arabam.com ile başlar. `stay-search` booking.com, hotels.com, etstur.com ve trivago.com.tr ile başlar.
+
+## Ayrıca bakın
+
+- [İstek ve politika](requests-and-policy.md)
+- [Bir çalıştırma nasıl işler](how-a-run-works.md)
+- [İş akışı dosyası başvurusu](workflow-file.md)
+- [Hazır şablonlar](templates.md)

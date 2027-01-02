@@ -1,15 +1,26 @@
 # The toolbox: connections, skills, plugins and hooks
 
-Add a tool once, and every model uses it: Claude Code, Codex, Antigravity CLI and the local models that can call tools. You do not set up the same thing again for each one. Everything is in the **Setup** tab.
+You add a tool to Mehteran once, and every model that can use it does: Claude Code, Codex, Antigravity CLI and the local models that can call tools. You do not set up the same thing again for each one. Everything is in the **Setup** tab.
 
-- **Connections**: connect GitHub, web search, library documentation or any other MCP server once, in **Setup** → **Connections**. At first the models only read; **May also change things** lets them change things without asking you each time. A server that needs a folder gets the one of the chat's project when you write `${PROJECT}` in its command. A project and a chat can leave a connection out.
-- **Skills**: instructions for a kind of work, for example how your weekly report looks. Write one, or add some from a public repository on GitHub or a folder, in **Setup** → **Skills**; you read them before they are kept. The models that can use tools read the one that fits; the **+** menu gives one to any model. Mehteran never runs the scripts of a skill.
-- **Plugins**: skills and connections that belong together, installed once for every model in **Setup** → **Plugins**. Search the public directories of plugins for Claude Code and Codex, or give a repository on GitHub or a folder; plugins of Antigravity work too. You see what a plugin has before it is installed; one that runs a program on this computer can do what you can do, so install only what you trust.
-- **Hooks**: commands that run by themselves, the same for every model: before each message, after the model changed files (a formatter, the tests) or after each reply. When a check fails, the model can correct its work, at most three times in one reply. Each hook in **Setup** → **Hooks** stays off until you have seen its whole command and allowed it, also one that a plugin brings. It can do what you can do on this computer. A change asks you again.
+| What | What it is | Example |
+|---|---|---|
+| **Connection** | A service that the models can ask, through its MCP server | GitHub, web search |
+| **Skill** | Instructions for a kind of work | How your weekly report looks |
+| **Plugin** | Skills and connections that belong together | The skills of a service with its server |
+| **Hook** | A command that runs by itself | The tests, after a model changed files |
 
 ## Find and add
 
-**Setup** → **Add** is one list of connections (MCP servers), plugins, skills and local tools. Choose a kind or a group such as “Databases”, search, and go through the pages. Connections also come from the public registry of MCP servers.
+1. Open **Setup** → **Add**. It is one list of connections (MCP servers), plugins, skills and local tools.
+2. Choose a kind, or a group such as **Databases**, or search. Your search words also go to the public registry of MCP servers.
+3. Open an entry, read what it brings, and add it.
+
+You can also do this in a chat:
+
+- **Ask for it**: “Find me a plugin for Notion” or “Save this as a skill”. The model puts a card under its reply. You look inside and confirm.
+- **Paste an install command** into the message field, such as `/plugin install …`, `claude mcp add …` or `npx skills add …`.
+
+Nothing is installed before you confirm.
 
 ### What comes with Mehteran
 
@@ -22,8 +33,55 @@ These are first in the list under the name **Mehteran**. They are already on you
 | **Plugin “Project memory”** | Three skills: the status file, a file for each decision, a handoff note for the next session |
 | **Ready hooks** | Ten commands: format code (Prettier, Ruff, gofmt, rustfmt), check it (Ruff, TypeScript), run the tests (npm, pytest), and give the model the state or the latest commits of Git |
 
-A ready hook is a command for a tool such as Node.js, uv or Git; its card says which one. It stays off until you have seen the command and allowed it.
+A ready hook needs a tool such as Node.js, uv or Git. Its card says which one.
 
-You can also ask in a chat: “Find me a plugin for Notion” or “Save this as a skill”. The model puts a card under its reply; you look inside and confirm. An install command such as `/plugin install …`, `claude mcp add …` or `npx skills add …` works in the message field too. Nothing is installed before you confirm.
+## Connections
 
-The details are in the reference: [Connections](../reference/connections.md) · [Skills](../reference/skills.md) · [Plugins](../reference/plugins.md) · [Hooks](../reference/hooks.md) · [Adding and searching](../reference/adding.md).
+Connect GitHub, web search, library documentation or any other MCP server in **Setup** → **Connections**.
+
+- **Reading first.** At first the models only read. **May also change things** lets them change things in the service without asking you each time.
+- **A server that needs a folder.** Write `${PROJECT}` in its command. It then gets the folder of the chat's project.
+- **Not everywhere.** A project or a chat can leave a connection out. A chat with **Only models on this computer** uses none.
+- **What leaves your computer.** The question that a model sends to the service goes to that service.
+
+More in [Connections](../reference/connections.md).
+
+## Skills
+
+Write a skill yourself in **Setup** → **Skills**, or add some from a public repository on GitHub or from a folder. You read them before they are kept.
+
+- **Who uses it.** A model that can use tools reads the skill that fits. The **+** menu of the chat gives a skill to any model.
+- **No extra rights.** A skill is only text for the model. Mehteran never runs the scripts of a skill.
+
+More in [Skills](../reference/skills.md).
+
+## Plugins
+
+Install a plugin in **Setup** → **Plugins**. Search the public directories of plugins for Claude Code and Codex, or give a repository on GitHub or a folder. Plugins of Antigravity work too.
+
+- **Look first.** You see what a plugin has before it is installed.
+- **Install only what you trust.** A plugin that runs a program on this computer can do everything that you can do.
+
+More in [Plugins](../reference/plugins.md).
+
+## Hooks
+
+A hook is a command that runs by itself, the same for every model. You find the hooks in **Setup** → **Hooks**.
+
+| When it runs | What it is good for |
+|---|---|
+| Before each message | Give the model the state of Git |
+| After the model changed files | Format the code, run the tests |
+| After each reply | A last check |
+
+- **When a check fails**, the model can correct its work, at most three times in one reply.
+- **Off until you allow it.** You first see the whole command. This also holds for a hook that a plugin brings. After a change, Mehteran asks you again.
+- **Your rights.** A hook can do everything that you can do on this computer.
+
+More in [Hooks](../reference/hooks.md).
+
+## See also
+
+- [Adding and finding](../reference/adding.md)
+- [Chat](chat.md)
+- [Local models and tools](local-models.md)

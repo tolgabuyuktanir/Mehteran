@@ -1,46 +1,93 @@
 # Build your own workflow
 
-Click **New workflow** and type a name. To change a template, click **⋯** → **Open in the visual editor** on its card: a built-in template opens as your own unsaved copy. Or describe the change in a sentence (see below).
+A workflow is a job written down as steps: read a document, ask a model, check the answer, save a file. You write the order once; Mehteran leads the steps each time you run it. You can describe a workflow in a sentence, draw it on a canvas, or start from one that is ready.
 
-## Start fast
+## Three ways to begin
+
+| You have | Begin with |
+|---|---|
+| An idea | Describe it in the box **What would you like to do?** |
+| A ready workflow that nearly fits | Change it: **Describe a change**, or the visual editor |
+| A clear picture of the steps | **New workflow** and the canvas |
+
+## Describe it in a sentence
+
+1. On the **Workflows** tab, write what you want in the box **What would you like to do?**
+2. Look at the ready workflows under your text. Up to three that fit show at once, without a model call. A click on one opens its run form.
+3. When none fits, click **Build the workflow**. The automatic choice of your installed tools writes it; the box names the model.
+4. While it works, **Transcript of the AI tool** shows live what the tool writes and does. **Stop** ends it.
+5. The workflow is saved and opens with the card **Here is what I built**. It shows each step with the instruction that the model wrote.
+
+On the card you can correct an instruction in place, or write one sentence and click **Change**. **Looks good** closes the card, and **Delete** removes the workflow. Nothing runs until you start it. A draft that does not pass the check opens in the editor with its problems.
+
+## Describe a change
+
+1. Open the workflow and its **Instructions** section. The box **Describe a change** is below the steps.
+2. Write what should change, for example "add a step at the end that lists the three key points". Click **Prepare the change**.
+3. Look at the changed workflow. New steps are marked **New**, changed steps **Changed**, and removed steps are named. Nothing is saved yet.
+4. Save it, or click **Discard** to keep the workflow as it was.
+
+- **Your own workflow:** **Save the change** saves it in place.
+- **A ready template:** the button is **Save as my copy**. The result is your own workflow; the template never changes.
+- **What you did not ask to change stays:** the model of each step, the wording and language of the instructions, and the layout of the canvas.
+- **A result with problems** is not offered. The box shows its problems.
+
+## Draw it on the canvas
+
+Click **New workflow** and type a name. To open a workflow that is there, choose **⋯** → **Open in the visual editor** on its card. A ready template opens as your own copy, which is not saved yet.
 
 The empty canvas offers three starters:
 
 - **Read a document → AI → Save**
 - **A text I type → AI → Save**
-- **What would you like to do?**: the box at the top of the Workflows tab. Write what you want. Up to three ready workflows that fit show under your text at once, without a model call; click one to open its run form. When none fits, click **Build the workflow**. The automatic choice of your installed tools writes it. While it works, the box shows **Transcript of the AI tool**: what the tool writes and does, live. **Stop** ends it. A draft that passes the check is saved and opens with **Here is what I built**: the steps with the instruction the model wrote for each, which you can edit in place, "Change: …" in one sentence, "Looks good" and "Delete". A draft with problems opens in the editor.
-- **Describe it, I will build it (editor)**: write what the workflow should do and choose a model. The model writes a first draft (one call, plus one repair call when the draft has problems). The draft opens in the editor unsaved. Check the instruction of every step before you run it.
+- **Describe it, I will build it:** write what the workflow should do and choose a model. It writes a first draft with one call, and one more when the draft has problems. The draft opens unsaved. Check the instruction of every step before you run it.
 
 ![The visual editor](../../assets/screens/en-editor.png)
 *The editor with a condition: the selected step's instruction and model are on the right.*
 
-## Describe a change
+### Work on the steps
 
-On a workflow's **Instructions** tab, the box **Describe a change** is below the steps. Write in your own words what should change, for example "add a step at the end that lists the three key points", and click **Prepare the change**. A model (the automatic choice of your installed tools; the box names it) writes the workflow again from its current file and your sentence. You see its transcript while it works.
+- **Add a step:** click a step type in the list on the left. When the list is folded, click **+ Add step** first. The new step is connected from the selected step. If it needs a model, it gets the model of the run form. [All step types](step-types.md)
+- **Edit a step:** select it. Its instruction and its model are in the side panel. **Advanced settings** has the retries, the time limit and the **Fallback model**.
+- **Undo** takes back the last change.
+- **The YAML tab** shows the same workflow as [a file](workflow-file.md). Changes on either side are checked in the same way.
 
-- The changed workflow shows first. New steps are marked **New**, changed steps **Changed**, and removed steps are named. Nothing is saved yet.
-- On your own workflow, **Save the change** saves it in place. On a built-in template, the button is **Save as my copy**: the result becomes your own workflow, and the template never changes. **Discard** keeps the workflow as it was.
-- A change keeps what you did not ask to change: every step keeps its model (also a second model that checks the first one), the existing instructions keep their language and wording, and the canvas keeps its layout.
-- A result that does not pass the check is not offered; the box shows its problems.
+### Problems and warnings
 
-## Edit on the canvas
+- **A problem** blocks running, for example an AI step without an instruction. You can keep such a workflow with **Save as draft**.
+- **A warning** does not block. It points at a step whose result nobody uses, or at a workflow that saves no file.
+- A click on either opens the field.
 
-- Click a step type in the palette to add it (a folded palette is one **+ Add step** button). It connects from the selected step and gets the run form's model input when it needs a model. **Undo** reverses it.
-- Select a step to edit it in the side panel: its instruction, its model, and under **Advanced settings** its retries, timeout and **Fallback model**.
-- **Problems** block running (for example an AI step without an instruction). **Warnings** do not: they point at a step whose result nobody uses, or a workflow with no export step. A click opens the field.
-- **Test this step** runs only the selected AI step, with your unsaved changes. The texts of the steps before it come from the last run, or from a sample text you paste. It makes one model call and saves nothing.
-- The **YAML** tab shows the same workflow as a file. Changes on either side are checked the same way.
+### Test one step
 
-## Connections and skills in a workflow
+**Test this step** runs only the selected AI step, with your unsaved changes. The texts of the steps before it come from the last run, or from a sample text that you paste. It makes one model call and saves nothing. A step with connections or skills cannot be tested alone.
 
-An AI step can read from your connections, for example search the web with Exa, and work as your skills say. Choose them in the editor, on the AI step, or ask for it in your own words. When you press **Start the run**, Mehteran names what is not here yet and asks once whether this workflow may read from its connections. The model changes nothing there. Allow only a workflow that you trust: a text that it works on could lead the model to send parts of it to one of these services.
+## Add what the workflow needs
 
-## Exact numbers with Python
+### Connections and skills
 
-The step **Run Python code** adds up tables, joins CSV and Excel files and draws charts, without a model. Ask for it in your own words (**Describe it, I will build it**), or write the code yourself. When you press **Start the run**, Mehteran names the Python packages that are missing, such as `pandas`, and installs them after you agree. The code runs in a sandbox: it sees copies of the files that you give it, and cannot reach the internet, other programs or your files. [Reference](https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/mehteran.md#python-code-steps).
+An AI step can read from your connections, for example search the web with Exa, and work as your skills say. Choose them on the AI step in the editor, or ask for them in your own words.
 
-In the **Chat** tab every model that can use tools runs Python too: attach a table and ask for a total or a chart. The chart stands under the reply, other files are there to download. When a Python package is missing, a card under the reply offers it; nothing is installed before you press **Install**.
+When you click **Start the run**, Mehteran names what is not here yet. It asks once whether this workflow may read from its connections. The model changes nothing there. Allow only a workflow that you trust: a text that it works on could lead the model to send parts of it to one of these services. More: [Connections and skills in AI steps](../reference/step-connections.md).
+
+### Exact numbers with Python
+
+The step **Run Python code** adds up tables, joins CSV and Excel files and draws charts, without a model. Ask for it in your own words, or write the code yourself.
+
+- **Missing packages**, such as `pandas`, are named when you click **Start the run**. Mehteran installs them after you agree.
+- **The sandbox:** the code sees copies of the files that you give it. It cannot reach the internet, other programs or your files.
+
+More: [Python code steps](../reference/python-steps.md). In a chat, models can use the same sandbox.
 
 ## Share and import
 
-**Share** downloads the workflow as one `<id>.mehteran.yaml` file, with your name as the author if you type one. **Import** (or a `.yaml` file dropped on the library) first shows a preview: the drawing, the inputs, the tools it needs and whether they are ready here, every instruction it sends to a model, and its problems. **Add to my workflows** imports it.
+- **Share** is in the **⋯** menu of the workflow's page. It downloads the workflow as one file, `<id>.mehteran.yaml`, with your name as the author if you type one. The file holds no password or key.
+- **Import** is beside the box **What would you like to do?** Choose a `.yaml` file, or give the web address of one. You can also drop the file on the page.
+
+Before anything is added, you see a preview: the drawing, the inputs, the tools that it needs and whether they are ready here. It also shows every instruction that goes to a model, and the problems. **Add to my workflows** adds it.
+
+## See also
+
+- [Step types](step-types.md)
+- [Run a workflow](../use/run-a-workflow.md)
+- [Building a workflow in the app](../reference/building-workflows.md): every detail

@@ -25,6 +25,7 @@ Son güncelleme: 2027-01-02 · Dal: `main`
   - Başvuru sayfalarında iki dilde 16 hareketli çizim (`scripts/docs_figures.py`); uygulamadaki kılavuz da gösterir. Mimari sayfası genişledi: bir mesajın yolu, süreçler, durumun yeri, erken bitişler, haklar. Güvenlik sayfasında komut kararının sırası.
   - Mehteran'la gelen 4 beceri, 2 eklenti ve 10 hazır kanca.
   - Belge sitesi yeniden düzenlendi: üst çubukta üç bölüm (Kılavuz, Nasıl çalışır?, Başvuru), çizimli bir ilk sayfa ve sürüm menüsü; 0.4.1 belgeleri sitenin içinde. Kaldırılan kitap çevirisi uygulamasını anlatan metinler belgelerden çıktı.
+- Belgeler baştan yazıldı (2 Ocak, 0.5.0'dan sonra): 67 sayfa, iki dilde, mimariye göre. Teknik bölüm bir isteğin yolunu izler; "İstek ve politika" ile "Model seçimi" yeni sayfalardır. Web sitesinde bir isteğin yolunu oynatan animasyon var; araçların sırasını ve ret nedenlerini `tests/test_mehteran_website.py` kodla karşılaştırır.
 
 ## Sırada
 

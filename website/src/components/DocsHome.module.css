@@ -30,6 +30,8 @@
 .news > div > a { font-size: .9rem; }
 .news ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 
+.request { margin-top: 24px; }
+.closer { font-size: 1.35rem; margin-top: 44px !important; }
 .figures { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 28px; margin-top: 24px; align-items: start; }
 .choices button { display: block; width: 100%; padding: 11px 14px; text-align: start; font: inherit; color: var(--ink); background: none; border: 0; border-inline-start: 3px solid var(--line); cursor: pointer; }
 .choices button span { display: block; font-size: .85rem; line-height: 1.45; color: var(--muted); }
