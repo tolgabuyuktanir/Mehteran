@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from mehteran import i18n
+from mehteran import codex_acp, i18n
 from mehteran.engine import Engine
 from mehteran.request import Request
 
@@ -30,7 +30,8 @@ EXAMPLES = {
 def asked() -> dict:
     """{example: {"order": the models that can do the work, best first, "refused": {tool: {language: reason}}}}"""
     out: dict = {}
-    with tempfile.TemporaryDirectory() as tmp:
+    # as if Codex's bridge were installed: the page must not depend on this computer
+    with tempfile.TemporaryDirectory() as tmp, mock.patch.object(codex_acp, "ready", return_value=True):
         engine = Engine(Path(tmp))
         engine.tool_states = lambda: TOOLS
         for name, (request, limited) in EXAMPLES.items():
