@@ -29,8 +29,8 @@ inputs:
     required: false
     label: {tr: "Soru dosyası", en: "Questions file"}
     description:
-      tr: "İsteğe bağlı. Yapıştırmak yerine bir dosya ya da fotoğraf yükleyin."
-      en: "Optional. A file or a photo instead of pasted text."
+      tr: "Yapıştırmak yerine bir dosya ya da fotoğraf yükleyin."
+      en: "A file or a photo instead of pasted text."
     formats: [pdf, docx, md, txt, csv, xlsx, png, jpg, jpeg]
   - id: subject
     type: text
@@ -38,8 +38,8 @@ inputs:
     default: ""
     label: {tr: "Ders ve düzey", en: "Subject and level"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'SAT matematik' ya da '8. sınıf fen'."
-      en: "Optional. For example: 'SAT math' or 'grade 8 science'."
+      tr: "Örnek: 'SAT matematik' ya da '8. sınıf fen'."
+      en: "For example: 'SAT math' or 'grade 8 science'."
   - id: student_work
     type: text
     multiline: true
@@ -47,16 +47,16 @@ inputs:
     default: ""
     label: {tr: "Öğrencinin cevapları", en: "Student's answers"}
     description:
-      tr: "İsteğe bağlı. Öğrencinin seçtiği cevap ve nasıl düşündüğü."
-      en: "Optional. The answer the student gave and how they thought."
+      tr: "Öğrencinin seçtiği cevap ve nasıl düşündüğü."
+      en: "The answer the student gave and how they thought."
   - id: reference_questions
     type: file
     required: false
     multiple: true
     label: {tr: "Örnek sorular (dosya)", en: "Example questions (files)"}
     description:
-      tr: "İsteğe bağlı. Yeni sorular bunların tarzında yazılır ama kopyalanmaz; tarama ve fotoğraf da olur."
-      en: "Optional. New questions follow their style but never copy them; scans and photos work too."
+      tr: "Yeni sorular bunların tarzında yazılır ama kopyalanmaz; tarama ve fotoğraf da olur."
+      en: "New questions follow their style but never copy them; scans and photos work too."
     formats: [pdf, docx, md, txt, png, jpg, jpeg]
   - id: reference_text
     type: text
@@ -65,8 +65,8 @@ inputs:
     default: ""
     label: {tr: "Örnek sorular (metin)", en: "Example questions (text)"}
     description:
-      tr: "İsteğe bağlı. Bir ya da birkaç örnek soruyu, varsa cevabıyla, buraya yapıştırın."
-      en: "Optional. Paste one or more example questions here, with their answers if you have them."
+      tr: "Bir ya da birkaç örnek soruyu, varsa cevabıyla, buraya yapıştırın."
+      en: "Paste one or more example questions here, with their answers if you have them."
   - id: generation_mode
     type: choice
     label: {tr: "Yeni soruların biçimi", en: "Kind of new questions"}

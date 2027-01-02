@@ -35,8 +35,8 @@ inputs:
     default: ""
     label: {tr: Endişeleriniz, en: Your concerns}
     description:
-      tr: "İsteğe bağlı. Örnek: 'Aynı alanda başka müşterilerle çalışmaya devam edeceğiz.'"
-      en: "Optional. For example: 'We will keep working with other clients in the same field.'"
+      tr: "Örnek: 'Aynı alanda başka müşterilerle çalışmaya devam edeceğiz.'"
+      en: "For example: 'We will keep working with other clients in the same field.'"
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

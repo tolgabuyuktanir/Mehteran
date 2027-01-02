@@ -28,8 +28,8 @@ inputs:
     default: ""
     label: {tr: "Raporun okuru", en: "Report readers"}
     description:
-      tr: "İsteğe bağlı: örnek 'yönetici', 'müşteri'."
-      en: "Optional: for example 'my manager', 'a client'."
+      tr: "Örnek 'yönetici', 'müşteri'."
+      en: "For example 'my manager', 'a client'."
   - id: layout
     type: choice
     label: {tr: "Düzen", en: "Layout"}

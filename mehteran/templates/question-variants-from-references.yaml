@@ -21,8 +21,8 @@ inputs:
     multiple: true
     label: {tr: "Örnek sorular (dosya)", en: "Example questions (files)"}
     description:
-      tr: "İsteğe bağlı: örnek alınacak sorular; taranmış sayfa ya da fotoğraf da olur."
-      en: "Optional: the questions to model the new ones on; scans and photos work too."
+      tr: "Örnek alınacak sorular; taranmış sayfa ya da fotoğraf da olur."
+      en: "The questions to model the new ones on; scans and photos work too."
     formats: [pdf, docx, md, txt, png, jpg, jpeg]
   - id: reference_text
     type: text
@@ -31,8 +31,8 @@ inputs:
     default: ""
     label: {tr: "Ya da örnek soruları yapıştırın", en: "Or paste example questions"}
     description:
-      tr: "İsteğe bağlı: bir ya da birkaç soru, varsa cevaplarıyla."
-      en: "Optional: one or more questions, with their answers if you have them."
+      tr: "Bir ya da birkaç soru, varsa cevaplarıyla."
+      en: "One or more questions, with their answers if you have them."
   - id: generation_mode
     type: choice
     label: {tr: "Yeni soruların türü", en: "Kind of new questions"}

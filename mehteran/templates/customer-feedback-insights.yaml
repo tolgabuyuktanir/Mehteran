@@ -37,7 +37,7 @@ inputs:
     type: text
     required: false
     default: ""
-    label: {tr: "Ürün ya da hizmet (isteğe bağlı)", en: "Product or service (optional)"}
+    label: {tr: "Ürün ya da hizmet", en: "Product or service"}
     description:
       tr: "Örnek: 'mobil bankacılık uygulaması'."
       en: "For example: 'mobile banking app'."

@@ -30,8 +30,8 @@ inputs:
     required: false
     label: {tr: "E-posta dosyası", en: "Email file"}
     description:
-      tr: "İsteğe bağlı. Yapıştırmak yerine bir dosya ya da ekran görüntüsü yükleyin."
-      en: "Optional. A file or a screenshot instead of pasted text."
+      tr: "Yapıştırmak yerine bir dosya ya da ekran görüntüsü yükleyin."
+      en: "A file or a screenshot instead of pasted text."
     formats: [pdf, docx, md, txt, png, jpg, jpeg]
   - id: intent
     type: text

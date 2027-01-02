@@ -29,8 +29,8 @@ inputs:
     required: false
     label: {tr: "Soru dosyası", en: "Question file"}
     description:
-      tr: "İsteğe bağlı. Soruyu içeren bir PDF, Word, metin dosyası ya da fotoğraf."
-      en: "Optional. A PDF, Word or text file, or a photo, that contains the question."
+      tr: "Soruyu içeren bir PDF, Word, metin dosyası ya da fotoğraf."
+      en: "A PDF, Word or text file, or a photo, that contains the question."
     formats: [pdf, docx, md, txt, png, jpg, jpeg]
   - id: language
     type: language

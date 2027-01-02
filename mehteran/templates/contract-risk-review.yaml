@@ -36,7 +36,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: Özel endişeler (isteğe bağlı), en: Specific concerns (optional)}
+    label: {tr: Özel endişeler, en: Specific concerns}
     description:
       tr: "Örnek: 'Ödeme gecikmesi ve fikrî mülkiyet bizim için önemli.'"
       en: "For example: 'Late payment and intellectual property matter most to us.'"

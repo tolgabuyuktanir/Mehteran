@@ -32,8 +32,8 @@ inputs:
     default: ""
     label: {tr: Ek not, en: Extra note}
     description:
-      tr: "İsteğe bağlı. Örnek: 'Yalnızca teknik bölüm teklife dahil; mali teklif ayrı.'"
-      en: "Optional. For example: 'Only the technical part is in this proposal; the price offer is separate.'"
+      tr: "Örnek: 'Yalnızca teknik bölüm teklife dahil; mali teklif ayrı.'"
+      en: "For example: 'Only the technical part is in this proposal; the price offer is separate.'"
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

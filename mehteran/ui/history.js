@@ -471,10 +471,13 @@ function runExtras(source, id, fields, estimate) {
     const list = h("ul", {class: "file-list"});
     const note = h("p", {class: "small muted", "aria-live": "polite"});
     const accept = (target.spec.formats || INFO.file_formats).map((f) => "." + f).join(",");
-    const picker = h("input", {type: "file", multiple: true, accept, "aria-label": S("batch_files"), onchange: () => {
-      for (const f of picker.files) if (!chosen.some((c) => c.name === f.name && c.size === f.size)) chosen.push(f);
-      picker.value = "";
+    const add = (files) => {
+      for (const f of files) if (!chosen.some((c) => c.name === f.name && c.size === f.size)) chosen.push(f);
       draw();
+    };
+    const picker = h("input", {type: "file", multiple: true, accept, "aria-label": S("batch_files"), onchange: () => {
+      add(picker.files);
+      picker.value = "";
     }});
     const draw = () => {
       fill(list, chosen.map((f, i) => h("li", {}, h("span", {class: "file-name"}, f.name), h("span", {class: "small muted"}, fileSize(f.size)),
@@ -483,7 +486,7 @@ function runExtras(source, id, fields, estimate) {
       note.textContent = S("batch_summary", {count: chosen.length, max: 50, parallel: 2});
       if (estimate.setTimes) estimate.setTimes(on.checked ? Math.max(chosen.length, 1) : 1);
     };
-    const multi = h("div", {class: "multi-file batch-files", hidden: true}, filePicker(picker, true), list, note);
+    const multi = h("div", {class: "multi-file batch-files", hidden: true}, filePicker(picker, true, add), list, note);
     const single = $("input[type=file]", target.control);
     const on = h("input", {type: "checkbox", id: "batch-on", onchange: () => {
       multi.hidden = !on.checked;

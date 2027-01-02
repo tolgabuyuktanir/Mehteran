@@ -36,8 +36,8 @@ inputs:
     default: ""
     label: {tr: "Gönderen", en: "From"}
     description:
-      tr: "İsteğe bağlı; örnek: 'Ayşe Yılmaz, 4-B sınıf öğretmeni'."
-      en: "Optional, e.g. 'Ms Smith, class 4B teacher'."
+      tr: "Örnek: 'Ayşe Yılmaz, 4-B sınıf öğretmeni'."
+      en: "E.g. 'Ms Smith, class 4B teacher'."
   - id: recipient
     type: text
     multiline: true
@@ -45,8 +45,8 @@ inputs:
     default: ""
     label: {tr: "Hitap", en: "Greeting"}
     description:
-      tr: "İsteğe bağlı; örnek: 'Sayın veliler'."
-      en: "Optional, e.g. 'Dear parents'."
+      tr: "Örnek: 'Sayın veliler'."
+      en: "E.g. 'Dear parents'."
   - id: tone
     type: choice
     label: {tr: "Üslup", en: "Tone"}

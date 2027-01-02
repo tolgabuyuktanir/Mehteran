@@ -29,8 +29,8 @@ inputs:
     default: ""
     label: {tr: Şirket bilgisi, en: About your company}
     description:
-      tr: "İsteğe bağlı; örnek: ürün, iade politikası, cevaplardaki üslup."
-      en: "Optional, e.g. the product, the return policy, the tone of replies."
+      tr: "Örnek: ürün, iade politikası, cevaplardaki üslup."
+      en: "E.g. the product, the return policy, the tone of replies."
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

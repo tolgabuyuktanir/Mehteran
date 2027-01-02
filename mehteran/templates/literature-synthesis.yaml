@@ -35,8 +35,8 @@ inputs:
     multiline: true
     label: {tr: Araştırma sorusu, en: Research question}
     description:
-      tr: "İsteğe bağlı. Örnek: 'Uzaktan çalışma verimliliği nasıl etkiliyor?'"
-      en: "Optional. For example: 'How does remote work affect productivity?'"
+      tr: "Örnek: 'Uzaktan çalışma verimliliği nasıl etkiliyor?'"
+      en: "For example: 'How does remote work affect productivity?'"
     required: false
     default:
       tr: "Bu çalışmaların ortak araştırma sorusu (çalışmalardan çıkarın)"

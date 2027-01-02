@@ -5,7 +5,7 @@ A workflow does a job in steps that are set once: read a document, ask a model, 
 ## Start a run
 
 1. Open the **Workflows** tab, find a workflow and click **Open**.
-2. Fill in the inputs: upload the file, type the text, choose the output language. **Same as last time** fills in the values of your last run, but never files or anything like a password.
+2. Fill in the inputs: choose the file or drag it onto its field, type the text, choose the output language. What the run needs stands first; you can leave the fields under **Optional** as they are. **Same as last time** fills in the values of your last run, but never files or anything like a password.
 3. To change the models, open **Options**. Otherwise they are chosen automatically, in your order.
 4. Read the line beside **Start the run**: the number of model calls and the tools.
 5. Click **Start the run**. The run opens in the **Runs** tab, and you see each step live.

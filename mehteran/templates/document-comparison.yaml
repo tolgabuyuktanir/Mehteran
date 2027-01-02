@@ -39,7 +39,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: Amaç ve ölçütler (isteğe bağlı), en: Purpose and criteria (optional)}
+    label: {tr: Amaç ve ölçütler, en: Purpose and criteria}
     description:
       tr: "Örnek: 'Yeni sürümde bizim için riskli bir değişiklik var mı?' ya da 'fiyat, teslim süresi, garanti'."
       en: "For example: 'Is there a change in the new version that is risky for us?' or 'price, delivery time, warranty'."

@@ -42,8 +42,8 @@ inputs:
     multiple: true
     label: {tr: "Örnek sorular (dosya)", en: "Example questions (files)"}
     description:
-      tr: "İsteğe bağlı. Örnek alınacak sorular; PDF, Word, metin ya da fotoğraf. Kopyalanmaz, yalnızca tarzı alınır."
-      en: "Optional. Questions to model the new ones on; PDF, Word, text or photos. They are not copied, only their style is used."
+      tr: "Örnek alınacak sorular; PDF, Word, metin ya da fotoğraf. Kopyalanmaz, yalnızca tarzı alınır."
+      en: "Questions to model the new ones on; PDF, Word, text or photos. They are not copied, only their style is used."
     formats: [pdf, docx, md, txt, png, jpg, jpeg]
   - id: reference_text
     type: text
@@ -52,11 +52,12 @@ inputs:
     default: ""
     label: {tr: "Örnek sorular (yapıştır)", en: "Example questions (paste)"}
     description:
-      tr: "İsteğe bağlı. Bir ya da birkaç örnek soruyu (varsa cevabıyla) buraya yapıştırın."
-      en: "Optional. Paste one or more example questions here (with their answers, if you have them)."
+      tr: "Bir ya da birkaç örnek soruyu (varsa cevabıyla) buraya yapıştırın."
+      en: "Paste one or more example questions here (with their answers, if you have them)."
   - id: generation_mode
     type: choice
     label: {tr: "Örneklerden farkı", en: "How new ones differ"}
+    required: false
     options:
       - {value: similar, label: {tr: "Benzer (aynı beceri, zorluk ve biçim; yeni sayılar ve bağlam)", en: "Similar (same skill, difficulty and format; new numbers and context)"}}
       - {value: new_scenario, label: {tr: "Yeni senaryo (aynı beceri, tamamen farklı bir gerçek hayat bağlamı)", en: "New scenario (same skill in a different real-world context)"}}

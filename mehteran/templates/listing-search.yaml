@@ -49,8 +49,8 @@ inputs:
     default: ""
     label: {tr: "Bütçe", en: "Budget"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'en fazla 8.000.000 TL' ya da 'aylık en fazla 35.000 TL'."
-      en: "Optional. For example: 'at most 8,000,000 TL' or 'at most 35,000 TL a month'."
+      tr: "Örnek: 'en fazla 8.000.000 TL' ya da 'aylık en fazla 35.000 TL'."
+      en: "For example: 'at most 8,000,000 TL' or 'at most 35,000 TL a month'."
   - id: sites
     type: text
     multiline: true

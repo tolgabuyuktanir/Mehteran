@@ -32,7 +32,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: Notunuz (isteğe bağlı), en: Your note (optional)}
+    label: {tr: Notunuz, en: Your note}
     description:
       tr: "Örnek: kariyer değişikliği ya da özgeçmişte yazmayan ama doğru bir deneyim."
       en: "For example: a career change, or true experience that is not in the CV yet."

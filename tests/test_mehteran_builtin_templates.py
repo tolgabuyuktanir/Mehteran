@@ -65,6 +65,8 @@ class BuiltinTemplateTests(HomeCase):
                 self.assertTrue(3 <= len(wf.nodes) <= 10, len(wf.nodes))
                 for input_id, spec in wf.inputs.items():
                     self.assertTrue(localized_ok(spec.get("label")), f"input {input_id} needs a tr and en label")
+                    for text in [*spec["label"].values(), *(spec.get("description") or {}).values()]:  # the run form says it
+                        self.assertNotRegex(text, r"(?i)^(optional|[iİ]steğe bağlı)\b|\((optional|isteğe bağlı)\)", f"input {input_id}")
                 language = wf.inputs.get("language")
                 self.assertIsNotNone(language, "a report language input")
                 self.assertEqual(language["type"], "language")  # every language of the registry; no options

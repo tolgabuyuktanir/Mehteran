@@ -49,8 +49,8 @@ inputs:
     default: ""
     label: {tr: "Hedefler", en: "Goals"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'Kimyada zayıfım, daha çok zaman ver.'"
-      en: "Optional. For example: 'I am weak in chemistry, give it more time.'"
+      tr: "Örnek: 'Kimyada zayıfım, daha çok zaman ver.'"
+      en: "For example: 'I am weak in chemistry, give it more time.'"
   - id: language
     type: language
     label: {tr: Plan dili, en: Plan language}

@@ -25,8 +25,8 @@ inputs:
     required: false
     label: {tr: "Sözlük dosyası", en: "Glossary file"}
     description:
-      tr: "İsteğe bağlı. İki sütunlu bir tablo: kaynak terim ve karşılığı."
-      en: "Optional. A table with two columns: the source term and its translation."
+      tr: "İki sütunlu bir tablo: kaynak terim ve karşılığı."
+      en: "A table with two columns: the source term and its translation."
     formats: [csv, tsv, xlsx, md, txt, docx]
   - id: glossary_text
     type: text
@@ -35,16 +35,16 @@ inputs:
     default: ""
     label: {tr: "Terim listesi", en: "Term list"}
     description:
-      tr: "İsteğe bağlı. Satır başına bir terim, örneğin 'Purchaser = Alıcı'."
-      en: "Optional. One term per line, for example 'Purchaser = Alıcı'."
+      tr: "Satır başına bir terim, örneğin 'Purchaser = Alıcı'."
+      en: "One term per line, for example 'Purchaser = Alıcı'."
   - id: style
     type: text
     required: false
     default: ""
     label: {tr: "Üslup", en: "Style"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'resmî', 'sen dili' ya da 'Britanya İngilizcesi'."
-      en: "Optional. For example: 'formal', 'informal you' or 'British English'."
+      tr: "Örnek: 'resmî', 'sen dili' ya da 'Britanya İngilizcesi'."
+      en: "For example: 'formal', 'informal you' or 'British English'."
   - id: language
     type: language
     label: {tr: "Hedef dil", en: "Target language"}

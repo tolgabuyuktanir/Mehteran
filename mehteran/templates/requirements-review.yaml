@@ -27,8 +27,8 @@ inputs:
     default: ""
     label: {tr: Ürün ve kullanıcılar, en: Product and users}
     description:
-      tr: "İsteğe bağlı; örnek: 'Hastane randevu sistemi; kullanıcılar hastalar ve sekreterler.'"
-      en: "Optional, e.g. 'A hospital appointment system; the users are patients and receptionists.'"
+      tr: "Örnek: 'Hastane randevu sistemi; kullanıcılar hastalar ve sekreterler.'"
+      en: "E.g. 'A hospital appointment system; the users are patients and receptionists.'"
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

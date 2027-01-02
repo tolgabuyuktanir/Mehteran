@@ -28,7 +28,7 @@ inputs:
   - id: code_file
     type: file
     required: false
-    label: {tr: "Kod dosyası (isteğe bağlı)", en: "Code file (optional)"}
+    label: {tr: "Kod dosyası", en: "Code file"}
     description:
       tr: "Yapıştırmak yerine bir dosya da yükleyebilirsiniz."
       en: "You can upload a file instead of pasting the code."
@@ -38,7 +38,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: "Odak (isteğe bağlı)", en: "Focus (optional)"}
+    label: {tr: "Odak", en: "Focus"}
     description:
       tr: "Örnek: 'güvenlik' ya da 'okunabilirlik'."
       en: "For example: 'security' or 'readability'."

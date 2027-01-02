@@ -90,7 +90,7 @@ An input is one field of the run form.
 | `id` | an id | needed | all | The name in `{{inputs.<id>}}` |
 | `type` | see below | needed | all | The kind of field |
 | `label`, `description` | a text or `{tr, en}` | none | all | The texts of the field |
-| `required` | `true`, `false` | `true` | all | May a run start without it? |
+| `required` | `true`, `false` | `true` | all | May a run start without it? With `false`, the run form shows the field under "Optional", so its texts need not say it |
 | `default` | depends on the type | none | all but `file` | The value at the start |
 | `formats` | a list of file types | all | `file` | The files that the field accepts |
 | `multiple` | `true`, `false` | `false` | `file`, `url` | Several files or addresses |

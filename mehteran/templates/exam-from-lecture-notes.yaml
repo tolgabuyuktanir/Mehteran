@@ -26,8 +26,8 @@ inputs:
     default: ""
     label: {tr: "Öğrenci düzeyi", en: "Student level"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'lise 10. sınıf'."
-      en: "Optional. For example: 'grade 10'."
+      tr: "Örnek: 'lise 10. sınıf'."
+      en: "For example: 'grade 10'."
   - id: count
     type: text
     required: false
@@ -40,8 +40,8 @@ inputs:
     multiple: true
     label: {tr: "Örnek sorular (dosya)", en: "Example questions (files)"}
     description:
-      tr: "İsteğe bağlı. Yeni sorular bunların tarzında yazılır ama kopyalanmaz; tarama ve fotoğraf da olur."
-      en: "Optional. New questions follow their style but never copy them; scans and photos work too."
+      tr: "Yeni sorular bunların tarzında yazılır ama kopyalanmaz; tarama ve fotoğraf da olur."
+      en: "New questions follow their style but never copy them; scans and photos work too."
     formats: [pdf, docx, md, txt, png, jpg, jpeg]
   - id: reference_text
     type: text
@@ -50,14 +50,15 @@ inputs:
     default: ""
     label: {tr: "Örnek sorular (metin)", en: "Example questions (text)"}
     description:
-      tr: "İsteğe bağlı. Bir ya da birkaç örnek soruyu, varsa cevabıyla, buraya yapıştırın."
-      en: "Optional. Paste one or more example questions here, with their answers if you have them."
+      tr: "Bir ya da birkaç örnek soruyu, varsa cevabıyla, buraya yapıştırın."
+      en: "Paste one or more example questions here, with their answers if you have them."
   - id: generation_mode
     type: choice
     label: {tr: "Örneklere benzerlik", en: "Likeness to the examples"}
     description:
       tr: "Örnek soru verdiyseniz yeni soruların onlara ne kadar benzeyeceği."
       en: "If you gave example questions: how close the new ones stay to them."
+    required: false
     options:
       - {value: similar, label: {tr: "Benzer (aynı beceri, yeni sayılar ve bağlam)", en: "Similar (same skill, new numbers and context)"}}
       - {value: new_scenario, label: {tr: "Yeni senaryo (aynı beceri, başka bir gerçek hayat bağlamı)", en: "New scenario (same skill, another real-life setting)"}}

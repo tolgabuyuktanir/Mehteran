@@ -27,7 +27,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: Örnek satırlar (isteğe bağlı), en: Sample rows (optional)}
+    label: {tr: Örnek satırlar, en: Sample rows}
     description:
       tr: >-
         Veri setinden başlık satırıyla birkaç satır yapıştırın. Boş bırakırsanız yalnızca belgenin kendi
@@ -40,7 +40,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: Amaç (isteğe bağlı), en: Purpose (optional)}
+    label: {tr: Amaç, en: Purpose}
     description:
       tr: "Örnek: 'Veri seti açık erişimli bir depoya yüklenecek.' veya 'Ekip içinde yeniden kullanım.'"
       en: "For example: 'The dataset will be deposited in an open repository.' or 'Reuse within the team.'"

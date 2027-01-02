@@ -51,8 +51,8 @@ inputs:
     default: ""
     label: {tr: "Odak ve okur", en: "Focus and readers"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'İhracatçı bir KOBİ için: kur, faiz ve enerji fiyatları'."
-      en: "Optional. For example: 'For an exporting small business: exchange rates, interest rates and energy prices'."
+      tr: "Örnek: 'İhracatçı bir KOBİ için: kur, faiz ve enerji fiyatları'."
+      en: "For example: 'For an exporting small business: exchange rates, interest rates and energy prices'."
   - id: pdf
     type: choice
     label: {tr: "PDF de olsun mu?", en: "Also make a PDF?"}

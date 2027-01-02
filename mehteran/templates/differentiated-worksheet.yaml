@@ -43,7 +43,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: "Soru türü (isteğe bağlı)", en: "Question type (optional)"}
+    label: {tr: "Soru türü", en: "Question type"}
     description:
       tr: "Örnek: 'boşluk doldurma ve kısa cevap'."
       en: "For example: 'fill in the blank and short answer'."

@@ -1253,17 +1253,58 @@ function localServerForm(data, save) {
 
 // The browser's own file button cannot be translated: a button of the page opens the real file input, which stays
 // in the page (out of sight, not in the tab order) for the form, its "required" check and the file list.
-function filePicker(input, multiple) {
+// With take(files), the button stands in an area where files can be dropped too, and a chosen file can be removed.
+function filePicker(input, multiple, take) {
   input.classList.add("file-native");
   input.tabIndex = -1;
   input.setAttribute("aria-hidden", "true");
-  const chosen = h("span", {class: "small muted file-chosen"}, S("no_file_chosen"));
-  input.addEventListener("change", () => {
-    if (!multiple) chosen.textContent = input.files[0] ? input.files[0].name : S("no_file_chosen");
-  });
   const button = h("button", {type: "button", class: "btn", onclick: () => input.click()}, "📎 " + S(multiple ? "choose_files" : "choose_file"));
   if (input.id) button.id = input.id + "-button";
-  return h("span", {class: "file-pick"}, input, button, multiple ? null : chosen);
+  const chosen = multiple ? null : h("span", {class: "small muted file-chosen", "aria-live": "polite"});
+  const clear = take && !multiple ? h("button", {type: "button", class: "icon-btn danger", title: S("remove"), onclick: () => {
+    input.value = "";
+    input.dispatchEvent(new Event("change"));
+    button.focus();
+  }}, "✕") : null;
+  const pick = h("span", {class: "file-pick"}, input, button, take ? h("span", {class: "small muted file-hint"}, S("drop_here")) : null, chosen, clear);
+  const draw = () => {
+    const file = input.files[0];
+    pick.classList.toggle("has-file", Boolean(file));
+    chosen.textContent = file ? (take ? `${file.name} · ${fileSize(file.size)}` : file.name) : take ? "" : S("no_file_chosen");
+    if (!clear) return;
+    clear.hidden = !file;
+    if (file) clear.setAttribute("aria-label", `${S("remove")}: ${file.name}`);
+  };
+  if (!multiple) {
+    input.addEventListener("change", draw);
+    draw();
+  }
+  if (take) takeDrops(pick, input, multiple, take);
+  return pick;
+}
+
+const dragsFiles = (e) => [...(e.dataTransfer.items || [])].some((i) => i.kind === "file");
+
+// Files dropped on a file field. The file window offers only the field's types (input.accept); a drop is checked here.
+function takeDrops(zone, input, multiple, take) {
+  zone.classList.add("drop-zone");
+  zone.addEventListener("dragover", (e) => {
+    if (!dragsFiles(e)) return;
+    e.preventDefault();
+    zone.classList.add("drop-on");
+  });
+  zone.addEventListener("dragleave", (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove("drop-on"); });
+  zone.addEventListener("drop", (e) => {
+    zone.classList.remove("drop-on");
+    const files = [...(e.dataTransfer.files || [])];
+    if (!files.length) return;
+    e.preventDefault();
+    if (!multiple && files.length > 1) return toast(S("drop_one_file"), true);
+    const types = input.accept.split(",").filter(Boolean);
+    const wrong = types.length && files.find((f) => !types.some((type) => f.name.toLowerCase().endsWith(type)));
+    if (wrong) return toast(S("drop_wrong_type", {name: wrong.name, formats: types.map((type) => type.slice(1)).join(", ")}), true);
+    take(files);
+  });
 }
 
 // The sample document (ui/sample-<lang>.md, Turkish or English) put into a file field as if the user had chosen it.
@@ -1305,7 +1346,7 @@ function multiFileField(spec, accept) {
     note.textContent = S("files_summary", {count: chosen.length, max: INFO.max_files, size: fileSize(total()), limit: INFO.files_limit_mb});
     note.className = "small " + (wrap.check() && chosen.length ? "warn-text" : "muted");
   };
-  const wrap = h("div", {class: "multi-file"}, filePicker(picker, true), list, note);
+  const wrap = h("div", {class: "multi-file"}, filePicker(picker, true, (files) => wrap.add(files)), list, note);
   wrap.read = () => chosen.slice();
   wrap.add = (files) => {
     for (const f of files) if (!chosen.some((c) => c.name === f.name && c.size === f.size)) chosen.push(f);
@@ -1379,7 +1420,43 @@ function openRun(source, id) {
   go(`workflows/${source}/${id}/run`);
 }
 
-// The run form of the Run section: the inputs on the left; the estimate and "Start the run" beside them.
+// The two parts of the run form, each in the workflow's own order: what the run needs, and what may stay as it is.
+// A workflow that takes its text "pasted or as a file" can require neither of the two. When no input with content is
+// required, such pairs at the start are what the run is about: they stand in the first part, with "or" between them
+// (pairs: the second field of each). Without a pair, the first long texts and files stand there, marked as optional.
+function runFormParts(fields) {
+  const optional = (f) => f.spec.required === false;
+  const long = (f) => f && (f.spec.type === "file" || (f.spec.type === "text" && f.spec.multiline));
+  const rest = fields.filter(optional), pairs = new Set();
+  let taken = 0;
+  if (!fields.some((f) => !optional(f) && ["file", "text", "url"].includes(f.spec.type))) {
+    const isPair = (a, b) => long(a) && long(b) && (a.spec.type === "file") !== (b.spec.type === "file") && fields.indexOf(b) === fields.indexOf(a) + 1;
+    for (; isPair(rest[taken], rest[taken + 1]); taken += 2) pairs.add(rest[taken + 1]);
+    if (!taken) while (long(rest[taken])) taken++;
+  }
+  const later = new Set(rest.slice(taken));
+  return {main: fields.filter((f) => !later.has(f)), later: [...later], pairs};
+}
+
+// The rows of one part: short fields that follow each other (a choice, a language, one line of text) stand side by side.
+function runFormRows(fields, pairs) {
+  const rows = [];
+  let side = null;
+  for (const f of fields) {
+    const {type, multiline} = f.spec;
+    if (type === "choice" || type === "language" || (type === "text" && !multiline)) {
+      if (!side) rows.push(side = h("div", {class: "run-side"}));
+      side.appendChild(f.row);
+      continue;
+    }
+    side = null;
+    if (pairs && pairs.has(f)) rows.push(h("p", {class: "run-or small muted"}, S("or_between")));
+    rows.push(f.row);
+  }
+  return rows;
+}
+
+// The run form of the Run section: the inputs in two parts (runFormParts), the options, and "Start the run" at the end.
 function runForm(tpl, source, id, priorRun) {
   const fields = [];
   for (const spec of tpl.input_specs) {
@@ -1389,7 +1466,7 @@ function runForm(tpl, source, id, priorRun) {
       if (spec.multiple) control = multiFileField(spec, accept);
       else {
         const input = h("input", {type: "file", accept, required: spec.required !== false});
-        control = filePicker(input, false);
+        control = filePicker(input, false, ([file]) => putFile(input, file));
         control.read = () => input.files[0];
         control.add = ([file]) => putFile(input, file);
         if (state.sampleRun) {  // "Try with a sample document": the first file field gets the sample
@@ -1432,9 +1509,12 @@ function runForm(tpl, source, id, priorRun) {
     if (control.tagName === "DIV") control.setAttribute("aria-label", L(spec.label) || spec.id);
     fields.push({spec, control, row: h("div", {class: "stack run-field"},
       h(target ? "label" : "span", {class: "fld-label", for: target ? fid : null},
-        L(spec.label) || spec.id, spec.required === false ? h("span", {class: "muted"}, " · " + S("optional")) : null),
+        L(spec.label) || spec.id),
       control, spec.description ? h("p", {class: "small muted"}, L(spec.description)) : null)});
   }
+  const {main, later, pairs} = runFormParts(fields.filter((f) => f.spec.type !== "provider"));
+  // The second part says "Optional" once; in the first part only a field that is not one of a pair says it itself.
+  if (!pairs.size) for (const f of main) if (f.spec.required === false) $(".fld-label", f.row).appendChild(h("span", {class: "muted"}, " · " + S("optional")));
   const lastRun = recallInputs(source, id);  // live.js: the values of the last run of this workflow
   // "Run again" on a run: its values are filled in at once (files are not: they are chosen again)
   const prefill = priorRun?.inputs;
@@ -1541,7 +1621,11 @@ function runForm(tpl, source, id, priorRun) {
       estimate.refresh(true);
       toast(S("last_filled"));
     }}, "↺ " + S("same_as_last")), h("span", {class: "small muted"}, S("same_as_last_hint"))) : null,
-    fields.length ? fields.filter((f) => f.spec.type !== "provider").map((f) => f.row) : h("p", {class: "muted"}, S("no_inputs")),
+    fields.length ? null : h("p", {class: "muted"}, S("no_inputs")),
+    main.length ? h("div", {class: "run-part"}, runFormRows(main, pairs)) : null,
+    later.length ? h("section", {class: "run-part", "aria-labelledby": "run-later"},
+      h("p", {class: "run-part-head"}, h("b", {id: "run-later"}, S("run_optional_title")), h("span", {class: "small muted"}, S("run_optional_hint"))),
+      runFormRows(later)) : null,
     // The options: the models (chosen by themselves; the line beside "Start" names them), a folder.
     h("details", {class: "run-models"}, h("summary", {}, h("b", {}, S("run_options_title")), h("span", {class: "small muted"}, S("run_options_hint"))),
       h("div", {class: "stack"}, everyStep, fields.filter((f) => f.spec.type === "provider").map((f) => f.row), privacy, extras)),
@@ -1549,6 +1633,12 @@ function runForm(tpl, source, id, priorRun) {
   // "Start" at the end of the form, with one line of what the run calls; the whole estimate under "Details".
   h("div", {class: "run-foot"}, h("div", {class: "run-start"}, submit, summary), status,
     h("details", {class: "run-more"}, h("summary", {class: "small"}, S("details")), estimate)));
+  // A file dropped beside a file field is not opened by the browser in place of the page: the form would be lost.
+  form.addEventListener("dragover", (e) => {
+    if (e.defaultPrevented || !dragsFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "none";
+  });
   // A changed value (another model, typed or chosen) gives a new estimate.
   for (const {spec, control} of fields) {
     if (!["provider", "choice"].includes(spec.type)) continue;

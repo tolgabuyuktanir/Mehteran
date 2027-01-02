@@ -50,7 +50,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: "Odak ve okur kitlesi (isteğe bağlı)", en: "Focus and readers (optional)"}
+    label: {tr: "Odak ve okur kitlesi", en: "Focus and readers"}
     description:
       tr: "Örnek: 'Yazılım ekibimiz için: yeni modeller, geliştirici araçları ve açık kaynak; yatırım haberleri ikinci planda'."
       en: "For example: 'For our software team: new models, developer tools and open source; funding news is secondary'."

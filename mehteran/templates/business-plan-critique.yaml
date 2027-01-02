@@ -27,7 +27,7 @@ inputs:
     multiline: true
     required: false
     default: ""
-    label: {tr: Bağlam (isteğe bağlı), en: Context (optional)}
+    label: {tr: Bağlam, en: Context}
     description:
       tr: "Örnek: 'Tohum aşaması, melek yatırımcılara gönderilecek.' veya 'Banka kredisi başvurusu.'"
       en: "For example: 'Seed stage, to be sent to angel investors.' or 'Bank loan application.'"

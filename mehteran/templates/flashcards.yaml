@@ -30,8 +30,8 @@ inputs:
     required: false
     label: {tr: "Not dosyası", en: "Notes file"}
     description:
-      tr: "İsteğe bağlı. Yapıştırmak yerine dosya yükleyebilirsiniz."
-      en: "Optional. A file instead of pasted text."
+      tr: "Yapıştırmak yerine dosya yükleyebilirsiniz."
+      en: "A file instead of pasted text."
     formats: [pdf, docx, pptx, epub, md, txt]
   - id: count
     type: choice
@@ -48,8 +48,8 @@ inputs:
     default: ""
     label: {tr: "Odak", en: "Focus"}
     description:
-      tr: "İsteğe bağlı. Örnek: 'yalnızca tanımlar' ya da 'tarihler ve isimler'."
-      en: "Optional. For example: 'definitions only' or 'dates and names'."
+      tr: "Örnek: 'yalnızca tanımlar' ya da 'tarihler ve isimler'."
+      en: "For example: 'definitions only' or 'dates and names'."
   - id: language
     type: language
     label: {tr: Kart dili, en: Card language}

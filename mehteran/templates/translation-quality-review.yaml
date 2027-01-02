@@ -32,8 +32,8 @@ inputs:
     default: ""
     label: {tr: Çeviri amacı ve terimler, en: Purpose and terms}
     description:
-      tr: "İsteğe bağlı. Örnek: hedef okur, metnin kullanım amacı, uyulması gereken terim karşılıkları."
-      en: "Optional. For example: the target readers, what the translation is for, required term equivalents."
+      tr: "Örnek: hedef okur, metnin kullanım amacı, uyulması gereken terim karşılıkları."
+      en: "For example: the target readers, what the translation is for, required term equivalents."
   - id: language
     type: language
     label: {tr: Rapor dili, en: Report language}

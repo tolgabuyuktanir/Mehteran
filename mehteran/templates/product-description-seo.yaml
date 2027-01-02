@@ -19,7 +19,7 @@ inputs:
     type: file
     required: false
     label: {tr: "Ürün bilgisi dosyası", en: "Product details file"}
-    description: {tr: "İsteğe bağlı; örnek: ürün listesi Excel'i ya da teknik özellik belgesi.", en: "Optional, e.g. a product list in Excel or a spec sheet."}
+    description: {tr: "Örnek: ürün listesi Excel'i ya da teknik özellik belgesi.", en: "E.g. a product list in Excel or a spec sheet."}
     formats: [csv, tsv, xlsx, pdf, docx, md, txt]
   - id: info
     type: text
@@ -43,8 +43,8 @@ inputs:
     default: ""
     label: {tr: "Kimler alacak", en: "Who buys it"}
     description:
-      tr: "İsteğe bağlı; örnek: 'koşmaya yeni başlayanlar'."
-      en: "Optional, e.g. 'first-time runners'."
+      tr: "Örnek: 'koşmaya yeni başlayanlar'."
+      en: "E.g. 'first-time runners'."
   - id: tone
     type: choice
     label: {tr: "Üslup", en: "Tone"}

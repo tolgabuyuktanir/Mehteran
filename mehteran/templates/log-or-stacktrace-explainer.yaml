@@ -29,8 +29,8 @@ inputs:
     required: false
     label: {tr: "Günlük dosyası", en: "Log file"}
     description:
-      tr: "İsteğe bağlı. Yapıştırmak yerine dosya yükleyebilirsiniz."
-      en: "Optional. A file instead of pasted text."
+      tr: "Yapıştırmak yerine dosya yükleyebilirsiniz."
+      en: "A file instead of pasted text."
     formats: [md, txt, pdf, docx]
   - id: context
     type: text
@@ -39,8 +39,8 @@ inputs:
     default: ""
     label: {tr: "Bağlam", en: "Context"}
     description:
-      tr: "İsteğe bağlı. Ne yapıyordunuz, ne bekliyordunuz; örneğin 'uygulamayı başlatırken, Python 3.12'."
-      en: "Optional. What you were doing and expected; for example 'starting the app, Python 3.12'."
+      tr: "Ne yapıyordunuz, ne bekliyordunuz; örneğin 'uygulamayı başlatırken, Python 3.12'."
+      en: "What you were doing and expected; for example 'starting the app, Python 3.12'."
   - id: language
     type: language
     label: {tr: Açıklama dili, en: Explanation language}

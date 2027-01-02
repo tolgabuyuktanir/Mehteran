@@ -344,7 +344,28 @@ dialog.drawer {
    calls and the whole estimate under "Details". Instructions: the steps in plain words. */
 .run-page { display: flex; flex-direction: column; gap: 12px; max-width: 720px; }
 .run-fields { display: flex; flex-direction: column; gap: 12px; }
-.run-field input[type=text], .run-field textarea, .run-field select, .run-field input[type=file] { width: 100%; }
+/* the inputs in two parts (app.js runFormParts): what the run needs, then what may stay as it is */
+.run-part { display: flex; flex-direction: column; gap: 18px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.run-part-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0; }
+.run-part .fld-label { color: var(--ink); }
+.run-part .fld-label .muted { font-weight: 400; }
+.run-part .run-field > p { margin: 0; }
+.run-part :is(input:not([type=checkbox], [type=file]), select, .lang-pick-btn) { min-height: var(--h-m); }
+@media (prefers-color-scheme: dark) { .run-part :is(input, select, textarea, .lang-pick-btn) { background-color: var(--bg); } }  /* a field is darker than its part */
+.run-side { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 18px 16px; align-items: start; }
+.run-side > .run-field:only-child:has(> input) { grid-column: 1 / -1; }  /* one line of text alone takes the row */
+.run-side .lang-pick { display: flex; }
+.run-side .lang-pick-btn { width: 100%; }
+.run-side .lang-pick-caret { margin-inline-start: auto; }
+.run-or { display: flex; align-items: center; gap: 12px; margin: -4px 0; }
+.run-or::before, .run-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+/* the browser draws a list's arrow on its very edge: our own stands where the text's padding ends */
+.run-form select {
+  appearance: none; padding-inline-end: 30px; background-repeat: no-repeat; background-position: right 10px center; background-size: 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23778193' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+}
+[dir="rtl"] .run-form select { background-position: left 10px center; }
+.run-field input[type=text], .run-field textarea, .run-field select { width: 100%; }
 .run-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 @media (min-width: 861px) and (min-height: 640px) {
   .run-foot:not(:has(.run-more[open], .notice)) {
@@ -558,6 +579,15 @@ dialog.drawer {
   clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .file-pick { position: relative; display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .file-chosen { overflow: hidden; text-overflow: ellipsis; max-width: 360px; white-space: nowrap; }
+/* a file field of the run form: files can be dropped on it; a chosen file fills it */
+.file-pick.drop-zone { display: flex; min-height: 64px; padding: 12px 14px; border: 1px dashed var(--edge); border-radius: var(--radius); background: var(--bg); }
+.file-pick.drop-zone.has-file { border-style: solid; flex-wrap: nowrap; }
+.file-pick.drop-zone.has-file .file-hint { display: none; }
+.file-pick.drop-zone .btn { flex: none; }
+.file-pick.drop-zone .file-chosen { flex: 1; min-width: 0; max-width: none; color: var(--ink); }
+.file-pick.drop-zone:not(.has-file) .file-chosen { display: none; }
+.file-pick.drop-zone.drop-on { border-color: var(--accent); border-style: dashed; background: var(--accent-soft); }
+@media (pointer: coarse) { .file-hint { display: none; } }  /* nothing to drag on a phone */
 dialog.confirm-dialog { width: min(520px, calc(100vw - 32px)); }
 dialog.confirm-dialog .layout-body { overflow-wrap: anywhere; }  /* long paths */
 .local-tool, .background-panel { overflow-wrap: anywhere; }  /* a folder's path */
@@ -1040,7 +1070,7 @@ dialog.draft-dialog { width: min(680px, calc(100vw - 32px)); }
 .flow-fold[open] > summary { margin-bottom: 12px; }
 .run-extras { padding-top: 10px; border-top: 1px solid var(--line); gap: 8px; }
 .run-extras input.mono { width: 100%; direction: ltr; }
-.run-schedule { gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.run-schedule { gap: 8px; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .run-schedule > p { margin: 0; }
 .sched-box { gap: 8px; }
 .sched-days { flex-wrap: wrap; gap: 6px 12px; }
@@ -1112,7 +1142,7 @@ pre.json-view { font: var(--t-ui)/1.55 var(--mono); white-space: pre-wrap; overf
 .model-raw input { flex: 1 1 auto; min-width: 0; font-size: var(--t-meta); }
 
 /* --- the run form's models: folded under one line --- */
-.run-models { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 0 12px; }
+.run-models { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 0 16px; }
 .run-models > summary { cursor: pointer; margin: 0; padding: 6px 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .run-models[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
 .run-models > .stack { padding-bottom: 14px; gap: 14px; }

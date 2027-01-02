@@ -34,8 +34,8 @@ inputs:
     default: ""
     label: {tr: Yazarların notu, en: Your notes}
     description:
-      tr: "İsteğe bağlı; örnek: derginin adı, yaptığınız ana değişiklikler, katılmadığınız yorumlar."
-      en: "Optional, e.g. the journal's name, the main changes you made, comments you disagree with."
+      tr: "Örnek: derginin adı, yaptığınız ana değişiklikler, katılmadığınız yorumlar."
+      en: "E.g. the journal's name, the main changes you made, comments you disagree with."
   - id: language
     type: language
     label: {tr: Mektup dili, en: Letter language}
