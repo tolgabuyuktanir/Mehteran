@@ -2,6 +2,8 @@
 
 Bu sayfa, birden çok modelin ve sohbetin birbirinin değişikliklerini kaybetmeden nasıl çalıştığını anlatır: klasöre kim yazabilir, değişiklikler nasıl birleşir, geri alma ne kaydeder ve çağrılar bir aracı nasıl bekler. Bunun ekranda gördüğünüz yanı [Takım](team.md) ve [Dosya değişikliklerini geri alma](undo.md) sayfalarındadır. Arkasındaki karar [0006](https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/decisions/0006-parallel-changes.md) numaralı kayıttır.
 
+Web sitesinin giriş sayfası bunun [bir kaydını oynatır](https://tolgabuyuktanir.github.io/Mehteran/tr/#parallel): aynı klasörde beş yazar ve yarıda durdurulan bir iş. Bir test, bu sayfada anlatılan koda ikisini de yeniden yaptırır ve sonucu karşılaştırır.
+
 **Mimarideki yeri:** Orkestrasyon; klasör kopyaları, geri alma günlüğü ve çağrı yerleri ([parçalar](architecture.md#parçalar)).
 
 | Parça | Kod |

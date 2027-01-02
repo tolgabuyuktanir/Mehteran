@@ -2,6 +2,8 @@
 
 This page describes how several models and chats work without losing each other's changes: who may write to a folder, how changes come together, what the undo records, and how calls wait for a tool. What you see of it is in [Team](team.md) and [Undo of file changes](undo.md). The decision behind it, in Turkish, is [0006](https://github.com/tolgabuyuktanir/Mehteran/blob/main/docs/decisions/0006-parallel-changes.md).
 
+The start page of the website [plays a recording of it](https://tolgabuyuktanir.github.io/Mehteran/#parallel): five writers in one folder, and a stop in the middle. A test lets the code on this page do both again and compares the result.
+
 **In the architecture:** Orchestration, the copies of a folder, the log of the undo and the places ([the parts](architecture.md#the-parts)).
 
 | Part | Code |

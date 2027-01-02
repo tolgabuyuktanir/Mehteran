@@ -3,6 +3,7 @@ import {useBaseUrlUtils} from "@docusaurus/useBaseUrl";
 import useBrokenLinks from "@docusaurus/useBrokenLinks";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import Layout from "@theme/Layout";
+import FolderPlayer from "../components/FolderPlayer";
 import ProductTour, {STOPS} from "../components/ProductTour";
 import RequestPlayer from "../components/RequestPlayer";
 
@@ -12,7 +13,7 @@ const DESCRIPTION = {
   tr: "Mehteran, zaten kullandığınız yapay zekâ araçlarını bilgisayarınızda bir araya getirir: Claude Code, Codex, Antigravity CLI ve yerel modeller. Hepsiyle tek bir sohbette konuşun, projelerinizi kendi klasörlerinizde yürütün, tekrarladığınız işi iş akışına çevirin. API faturası yok, kendi hesabı yok.",
 };
 
-const SECTIONS = ["start", "chat", "way", "features", "how", "tour", ...STOPS.map((stop) => `tour-${stop}`), "tools", "workflow-tour", "templates", "results", "privacy"];
+const SECTIONS = ["start", "chat", "way", "parallel", "features", "how", "tour", ...STOPS.map((stop) => `tour-${stop}`), "tools", "workflow-tour", "templates", "results", "privacy"];
 
 // The start page keeps its two languages side by side, so that a change of one shows the other to change.
 const useLocale = () => useDocusaurusContext().i18n.currentLocale;
@@ -175,6 +176,19 @@ export default function Home() {
               <Tr><p>Mehter, Osmanlı askerî bandosudur; Mehteran da yapay zekâ araçlarınızı böyle bir takım gibi yönetir. Hangi aracın çalışabileceğine, hangisinin başlayacağına ve kullanım sınırında hangisinin süreceğine sizin sıranız ve kurallarınız karar verir. <Link to="/docs/reference/architecture/">Mimariye bakın</Link></p></Tr>
             </div>
             <RequestPlayer lang={locale} />
+          </div>
+        </section>
+
+        <section className="band alt" id="parallel">
+          <div className="wrap">
+            <div className="section-head">
+              <span className="eyebrow"><En>Parallel work</En><Tr>Paralel çalışma</Tr></span>
+              <En><h2>They all write at once. Their lines come together.</h2></En>
+              <Tr><h2>Hepsi aynı anda yazar. Satırları birleşir.</h2></Tr>
+              <En><p>Several chats, and several models in one chat, can change the same folder. The first one works in the folder itself, and each of the others in a copy. When one has ended, its changes come into your folder line by line.</p></En>
+              <Tr><p>Birkaç sohbet, hatta tek bir sohbetteki birkaç model aynı klasörü değiştirebilir. İlki klasörün kendisinde, ötekilerin her biri bir kopyada çalışır. Biri bitirdiğinde değişiklikleri klasörünüze satır satır girer.</p></Tr>
+            </div>
+            <FolderPlayer lang={locale} />
           </div>
         </section>
         <section className="band" id="features">

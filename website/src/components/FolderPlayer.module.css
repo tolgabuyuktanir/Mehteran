@@ -1,0 +1,78 @@
+/* The stage of FolderPlayer.js. Its frame, its buttons and its text are those of RequestPlayer.module.css. */
+.stage { --lead: #f0bd6e; --codex: #7fa9ff; --antigravity: #6fd3a8; --ollama: #c9a4f7; --chat: #ff9c8a; --edge: color-mix(in srgb, var(--tide-ink) 30%, transparent); }
+.stage [data-by="lead"] { --by: var(--lead); }
+.stage [data-by="codex"] { --by: var(--codex); }
+.stage [data-by="antigravity"] { --by: var(--antigravity); }
+.stage [data-by="ollama"] { --by: var(--ollama); }
+.stage [data-by="chat"] { --by: var(--chat); }
+
+.sheets { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 36px; }
+.sheets :is(ul, ol) { list-style: none; margin: 0; padding: 0; }
+.sheets li { margin: 0; }
+.copies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 24px; align-content: space-between; }
+
+.who { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 8px; }
+.who b { display: block; font-size: .95rem; line-height: 1.25; }
+.who div > span { display: block; font-size: .8rem; line-height: 1.3; color: var(--tide-muted); }
+.who .figure { flex: none; width: 40px; height: 40px; background: var(--by); mask: var(--player) center / contain no-repeat; }
+
+/* a sheet: the folder, file by file and line by line */
+.small, .large { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--edge); border-radius: 8px; background: var(--tide); }
+.small { gap: 7px 8px; padding: 9px; }
+.large { gap: 10px; padding: 14px; border-radius: 12px; }
+.file { --thick: 2px; display: flex; flex-direction: column; gap: 2px; min-height: 30px; }
+.large .file { --thick: 5px; gap: 4px; min-height: 104px; padding: 8px; border-radius: 6px; background: color-mix(in srgb, var(--tide-ink) 6%, transparent); }
+.file span { font: 500 .72rem/1.3 var(--mono); color: var(--tide-muted); margin-bottom: 3px; white-space: nowrap; }
+.file i { display: block; flex: none; height: var(--thick); width: min(100%, calc(var(--w) * 3.3%)); border-radius: 2px; background: color-mix(in srgb, var(--tide-ink) 24%, transparent); transform-origin: 0 0; }
+.file i[data-by] { position: relative; z-index: 1; background: var(--by); }
+.file[data-left] { outline: 1.5px dashed var(--red); outline-offset: 2px; border-radius: 4px; }
+
+.state { display: block; margin-top: 7px; font-size: .82rem; color: var(--tide-muted); }
+.copies li { transition: opacity .5s; }
+.copies li[data-state="writes"] .state { color: var(--tide-ink); }
+.copies li[data-state="landed"] { opacity: .5; }
+
+/* the plan that is written before the first file */
+.copies[data-one] { align-content: start; }
+.copies[data-one] .plan { padding: 9px 14px 12px; border: 1px solid var(--edge); border-radius: 8px; opacity: 0; }
+.copies[data-one] .plan[data-open] { opacity: 1; }
+.plan b { font-size: .95rem; }
+.plan ol { margin-top: 6px; }
+.plan li { position: relative; padding-inline-start: 18px; font: .76rem/1.75 var(--mono); color: var(--tide-muted); }
+.plan li::before { content: ""; position: absolute; inset: .5em auto auto 0; width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 50%; box-sizing: border-box; }
+.plan li[data-done] { color: var(--chat); }
+.plan li[data-done]::before { background: currentColor; }
+
+.numbers { display: flex; flex-wrap: wrap; gap: 8px 30px; margin: 24px 0 0; }
+.numbers > div { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 7px; }
+.numbers dt { font-weight: 400; font-size: .88rem; color: var(--tide-muted); }
+.numbers dd { margin: 0; min-width: 1.3ch; font: 600 1.25rem/1.2 var(--serif); font-variant-numeric: tabular-nums lining-nums; text-align: end; }
+.stage .says { margin-top: 18px; padding-top: 18px; }
+.stage .says > div:first-child { min-height: 5.2rem; }
+
+/* the process is gone: only what is on the disk is left */
+.small, .large { transition: filter .5s; }
+.stage[data-off] :is(.small, .large) { filter: grayscale(.75) brightness(.75); }
+.stage[data-off] .folder .who span { color: var(--red); }
+
+@media (prefers-reduced-motion: reduce) { .copies li, .small, .large { transition: none; } }
+@media (max-width: 860px) {
+  .sheets { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .copies { gap: 16px; }
+  .who { min-height: 38px; gap: 8px; }
+  .who .figure { width: 32px; height: 32px; }
+  .who b { font-size: .85rem; }
+  .who span, .state { font-size: .74rem; }
+  .large { gap: 6px; padding: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .large .file { padding: 7px; min-height: 96px; }
+  .numbers { gap: 4px 20px; }
+  .stage .says > div:first-child { min-height: 9.6rem; }
+}
+@media (max-width: 560px) {  /* the four copies in one row, so that they and the folder are seen together */
+  .copies:not([data-one]) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .copies:not([data-one]) .who { display: block; min-height: 92px; margin-bottom: 4px; }
+  .copies:not([data-one]) .who :is(b, span) { font-size: .68rem; line-height: 1.25; }
+  .copies:not([data-one]) .who .figure { display: block; margin-bottom: 4px; }
+  .copies:not([data-one]) .small { gap: 5px 4px; padding: 5px; }
+  .copies:not([data-one]) .state { display: none; }
+}

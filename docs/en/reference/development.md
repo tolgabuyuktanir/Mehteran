@@ -127,6 +127,7 @@ A broken link or heading stops the build. The site loads nothing from other serv
 | The start page | `website/src/pages/index.js` |
 | The start page of the documentation | `website/src/components/DocsHome.js`. GitHub and the guide show `docs/<language>/README.md` in its place |
 | The animated request on both start pages | `website/src/components/RequestPlayer.js` |
+| The recording of parallel work on the start page | `website/src/components/FolderPlayer.js` |
 | The menus of the three sections | `website/scripts/sidebars.mjs`. GitHub and the guide show all groups in one list |
 | The footer | `website/src/theme/Footer/` |
 | Colors, and styles of the documentation | `website/src/css/custom.css`, `website/src/css/docs.css` |
@@ -135,15 +136,20 @@ A broken link or heading stops the build. The site loads nothing from other serv
 
 `.github/workflows/website.yml` builds the site for each pull request that changes it, and publishes it from `main`.
 
-### The animated request
+### The animations
 
-The order of the tools and the reasons for a refusal in the animation are not written by hand. `tests/test_mehteran_website.py` asks `Engine.choose()` and `policy.check()` for four example requests and compares the answers with `website/src/data/requests.json`. When you change a rule or a message of the policy, the test fails. Then write the file again:
+What the two animations show is not written by hand. `tests/test_mehteran_website.py` lets the code do it again and compares the result with the data of the page:
+
+- **The request** (`website/src/data/requests.json`): the order of the tools and the reasons for a refusal. The test asks `Engine.choose()` and `policy.check()` for four example requests.
+- **Parallel work** (`website/src/data/folder.json`): the files that changed at each step, line by line, with the length and the writer of each line. The test makes the copies with `copies.py`, writes the edits into them in place of the models, and brings them in with `checkpoints.land()`. For the stop, a second process ends itself before the sixth file, and `copies.finish()` completes the plan.
+
+When you change a rule, a message of the policy or the joining, the test fails. Then write the files again:
 
 ```
 python3 -m tests.test_mehteran_website --write
 ```
 
-The sentences under the animation are written by hand, in both languages in `RequestPlayer.js`.
+The sentences in the animations are written by hand, in both languages in `RequestPlayer.js` and `FolderPlayer.js`. The test also checks what those of `FolderPlayer.js` say about the result: which file is joined at each landing, which one stays as it is, and how many files are in after the stop.
 
 ### Older versions
 

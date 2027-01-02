@@ -127,6 +127,7 @@ Bozuk bir bağlantı ya da başlık derlemeyi durdurur. Site başka sunuculardan
 | Giriş sayfası | `website/src/pages/index.js` |
 | Belgelerin giriş sayfası | `website/src/components/DocsHome.js`. GitHub ve kılavuz onun yerine `docs/<dil>/README.md` dosyasını gösterir |
 | İki giriş sayfasındaki hareketli istek | `website/src/components/RequestPlayer.js` |
+| Giriş sayfasındaki paralel çalışma kaydı | `website/src/components/FolderPlayer.js` |
 | Üç bölümün menüleri | `website/scripts/sidebars.mjs`. GitHub ve kılavuz bütün grupları tek listede gösterir |
 | Alt bilgi | `website/src/theme/Footer/` |
 | Renkler ve belgelerin biçimi | `website/src/css/custom.css`, `website/src/css/docs.css` |
@@ -135,15 +136,20 @@ Bozuk bir bağlantı ya da başlık derlemeyi durdurur. Site başka sunuculardan
 
 `.github/workflows/website.yml`, siteyi değiştiren her pull request için derler ve `main` dalından yayımlar.
 
-### Hareketli istek
+### Animasyonlar
 
-Animasyondaki araç sırası ve ret nedenleri elle yazılmaz. `tests/test_mehteran_website.py` dört örnek istek için `Engine.choose()` ve `policy.check()` işlevlerine sorar ve yanıtları `website/src/data/requests.json` ile karşılaştırır. Politikanın bir kuralını ya da mesajını değiştirirseniz test başarısız olur. O zaman dosyayı yeniden yazın:
+İki animasyonun gösterdikleri elle yazılmaz. `tests/test_mehteran_website.py` aynı işi koda yeniden yaptırır ve sonucu sayfanın verisiyle karşılaştırır:
+
+- **İstek** (`website/src/data/requests.json`): araçların sırası ve ret nedenleri. Test dört örnek istek için `Engine.choose()` ve `policy.check()` işlevlerine sorar.
+- **Paralel çalışma** (`website/src/data/folder.json`): her adımda değişen dosyalar; satır satır, uzunluğu ve yazanıyla. Test kopyaları `copies.py` ile oluşturur, modellerin yerine düzenlemeleri kopyalara yazar ve `checkpoints.land()` ile klasöre alır. Durdurma için ikinci bir süreç altıncı dosyadan önce kendini sonlandırır, `copies.finish()` da planı tamamlar.
+
+Politikanın bir kuralını ya da mesajını veya birleştirmeyi değiştirirseniz test başarısız olur. O zaman dosyaları yeniden yazın:
 
 ```
 python3 -m tests.test_mehteran_website --write
 ```
 
-Animasyonun altındaki cümleler elle, iki dilde `RequestPlayer.js` içinde yazılır.
+Animasyonlardaki cümleler elle, iki dilde `RequestPlayer.js` ve `FolderPlayer.js` içinde yazılır. Test, `FolderPlayer.js` cümlelerinin sonuç hakkında söylediklerini de denetler: her gelişte hangi dosya birleşir, hangisi olduğu gibi kalır ve durdurulduktan sonra kaç dosya yerindedir.
 
 ### Eski sürümler
 

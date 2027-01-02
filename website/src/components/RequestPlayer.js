@@ -1,9 +1,10 @@
 // A request on its way through the architecture, played by the band: Mehteran gives the sign, and one tool plays. The order of the tools and
 // the reasons of the policy are those of Mehteran's own code: tests/test_mehteran_website.py writes and checks src/data/requests.json.
-import {useEffect, useRef, useState} from "react";
+import {useState} from "react";
 import Link from "@docusaurus/Link";
 import {useBaseUrlUtils} from "@docusaurus/useBaseUrl";
 import decided from "../data/requests.json";
+import usePlayer from "./usePlayer";
 import styles from "./RequestPlayer.module.css";
 
 const TOOLS = [["claude", "davulcu", "Claude Code"], ["codex", "zurnaci", "Codex"], ["antigravity", "borucu", "Antigravity"], ["ollama", "koscu", {en: "Local model", tr: "Yerel model"}]];
@@ -115,37 +116,17 @@ export default function RequestPlayer({lang}) {
   const t = TEXT[lang];
   const {withBaseUrl} = useBaseUrlUtils();
   const [chosen, choose] = useState(0);
-  const [at, go] = useState(0);
-  const [playing, play] = useState(false);
-  const stage = useRef(null);
-  const touched = useRef(false);  // the reader has used it: it does not begin by itself any more
   const [example, , moments] = t.examples[chosen];
+  const {stage, at, playing, ended, jump, toggle, restart} = usePlayer(moments.length, () => SECONDS);
   const moment = moments[at];
   const [station, text, shows] = moment;
   const now = tools(example, moment);
-  const ended = at === moments.length - 1;
-
-  useEffect(() => {  // it begins once, when the reader gets to it, and not for a reader who wants less motion
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { return undefined; }
-    const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { seen.disconnect(); if (!touched.current) { play(true); } } }, {threshold: .5});
-    seen.observe(stage.current);
-    return () => seen.disconnect();
-  }, []);
-  useEffect(() => {
-    if (!playing) { return undefined; }
-    const timer = setTimeout(() => (ended ? play(false) : go(at + 1)), SECONDS * 1000);
-    return () => clearTimeout(timer);
-  }, [playing, at, chosen, ended]);
-
-  const jump = (to) => { touched.current = true; play(false); go(Math.max(0, Math.min(to, moments.length - 1))); };
-  const begin = (i) => { jump(0); choose(i); play(!window.matchMedia("(prefers-reduced-motion: reduce)").matches); };
-  const toggle = () => { touched.current = true; if (ended && !playing) { go(0); } play(!playing); };
   const reason = shows === "reasons" && first(Object.values(decided[example].refused)[0][lang]);
   const [, page, title] = t.stations[station];
   return (
     <div className={styles.player} ref={stage}>
       <div className={styles.examples} role="group" aria-label={t.choose}>
-        {t.examples.map(([name, label], i) => <button type="button" key={name} aria-pressed={i === chosen} onClick={() => begin(i)}>{label}</button>)}
+        {t.examples.map(([name, label], i) => <button type="button" key={name} aria-pressed={i === chosen} onClick={() => { choose(i); restart(); }}>{label}</button>)}
       </div>
       <div className={styles.stage}>
         <ol className={styles.way} aria-label={t.way} style={{"--at": station}}>
